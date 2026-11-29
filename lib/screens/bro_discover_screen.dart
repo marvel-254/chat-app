@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/discover_video.dart';
@@ -260,6 +261,17 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen> {
       appBar: AppBar(
         backgroundColor: P.surface,
         foregroundColor: P.text,
+        leading: IconButton(
+          tooltip: 'Back to Chats',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/conversations');
+            }
+          },
+        ),
         title: const Text('Discover'),
         actions: [
           IconButton(
