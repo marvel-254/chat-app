@@ -10,8 +10,11 @@ import 'music_queue.dart';
 /// navigation never kills the current track. Provider stream URLs are used at
 /// play time only and are never persisted by Bro.
 class MusicPlayerController {
-  MusicPlayerController({AudioPlayer? player, MusicQueue? queue})
-      : _player = player ?? AudioPlayer(),
+  MusicPlayerController({
+    AudioPlayer? player,
+    MusicQueue? queue,
+    this.trackRefresher,
+  })  : _player = player ?? AudioPlayer(),
         _queue = queue ?? MusicQueue() {
     _subscriptions.add(
       _player.onPlayerStateChanged.listen((value) => state.value = value),
@@ -28,6 +31,12 @@ class MusicPlayerController {
   }
 
   static final MusicPlayerController instance = MusicPlayerController();
+
+  /// Set by the Music screen so a failed signed Audius URL can be refreshed
+  /// through the Edge Function instead of leaving the player dead.
+  Future<MusicTrack?> Function(String trackId)? trackRefresher;
+
+  String? _refreshAttemptedFor;
 
   final AudioPlayer _player;
   final MusicQueue _queue;
@@ -64,6 +73,7 @@ class MusicPlayerController {
       _queue.select(track.id);
     }
 
+    _refreshAttemptedFor = null;
     final selected = _queue.current;
     if (selected == null) return;
     if (!selected.canStream) {
@@ -82,7 +92,10 @@ class MusicPlayerController {
     await _start(selected);
   }
 
-  Future<void> _start(MusicTrack track) async {
+  Future<void> _start(
+    MusicTrack track, {
+    bool skipRefresh = false,
+  }) async {
     current.value = track;
     position.value = Duration.zero;
     duration.value = Duration.zero;
@@ -90,8 +103,40 @@ class MusicPlayerController {
     try {
       await _player.play(UrlSource(track.streamUrl!));
     } catch (_) {
-      error.value = 'Could not play this track';
+      final refreshed = skipRefresh
+          ? false
+          : await _retryWithFreshUrl(track);
+      if (!refreshed) error.value = 'Could not play this track';
     }
+  }
+
+  /// Audius stream URLs are signed and expire. Retry once with a fresh URL
+  /// from the provider before surfacing the failure to the user.
+  Future<bool> _retryWithFreshUrl(MusicTrack track) async {
+    final refresher = trackRefresher;
+    if (refresher == null || _refreshAttemptedFor == track.id) return false;
+    _refreshAttemptedFor = track.id;
+    try {
+      final fresh = await refresher(track.id);
+      if (fresh == null || !fresh.canStream) return false;
+      if (fresh.streamUrl == track.streamUrl) return false;
+      _replaceTrack(track.id, fresh);
+      await _start(fresh, skipRefresh: true);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _replaceTrack(String trackId, MusicTrack fresh) {
+    final position = _queue.indexOf(trackId);
+    if (position >= 0) {
+      final tracks = _queue.tracks.toList();
+      tracks[position] = fresh;
+      _queue.setTracks(tracks, initialIndex: _queue.index);
+      _publishQueue();
+    }
+    if (current.value?.id == trackId) current.value = fresh;
   }
 
   Future<void> _resume() async {
@@ -124,6 +169,7 @@ class MusicPlayerController {
   }
 
   Future<void> next() async {
+    _refreshAttemptedFor = null;
     final track = _queue.next();
     if (track == null) {
       await stop();
@@ -133,6 +179,7 @@ class MusicPlayerController {
   }
 
   Future<void> previous() async {
+    _refreshAttemptedFor = null;
     if (position.value > const Duration(seconds: 3)) {
       await _player.seek(Duration.zero);
       return;

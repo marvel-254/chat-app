@@ -121,6 +121,22 @@ void main() {
     expect(page.tracks.map((t) => t.id), ['one']);
   });
 
+  test('trending passes an exact Audius genre to the edge function', () async {
+    Map<String, dynamic>? seenBody;
+    final repo = MusicRepository(invoker: (name, body) async {
+      expect(name, 'audius-search');
+      seenBody = body;
+      return {'results': <dynamic>[]};
+    });
+
+    await repo.trending(genre: 'Hip-Hop/Rap');
+    expect(seenBody!['action'], 'trending');
+    expect(seenBody!['genre'], 'Hip-Hop/Rap');
+
+    await repo.trending();
+    expect(seenBody!.containsKey('genre'), isFalse);
+  });
+
   test('models round-trip the fields shared with stored references', () {
     final video = DiscoverVideo.fromJson({
       'videoId': 'xyz',

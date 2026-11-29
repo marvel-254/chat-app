@@ -8,12 +8,18 @@ class MusicRepository {
 
   final EdgeInvoker _invoker;
 
-  Future<MusicSearchPage> trending({int limit = 20, int offset = 0}) async {
-    final data = await _invoker('audius-search', {
+  Future<MusicSearchPage> trending({
+    int limit = 20,
+    int offset = 0,
+    String? genre,
+  }) async {
+    final body = <String, dynamic>{
       'action': 'trending',
       'limit': limit,
       'offset': offset,
-    });
+    };
+    if (genre != null && genre.isNotEmpty) body['genre'] = genre;
+    final data = await _invoker('audius-search', body);
     return _parse(data);
   }
 
