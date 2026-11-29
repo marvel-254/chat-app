@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import '../models/profile.dart';
+import '../models/music_track.dart';
 import '../models/profile_theme.dart';
 import 'avatar_upload.dart';
 import '../models/avatar_config.dart';
@@ -2228,9 +2229,12 @@ class Supa {
     if (me == null || me.id != userId) throw StateError('Not authenticated');
     final rows = await client
         .from('music_history')
-        .select()
+        .select(''',
+          *,
+          music_tracks!inner(external_track_id, title, artist_name, artwork_url, canonical_url, duration_seconds)
+        ''')
         .eq('user_id', userId)
-        .order('listened_at', ascending: false)
+        .order('played_at', ascending: false)
         .limit(limit);
     return (rows as List).cast<Map<String, dynamic>>();
   }
@@ -2269,6 +2273,58 @@ class Supa {
         .eq('track_id', trackId);
   }
 
+  /// Resolve a provider track to its local library row without persisting
+  /// signed stream URLs. Returns the internal UUID used by favorites,
+  /// playlists and history.
+  static Future<String> ensureMusicTrack(MusicTrack track) async {
+    if (currentUser == null) throw StateError('Not authenticated');
+    final result = await client.rpc('ensure_music_track', params: {
+      'p_external_id': track.id,
+      'p_title': track.title,
+      'p_artist_name': track.artistName,
+      'p_artwork_url': track.artworkUrl,
+      'p_canonical_url': track.canonicalUrl.isEmpty ? null : track.canonicalUrl,
+      'p_duration_seconds': track.durationSeconds > 0 ? track.durationSeconds : null,
+    });
+    return result as String;
+  }
+
+  /// Record a play and the matching music event. Provider metadata is stored
+  /// by id only; the signed stream URL is never written to the database.
+  static Future<void> recordMusicPlay({
+    required String userId,
+    required MusicTrack track,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final trackId = await ensureMusicTrack(track);
+    await client.from('music_history').insert({
+      'user_id': userId,
+      'track_id': trackId,
+      'played_at': DateTime.now().toUtc().toIso8601String(),
+      'listened_seconds': 0,
+    });
+    await client.from('music_events').insert({
+      'user_id': userId,
+      'track_id': trackId,
+      'event_type': 'play',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// Record a share event for a track.
+  static Future<void> recordMusicShare(MusicTrack track) async {
+    final userId = currentUser?.id;
+    if (userId == null) throw StateError('Not authenticated');
+    final trackId = await ensureMusicTrack(track);
+    await client.from('music_events').insert({
+      'user_id': userId,
+      'track_id': trackId,
+      'event_type': 'share',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
   /// Get favorite track IDs for a user
     static Future<Set<String>> getFavoriteTrackIds({
     required String userId,
@@ -2293,7 +2349,7 @@ class Supa {
         .from('music_favorites')
         .select('''
           *,
-          music_tracks!inner(title, artist_name, artwork_url, stream_url, canonical_url)
+          music_tracks!inner(external_track_id, title, artist_name, artwork_url, canonical_url, duration_seconds)
         ''')
         .eq('user_id', userId)
         .order('created_at', ascending: false)
@@ -2341,9 +2397,14 @@ class Supa {
   }) async {
     final me = currentUser;
     if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final existing = await client
+        .from('music_playlist_tracks')
+        .select('id')
+        .eq('playlist_id', playlistId);
     await client.from('music_playlist_tracks').insert({
       'playlist_id': playlistId,
       'track_id': trackId,
+      'position': (existing as List).length,
       'added_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
@@ -2375,7 +2436,7 @@ class Supa {
         .from('music_playlist_tracks')
         .select('''
           *,
-          music_tracks!inner(title, artist_name, artwork_url, stream_url)
+          music_tracks!inner(external_track_id, title, artist_name, artwork_url, canonical_url, duration_seconds)
         ''')
         .eq('playlist_id', playlistId)
         .order('added_at', ascending: true)
