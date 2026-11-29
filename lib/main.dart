@@ -37,6 +37,8 @@ import 'screens/auth/reset_password_screen.dart';
 import 'screens/chat/conversation_list_screen.dart';
 import 'screens/chat/suggest_friends_screen.dart';
 import 'screens/chat/chat_screen.dart';
+import 'screens/bro_discover_screen.dart';
+import 'screens/bro_music_screen.dart';
 import 'screens/settings/account_settings_screen.dart';
 import 'screens/settings/notification_settings_screen.dart';
 import 'screens/settings/close_friends_screen.dart';
@@ -228,6 +230,11 @@ final _router = GoRouter(
       builder: (_, __) => const onboarding.OnboardingScreen(),
     ),
     GoRoute(path: '/circles', builder: (_, __) => const CirclesScreen()),
+    GoRoute(
+      path: '/discover',
+      builder: (_, __) => const BroDiscoverScreen(),
+    ),
+    GoRoute(path: '/music', builder: (_, __) => const BroMusicScreen()),
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
     GoRoute(
       path: '/reset-password',

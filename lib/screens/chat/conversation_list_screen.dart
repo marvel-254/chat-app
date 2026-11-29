@@ -101,6 +101,15 @@ class ConversationListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
+      PopupMenuButton<String>(
+        icon: const Icon(Icons.explore_outlined),
+        tooltip: 'Explore',
+        onSelected: (route) => context.go(route),
+        itemBuilder: (context) => const [
+          PopupMenuItem(value: '/discover', child: Text('Discover')),
+          PopupMenuItem(value: '/music', child: Text('Music')),
+        ],
+      ),
       IconButton(
         icon: const Icon(Icons.settings_outlined),
         tooltip: 'Settings',
