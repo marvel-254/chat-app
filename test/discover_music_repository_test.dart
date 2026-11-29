@@ -40,6 +40,40 @@ void main() {
         'https://www.youtube.com/watch?v=abc');
   });
 
+  test('shorts search requests the shorts mode and drops long videos', () async {
+    Map<String, dynamic>? seenBody;
+    final repo = DiscoverRepository(invoker: (name, body) async {
+      expect(name, 'youtube-search');
+      seenBody = body;
+      return {
+        'videos': [
+          {
+            'videoId': 'short',
+            'title': 'Short',
+            'channelTitle': 'Creator',
+            'duration': 45,
+            'embeddable': true,
+          },
+          {
+            'videoId': 'long',
+            'title': 'Too long',
+            'channelTitle': 'Creator',
+            'duration': 300,
+            'embeddable': true,
+          },
+        ],
+        'nextPageToken': null,
+      };
+    });
+
+    final page = await repo.shorts(query: 'nairobi', regionCode: 'KE');
+    final body = seenBody!;
+    expect(body['searchType'], 'shorts');
+    expect(body['query'], 'nairobi');
+    expect(body['regionCode'], 'KE');
+    expect(page.videos.map((v) => v.videoId), ['short']);
+  });
+
   test('discover repository drops candidates that cannot be played', () async {
     final repo = DiscoverRepository(invoker: (_, __) async => {
           'videos': [

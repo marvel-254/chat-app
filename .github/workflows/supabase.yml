@@ -25,6 +25,7 @@ jobs:
       - run: node supabase/tests/scheduled_and_search.mjs
       - run: node supabase/tests/circle_invites.mjs
       - run: node supabase/tests/discover_music.mjs
+      - run: node supabase/tests/youtube_cache.mjs
       - run: node --test supabase/tests/web_push_worker.test.mjs
       - run: node --test cloudflare/storage/src/index.test.mjs
       - run: deno check supabase/functions/*/index.ts
