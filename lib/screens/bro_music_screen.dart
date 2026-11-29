@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,7 @@ import '../services/providers/music_repository.dart';
 import '../services/supabase.dart';
 import '../theme/app_colors.dart';
 import '../ui/music_player.dart';
+import '../ui/share_track_sheet.dart';
 
 const _genres = <String>[
   'Electronic',
@@ -23,7 +26,25 @@ const _genres = <String>[
   'Alternative',
 ];
 
-/// Audius-backed catalogue with a persistent player that survives navigation.
+enum _MusicSection { explore, favorites, playlists, history }
+
+MusicTrack _trackFromLibraryRow(Map<String, dynamic> row) {
+  final nested = row['music_tracks'];
+  final data = nested is Map
+      ? Map<String, dynamic>.from(nested)
+      : <String, dynamic>{};
+  return MusicTrack(
+    id: (data['external_track_id'] ?? '').toString(),
+    title: (data['title'] ?? row['title'] ?? '').toString(),
+    artistName: (data['artist_name'] ?? row['artist_name'] ?? '').toString(),
+    artworkUrl: data['artwork_url'] as String?,
+    canonicalUrl: (data['canonical_url'] ?? '').toString(),
+    durationSeconds: (data['duration_seconds'] as num?)?.toInt() ?? 0,
+  );
+}
+
+/// Audius catalogue plus local library, with a persistent player that
+/// survives navigation.
 class BroMusicScreen extends StatefulWidget {
   const BroMusicScreen({super.key});
 
@@ -37,9 +58,11 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   List<MusicTrack> _tracks = <MusicTrack>[];
-  Set<String> _favorites = <String>{};
+  List<Map<String, dynamic>> _playlists = <Map<String, dynamic>>[];
+  Map<String, String> _favoriteRows = <String, String>{};
   bool _searching = false;
   String? _genre;
+  _MusicSection _section = _MusicSection.explore;
   bool _loading = false;
   String? _error;
 
@@ -65,6 +88,13 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
 
   String? get _userId => Supa.currentUser?.id;
 
+  static String _sectionLabel(_MusicSection section) => switch (section) {
+        _MusicSection.explore => 'Explore',
+        _MusicSection.favorites => 'Favorites',
+        _MusicSection.playlists => 'Playlists',
+        _MusicSection.history => 'History',
+      };
+
   void _goHome() {
     if (context.canPop()) {
       context.pop();
@@ -77,8 +107,18 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
     final userId = _userId;
     if (userId == null) return;
     try {
-      final ids = await Supa.getFavoriteTrackIds(userId: userId);
-      if (mounted) setState(() => _favorites = ids);
+      final rows = await Supa.getFavoriteTracks(userId: userId);
+      final mapped = <String, String>{};
+      for (final row in rows) {
+        final nested = row['music_tracks'];
+        if (nested is! Map) continue;
+        final external = nested['external_track_id']?.toString();
+        final internal = row['track_id']?.toString();
+        if (external != null && external.isNotEmpty && internal != null) {
+          mapped[external] = internal;
+        }
+      }
+      if (mounted) setState(() => _favoriteRows = mapped);
     } catch (_) {
       // Favorites are optional and must not block the catalogue.
     }
@@ -90,51 +130,109 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       _error = null;
     });
     try {
-      final query = _searchController.text.trim();
-      final page = query.isEmpty
-          ? await _repo.trending(genre: _genre)
-          : await _repo.search(query: query);
-      if (!mounted) return;
-      setState(() {
-        _tracks = page.tracks;
-        _loading = false;
-      });
+      switch (_section) {
+        case _MusicSection.explore:
+          final query = _searchController.text.trim();
+          final page = query.isEmpty
+              ? await _repo.trending(genre: _genre)
+              : await _repo.search(query: query);
+          if (!mounted) return;
+          setState(() {
+            _tracks = page.tracks;
+            _loading = false;
+          });
+          return;
+        case _MusicSection.favorites:
+          final userId = _userId;
+          if (userId == null) throw StateError('Not authenticated');
+          final rows = await Supa.getFavoriteTracks(userId: userId);
+          final loaded = rows
+              .map(_trackFromLibraryRow)
+              .where((track) => track.id.isNotEmpty)
+              .toList();
+          if (!mounted) return;
+          setState(() {
+            _tracks = loaded;
+            _loading = false;
+          });
+          return;
+        case _MusicSection.playlists:
+          final userId = _userId;
+          if (userId == null) throw StateError('Not authenticated');
+          final rows = await Supa.getPlaylists(userId: userId);
+          if (!mounted) return;
+          setState(() {
+            _playlists = rows;
+            _tracks = <MusicTrack>[];
+            _loading = false;
+          });
+          return;
+        case _MusicSection.history:
+          final userId = _userId;
+          if (userId == null) throw StateError('Not authenticated');
+          final rows = await Supa.getListeningHistory(userId: userId);
+          final seen = <String>{};
+          final loaded = rows
+              .map(_trackFromLibraryRow)
+              .where((track) => track.id.isNotEmpty && seen.add(track.id))
+              .toList();
+          if (!mounted) return;
+          setState(() {
+            _tracks = loaded;
+            _loading = false;
+          });
+          return;
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Could not load tracks: $e';
+          _error = 'Could not load music: $e';
           _loading = false;
         });
       }
     }
   }
 
+  void _selectSection(_MusicSection section) {
+    setState(() => _section = section);
+    _load();
+  }
+
   Future<void> _toggleFavorite(MusicTrack track) async {
     final userId = _userId;
     if (userId == null) return;
-    final wasFavorite = _favorites.contains(track.id);
+    final wasFavorite = _favoriteRows.containsKey(track.id);
+    final previous = _favoriteRows[track.id];
     setState(() {
-      _favorites = wasFavorite
-          ? _favorites.where((id) => id != track.id).toSet()
-          : <String>{..._favorites, track.id};
+      if (wasFavorite) {
+        _favoriteRows.remove(track.id);
+      } else {
+        _favoriteRows[track.id] = 'pending';
+      }
     });
     try {
-      if (wasFavorite) {
-        await Supa.removeFavoriteTrack(userId: userId, trackId: track.id);
+      if (wasFavorite && previous != null) {
+        await Supa.removeFavoriteTrack(userId: userId, trackId: previous);
       } else {
+        final internal = await Supa.ensureMusicTrack(track);
         await Supa.addFavoriteTrack(
           userId: userId,
-          trackId: track.id,
+          trackId: internal,
           title: track.title,
           artistName: track.artistName,
         );
+        if (mounted) {
+          setState(() => _favoriteRows[track.id] = internal);
+        }
       }
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _favorites = wasFavorite
-            ? <String>{..._favorites, track.id}
-            : _favorites.where((id) => id != track.id).toSet();
+        if (wasFavorite && previous != null) {
+          _favoriteRows[track.id] = previous;
+        } else {
+          _favoriteRows.remove(track.id);
+        }
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not update favorites')),
@@ -142,8 +240,44 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
     }
   }
 
-  Future<void> _play(MusicTrack track) =>
-      _player.play(track, tracks: _tracks);
+  Future<void> _play(MusicTrack track) async {
+    await _player.play(track, tracks: _tracks);
+    unawaited(() async {
+      final userId = _userId;
+      if (userId == null) return;
+      try {
+        await Supa.recordMusicPlay(userId: userId, track: track);
+      } catch (_) {
+        // Playback already started; history must not block listening.
+      }
+    }());
+  }
+
+  Future<void> _playLibraryTrack(MusicTrack stored) async {
+    try {
+      final fresh = await _repo.track(trackId: stored.id);
+      if (fresh != null && fresh.canStream) {
+        await _play(fresh);
+        return;
+      }
+    } catch (_) {
+      // Fall through to the user-facing failure.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not refresh this track')),
+      );
+    }
+  }
+
+  Future<void> _share(MusicTrack track) async {
+    final shared = await showShareTrackSheet(context, track);
+    if (shared == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Shared to chat')),
+      );
+    }
+  }
 
   void _selectGenre(String? genre) {
     setState(() {
@@ -159,7 +293,300 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       context: context,
       backgroundColor: P.surface,
       isScrollControlled: true,
-      builder: (_) => FullPlayerSheet(controller: _player),
+      builder: (_) => FullPlayerSheet(
+        controller: _player,
+        onShare: (track) => unawaited(_share(track)),
+      ),
+    );
+  }
+
+  Future<void> _createPlaylist() async {
+    final userId = _userId;
+    if (userId == null) return;
+    final nameController = TextEditingController();
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: P.surface,
+        title: const Text(
+          'New playlist',
+          style: TextStyle(color: P.text),
+        ),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          style: const TextStyle(color: P.text),
+          decoration: const InputDecoration(
+            hintText: 'Playlist name',
+            hintStyle: TextStyle(color: P.muted),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    final name = nameController.text.trim();
+    nameController.dispose();
+    if (created != true || name.isEmpty) return;
+    try {
+      await Supa.savePlaylist(userId: userId, name: name, description: '');
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not create playlist')),
+        );
+      }
+    }
+  }
+
+  Future<void> _addToPlaylist(MusicTrack track) async {
+    final userId = _userId;
+    if (userId == null) return;
+    if (_playlists.isEmpty) {
+      try {
+        final rows = await Supa.getPlaylists(userId: userId);
+        if (mounted) setState(() => _playlists = rows);
+      } catch (_) {
+        // The sheet below will report the empty state.
+      }
+    }
+    if (_playlists.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Create a playlist first')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    final playlistId = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: P.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(18),
+              child: Text(
+                'Add to playlist',
+                style: TextStyle(color: P.text, fontWeight: FontWeight.w700),
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _playlists.length,
+                itemBuilder: (context, index) {
+                  final playlist = _playlists[index];
+                  return ListTile(
+                    title: Text(
+                      (playlist['name'] ?? 'Playlist').toString(),
+                      style: const TextStyle(color: P.text),
+                    ),
+                    onTap: () =>
+                        Navigator.of(context).pop(playlist['id'] as String),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (playlistId == null) return;
+    try {
+      final internal = await Supa.ensureMusicTrack(track);
+      await Supa.addTrackToPlaylist(
+        userId: userId,
+        playlistId: playlistId,
+        trackId: internal,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Added to playlist')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not add to playlist')),
+        );
+      }
+    }
+  }
+
+  void _openPlaylist(Map<String, dynamic> playlist) {
+    final id = playlist['id'] as String;
+    final name = (playlist['name'] ?? 'Playlist').toString();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: P.surface,
+      isScrollControlled: true,
+      builder: (_) => _PlaylistSheet(
+        playlistId: id,
+        name: name,
+        controller: _player,
+        onPlay: (track) => unawaited(_playLibraryTrack(track)),
+      ),
+    );
+  }
+
+  Widget _sectionControls() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          children: _MusicSection.values.map((section) {
+            final selected = section == _section;
+            return ChoiceChip(
+              label: Text(_sectionLabel(section)),
+              selected: selected,
+              onSelected: (_) => _selectSection(section),
+              selectedColor: P.primary,
+              backgroundColor: P.surface,
+              labelStyle:
+                  TextStyle(color: selected ? P.darkOnAccent : P.text),
+              side: const BorderSide(color: P.border),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _section == _MusicSection.explore && _genre != null
+                    ? 'Browse / $_genre'
+                    : _sectionLabel(_section),
+                style: const TextStyle(
+                  color: P.text,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (_section == _MusicSection.playlists)
+              TextButton.icon(
+                onPressed: _createPlaylist,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('New'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _exploreControls() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        TextField(
+          controller: _searchController,
+          onSubmitted: (_) {
+            setState(() => _searching = true);
+            _load();
+          },
+          style: const TextStyle(color: P.text),
+          decoration: InputDecoration(
+            hintText: 'Search tracks and artists',
+            hintStyle: const TextStyle(color: P.muted),
+            prefixIcon: const Icon(Icons.search, color: P.muted),
+            filled: true,
+            fillColor: P.surface,
+            border: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: P.border),
+            ),
+            enabledBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: P.border),
+            ),
+            focusedBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: P.primary),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            ChoiceChip(
+              label: const Text('Trending'),
+              selected: !_searching,
+              onSelected: (_) {
+                setState(() {
+                  _searching = false;
+                  _searchController.clear();
+                });
+                _load();
+              },
+              selectedColor: P.primary,
+              backgroundColor: P.surface,
+              labelStyle:
+                  TextStyle(color: !_searching ? P.darkOnAccent : P.text),
+              side: const BorderSide(color: P.border),
+            ),
+            const SizedBox(width: 8),
+            ChoiceChip(
+              label: const Text('Search'),
+              selected: _searching,
+              onSelected: (_) {
+                setState(() => _searching = true);
+                _load();
+              },
+              selectedColor: P.primary,
+              backgroundColor: P.surface,
+              labelStyle:
+                  TextStyle(color: _searching ? P.darkOnAccent : P.text),
+              side: const BorderSide(color: P.border),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Genres',
+          style: TextStyle(color: P.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 34,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _genres.length + 1,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final label = index == 0 ? 'All' : _genres[index - 1];
+              final selected = index == 0
+                  ? _genre == null
+                  : _genre == _genres[index - 1];
+              return ChoiceChip(
+                label: Text(label),
+                selected: selected,
+                onSelected: (_) =>
+                    _selectGenre(index == 0 ? null : _genres[index - 1]),
+                selectedColor: P.primary,
+                backgroundColor: P.surface,
+                labelStyle:
+                    TextStyle(color: selected ? P.darkOnAccent : P.text),
+                side: const BorderSide(color: P.border),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -169,115 +596,64 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _genre == null ? 'Browse' : 'Browse / $_genre',
-            style: const TextStyle(
-              color: P.text,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _searchController,
-            onSubmitted: (_) {
-              setState(() => _searching = true);
-              _load();
-            },
-            style: const TextStyle(color: P.text),
-            decoration: InputDecoration(
-              hintText: 'Search tracks and artists',
-              hintStyle: const TextStyle(color: P.muted),
-              prefixIcon: const Icon(Icons.search, color: P.muted),
-              filled: true,
-              fillColor: P.surface,
-              border: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: P.border),
-              ),
-              enabledBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: P.border),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: P.primary),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              ChoiceChip(
-                label: const Text('Trending'),
-                selected: !_searching,
-                onSelected: (_) {
-                  setState(() {
-                    _searching = false;
-                    _searchController.clear();
-                  });
-                  _load();
-                },
-                selectedColor: P.primary,
-                backgroundColor: P.surface,
-                labelStyle:
-                    TextStyle(color: !_searching ? P.darkOnAccent : P.text),
-                side: const BorderSide(color: P.border),
-              ),
-              const SizedBox(width: 8),
-              ChoiceChip(
-                label: const Text('Search'),
-                selected: _searching,
-                onSelected: (_) {
-                  setState(() => _searching = true);
-                  _load();
-                },
-                selectedColor: P.primary,
-                backgroundColor: P.surface,
-                labelStyle:
-                    TextStyle(color: _searching ? P.darkOnAccent : P.text),
-                side: const BorderSide(color: P.border),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Genres',
-            style: TextStyle(color: P.muted, fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _genres.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final label = index == 0 ? 'All' : _genres[index - 1];
-                final selected = index == 0
-                    ? _genre == null
-                    : _genre == _genres[index - 1];
-                return ChoiceChip(
-                  label: Text(label),
-                  selected: selected,
-                  onSelected: (_) =>
-                      _selectGenre(index == 0 ? null : _genres[index - 1]),
-                  selectedColor: P.primary,
-                  backgroundColor: P.surface,
-                  labelStyle:
-                      TextStyle(color: selected ? P.darkOnAccent : P.text),
-                  side: const BorderSide(color: P.border),
-                );
-              },
-            ),
-          ),
+          _sectionControls(),
+          if (_section == _MusicSection.explore) _exploreControls(),
         ],
       ),
     );
   }
 
+  Widget _buildPlaylistList() {
+    if (_loading && _playlists.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: P.primary));
+    }
+    if (_playlists.isEmpty) {
+      return const Center(
+        child: Text(
+          'No playlists yet',
+          style: TextStyle(color: P.text),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.only(left: 12, right: 12, bottom: 16),
+      itemCount: _playlists.length,
+      separatorBuilder: (_, __) => Divider(
+        height: 1,
+        thickness: 1,
+        color: P.border.withValues(alpha: 0.45),
+      ),
+      itemBuilder: (context, index) {
+        final playlist = _playlists[index];
+        return ListTile(
+          leading: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: P.surfaceHigh,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.queue_music, color: P.muted),
+          ),
+          title: Text(
+            (playlist['name'] ?? 'Playlist').toString(),
+            style: const TextStyle(color: P.text),
+          ),
+          subtitle: Text(
+            (playlist['description'] ?? '').toString(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: P.muted),
+          ),
+          trailing: const Icon(Icons.chevron_right, color: P.muted),
+          onTap: () => _openPlaylist(playlist),
+        );
+      },
+    );
+  }
+
   Widget _buildList() {
-    if (_loading && _tracks.isEmpty) {
+    if (_loading && _tracks.isEmpty && _section != _MusicSection.playlists) {
       return const Center(
         child: CircularProgressIndicator(color: P.primary),
       );
@@ -303,12 +679,16 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
         ),
       );
     }
+    if (_section == _MusicSection.playlists) return _buildPlaylistList();
     if (_tracks.isEmpty) {
-      return const Center(
-        child: Text('No playable tracks found',
-            style: TextStyle(color: P.text)),
+      return Center(
+        child: Text(
+          'Nothing in ${_sectionLabel(_section)} yet',
+          style: const TextStyle(color: P.text),
+        ),
       );
     }
+    final fromLibrary = _section != _MusicSection.explore;
     return ListView.separated(
       padding: const EdgeInsets.only(left: 12, right: 12, bottom: 16),
       itemCount: _tracks.length,
@@ -320,11 +700,15 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       itemBuilder: (context, index) => _TrackRow(
         track: _tracks[index],
         rank: index + 1,
-        favorite: _favorites.contains(_tracks[index].id),
+        favorite: _favoriteRows.containsKey(_tracks[index].id),
         controller: _player,
-        onFavorite: () => _toggleFavorite(_tracks[index]),
-        onPlay: () => _play(_tracks[index]),
+        onFavorite: () => unawaited(_toggleFavorite(_tracks[index])),
+        onPlay: () => unawaited(
+          fromLibrary ? _playLibraryTrack(_tracks[index]) : _play(_tracks[index]),
+        ),
         onPlayNext: () => _player.playNext(_tracks[index]),
+        onAddToPlaylist: () => unawaited(_addToPlaylist(_tracks[index])),
+        onShare: () => unawaited(_share(_tracks[index])),
       ),
     );
   }
@@ -372,7 +756,10 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
                       color: P.surface,
                       border: Border(left: BorderSide(color: P.border)),
                     ),
-                    child: NowPlayingPane(controller: _player),
+                    child: NowPlayingPane(
+                      controller: _player,
+                      onShare: (track) => unawaited(_share(track)),
+                    ),
                   ),
                 ],
               );
@@ -399,6 +786,8 @@ class _TrackRow extends StatelessWidget {
     required this.onFavorite,
     required this.onPlay,
     required this.onPlayNext,
+    required this.onAddToPlaylist,
+    required this.onShare,
   });
 
   final MusicTrack track;
@@ -408,6 +797,8 @@ class _TrackRow extends StatelessWidget {
   final VoidCallback onFavorite;
   final VoidCallback onPlay;
   final VoidCallback onPlayNext;
+  final VoidCallback onAddToPlaylist;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -485,10 +876,15 @@ class _TrackRow extends StatelessWidget {
                     icon: const Icon(Icons.more_horiz, color: P.muted),
                     onSelected: (value) {
                       if (value == 'next') onPlayNext();
+                      if (value == 'playlist') onAddToPlaylist();
+                      if (value == 'share') onShare();
                       if (value == 'open') openOnAudius(context, track);
                     },
                     itemBuilder: (context) => const [
                       PopupMenuItem(value: 'next', child: Text('Play next')),
+                      PopupMenuItem(
+                          value: 'playlist', child: Text('Add to playlist')),
+                      PopupMenuItem(value: 'share', child: Text('Send to Chat')),
                       PopupMenuItem(
                           value: 'open', child: Text('Open on Audius')),
                     ],
@@ -500,6 +896,173 @@ class _TrackRow extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _PlaylistSheet extends StatefulWidget {
+  const _PlaylistSheet({
+    required this.playlistId,
+    required this.name,
+    required this.controller,
+    required this.onPlay,
+  });
+
+  final String playlistId;
+  final String name;
+  final MusicPlayerController controller;
+  final ValueChanged<MusicTrack> onPlay;
+
+  @override
+  State<_PlaylistSheet> createState() => _PlaylistSheetState();
+}
+
+class _PlaylistSheetState extends State<_PlaylistSheet> {
+  List<MusicTrack> _tracks = <MusicTrack>[];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadTracks());
+  }
+
+  Future<void> _loadTracks() async {
+    final userId = Supa.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final rows = await Supa.getPlaylistTracks(
+        userId: userId,
+        playlistId: widget.playlistId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _tracks = rows
+            .map(_trackFromLibraryRow)
+            .where((track) => track.id.isNotEmpty)
+            .toList();
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _addCurrent() async {
+    final track = widget.controller.current.value;
+    final userId = Supa.currentUser?.id;
+    if (track == null || userId == null) return;
+    try {
+      final internal = await Supa.ensureMusicTrack(track);
+      await Supa.addTrackToPlaylist(
+        userId: userId,
+        playlistId: widget.playlistId,
+        trackId: internal,
+      );
+      await _loadTracks();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not add track')),
+        );
+      }
+    }
+  }
+
+  Future<void> _remove(MusicTrack track) async {
+    final userId = Supa.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final internal = await Supa.ensureMusicTrack(track);
+      await Supa.removeTrackFromPlaylist(
+        userId: userId,
+        playlistId: widget.playlistId,
+        trackId: internal,
+      );
+      await _loadTracks();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not remove track')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 520),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.name,
+                      style: const TextStyle(
+                        color: P.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => unawaited(_addCurrent()),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Current'),
+                  ),
+                ],
+              ),
+            ),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: CircularProgressIndicator(color: P.primary),
+              )
+            else if (_tracks.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  'No tracks in this playlist',
+                  style: TextStyle(color: P.text),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  itemCount: _tracks.length,
+                  separatorBuilder: (_, __) => Divider(
+                    height: 1,
+                    color: P.border.withValues(alpha: 0.5),
+                  ),
+                  itemBuilder: (context, index) {
+                    final track = _tracks[index];
+                    return ListTile(
+                      leading: MusicArtwork(url: track.artworkUrl, size: 42),
+                      title: Text(track.title,
+                          style: const TextStyle(color: P.text)),
+                      subtitle: Text(track.artistName,
+                          style: const TextStyle(color: P.muted)),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline,
+                            color: P.muted, size: 20),
+                        onPressed: () => unawaited(_remove(track)),
+                      ),
+                      onTap: () {
+                        widget.onPlay(track);
+                        Navigator.of(context).pop();
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

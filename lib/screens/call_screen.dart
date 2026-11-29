@@ -14,6 +14,7 @@ import '../services/call_audio.dart'
     if (dart.library.html) '../services/call_audio_web.dart';
 import '../widgets/call_device_picker.dart';
 import '../services/calls.dart';
+import '../services/music_player_controller.dart';
 import '../services/supabase.dart';
 
 /// One-to-one WebRTC call. Supabase Realtime carries only the SDP/ICE setup;
@@ -94,6 +95,7 @@ class _CallScreenState extends State<CallScreen> {
     _auth = Supa.authStateChanges.listen((_) {
       if (Supa.currentUser?.id != _myId) unawaited(_finish());
     });
+    unawaited(MusicPlayerController.instance.pauseForCall());
     _armDeadline(const Duration(seconds: 30), 'Could not prepare the call.');
     unawaited(_start());
   }

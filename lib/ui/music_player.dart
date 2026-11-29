@@ -65,10 +65,12 @@ class NowPlayingPane extends StatelessWidget {
   const NowPlayingPane({
     super.key,
     required this.controller,
+    required this.onShare,
     this.showQueueButton = true,
   });
 
   final MusicPlayerController controller;
+  final ValueChanged<MusicTrack> onShare;
   final bool showQueueButton;
 
   @override
@@ -138,6 +140,12 @@ class NowPlayingPane extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
+                  IconButton(
+                    tooltip: 'Send to Chat',
+                    icon: const Icon(Icons.send, size: 20),
+                    color: P.muted,
+                    onPressed: () => onShare(track),
+                  ),
                   IconButton(
                     tooltip: 'Open on Audius',
                     icon: const Icon(Icons.open_in_new, size: 20),
@@ -542,16 +550,25 @@ class MiniPlayer extends StatelessWidget {
 
 /// Full player shown as a sheet on compact screens.
 class FullPlayerSheet extends StatelessWidget {
-  const FullPlayerSheet({super.key, required this.controller});
+  const FullPlayerSheet({
+    super.key,
+    required this.controller,
+    required this.onShare,
+  });
 
   final MusicPlayerController controller;
+  final ValueChanged<MusicTrack> onShare;
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-        child: NowPlayingPane(controller: controller, showQueueButton: true),
+        child: NowPlayingPane(
+          controller: controller,
+          onShare: onShare,
+          showQueueButton: true,
+        ),
       ),
     );
   }
