@@ -113,6 +113,7 @@ serve(async (req) => {
       ? body.action
       : "trending";
     const query = String(body?.query ?? "").trim();
+    const genre = String(body?.genre ?? "").trim();
     const limit = Math.min(50, Math.max(1, Number.parseInt(String(body?.limit ?? 20), 10) || 20));
     const offset = Math.max(0, Number.parseInt(String(body?.offset ?? 0), 10) || 0);
     const paging = { limit: String(limit), offset: String(offset) };
@@ -142,7 +143,8 @@ serve(async (req) => {
       });
     }
 
-    const data = await audius("tracks/trending", paging);
+    const trendingParams = genre ? { ...paging, genre } : paging;
+    const data = await audius("tracks/trending", trendingParams);
     const tracks = data.map((item: AudiusTrack) => mapTrack(item));
     const artists = data
       .map((item: AudiusTrack) => item.user)

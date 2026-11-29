@@ -9,6 +9,20 @@ import '../services/supabase.dart';
 import '../theme/app_colors.dart';
 import '../ui/music_player.dart';
 
+const _genres = <String>[
+  'Electronic',
+  'Rock',
+  'Hip-Hop/Rap',
+  'Afrobeats',
+  'Pop',
+  'Jazz',
+  'R&B/Soul',
+  'Dancehall',
+  'Gospel',
+  'Reggae',
+  'Alternative',
+];
+
 /// Audius-backed catalogue with a persistent player that survives navigation.
 class BroMusicScreen extends StatefulWidget {
   const BroMusicScreen({super.key});
@@ -25,21 +39,29 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
   List<MusicTrack> _tracks = <MusicTrack>[];
   Set<String> _favorites = <String>{};
   bool _searching = false;
+  String? _genre;
   bool _loading = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _player.trackRefresher = _refreshTrack;
     _loadFavorites();
     _load();
   }
 
   @override
   void dispose() {
+    if (identical(_player.trackRefresher, _refreshTrack)) {
+      _player.trackRefresher = null;
+    }
     _searchController.dispose();
     super.dispose();
   }
+
+  Future<MusicTrack?> _refreshTrack(String trackId) =>
+      _repo.track(trackId: trackId);
 
   String? get _userId => Supa.currentUser?.id;
 
@@ -69,8 +91,8 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
     });
     try {
       final query = _searchController.text.trim();
-      final page = query.isEmpty && !_searching
-          ? await _repo.trending()
+      final page = query.isEmpty
+          ? await _repo.trending(genre: _genre)
           : await _repo.search(query: query);
       if (!mounted) return;
       setState(() {
@@ -123,6 +145,15 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
   Future<void> _play(MusicTrack track) =>
       _player.play(track, tracks: _tracks);
 
+  void _selectGenre(String? genre) {
+    setState(() {
+      _genre = genre;
+      _searching = false;
+      _searchController.clear();
+    });
+    _load();
+  }
+
   void _openFullPlayer() {
     showModalBottomSheet<void>(
       context: context,
@@ -138,9 +169,9 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Browse',
-            style: TextStyle(
+          Text(
+            _genre == null ? 'Browse' : 'Browse / $_genre',
+            style: const TextStyle(
               color: P.text,
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -208,6 +239,37 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
                 side: const BorderSide(color: P.border),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Genres',
+            style: TextStyle(color: P.muted, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _genres.length + 1,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final label = index == 0 ? 'All' : _genres[index - 1];
+                final selected = index == 0
+                    ? _genre == null
+                    : _genre == _genres[index - 1];
+                return ChoiceChip(
+                  label: Text(label),
+                  selected: selected,
+                  onSelected: (_) =>
+                      _selectGenre(index == 0 ? null : _genres[index - 1]),
+                  selectedColor: P.primary,
+                  backgroundColor: P.surface,
+                  labelStyle:
+                      TextStyle(color: selected ? P.darkOnAccent : P.text),
+                  side: const BorderSide(color: P.border),
+                );
+              },
+            ),
           ),
         ],
       ),
