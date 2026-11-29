@@ -1,7 +1,34 @@
 import '../../models/music_track.dart';
 import 'edge_client.dart';
 
-/// Audius catalogue access through the server-side audius-search function.
+/// Catalogue providers exposed in the Music tab. Audius is the only source
+/// with full stream URLs; Deezer and Apple Music supply 30-second previews.
+enum MusicProvider {
+  audius('audius'),
+  deezer('deezer'),
+  itunes('itunes');
+
+  const MusicProvider(this.wireName);
+
+  final String wireName;
+
+  static MusicProvider from(String? value) {
+    for (final provider in values) {
+      if (provider.wireName == value) return provider;
+    }
+    return MusicProvider.audius;
+  }
+
+  String get label => switch (this) {
+        MusicProvider.audius => 'Audius',
+        MusicProvider.deezer => 'Deezer',
+        MusicProvider.itunes => 'Apple Music',
+      };
+
+  bool get previewOnly => this != MusicProvider.audius;
+}
+
+/// Provider-neutral catalogue access through server-side Edge Functions.
 class MusicRepository {
   MusicRepository({EdgeInvoker? invoker})
     : _invoker = invoker ?? supabaseEdgeInvoke;
@@ -12,40 +39,70 @@ class MusicRepository {
     int limit = 20,
     int offset = 0,
     String? genre,
+    MusicProvider provider = MusicProvider.audius,
   }) async {
-    final body = <String, dynamic>{
+    if (provider == MusicProvider.audius) {
+      final body = <String, dynamic>{
+        'action': 'trending',
+        'limit': limit,
+        'offset': offset,
+      };
+      if (genre != null && genre.isNotEmpty) body['genre'] = genre;
+      return _parse(await _invoker('audius-search', body));
+    }
+    return _parse(await _invoker('catalog-search', {
+      'provider': provider.wireName,
       'action': 'trending',
       'limit': limit,
       'offset': offset,
-    };
-    if (genre != null && genre.isNotEmpty) body['genre'] = genre;
-    final data = await _invoker('audius-search', body);
-    return _parse(data);
+      if (genre != null && genre.isNotEmpty) 'genre': genre,
+    }));
   }
 
   Future<MusicSearchPage> search({
     required String query,
     int limit = 20,
     int offset = 0,
+    MusicProvider provider = MusicProvider.audius,
   }) async {
-    final data = await _invoker('audius-search', {
+    if (provider == MusicProvider.audius) {
+      return _parse(await _invoker('audius-search', {
+        'action': 'search',
+        'query': query,
+        'limit': limit,
+        'offset': offset,
+      }));
+    }
+    return _parse(await _invoker('catalog-search', {
+      'provider': provider.wireName,
       'action': 'search',
       'query': query,
       'limit': limit,
       'offset': offset,
-    });
-    return _parse(data);
+    }));
   }
 
-  Future<MusicTrack?> track({required String trackId}) async {
-    final data = await _invoker('audius-search', {
+  Future<MusicTrack?> track({
+    required String trackId,
+    MusicProvider provider = MusicProvider.audius,
+  }) async {
+    if (provider == MusicProvider.audius) {
+      final data = await _invoker('audius-search', {
+        'action': 'track',
+        'query': trackId,
+      });
+      final single = data['track'];
+      if (single is Map) {
+        return MusicTrack.fromJson(Map<String, dynamic>.from(single));
+      }
+      final results = _parse(data).tracks;
+      return results.isEmpty ? null : results.first;
+    }
+    final data = await _invoker('catalog-search', {
+      'provider': provider.wireName,
       'action': 'track',
       'query': trackId,
     });
-    final single = data['track'];
-    if (single is Map) {
-      return MusicTrack.fromJson(Map<String, dynamic>.from(single));
-    }
     final results = _parse(data).tracks;
     return results.isEmpty ? null : results.first;
   }
@@ -81,6 +138,7 @@ class MusicRepository {
     final rawTracks = data['results'] ??
         data['artistTracks'] ??
         data['tracks'] ??
+        data['videos'] ??
         const <dynamic>[];
     final tracks = (rawTracks is List ? rawTracks : const <dynamic>[])
         .whereType<Map>()

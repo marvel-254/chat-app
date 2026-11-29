@@ -137,6 +137,76 @@ void main() {
     expect(seenBody!.containsKey('genre'), isFalse);
   });
 
+  test('deezer trending goes through the catalog function', () async {
+    String? seenName;
+    Map<String, dynamic>? seenBody;
+    final repo = MusicRepository(invoker: (name, body) async {
+      seenName = name;
+      seenBody = body;
+      return {
+        'results': [
+          {
+            'id': '42',
+            'title': 'Preview',
+            'artist_name': 'Artist',
+            'stream_url': 'https://preview.example/42',
+            'provider': 'deezer',
+            'previewOnly': true,
+          },
+        ],
+      };
+    });
+
+    final page = await repo.trending(provider: MusicProvider.deezer, limit: 5);
+    final body = seenBody!;
+    expect(seenName, 'catalog-search');
+    expect(body['provider'], 'deezer');
+    expect(body['action'], 'trending');
+    expect(body['limit'], 5);
+    expect(page.tracks.single.provider, 'deezer');
+    expect(page.tracks.single.previewOnly, isTrue);
+  });
+
+  test('itunes search goes through the catalog function', () async {
+    Map<String, dynamic>? seenBody;
+    final repo = MusicRepository(invoker: (name, body) async {
+      expect(name, 'catalog-search');
+      seenBody = body;
+      return {'results': <dynamic>[]};
+    });
+
+    await repo.search(query: 'afrobeats', provider: MusicProvider.itunes);
+    final body = seenBody!;
+    expect(body['provider'], 'itunes');
+    expect(body['action'], 'search');
+    expect(body['query'], 'afrobeats');
+  });
+
+  test('library refresh keeps the provider stored on the track', () async {
+    Map<String, dynamic>? seenBody;
+    final repo = MusicRepository(invoker: (name, body) async {
+      seenBody = body;
+      return {
+        'results': [
+          {
+            'id': '99',
+            'title': 'Song',
+            'artist_name': 'Artist',
+            'stream_url': 'https://preview.example/99',
+            'provider': 'itunes',
+          },
+        ],
+      };
+    });
+
+    final refreshed = await repo.track(
+      trackId: '99',
+      provider: MusicProvider.itunes,
+    );
+    expect(seenBody!['provider'], 'itunes');
+    expect(refreshed?.provider, 'itunes');
+  });
+
   test('models round-trip the fields shared with stored references', () {
     final video = DiscoverVideo.fromJson({
       'videoId': 'xyz',
@@ -160,5 +230,17 @@ void main() {
     expect(copy.artistName, 'Singer');
     expect(copy.explicit, isTrue);
     expect(copy.canStream, isTrue);
+
+    final preview = MusicTrack.fromJson({
+      'id': 'deezer-1',
+      'title': 'Preview',
+      'artist_name': 'Artist',
+      'stream_url': 'https://preview.example/1',
+      'provider': 'deezer',
+      'preview_only': true,
+    });
+    final previewCopy = MusicTrack.fromJson(preview.toJson());
+    expect(previewCopy.provider, 'deezer');
+    expect(previewCopy.previewOnly, isTrue);
   });
 }

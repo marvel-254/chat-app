@@ -2285,6 +2285,7 @@ class Supa {
       'p_artwork_url': track.artworkUrl,
       'p_canonical_url': track.canonicalUrl.isEmpty ? null : track.canonicalUrl,
       'p_duration_seconds': track.durationSeconds > 0 ? track.durationSeconds : null,
+      'p_provider': track.provider,
     });
     return result as String;
   }

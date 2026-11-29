@@ -15,6 +15,12 @@ String formatDuration(Duration value) {
   return '$minutes:$seconds';
 }
 
+String providerLabel(String provider) => switch (provider) {
+      'deezer' => 'Deezer',
+      'itunes' => 'Apple Music',
+      _ => 'Audius',
+    };
+
 class MusicArtwork extends StatelessWidget {
   const MusicArtwork({super.key, required this.url, required this.size});
 
@@ -46,7 +52,7 @@ class MusicArtwork extends StatelessWidget {
   }
 }
 
-Future<void> openOnAudius(BuildContext context, MusicTrack track) async {
+Future<void> openSource(BuildContext context, MusicTrack track) async {
   final uri = Uri.tryParse(track.canonicalUrl);
   if (uri == null) return;
   try {
@@ -54,7 +60,7 @@ Future<void> openOnAudius(BuildContext context, MusicTrack track) async {
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open Audius')),
+        const SnackBar(content: Text('Could not open source')),
       );
     }
   }
@@ -132,6 +138,26 @@ class NowPlayingPane extends StatelessWidget {
                   ),
                 ),
               ],
+              if (track.previewOnly)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: P.surfaceHigh,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: P.border),
+                      ),
+                      child: const Text(
+                        '30s preview',
+                        style: TextStyle(color: P.muted, fontSize: 11),
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 22),
               _Progress(controller: controller),
               const SizedBox(height: 10),
@@ -147,10 +173,10 @@ class NowPlayingPane extends StatelessWidget {
                     onPressed: () => onShare(track),
                   ),
                   IconButton(
-                    tooltip: 'Open on Audius',
+                    tooltip: 'Open on ${providerLabel(track.provider)}',
                     icon: const Icon(Icons.open_in_new, size: 20),
                     color: P.muted,
-                    onPressed: () => openOnAudius(context, track),
+                    onPressed: () => openSource(context, track),
                   ),
                   if (showQueueButton)
                     IconButton(
@@ -196,8 +222,9 @@ class NowPlayingPane extends StatelessWidget {
                             ),
                           ),
                           TextButton(
-                            onPressed: () => openOnAudius(context, track),
-                            child: const Text('Open on Audius'),
+                            onPressed: () => openSource(context, track),
+                            child:
+                                Text('Open on ${providerLabel(track.provider)}'),
                           ),
                         ],
                       ),

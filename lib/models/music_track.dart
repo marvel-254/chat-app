@@ -15,6 +15,7 @@ class MusicTrack {
     this.likes = 0,
     this.available = true,
     this.provider = 'audius',
+    this.previewOnly = false,
   });
 
   final String id;
@@ -30,6 +31,7 @@ class MusicTrack {
   final int likes;
   final bool available;
   final String provider;
+  final bool previewOnly;
 
   bool get canStream => available && (streamUrl?.isNotEmpty ?? false);
 
@@ -63,6 +65,8 @@ class MusicTrack {
       likes: (json['likes'] as num?)?.toInt() ?? 0,
       available: (json['available'] as bool?) ?? true,
       provider: (json['provider'] as String?) ?? 'audius',
+      previewOnly:
+          (json['previewOnly'] as bool?) ?? (json['preview_only'] as bool?) ?? false,
     );
   }
 
@@ -80,6 +84,7 @@ class MusicTrack {
     'likes': likes,
     'available': available,
     'provider': provider,
+    'previewOnly': previewOnly,
   };
 }
 
