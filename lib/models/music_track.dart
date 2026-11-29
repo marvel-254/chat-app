@@ -1,0 +1,130 @@
+/// Provider-neutral music reference. Stream URLs are supplied by the provider
+/// at request time and are never persisted by Bro.
+class MusicTrack {
+  const MusicTrack({
+    required this.id,
+    required this.title,
+    required this.artistName,
+    this.artworkUrl,
+    this.durationSeconds = 0,
+    this.canonicalUrl = '',
+    this.streamUrl,
+    this.genre,
+    this.explicit = false,
+    this.plays = 0,
+    this.likes = 0,
+    this.available = true,
+    this.provider = 'audius',
+  });
+
+  final String id;
+  final String title;
+  final String artistName;
+  final String? artworkUrl;
+  final int durationSeconds;
+  final String canonicalUrl;
+  final String? streamUrl;
+  final String? genre;
+  final bool explicit;
+  final int plays;
+  final int likes;
+  final bool available;
+  final String provider;
+
+  bool get canStream => available && (streamUrl?.isNotEmpty ?? false);
+
+  factory MusicTrack.fromJson(Map<String, dynamic> json) {
+    return MusicTrack(
+      id: (json['id'] ?? json['trackId'] ?? json['external_track_id'])
+              ?.toString() ??
+          '',
+      title: (json['title'] as String?) ?? '',
+      artistName:
+          (json['artistName'] as String?) ??
+          (json['artist'] as String?) ??
+          (json['artist_name'] as String?) ??
+          '',
+      artworkUrl:
+          (json['artworkUrl'] as String?) ?? (json['artwork_url'] as String?),
+      durationSeconds:
+          (json['duration'] ?? json['duration_seconds']) is num
+              ? ((json['duration'] ?? json['duration_seconds']) as num).toInt()
+              : 0,
+      canonicalUrl:
+          (json['canonicalUrl'] as String?) ??
+          (json['canonical_url'] as String?) ??
+          '',
+      streamUrl:
+          (json['streamUrl'] as String?) ?? (json['stream_url'] as String?),
+      genre: (json['genre'] as String?),
+      explicit:
+          (json['explicit'] as bool?) ?? (json['explicit_content'] as bool?) ?? false,
+      plays: (json['plays'] as num?)?.toInt() ?? 0,
+      likes: (json['likes'] as num?)?.toInt() ?? 0,
+      available: (json['available'] as bool?) ?? true,
+      provider: (json['provider'] as String?) ?? 'audius',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'artistName': artistName,
+    'artworkUrl': artworkUrl,
+    'durationSeconds': durationSeconds,
+    'canonicalUrl': canonicalUrl,
+    'streamUrl': streamUrl,
+    'genre': genre,
+    'explicit': explicit,
+    'plays': plays,
+    'likes': likes,
+    'available': available,
+    'provider': provider,
+  };
+}
+
+class MusicArtist {
+  const MusicArtist({
+    required this.id,
+    required this.username,
+    required this.displayName,
+    this.avatarUrl,
+    this.coverUrl,
+    this.verified = false,
+  });
+
+  final String id;
+  final String username;
+  final String displayName;
+  final String? avatarUrl;
+  final String? coverUrl;
+  final bool verified;
+
+  factory MusicArtist.fromJson(Map<String, dynamic> json) => MusicArtist(
+    id: (json['id'] as String?) ?? '',
+    username: (json['username'] as String?) ?? '',
+    displayName:
+        (json['displayName'] as String?) ??
+        (json['display_name'] as String?) ??
+        '',
+    avatarUrl: (json['avatarUrl'] as String?) ?? (json['avatar_url'] as String?),
+    coverUrl: (json['coverUrl'] as String?) ?? (json['cover_url'] as String?),
+    verified: (json['verified'] as bool?) ?? false,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'username': username,
+    'displayName': displayName,
+    'avatarUrl': avatarUrl,
+    'coverUrl': coverUrl,
+    'verified': verified,
+  };
+}
+
+class MusicSearchPage {
+  const MusicSearchPage({required this.tracks, required this.artists});
+
+  final List<MusicTrack> tracks;
+  final List<MusicArtist> artists;
+}

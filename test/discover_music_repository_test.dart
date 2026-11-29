@@ -1,0 +1,114 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bro_chat/models/discover_video.dart';
+import 'package:bro_chat/models/music_track.dart';
+import 'package:bro_chat/services/providers/discover_repository.dart';
+import 'package:bro_chat/services/providers/music_repository.dart';
+
+void main() {
+  test('discover repository sends the query through the server function',
+      () async {
+    String? seenName;
+    Map<String, dynamic>? seenBody;
+    final repo = DiscoverRepository(invoker: (name, body) async {
+      seenName = name;
+      seenBody = body;
+      return {
+        'videos': [
+          {
+            'videoId': 'abc',
+            'title': 'A short',
+            'channelTitle': 'Creator',
+            'duration': 90,
+            'embeddable': true,
+            'thumbnailUrl': 'https://img.example/abc.jpg',
+          },
+        ],
+        'nextPageToken': 'NEXT',
+      };
+    });
+
+    final page = await repo.search(query: 'nairobi', pageToken: 'TOKEN');
+
+    final body = seenBody!;
+    expect(seenName, 'youtube-search');
+    expect(body['searchType'], 'search');
+    expect(body['query'], 'nairobi');
+    expect(body['pageToken'], 'TOKEN');
+    expect(page.nextPageToken, 'NEXT');
+    expect(page.videos, hasLength(1));
+    expect(page.videos.single.canonicalUrl,
+        'https://www.youtube.com/watch?v=abc');
+  });
+
+  test('discover repository drops candidates that cannot be played', () async {
+    final repo = DiscoverRepository(invoker: (_, __) async => {
+          'videos': [
+            {'videoId': 'playable', 'duration': 30, 'embeddable': true},
+            {'videoId': 'live', 'duration': 0, 'embeddable': true},
+            {'videoId': 'blocked', 'duration': 30, 'embeddable': false},
+            {'videoId': 'too-long', 'duration': 7200, 'embeddable': true},
+            {'videoId': 'gone', 'duration': 30, 'embeddable': true, 'available': false},
+          ],
+        });
+
+    final page = await repo.search(query: 'test');
+    expect(page.videos.map((v) => v.videoId), ['playable']);
+  });
+
+  test('music repository keeps only streamable tracks', () async {
+    Map<String, dynamic>? seenBody;
+    final repo = MusicRepository(invoker: (name, body) async {
+      expect(name, 'audius-search');
+      seenBody = body;
+      return {
+        'results': [
+          {
+            'id': 'one',
+            'title': 'First',
+            'artist_name': 'Artist',
+            'stream_url': 'https://audio.example/one',
+          },
+          {'id': 'two', 'title': 'No stream', 'artist_name': 'Artist'},
+          {
+            'id': 'three',
+            'title': 'Unavailable',
+            'artist_name': 'Artist',
+            'stream_url': 'https://audio.example/three',
+            'available': false,
+          },
+        ],
+      };
+    });
+
+    final page = await repo.search(query: 'test', offset: 20);
+    final body = seenBody!;
+    expect(body['action'], 'search');
+    expect(body['offset'], 20);
+    expect(page.tracks.map((t) => t.id), ['one']);
+  });
+
+  test('models round-trip the fields shared with stored references', () {
+    final video = DiscoverVideo.fromJson({
+      'videoId': 'xyz',
+      'title': 'Title',
+      'channelTitle': 'Channel',
+      'duration': 45,
+      'embeddable': true,
+    });
+    expect(DiscoverVideo.fromJson(video.toJson()).videoId, 'xyz');
+    expect(video.isPlayableCandidate, isTrue);
+
+    final track = MusicTrack.fromJson({
+      'id': 'track-1',
+      'title': 'Song',
+      'artist_name': 'Singer',
+      'stream_url': 'https://audio.example/track-1',
+      'explicit_content': true,
+    });
+    final copy = MusicTrack.fromJson(track.toJson());
+    expect(copy.id, 'track-1');
+    expect(copy.artistName, 'Singer');
+    expect(copy.explicit, isTrue);
+    expect(copy.canStream, isTrue);
+  });
+}

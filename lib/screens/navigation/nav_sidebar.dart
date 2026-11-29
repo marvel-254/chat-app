@@ -61,6 +61,20 @@ class NavSidebar extends StatelessWidget {
         route: '/status',
       ),
       (
+        icon: Icons.explore_outlined,
+        selectedIcon: Icons.explore,
+        label: 'Discover',
+        selected: location.startsWith('/discover'),
+        route: '/discover',
+      ),
+      (
+        icon: Icons.music_note_outlined,
+        selectedIcon: Icons.music_note,
+        label: 'Music',
+        selected: location.startsWith('/music'),
+        route: '/music',
+      ),
+      (
         icon: Icons.settings_outlined,
         selectedIcon: Icons.settings_rounded,
         label: 'Settings',

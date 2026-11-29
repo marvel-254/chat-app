@@ -2144,4 +2144,285 @@ class Supa {
   static void notifyChatBackgroundChanged() {
     chatBackgroundChanged.value++;
   }
+
+  // === Discover & Music ===
+
+  /// Save a discovered video (YouTube) to user's collection
+  static Future<void> saveDiscoveredVideo({
+    required String userId,
+    required String provider,
+    required String externalVideoId,
+    required String title,
+    required String creatorName,
+    required String? thumbnailUrl,
+    required String? canonicalUrl,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client.from('discover_saved_videos').insert({
+      'user_id': userId,
+      'provider': provider,
+      'external_video_id': externalVideoId,
+      'title': title,
+      'creator_name': creatorName,
+      'thumbnail_url': thumbnailUrl,
+      'canonical_url': canonicalUrl,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }).select();
+  }
+
+  /// Remove a saved discovered video
+  static Future<void> removeDiscoveredVideo({
+    required String userId,
+    required String externalVideoId,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client
+        .from('discover_saved_videos')
+        .delete()
+        .eq('user_id', userId)
+        .eq('external_video_id', externalVideoId);
+  }
+
+  /// Get saved discovered videos for a user
+  static Future<List<Map<String, dynamic>>> getDiscoveredVideos({
+    required String userId,
+    int limit = 50,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('discover_saved_videos')
+        .select()
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Record a discover event
+  static Future<void> recordDiscoverEvent({
+    required String userId,
+    required String provider,
+    required String externalContentId,
+    required String eventType,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client.from('discover_events').insert({
+      'user_id': userId,
+      'provider': provider,
+      'external_content_id': externalContentId,
+      'event_type': eventType,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }).select();
+  }
+
+  /// Get listening history for a user
+  static Future<List<Map<String, dynamic>>> getListeningHistory({
+    required String userId,
+    int limit = 30,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('music_history')
+        .select()
+        .eq('user_id', userId)
+        .order('listened_at', ascending: false)
+        .limit(limit);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Save a track to favorites
+  static Future<void> addFavoriteTrack({
+    required String userId,
+    required String trackId,
+    required String title,
+    required String artistName,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client.from('music_favorites').upsert(
+      {
+        'user_id': userId,
+        'track_id': trackId,
+        'title': title,
+        'artist_name': artistName,
+      },
+      onConflict: 'user_id,track_id',
+    );
+  }
+
+  /// Remove a track from favorites
+  static Future<void> removeFavoriteTrack({
+    required String userId,
+    required String trackId,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client
+        .from('music_favorites')
+        .delete()
+        .eq('user_id', userId)
+        .eq('track_id', trackId);
+  }
+
+  /// Get favorite track IDs for a user
+    static Future<Set<String>> getFavoriteTrackIds({
+    required String userId,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('music_favorites')
+        .select('track_id')
+        .eq('user_id', userId);
+    return (rows as List).map((row) => row['track_id'] as String).toSet();
+  }
+
+  /// Get favorite tracks with details (limited)
+  static Future<List<Map<String, dynamic>>> getFavoriteTracks({
+    required String userId,
+    int limit = 50,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('music_favorites')
+        .select('''
+          *,
+          music_tracks!inner(title, artist_name, artwork_url, stream_url, canonical_url)
+        ''')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Save a playlist
+  static Future<void> savePlaylist({
+    required String userId,
+    required String name,
+    required String description,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client.from('music_playlists').insert({
+      'user_id': userId,
+      'name': name,
+      'description': description,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }).select();
+  }
+
+  /// Get user's playlists
+  static Future<List<Map<String, dynamic>>> getPlaylists({
+    required String userId,
+    int limit = 50,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('music_playlists')
+        .select()
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Add track to playlist
+  static Future<void> addTrackToPlaylist({
+    required String userId,
+    required String playlistId,
+    required String trackId,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client.from('music_playlist_tracks').insert({
+      'playlist_id': playlistId,
+      'track_id': trackId,
+      'added_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// Remove track from playlist
+  static Future<void> removeTrackFromPlaylist({
+    required String userId,
+    required String playlistId,
+    required String trackId,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client
+        .from('music_playlist_tracks')
+        .delete()
+        .eq('playlist_id', playlistId)
+        .eq('track_id', trackId);
+  }
+
+  /// Get playlist tracks
+  static Future<List<Map<String, dynamic>>> getPlaylistTracks({
+    required String userId,
+    required String playlistId,
+    int limit = 50,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('music_playlist_tracks')
+        .select('''
+          *,
+          music_tracks!inner(title, artist_name, artwork_url, stream_url)
+        ''')
+        .eq('playlist_id', playlistId)
+        .order('added_at', ascending: true)
+        .limit(limit);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Search for tracks on Audius
+    /// Provider search is handled by AudiusService; this facade returns the
+  /// empty result shape so callers have a stable Supabase boundary.
+  static Future<Map<String, List<Map<String, dynamic>>>> searchTracksAndArtists({
+    required String userId,
+    required String query,
+    int limit = 10,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    return {'tracks': <Map<String, dynamic>>[], 'artists': <Map<String, dynamic>>[]};
+  }
+
+  // RLS policies are managed in supabase/migrations/20261126000000_bro_discover_music.sql
+
+  /// Topics the current user selected for Discover recommendations.
+  static Future<List<String>> getUserInterests(String userId) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('discover_interests')
+        .select('topic')
+        .eq('user_id', userId)
+        .order('preference_score', ascending: false);
+    return (rows as List).map((row) => row['topic'] as String).toList();
+  }
+
+  /// Replace the current user's Discover interests.
+  static Future<void> setUserInterests(String userId, List<String> topics) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client.from('discover_interests').delete().eq('user_id', userId);
+    if (topics.isEmpty) return;
+    await client.from('discover_interests').insert([
+      for (final topic in topics)
+        {
+          'user_id': userId,
+          'topic': topic,
+          'preference_score': 1.0,
+        },
+    ]);
+  }
 }
