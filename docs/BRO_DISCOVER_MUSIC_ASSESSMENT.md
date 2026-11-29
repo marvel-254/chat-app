@@ -12,8 +12,9 @@ Status: assessment plus implementation progress. The original Phase 0 findings b
 
 - Migration `20261126000000_bro_discover_music.sql` is pending in the linked project (`supabase migration list --linked` shows an empty remote timestamp). It needs cross-user RLS/grant tests before push.
 - `youtube-search` and `audius-search` are not deployed; only `call-turn` and `push-new-message` are active. `YOUTUBE_API_KEY` is not set among Supabase secrets.
-- `youtube-search/index.ts:137` requests `part=snippet,id,contentDetails,status` from YouTube `search.list`. Google documents `snippet` as the required part; duration, privacy and embeddable fields come from `videos.list`. The current shape cannot produce the `embeddable` / `duration` fields the client model requires, so every video is filtered out.
-- `audius-search/index.ts:77` calls `/v1/tracks/popular`, which returns HTTP 400. Live Audius endpoints are `/v1/tracks/trending` and `/v1/tracks/search?query=...`; responses use `data[]` with `track_id`, `user`, `artwork`, `stream.url`, `is_streamable`, `permalink_url`. The current mapping reads `tracks[]`, `id`, `artist_name` and `stream_url`, so every track is filtered out by `canStream`.
+- Originally `youtube-search` requested `contentDetails` / `status` from `search.list`, which only returns `snippet`. It now calls `videos.list` for duration, privacy and embeddable fields. It still needs `YOUTUBE_API_KEY` as a Supabase secret before provider calls succeed.
+- Originally `audius-search` called `/v1/tracks/popular` (HTTP 400) and mapped fields that do not exist. It now uses `/v1/tracks/trending`, `/v1/tracks/search?query=...`, `/v1/tracks/<id>` and `/v1/users/<id>` with the live `data[]` shape.
+- Migration now allows a null thumbnail (the client treats it as optional) and grants SELECT/INSERT/UPDATE/DELETE to authenticated and SELECT to anon so RLS policy subqueries can be evaluated. PGlite coverage lives in `supabase/tests/discover_music.mjs` and runs in `supabase.yml`.
 
 ## 1. Existing architecture (evidence)
 

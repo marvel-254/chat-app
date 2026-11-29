@@ -18,7 +18,7 @@ create table if not exists discover_saved_videos (
   external_video_id text not null,
   title text not null,
   creator_name text not null,
-  thumbnail_url text not null,
+  thumbnail_url text,
   canonical_url text not null,
   created_at timestamptz default now()
 );
@@ -286,3 +286,32 @@ create index if not exists idx_music_playlists_user_created on music_playlists(u
 create index if not exists idx_music_history_user_played on music_history(user_id, played_at desc);
 create index if not exists idx_music_events_user_created on music_events(user_id, created_at desc);
 
+
+-- Explicit grants. RLS policies below still enforce row ownership; these only
+-- make the tables reachable by the caller roles (Supabase sets the same
+-- defaults on hosted projects, spelled out here for fresh/local databases).
+grant select, insert, update, delete on
+  discover_saved_videos,
+  discover_interests,
+  discover_events,
+  music_tracks,
+  music_favorites,
+  music_playlists,
+  music_playlist_tracks,
+  music_history,
+  music_events
+to authenticated;
+
+-- Anon also needs SELECT on tables referenced from RLS policy subqueries,
+-- even when those policies evaluate to false for anonymous callers.
+grant select on
+  discover_saved_videos,
+  discover_interests,
+  discover_events,
+  music_tracks,
+  music_favorites,
+  music_playlists,
+  music_playlist_tracks,
+  music_history,
+  music_events
+to anon;
