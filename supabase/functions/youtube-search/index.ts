@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 // Provider keys stay in Supabase secrets. The client calls this function with
 // its authenticated JWT; no YouTube media is downloaded, hosted or proxied.
+// Metadata only is cached server-side to stay inside the Data API quota.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -10,6 +11,8 @@ const corsHeaders = {
 };
 
 const API = "https://www.googleapis.com/youtube/v3";
+const SEARCH_TTL_SECONDS = 30 * 60;
+const DETAIL_TTL_SECONDS = 24 * 60 * 60;
 const CATEGORY_IDS: Record<string, string> = {
   entertainment: "24",
   music: "10",
@@ -35,12 +38,15 @@ interface YtVideo {
     publishedAt?: string;
     thumbnails?: YtThumbnails;
   };
-  contentDetails?: {
-    duration?: string;
-    regionRestriction?: { allowed?: string[]; blocked?: string[] };
-  };
+  contentDetails?: { duration?: string };
   status?: { embeddable?: boolean; privacyStatus?: string };
   statistics?: { viewCount?: string; likeCount?: string };
+}
+
+interface DiscoveryResult {
+  videos: ReturnType<typeof mapVideo>[];
+  nextPageToken: string | null;
+  totalResults: number;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -103,6 +109,137 @@ async function youtube(path: string, params: Record<string, string>) {
   return await response.json();
 }
 
+async function cacheKey(parts: Record<string, string>): Promise<string> {
+  const raw = Object.entries(parts)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, value]) => `${name}=${value}`)
+    .join("&");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(raw),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function cacheAuth(): { url: string; headers: Record<string, string> } | null {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return null;
+  return {
+    url,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+  };
+}
+
+async function readCache(key: string): Promise<DiscoveryResult | null> {
+  const auth = cacheAuth();
+  if (!auth) return null;
+  try {
+    const response = await fetch(
+      `${auth.url}/rest/v1/discover_provider_cache` +
+        `?cache_key=eq.${encodeURIComponent(key)}&select=payload,expires_at`,
+      { headers: auth.headers, signal: AbortSignal.timeout(5000) },
+    );
+    if (!response.ok) return null;
+    const rows = await response.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row || new Date(row.expires_at).getTime() <= Date.now()) return null;
+    return row.payload as DiscoveryResult;
+  } catch (error) {
+    console.error(
+      "youtube cache read failed",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
+async function writeCache(
+  key: string,
+  payload: DiscoveryResult,
+  ttlSeconds: number,
+): Promise<void> {
+  const auth = cacheAuth();
+  if (!auth) return;
+  try {
+    await fetch(`${auth.url}/rest/v1/discover_provider_cache`, {
+      method: "POST",
+      headers: { ...auth.headers, Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({
+        cache_key: key,
+        provider: "youtube",
+        payload,
+        fetched_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (error) {
+    console.error(
+      "youtube cache write failed",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
+async function searchVideos(
+  query: string,
+  category: string,
+  pageToken: string,
+  maxResults: number,
+  shorts: boolean,
+  regionCode: string,
+  part: string,
+): Promise<DiscoveryResult> {
+  const categoryId = CATEGORY_IDS[category];
+  const search = await youtube("search", {
+    part: "snippet,id",
+    type: "video",
+    videoEmbeddable: "true",
+    videoDuration: "short",
+    order: shorts ? "viewCount" : "relevance",
+    maxResults: String(maxResults),
+    q: query,
+    pageToken,
+    regionCode,
+    ...(categoryId ? { videoCategoryId: categoryId } : {}),
+  });
+  const ids = (search.items ?? [])
+    .filter((item: { id?: { videoId?: string; kind?: string } }) =>
+      item.id?.kind === "youtube#video" && Boolean(item.id.videoId)
+    )
+    .map((item: { id: { videoId: string } }) => item.id.videoId)
+    .slice(0, 50);
+  if (ids.length === 0) {
+    return {
+      videos: [],
+      nextPageToken: search.nextPageToken ?? null,
+      totalResults: 0,
+    };
+  }
+  const detailed = await youtube("videos", { part, id: ids.join(",") });
+  const maxDuration = shorts ? 180 : 3600;
+  const videos = (detailed.items ?? [])
+    .map((item: YtVideo) => mapVideo(item))
+    .filter((video: ReturnType<typeof mapVideo>) =>
+      video.available &&
+      video.embeddable &&
+      video.duration > 0 &&
+      video.duration <= maxDuration
+    );
+  return {
+    videos,
+    nextPageToken: search.nextPageToken ?? null,
+    totalResults: toInt(String(search.pageInfo?.totalResults ?? videos.length)),
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -110,71 +247,74 @@ serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
-    const apiKey = Deno.env.get("YOUTUBE_API_KEY");
-    if (!apiKey) return json({ error: "YouTube key not configured" }, 500);
+    if (!Deno.env.get("YOUTUBE_API_KEY")) {
+      return json({ error: "YouTube key not configured" }, 500);
+    }
 
     const body = await req.json();
-    const searchType = body?.searchType === "videos" ? "videos" : "search";
+    const rawType = String(body?.searchType ?? "search");
+    const searchType = ["shorts", "videos", "search"].includes(rawType)
+      ? rawType
+      : "search";
     const maxResults = Math.min(
       50,
       Math.max(1, Number.parseInt(String(body?.maxResults ?? 8), 10) || 8),
     );
     const part = "snippet,contentDetails,status,statistics";
+    const videoId = String(body?.videoId ?? "").trim();
+    let query = String(body?.query ?? "").trim();
+    const category = String(body?.category ?? "").trim();
+    const regionCode = String(body?.regionCode ?? "KE").trim().toUpperCase();
 
+    if (searchType === "videos" && !videoId) {
+      return json({ error: "videoId required" }, 400);
+    }
+    if (searchType !== "videos" && !query) {
+      return json({ error: "query required" }, 400);
+    }
+    if (category === "kenyan") {
+      query = [query, "Kenya"].filter(Boolean).join(" ");
+    }
+
+    const key = await cacheKey({
+      searchType,
+      query: searchType === "videos" ? videoId : query.toLowerCase(),
+      category,
+      pageToken: String(body?.pageToken ?? ""),
+      maxResults: String(maxResults),
+      regionCode: searchType === "videos" ? "" : regionCode,
+    });
+
+    const cached = await readCache(key);
+    if (cached) {
+      return json({ ...cached, cached: true });
+    }
+
+    let result: DiscoveryResult;
+    let ttl = SEARCH_TTL_SECONDS;
     if (searchType === "videos") {
-      const videoId = String(body?.videoId ?? "").trim();
-      if (!videoId) return json({ error: "videoId required" }, 400);
       const data = await youtube("videos", { part, id: videoId });
       const videos = (data.items ?? [])
         .map((item: YtVideo) => mapVideo(item))
         .filter((video: ReturnType<typeof mapVideo>) =>
           video.available && video.embeddable
         );
-      return json({ videos, totalResults: videos.length, nextPageToken: null });
-    }
-
-    let query = String(body?.query ?? "").trim();
-    const category = String(body?.category ?? "").trim();
-    const categoryId = CATEGORY_IDS[category];
-    if (category === "kenyan") query = [query, "Kenya"].filter(Boolean).join(" ");
-    if (!query) return json({ error: "query required" }, 400);
-
-    // search.list only returns snippet + id. Duration, privacy and embeddable
-    // come from the videos.list enrichment below.
-    const search = await youtube("search", {
-      part: "snippet,id",
-      type: "video",
-      videoEmbeddable: "true",
-      videoDuration: "short",
-      maxResults: String(maxResults),
-      q: query,
-      pageToken: String(body?.pageToken ?? ""),
-      ...(categoryId ? { videoCategoryId: categoryId } : {}),
-    });
-    const ids = (search.items ?? [])
-      .filter((item: { id?: { videoId?: string; kind?: string } }) =>
-        item.id?.kind === "youtube#video" && Boolean(item.id.videoId)
-      )
-      .map((item: { id: { videoId: string } }) => item.id.videoId)
-      .slice(0, 50);
-    if (ids.length === 0) {
-      return json({ videos: [], nextPageToken: search.nextPageToken ?? null, totalResults: 0 });
-    }
-
-    const detailed = await youtube("videos", { part, id: ids.join(",") });
-    const videos = (detailed.items ?? [])
-      .map((item: YtVideo) => mapVideo(item))
-      .filter((video: ReturnType<typeof mapVideo>) =>
-        video.available &&
-        video.embeddable &&
-        video.duration > 0 &&
-        video.duration <= 3600
+      result = { videos, nextPageToken: null, totalResults: videos.length };
+      ttl = DETAIL_TTL_SECONDS;
+    } else {
+      result = await searchVideos(
+        query,
+        category,
+        String(body?.pageToken ?? ""),
+        maxResults,
+        searchType === "shorts",
+        regionCode,
+        part,
       );
-    return json({
-      videos,
-      nextPageToken: search.nextPageToken ?? null,
-      totalResults: toInt(String(search.pageInfo?.totalResults ?? videos.length)),
-    });
+    }
+
+    await writeCache(key, result, ttl);
+    return json({ ...result, cached: false });
   } catch (error) {
     console.error("youtube-search failed", error instanceof Error ? error.message : error);
     const missingKey = error instanceof Error && error.message === "missing-youtube-key";
