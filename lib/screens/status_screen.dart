@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart' as app_colors;
@@ -188,7 +190,7 @@ class _StatusScreenState extends State<StatusScreen> {
     return ResponsiveAppShell(
       title: 'Status',
       subtitle: 'Share a moment with your people',
-      navIndex: 2,
+      navIndex: AppNav.status,
       body: content,
       floatingActionButton: FloatingActionButton(
         backgroundColor: app_colors.P.primary,

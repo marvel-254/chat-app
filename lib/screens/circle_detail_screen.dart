@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -227,7 +229,7 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     return ResponsiveAppShell(
       title: _circle?.name ?? 'Circle',
       subtitle: _isAdmin ? 'You manage this circle' : null,
-      navIndex: 1,
+      navIndex: AppNav.circles,
       actions: [
         if (_isAdmin)
           IconButton(

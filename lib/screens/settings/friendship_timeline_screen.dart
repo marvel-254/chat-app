@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../navigation/app_destinations.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../models/friendship_timeline.dart';
@@ -293,7 +295,7 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
     return ResponsiveAppShell(
       title: 'Friendship timeline',
       subtitle: peer == null ? 'Your story together' : 'With ${peer.label}',
-      navIndex: 0,
+      navIndex: AppNav.settings,
       showBottomNavigation: false,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
@@ -307,7 +309,7 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
     final online = ConnectionMonitor.isOnline.value;
     return ResponsiveAppShell(
       title: 'Recent Calls',
-      navIndex: 3,
+      navIndex: AppNav.calls,
       actions: [
         IconButton(
             tooltip: 'Clear call history',

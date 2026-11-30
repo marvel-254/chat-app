@@ -1,14 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/services.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../models/discover_video.dart';
+import '../navigation/app_destinations.dart';
+import '../services/providers/discover_feed_controller.dart';
 import '../services/providers/discover_repository.dart';
 import '../services/supabase.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_colors.dart' as app_colors;
+import '../widgets/responsive_app_shell.dart';
 
-/// Short-form candidate discovery. No media is downloaded, hosted or cached:
-/// playback opens YouTube externally so its own controls and branding remain.
+/// Full-bleed short-video discovery feed.
+///
+/// Videos come from the server-side `youtube-search` function and play through
+/// the official YouTube IFrame player; no provider key or media file reaches
+/// the client.
 class BroDiscoverScreen extends StatefulWidget {
   const BroDiscoverScreen({super.key});
 
@@ -16,483 +24,947 @@ class BroDiscoverScreen extends StatefulWidget {
   State<BroDiscoverScreen> createState() => _BroDiscoverScreenState();
 }
 
-class _BroDiscoverScreenState extends State<BroDiscoverScreen> {
-  static const _categories = <String>[
-    'entertainment',
-    'music',
-    'news',
-    'lifestyle',
-    'kenyan',
-    'education',
-  ];
+class _BroDiscoverScreenState extends State<BroDiscoverScreen>
+    with WidgetsBindingObserver {
+  final DiscoverFeedController _feed = DiscoverFeedController();
+  final PageController _pageController = PageController();
+  final Set<String> _savedIds = <String>{};
+  final Set<String> _impressions = <String>{};
 
-  final DiscoverRepository _repo = DiscoverRepository();
-  final TextEditingController _searchController = TextEditingController();
+  YoutubePlayerController? _player;
+  String? _playerVideoId;
+  int _index = 0;
+  bool _muted = true;
+  bool _resumeOnForeground = false;
 
-  List<DiscoverVideo> _videos = <DiscoverVideo>[];
-  Set<String> _savedIds = <String>{};
-  List<String> _interests = <String>[];
-  String? _pageToken;
-  String _category = 'entertainment';
-  bool _loading = false;
-  String? _error;
+  bool get _isCompact =>
+      MediaQuery.sizeOf(context).width < app_colors.adaptiveBreakpoint;
 
   @override
   void initState() {
     super.initState();
-    _loadInterests();
-    _load();
+    WidgetsBinding.instance.addObserver(this);
+    _feed.addListener(_onFeedChanged);
+    _loadSavedVideos();
+    _feed.load();
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _feed.removeListener(_onFeedChanged);
+    _feed.dispose();
+    _pageController.dispose();
+    _player?.close();
     super.dispose();
   }
 
-  String? get _userId => Supa.currentUser?.id;
-
-  Future<void> _loadInterests() async {
-    final userId = _userId;
-    if (userId == null) return;
-    try {
-      final topics = await Supa.getUserInterests(userId);
-      if (mounted) setState(() => _interests = topics);
-    } catch (_) {
-      // Interests are optional; discovery works without them.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final player = _player;
+    if (player == null) return;
+    if (state == AppLifecycleState.resumed) {
+      if (_resumeOnForeground) {
+        player.playVideo();
+      }
+      _resumeOnForeground = false;
+    } else {
+      _resumeOnForeground = true;
+      player.pauseVideo();
     }
   }
 
-  Future<void> _loadSaved() async {
-    final userId = _userId;
-    if (userId == null) return;
+  // --- Data ---
+
+  Future<void> _loadSavedVideos() async {
+    final user = Supa.currentUser;
+    if (user == null) return;
     try {
-      final rows = await Supa.getDiscoveredVideos(userId: userId);
-      final ids = rows
-          .map((row) => row['external_video_id']?.toString())
-          .whereType<String>()
-          .toSet();
-      if (mounted) setState(() => _savedIds = ids);
+      final rows = await Supa.getDiscoveredVideos(userId: user.id, limit: 200);
+      if (!mounted) return;
+      setState(() {
+        _savedIds
+          ..clear()
+          ..addAll(
+            rows
+                .map((row) => row['external_video_id']?.toString() ?? '')
+                .where((id) => id.isNotEmpty),
+          );
+      });
     } catch (_) {
-      // Saved state is best effort and must not block the feed.
+      // Saved state is cosmetic; the feed still works without it.
     }
   }
 
-  Future<void> _load({bool refresh = false, bool loadMore = false}) async {
+  void _onFeedChanged() {
+    if (!mounted) return;
+    final videos = _feed.videos;
+    if (videos.isEmpty) {
+      _index = 0;
+      _player?.pauseVideo();
+    } else if (_index >= videos.length) {
+      _index = videos.length - 1;
+    }
+    _syncPlayer();
+    setState(() {});
+  }
+
+  /// Keeps a single player controller alive and switches its video as pages
+  /// change, instead of building one WebView per page.
+  void _syncPlayer() {
+    final videos = _feed.videos;
+    if (videos.isEmpty) return;
+    final index = _index.clamp(0, videos.length - 1);
+    final video = videos[index];
+    if (_playerVideoId == video.videoId) return;
+    _playerVideoId = video.videoId;
+
+    final player = _player;
+    if (player == null) {
+      _player = YoutubePlayerController.fromVideoId(
+        videoId: video.videoId,
+        autoPlay: true,
+        params: YoutubePlayerParams(
+          mute: _muted,
+          showControls: true,
+          showFullscreenButton: true,
+          playsInline: true,
+          strictRelatedVideos: true,
+          privacyEnhancedMode: true,
+        ),
+      );
+      return;
+    }
+
+    player.loadVideoById(videoId: video.videoId, startSeconds: 0);
+    if (_muted) {
+      player.mute();
+    } else {
+      player.unMute();
+    }
+  }
+
+  void _selectTopic(String topic) {
+    if (topic == _feed.topic) return;
+    _player?.pauseVideo();
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
+    setState(() => _index = 0);
+    _playerVideoId = null;
+    _feed.load(topic: topic);
+  }
+
+  void _retry() => _feed.load();
+
+  void _onPageChanged(int index) {
+    final videos = _feed.videos;
+    if (index < 0 || index >= videos.length) return;
+    setState(() => _index = index);
+    _syncPlayer();
+    _recordImpression(videos[index]);
+    if (index >= videos.length - 3) _feed.loadMore();
+  }
+
+  // --- Actions ---
+
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    final player = _player;
+    if (player == null) return;
+    if (_muted) {
+      player.mute();
+    } else {
+      player.unMute();
+    }
+  }
+
+  Future<void> _toggleSave(DiscoverVideo video) async {
+    final user = Supa.currentUser;
+    if (user == null) {
+      _toast('Sign in to save videos');
+      return;
+    }
+    final wasSaved = _savedIds.contains(video.videoId);
+    setState(() {
+      if (wasSaved) {
+        _savedIds.remove(video.videoId);
+      } else {
+        _savedIds.add(video.videoId);
+      }
+    });
+
+    try {
+      if (wasSaved) {
+        await Supa.removeDiscoveredVideo(
+          userId: user.id,
+          externalVideoId: video.videoId,
+        );
+      } else {
+        await Supa.saveDiscoveredVideo(
+          userId: user.id,
+          provider: video.provider,
+          externalVideoId: video.videoId,
+          title: video.title,
+          creatorName: video.creatorName,
+          thumbnailUrl: video.thumbnailUrl ?? '',
+          canonicalUrl: video.canonicalUrl,
+        );
+        await Supa.recordDiscoverEvent(
+          userId: user.id,
+          provider: video.provider,
+          externalContentId: video.videoId,
+          eventType: 'save',
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (wasSaved) {
+          _savedIds.add(video.videoId);
+        } else {
+          _savedIds.remove(video.videoId);
+        }
+      });
+      _toast('Could not update saved videos');
+    }
+  }
+
+  Future<void> _copyLink(DiscoverVideo video) async {
+    await Clipboard.setData(ClipboardData(text: video.canonicalUrl));
+    _toast('Link copied');
+  }
+
+  Future<void> _hideVideo(DiscoverVideo video) async {
+    _feed.hide(video);
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
+    if (mounted) setState(() => _index = 0);
+    if (_feed.videos.isEmpty && _feed.hasMore) _feed.loadMore();
+
+    final user = Supa.currentUser;
+    if (user == null) return;
+    try {
+      await Supa.recordDiscoverEvent(
+        userId: user.id,
+        provider: video.provider,
+        externalContentId: video.videoId,
+        eventType: 'not_interested',
+      );
+    } catch (_) {
+      // Best-effort signal.
+    }
+  }
+
+  Future<void> _recordImpression(DiscoverVideo video) async {
+    if (!_impressions.add(video.videoId)) return;
+    final user = Supa.currentUser;
+    if (user == null) return;
+    try {
+      await Supa.recordDiscoverEvent(
+        userId: user.id,
+        provider: video.provider,
+        externalContentId: video.videoId,
+        eventType: 'impression',
+      );
+    } catch (_) {
+      // Best-effort signal.
+    }
+  }
+
+  Future<void> _openSearch() async {
+    _player?.pauseVideo();
+    final result = await showModalBottomSheet<DiscoverVideo>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) =>
+          _DiscoverSearchSheet(repository: DiscoverRepository()),
+    );
+    if (result == null || !mounted) {
+      _player?.playVideo();
+      return;
+    }
+    _feed.open(result);
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
+    setState(() => _index = 0);
+    _playerVideoId = null;
+    _syncPlayer();
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // --- UI ---
+
+  @override
+  Widget build(BuildContext context) {
+    final videos = _feed.videos;
+    return ResponsiveAppShell(
+      title: 'Discover',
+      subtitle: _isCompact ? null : 'Short videos picked for you',
+      navIndex: AppNav.discover,
+      backgroundColor: Colors.black,
+      actions: [
+        IconButton(
+          tooltip: 'Search videos',
+          icon: const Icon(Icons.search_rounded),
+          onPressed: _openSearch,
+        ),
+        IconButton(
+          tooltip: _muted ? 'Unmute' : 'Mute',
+          icon: Icon(
+            _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+          ),
+          onPressed: _toggleMute,
+        ),
+        const SizedBox(width: 4),
+      ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: videos.isEmpty
+                ? _buildEmptyState()
+                : PageView.builder(
+                    controller: _pageController,
+                    scrollDirection: Axis.vertical,
+                    itemCount: videos.length,
+                    onPageChanged: _onPageChanged,
+                    itemBuilder: (context, index) => _buildPage(
+                      videos[index],
+                      active: index == _index,
+                    ),
+                  ),
+          ),
+          if (videos.isNotEmpty)
+            Positioned(top: 0, left: 0, right: 0, child: _buildTopicBar()),
+          if (_feed.isLoadingMore)
+            const Positioned(
+              bottom: 10,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    if (_feed.isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(strokeWidth: 2),
+            SizedBox(height: 16),
+            Text(
+              'Finding videos for you',
+              style: TextStyle(color: Colors.white70, fontSize: 14),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final hasError = _feed.error != null;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              hasError
+                  ? Icons.wifi_off_rounded
+                  : Icons.video_library_outlined,
+              color: Colors.white54,
+              size: 44,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              hasError ? _feed.error! : 'Nothing to watch yet',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Try another topic, or search for something specific.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white54, fontSize: 13),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: hasError ? _retry : () => _selectTopic('music'),
+              child: Text(hasError ? 'Retry' : 'Browse music'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopicBar() {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: DiscoverFeedController.topics.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final topic = DiscoverFeedController.topics[index];
+              final selected = topic == _feed.topic;
+              return GestureDetector(
+                onTap: () => _selectTopic(topic),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? app_colors.P.primary
+                        : Colors.black.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: selected
+                          ? app_colors.P.primary
+                          : Colors.white.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    DiscoverFeedController.labelFor(topic),
+                    style: TextStyle(
+                      color: selected
+                          ? app_colors.P.darkOnAccent
+                          : Colors.white,
+                      fontSize: 12,
+                      fontWeight: selected
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPage(DiscoverVideo video, {required bool active}) {
+    final saved = _savedIds.contains(video.videoId);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _buildBackdrop(video),
+        const IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xB3000000),
+                  Color(0x33000000),
+                  Colors.transparent,
+                  Colors.transparent,
+                  Color(0xE6000000),
+                ],
+                stops: [0, 0.22, 0.4, 0.62, 1],
+              ),
+            ),
+          ),
+        ),
+        if (active && _player != null)
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: YoutubePlayer(
+                      key: ValueKey(video.videoId),
+                      controller: _player!,
+                      autoFullScreen: false,
+                      enableFullScreenOnVerticalDrag: false,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Positioned(
+          left: 16,
+          right: 86,
+          bottom: 22,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: app_colors.P.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      _initial(video.creatorName),
+                      style: const TextStyle(
+                        color: app_colors.P.darkOnAccent,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      video.creatorName.isEmpty ? 'YouTube' : video.creatorName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                video.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  height: 1.28,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.remove_red_eye_outlined,
+                    color: Colors.white60,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${_compactCount(video.viewCount)} views',
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Icon(
+                    Icons.favorite_border_rounded,
+                    color: Colors.white60,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _compactCount(video.likeCount),
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: Text(
+                  '#${_feed.topic}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          right: 10,
+          bottom: 120,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _RailButton(
+                icon: saved
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                label: saved ? 'Saved' : 'Save',
+                active: saved,
+                onTap: () => _toggleSave(video),
+              ),
+              const SizedBox(height: 16),
+              _RailButton(
+                icon: Icons.link_rounded,
+                label: 'Copy',
+                onTap: () => _copyLink(video),
+              ),
+              const SizedBox(height: 16),
+              _RailButton(
+                icon: Icons.visibility_off_outlined,
+                label: 'Hide',
+                onTap: () => _hideVideo(video),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBackdrop(DiscoverVideo video) {
+    final thumbnail = video.thumbnailUrl;
+    if (thumbnail == null || thumbnail.isEmpty) {
+      return const ColoredBox(color: Colors.black);
+    }
+    return Image.network(
+      thumbnail,
+      fit: BoxFit.cover,
+      color: Colors.black.withValues(alpha: 0.35),
+      colorBlendMode: BlendMode.darken,
+      errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+    );
+  }
+}
+
+/// Instagram-style round action on the right edge of a page.
+class _RailButton extends StatelessWidget {
+  const _RailButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: const CircleBorder(
+              side: BorderSide(color: Colors.white24, width: 1),
+            ),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(11),
+                child: Icon(
+                  icon,
+                  size: 23,
+                  color: active ? app_colors.P.primary : Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Debounced search over the same repository, shown as a bottom sheet.
+class _DiscoverSearchSheet extends StatefulWidget {
+  const _DiscoverSearchSheet({required this.repository});
+
+  final DiscoverRepository repository;
+
+  @override
+  State<_DiscoverSearchSheet> createState() => _DiscoverSearchSheetState();
+}
+
+class _DiscoverSearchSheetState extends State<_DiscoverSearchSheet> {
+  final TextEditingController _controller = TextEditingController();
+  Timer? _debounce;
+  List<DiscoverVideo> _results = const [];
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) {
+      setState(() {
+        _results = const [];
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+    _debounce = Timer(
+      const Duration(milliseconds: 450),
+      () => _search(query),
+    );
+  }
+
+  Future<void> _search(String query) async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final typed = _searchController.text.trim();
-      final page = await _repo.search(
-        query: typed.isEmpty ? _category : typed,
-        category: typed.isEmpty ? _category : null,
-        pageToken: refresh ? null : (loadMore ? _pageToken : null),
+      final page = await widget.repository.search(
+        query: query,
+        maxResults: 12,
       );
       if (!mounted) return;
       setState(() {
-        _videos = loadMore ? <DiscoverVideo>[..._videos, ...page.videos] : page.videos;
-        _pageToken = page.nextPageToken;
+        _results = page.videos;
         _loading = false;
       });
-      await _loadSaved();
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'Could not load videos: $e';
-          _loading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _toggleSaved(DiscoverVideo video) async {
-    final userId = _userId;
-    if (userId == null) return;
-    final wasSaved = _savedIds.contains(video.videoId);
-    setState(() {
-      _savedIds = wasSaved
-          ? _savedIds.where((id) => id != video.videoId).toSet()
-          : <String>{..._savedIds, video.videoId};
-    });
-    try {
-      if (wasSaved) {
-        await Supa.removeDiscoveredVideo(
-          userId: userId,
-          externalVideoId: video.videoId,
-        );
-      } else {
-        await Supa.saveDiscoveredVideo(
-          userId: userId,
-          provider: video.provider,
-          externalVideoId: video.videoId,
-          title: video.title,
-          creatorName: video.creatorName,
-          thumbnailUrl: video.thumbnailUrl,
-          canonicalUrl: video.canonicalUrl,
-        );
-      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _savedIds = wasSaved
-            ? <String>{..._savedIds, video.videoId}
-            : _savedIds.where((id) => id != video.videoId).toSet();
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not update saved videos')),
-      );
-    }
-  }
-
-  Future<void> _toggleInterest(String topic) async {
-    final userId = _userId;
-    if (userId == null) return;
-    final next = _interests.contains(topic)
-        ? _interests.where((item) => item != topic).toList()
-        : <String>[..._interests, topic];
-    setState(() => _interests = next);
-    try {
-      await Supa.setUserInterests(userId, next);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _interests = next.contains(topic)
-            ? next.where((item) => item != topic).toList()
-            : <String>[...next, topic];
+        _error = 'Search failed';
+        _loading = false;
       });
     }
   }
 
-  Future<void> _openExternal(DiscoverVideo video) async {
-    final uri = Uri.tryParse(video.canonicalUrl);
-    final opened = uri != null &&
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open this video')),
-      );
-    }
-  }
-
-  Widget _buildControls() {
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _searchController,
-            onSubmitted: (_) => _load(refresh: true),
-            style: const TextStyle(color: P.text),
-            decoration: InputDecoration(
-              hintText: 'Search videos',
-              hintStyle: const TextStyle(color: P.muted),
-              prefixIcon: const Icon(Icons.search, color: P.muted),
-              filled: true,
-              fillColor: P.surface,
-              border: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: P.border),
-              ),
-              enabledBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: P.border),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: P.primary),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final category = _categories[index];
-                return ChoiceChip(
-                  label: Text(category),
-                  selected: _category == category,
-                  onSelected: (_) {
-                    setState(() => _category = category);
-                    _load(refresh: true);
-                  },
-                  selectedColor: P.primary,
-                  backgroundColor: P.surface,
-                  labelStyle: TextStyle(
-                    color: _category == category ? P.darkOnAccent : P.text,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: FractionallySizedBox(
+        heightFactor: 0.86,
+        child: Material(
+          color: app_colors.P.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Container(
+                  width: 42,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 10, bottom: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  side: const BorderSide(color: P.border),
-                );
-              },
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    controller: _controller,
+                    autofocus: true,
+                    onChanged: _onChanged,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (value) {
+                      _debounce?.cancel();
+                      if (value.trim().isNotEmpty) _search(value.trim());
+                    },
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: 'Search videos, creators, topics',
+                      hintStyle: const TextStyle(color: Colors.white38),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: Colors.white54,
+                      ),
+                      filled: true,
+                      fillColor: app_colors.P.surfaceHigh,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(26),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(child: _buildResults()),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResults() {
+    if (_loading) {
+      return const Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    if (_error != null) {
+      return Center(
+        child: Text(
+          _error!,
+          style: const TextStyle(color: app_colors.P.muted, fontSize: 14),
+        ),
+      );
+    }
+    if (_results.isEmpty) {
+      return const Center(
+        child: Text(
+          'Search for a topic to start watching',
+          style: TextStyle(color: app_colors.P.muted, fontSize: 13),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      itemCount: _results.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final video = _results[index];
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => Navigator.of(context).pop(video),
+          child: Row(
             children: [
-              for (final topic in _categories)
-                FilterChip(
-                  label: Text(topic),
-                  selected: _interests.contains(topic),
-                  onSelected: (_) => _toggleInterest(topic),
-                  selectedColor: P.surfaceHigh,
-                  backgroundColor: P.surface,
-                  labelStyle: const TextStyle(color: P.text),
-                  side: const BorderSide(color: P.border),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 104,
+                  height: 58,
+                  child: video.thumbnailUrl == null
+                      ? const ColoredBox(color: app_colors.P.surfaceHigh)
+                      : Image.network(
+                          video.thumbnailUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const ColoredBox(color: app_colors.P.surfaceHigh),
+                        ),
                 ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      video.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      video.creatorName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: app_colors.P.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: P.bg,
-      appBar: AppBar(
-        backgroundColor: P.surface,
-        foregroundColor: P.text,
-        leading: IconButton(
-          tooltip: 'Back to Chats',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/conversations');
-            }
-          },
-        ),
-        title: const Text('Discover'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : () => _load(refresh: true),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 1100
-                ? 4
-                : constraints.maxWidth >= 700
-                    ? 3
-                    : constraints.maxWidth >= 500
-                        ? 2
-                        : 1;
-            return CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(child: _buildControls()),
-                if (_loading && _videos.isEmpty)
-                  const SliverFillRemaining(
-                    child: Center(
-                      child: CircularProgressIndicator(color: P.primary),
-                    ),
-                  )
-                else if (_error != null)
-                  SliverFillRemaining(
-                    child: _ErrorState(
-                      message: _error!,
-                      onRetry: () => _load(refresh: true),
-                    ),
-                  )
-                else if (_videos.isEmpty)
-                  const SliverFillRemaining(child: _EmptyState())
-                else
-                  SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      childAspectRatio: 0.82,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final video = _videos[index];
-                        return _VideoCard(
-                          video: video,
-                          saved: _savedIds.contains(video.videoId),
-                          onOpen: () => _openExternal(video),
-                          onSave: () => _toggleSaved(video),
-                        );
-                      },
-                      childCount: _videos.length,
-                    ),
-                  ),
-                if (_pageToken != null && !_loading)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: OutlinedButton.icon(
-                        onPressed: () => _load(loadMore: true),
-                        icon: const Icon(Icons.expand_more),
-                        label: const Text('More'),
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _VideoCard extends StatelessWidget {
-  const _VideoCard({
-    required this.video,
-    required this.saved,
-    required this.onOpen,
-    required this.onSave,
-  });
-
-  final DiscoverVideo video;
-  final bool saved;
-  final VoidCallback onOpen;
-  final VoidCallback onSave;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: P.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: P.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Container(
-                color: P.surfaceLow,
-                width: double.infinity,
-                child: video.thumbnailUrl == null || video.thumbnailUrl!.isEmpty
-                    ? const Icon(Icons.play_circle_outline,
-                        color: P.muted, size: 48)
-                    : Image.network(
-                        video.thumbnailUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.broken_image_outlined,
-                          color: P.muted,
-                          size: 48,
-                        ),
-                      ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    video.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: P.text,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    video.creatorName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: P.muted, fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        video.durationSeconds > 0
-                            ? '${video.durationSeconds}s'
-                            : 'Video',
-                        style: const TextStyle(color: P.muted, fontSize: 11),
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          saved ? Icons.bookmark : Icons.bookmark_border,
-                          color: saved ? P.primary : P.muted,
-                          size: 20,
-                        ),
-                        onPressed: onSave,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+String _initial(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return '?';
+  return trimmed[0].toUpperCase();
 }
 
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, color: P.muted, size: 40),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: P.text),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
-      ),
-    );
+String _compactCount(int value) {
+  if (value >= 1000000) {
+    final millions = value / 1000000;
+    return '${millions.toStringAsFixed(millions >= 10 ? 0 : 1)}M';
   }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.video_library_outlined, color: P.muted, size: 40),
-          SizedBox(height: 12),
-          Text(
-            'No playable videos found',
-            style: TextStyle(color: P.text),
-          ),
-        ],
-      ),
-    );
+  if (value >= 1000) {
+    final thousands = value / 1000;
+    return '${thousands.toStringAsFixed(thousands >= 10 ? 0 : 1)}K';
   }
+  return '$value';
 }

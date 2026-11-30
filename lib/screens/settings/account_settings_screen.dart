@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+
+import '../../navigation/app_destinations.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -21,7 +23,6 @@ import '../../app_constants.dart';
 import '../../services/app_update.dart';
 import '../../services/app_lock.dart';
 import '../../services/push_notifications.dart';
-import '../../services/signal_e2ee.dart';
 import '../../services/hibp_password_check.dart';
 import '../../models/avatar_config.dart';
 import '../../widgets/digital_avatar.dart';
@@ -192,9 +193,6 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       // cryptographic state before returning to the sign-in screen.
       try {
         await PushNotifications.unregisterCurrentToken();
-      } catch (_) {}
-      try {
-        await SignalE2ee.instance.clearLocalData();
       } catch (_) {}
       try {
         await AppLock.clearLocalData();
@@ -676,7 +674,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   @override
   Widget build(BuildContext context) => ResponsiveAppShell(
         title: 'Settings',
-        navIndex: 0,
+        navIndex: AppNav.settings,
         showBottomNavigation: false,
         leading: IconButton(
             icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),

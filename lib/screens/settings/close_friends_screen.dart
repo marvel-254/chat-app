@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../navigation/app_destinations.dart';
+
 import '../../models/profile.dart';
 import '../../services/supabase.dart';
 import '../chat/widgets/avatar.dart';
@@ -69,7 +71,7 @@ class _CloseFriendsScreenState extends State<CloseFriendsScreen> {
   Widget build(BuildContext context) {
     return ResponsiveAppShell(
       title: 'Close friends',
-      navIndex: 0,
+      navIndex: AppNav.settings,
       showBottomNavigation: false,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),

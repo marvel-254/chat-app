@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../services/push_notifications.dart';
@@ -89,7 +91,7 @@ class _NotificationSettingsScreenState
   @override
   Widget build(BuildContext context) => ResponsiveAppShell(
         title: 'Notifications',
-        navIndex: 0,
+        navIndex: AppNav.settings,
         showBottomNavigation: false,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),

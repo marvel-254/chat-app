@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../navigation/app_destinations.dart';
 import 'package:flutter/services.dart';
 import '../ui/states.dart';
 import '../ui/errors.dart';
@@ -264,7 +266,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
       );
       if (wide) {
         return DesktopWorkspaceShell(
-          navIndex: 1,
+          navIndex: AppNav.circles,
           listTitle: 'Circles',
           listActions: [createAction],
           detailTitle: _selectedCircleId == null
@@ -290,7 +292,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
       return ResponsiveAppShell(
         title: 'Circles',
         subtitle: 'Small groups for the people who matter',
-        navIndex: 1,
+        navIndex: AppNav.circles,
         actions: [createAction],
         body: Focus(
           focusNode: _circleListFocusNode,

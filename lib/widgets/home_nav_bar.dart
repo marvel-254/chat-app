@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Chats / Circles / Status / Calls / Settings bottom bar shared by the app.
+import '../navigation/app_destinations.dart';
+
+/// Chats / Discover / Circles / Status / Calls / Settings bar shared by the app.
 class HomeNavBar extends StatelessWidget {
   const HomeNavBar({super.key, required this.index});
 
-  /// 0 = Chats, 1 = Circles, 2 = Status, 3 = Calls, 4 = Settings.
+  /// Indices come from [AppNav].
   final int index;
 
   static const _surface = Color(0xFF1E1F25);
@@ -33,33 +35,34 @@ class HomeNavBar extends StatelessWidget {
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             final selected = states.contains(WidgetState.selected);
             return TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               color: selected ? _primary : _muted,
-              letterSpacing: 0.2,
+              letterSpacing: 0.1,
             );
           }),
           iconTheme: WidgetStateProperty.resolveWith((states) {
             final selected = states.contains(WidgetState.selected);
-            return IconThemeData(color: selected ? _primary : _muted, size: 23);
+            return IconThemeData(color: selected ? _primary : _muted, size: 22);
           }),
         ),
         child: NavigationBar(
-          selectedIndex: index.clamp(0, 4),
+          selectedIndex: index.clamp(0, AppNav.count - 1),
           animationDuration: const Duration(milliseconds: 300),
           onDestinationSelected: (i) {
             if (i == index) return;
-            if (i == 0) context.go('/conversations');
-            if (i == 1) context.go('/circles');
-            if (i == 2) context.go('/status');
-            if (i == 3) context.go('/recent-calls');
-            if (i == 4) context.go('/settings');
+            context.go(AppNav.routeFor(i));
           },
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.chat_bubble_outline_rounded),
               selectedIcon: Icon(Icons.chat_bubble_rounded),
               label: 'Chats',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore),
+              label: 'Discover',
             ),
             NavigationDestination(
               icon: Icon(Icons.groups_outlined),

@@ -11,7 +11,6 @@ import 'services/app_update.dart';
 import 'screens/call_screen.dart';
 import 'screens/recent_calls_screen.dart';
 import 'services/calls.dart';
-import 'services/legacy_messaging.dart';
 import 'models/call_record.dart';
 import 'services/push_message_target.dart';
 import 'screens/circles_screen.dart';
@@ -230,10 +229,7 @@ final _router = GoRouter(
       builder: (_, __) => const onboarding.OnboardingScreen(),
     ),
     GoRoute(path: '/circles', builder: (_, __) => const CirclesScreen()),
-    GoRoute(
-      path: '/discover',
-      builder: (_, __) => const BroDiscoverScreen(),
-    ),
+    GoRoute(path: '/discover', builder: (_, __) => const BroDiscoverScreen()),
     GoRoute(path: '/music', builder: (_, __) => const BroMusicScreen()),
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
     GoRoute(
@@ -641,11 +637,9 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         _router.go('/reset-password');
       } else if (state.session != null) {
         Presence.resume();
-        unawaited(Supa.initializeEncryptionKeys().catchError((Object _) {}));
       } else {
         Supa.passwordRecoveryPending.value = false;
         Presence.unbind();
-        LegacyMessaging.reset();
         _closeIncoming();
       }
     });

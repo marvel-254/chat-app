@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -332,7 +334,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
     return ResponsiveAppShell(
       title: 'New status',
       subtitle: 'Share a moment with your people',
-      navIndex: 2,
+      navIndex: AppNav.status,
       showBottomNavigation: false,
       leading: IconButton(
         tooltip: 'Back',

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
@@ -109,7 +111,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
   Widget build(BuildContext context) {
     return ResponsiveAppShell(
       title: '3D avatar',
-      navIndex: 0,
+      navIndex: AppNav.settings,
       showBottomNavigation: false,
       leading: IconButton(
           icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),

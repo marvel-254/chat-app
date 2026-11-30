@@ -40,6 +40,13 @@ class NavSidebar extends StatelessWidget {
         route: '/conversations',
       ),
       (
+        icon: Icons.explore_outlined,
+        selectedIcon: Icons.explore_rounded,
+        label: 'Discover',
+        selected: location.startsWith('/discover'),
+        route: '/discover',
+      ),
+      (
         icon: Icons.groups_outlined,
         selectedIcon: Icons.groups_rounded,
         label: 'Circles',
