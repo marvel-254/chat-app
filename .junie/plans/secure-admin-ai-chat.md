@@ -5,124 +5,94 @@ sessionId: session-261129-181528-ayq5
 # Requirements
 
 ### Overview & Goals
-Add an operator-only web console for BRO system status and safe rotation of centrally managed AI provider keys, plus an AI chat for signed-in users. The provider key is never delivered to the Flutter client.
+Fix BRO's current plaintext chat round trip so recipients see the text the sender sent, remove any misleading end-to-end-encryption banner, and prevent stale web bundles from keeping the obsolete UI or send behavior active.
 
 ### Scope
-- **In scope:** separate web console; system/provider health and aggregate usage status; write-only key rotation for `inference.dahl.global`; authenticated AI chat; per-user short-window rate limits, per-conversation caps, and daily usage budgets; user-controlled conversation persistence.
-- **Out of scope:** end-user-supplied or per-user provider keys, exposing existing key values, direct client-to-provider calls, general user-account administration, and autonomous AI tools/actions.
+- **In scope:** content-format-aware message rendering for threads and conversation previews; regression coverage for plaintext and historical ciphertext; PWA release-cache invalidation; accurate messaging security documentation.
+- **Out of scope:** restoring Signal E2EE, attempting server-side decryption, recovering old ciphertext without the original device keys, or changing unrelated admin/AI features.
 
 ### Functional Requirements
-- Only explicitly provisioned operators may use admin operations. Require server-verified operator authorization and MFA for sensitive actions; hiding a page or route is not authorization.
-- Operators can view credential configuration/status and aggregate health, usage, failure, and limit-hit indicators without seeing prompts or raw credentials.
-- Operators can submit a replacement provider key once. The server stores it, records an audit event, and returns metadata only; never log or return the submitted value.
-- Users can chat with the configured provider through BRO. The backend applies request-rate, per-chat, and daily-user limits before forwarding requests and provides understandable limit/error states.
-- Users choose whether a conversation is saved. Saved conversations are user-owned and deletable; unsaved message content is not persisted.
+- New messages continue to be sent and stored as `legacy_plaintext`; a recipient sees the exact submitted text in the thread and preview.
+- Rendering uses `content_format` rather than treating message text prefixes alone as proof of encryption. Historical Signal ciphertext remains a clear unavailable-message placeholder and is never shown raw or silently converted to fabricated plaintext.
+- Remove the obsolete E2EE notice from any active UI/build artifact. No matching notice exists in the current repository, so the web build must invalidate stale PWA caches and verification must distinguish a cached/old client from current source.
+- Current messaging copy and architecture documentation must not claim that chat is end-to-end encrypted; the server-readable plaintext limitation remains explicit.
 
 ### Non-Functional Requirements
-Keep all provider credentials server-side; enforce authorization, quotas, and conversation ownership at the backend; redact secrets and chat content from logs; bound request size, output, and provider timeouts. Exact numeric quota thresholds are not specified yet and should be configurable server-side rather than invented in the client.
+Preserve the existing database authorization and message ownership rules. Do not send message content to logs, add a server decryption key, or make production changes as part of local validation. Clearly disclose that new chat messages are readable by the service operator and that historical Signal ciphertext may be unrecoverable.
 
 # Technical Design
 
 ### Current Implementation
-- `lib/main.dart` initializes Supabase and defines the app's `GoRouter` routes. `lib/services/providers/edge_client.dart` provides an injectable `EdgeInvoker` and invokes Supabase Edge Functions using the signed-in client.
-- `supabase/functions/call-turn/index.ts` verifies the bearer with `auth.getUser`, calls the quota RPC, and reads provider credentials only in the function runtime. `supabase/migrations/20261120120000_call_sessions.sql` defines the server-side `claim_bro_turn()` quota pattern and a private quota table.
-- `supabase/functions/delete-account/index.ts` is an example of a privileged Edge Function: it validates the caller before using the server-only service role. `lib/services/supabase.dart` and `lib/screens/auth/mfa_challenge_screen.dart` contain the existing TOTP/AAL2 client flow.
-- The code has circle-scoped administration but no app-wide operator role. `vercel.json` currently builds the Flutter web app; there is no separate admin frontend or AI chat feature.
+- `lib/services/supabase.dart` routes sends through `sendMessageWithReply()`, which writes `LegacyMessageCodec.plaintext`; `lib/services/message_safety.dart` inserts the content and `content_format` into `messages`.
+- The same service's `displayContent()` currently identifies ciphertext from `sig1:`/`sig2:` prefixes alone. `watchMessages()` and `_formatConversationPreviews()` both call it without consulting the row's `content_format`, so ordinary plaintext with such a prefix is incorrectly hidden and older Signal envelopes cannot be decrypted by the current client.
+- `supabase/migrations/20261129200000_plaintext_chat.sql` removed the prior Signal-only insert requirement. The repository has no active Signal receive/decrypt implementation; `README.md` and `SECURITY.md` correctly say legacy chat is not E2EE, while `docs/E2EE_ARCHITECTURE.md` still describes Signal sending as current.
+- No E2EE banner string exists in the repository. `web/index.html` registers `web/service-worker.js`; that worker uses fixed cache key `bro-pwa-v4` and stale-while-revalidate for `main.dart.js`, and `scripts/build.sh` copies it without injecting a release-specific cache version.
+- `test/legacy_messaging_test.dart` tests the historical codec but not the active `Supa.displayContent()` behavior or the thread/preview mapping.
 
 ### Key Decisions
-- Keep the selected split boundary: a dedicated `ai-chat` Edge Function for user requests and a separate `ai-admin` Edge Function for operator actions. Both independently verify the caller; only the admin function can rotate credentials.
-- Use Supabase Vault for centrally managed, runtime-readable provider credentials, reached only through narrowly scoped server-side database operations. Do not use a client-visible table or give the browser a Supabase management credential. Restrict access to decrypted secrets and never expose their values in admin responses.
-- Implement the console as a separate Flutter Web entrypoint and Vercel project on a dedicated admin subdomain, separate from the consumer app's existing Vercel deployment. Backend checks remain authoritative even if the static console is publicly reachable; optional Vercel access protection is only an additional perimeter layer.
-- Enforce short-window request rate, per-conversation cap, and daily per-user budget with atomic server-side quota reservations. Persist policy thresholds in backend configuration; expose usage/status in the console, not quota-editing controls in this MVP.
-- Route chat through the provider's OpenAI-compatible chat-completions API at `inference.dahl.global`. Keep model selection server-allowlisted and confirm the provider's current model, streaming, and usage-reporting behavior during implementation.
+- Keep the user's selected plaintext delivery model: new messages remain server-readable and are rendered as entered; do not restore Signal encryption or attempt to decrypt old envelopes on the server.
+- Make message display format-aware and use the same presentation rule in live threads and previews. Only known historical encrypted rows receive the unavailable-ciphertext placeholder; legitimate plaintext is never suppressed just because its text resembles an envelope prefix.
+- Version the PWA cache from the app release/build identifier so a deployed update replaces stale bundles. The visible notice is absent from current source; remove it from any stale/generated active surface found during build verification rather than adding a new banner component.
+- Update the obsolete E2EE architecture record to describe the current plaintext state and historical ciphertext limitation; preserve `README.md` and `SECURITY.md`'s accurate security disclosure.
 
 ### Proposed Changes
-Add an app-wide operator allowlist in a private schema/table and a restricted database interface for rotating the active Vault secret and reading safe metadata. `ai-admin` validates the Supabase user, operator membership, and AAL2 for mutations; it records actor, operation, and timestamp in an audit table. Its status response contains provider connectivity/configuration and aggregate operational metrics only.
+Change the shared display helper in `lib/services/supabase.dart` to accept both content and `content_format`. Pass the format from database rows through `watchMessages()` and preview formatting, retaining a clear placeholder for known historical Signal ciphertext while returning `legacy_plaintext` unchanged. Keep the existing send contract and database migration behavior unchanged.
 
-`ai-chat` verifies the user identity, atomically claims rate/session/daily quota, and only then calls the provider. It uses a configured provider key, strict message/output limits, timeouts, and safe error mapping. Store usage counters separately from transcripts so non-persisted chats can still be limited. When a user opts to save a conversation, persist messages under that user and enforce ownership with RLS; otherwise keep message content transient. Do not log prompts, completions, or keys.
-
-Build admin views around status, key rotation, and rotation history, with a write-only key input cleared after submission. Add an AI chat view to the consumer app with a save-history choice, saved-conversation management, streaming or progressive rendering if supported, and clear quota feedback.
+Make the web build inject a release identifier into `web/service-worker.js` (or otherwise derive its cache key from the release) so activation deletes old BRO caches and the current Dart bundle is used. Update `docs/E2EE_ARCHITECTURE.md` so it no longer claims the disabled Signal send path is active. Do not deploy or alter production data in this work.
 
 ### Data Models / Contracts
-- `POST /functions/v1/ai-chat`: authenticated user; bounded messages, conversation identifier, and save-history choice. Response provides assistant output/stream plus remaining-limit metadata; the user ID is derived from the verified token, never request JSON.
-- `GET /functions/v1/ai-admin/status`: operator-only safe status and aggregate metrics; no secret values or conversation contents.
-- `POST /functions/v1/ai-admin/keys/rotate`: operator-only new key submission; returns key version/label and rotation time only. Never return the submitted or previously stored value.
-- Private backend records: operator allowlist; key metadata and audit events; per-user rate/daily usage counters and per-conversation counters; optionally saved conversations/messages with `user_id` ownership and RLS. Quota RPCs reserve before provider calls and settle reported usage afterward to reduce concurrent-limit bypass.
+- `messages.content` remains the exact user-entered text for new messages, and `messages.content_format` remains `legacy_plaintext` as established by `LegacyMessageCodec.plaintext`.
+- Display mapping receives `(content, content_format)`: current plaintext renders verbatim; known historical Signal ciphertext renders a non-decryptable-history placeholder; unsupported or malformed formats must not be mislabeled as readable plaintext.
 
 ### File Structure
-- Add `lib/admin_main.dart` and `lib/admin/` views/services for the separate console; add a distinct Flutter Web build target deployed as its own Vercel project on a dedicated admin subdomain, separate from the consumer build configured in `vercel.json`.
-- Add `lib/screens/chat/ai_chat_screen.dart` and `lib/services/ai_chat_service.dart`, using `supabaseEdgeInvoke` from `lib/services/providers/edge_client.dart`.
-- Add `supabase/functions/ai-admin/index.ts` and `supabase/functions/ai-chat/index.ts`, with isolated provider/quota helpers as useful.
-- Add a `supabase/migrations/<timestamp>_ai_admin_chat.sql` migration for private authorization, Vault operations, audit, quota, and optional saved-chat records/RLS.
+- Modify `lib/services/supabase.dart` for format-aware display in conversation previews and realtime message rows.
+- Add focused regression coverage under `test/` alongside `test/legacy_messaging_test.dart`.
+- Modify `web/service-worker.js` and `scripts/build.sh` to release-version the web cache; adjust `web/index.html` only if build verification finds a source-level banner or registration change is needed.
+- Update `docs/E2EE_ARCHITECTURE.md` to make the current chat security model explicit.
 
 ### Architecture Diagram
-The console and chat use different backend trust paths. The admin function can mutate the central credential; the AI function can use it only after user identity and quota checks. Conversation storage is conditional on the user's save choice.
+New messages follow the existing plaintext client-to-database path; the format-aware UI reads the stored format before deciding whether content can be shown. Versioned PWA caches ensure recipients receive the updated display logic instead of a stale bundle.
 
 ```mermaid
 graph LR
- O[Admin console] --> AD[Admin Edge Function]
- C[Flutter AI chat] --> AI[AI Edge Function]
- AD --> G[Operator and MFA checks]
- G --> V[Vault key operations]
- AI --> Q[Auth and atomic quotas]
- Q --> V
- AI --> P[Dahl inference API]
- AI --> H[Opt-in chat storage]
+ S[Sender Flutter client] -->|legacy_plaintext| DB[Supabase messages]
+ DB --> R[Recipient Supa service]
+ R --> F[Format-aware display]
+ W[Release build] --> C[Versioned PWA cache]
+ C --> R
 ```
 
 ### Risks
-- Vault's decrypted-secret view is highly sensitive; grants and database helper functions must be reviewed so only trusted backend operations can read or rotate the key.
-- Provider health, model IDs, streaming, and usage metadata may change; use documented endpoints and avoid logging provider payloads. Validate connectivity without routine paid generation where the provider offers a safe health/model endpoint.
-- Quota thresholds and retention duration need concrete values before implementation. Keep them backend-configurable and use a cleanup policy for session counters and saved-chat deletion.
+- Existing `signal_v1` records do not become readable merely by changing current code; without original device session keys, they remain unavailable and must not be rewritten as plaintext.
+- A PWA worker update may take a reload or reopen to take effect; already installed Android/iOS builds also require a new client release before users see the corrected UI.
 
 # Testing
 
 ### Validation Approach
-Use local fixtures and stubbed provider HTTP calls; do not make test requests to the live inference service. Validate both backend authorization and Flutter presentation, with Supabase migration/RLS checks where the local project setup supports them.
+Use Flutter unit/widget tests and a local release build; do not connect to production Supabase or infer old message contents. Verify the DB row contract with fixtures and confirm generated web assets carry a changed cache version and no E2EE banner claim.
 
 ### Key Scenarios
-- Reject anonymous, non-operator, and non-AAL2 key-rotation calls; allow provisioned operators and verify rotations return metadata only.
-- Confirm provider key material never appears in API responses, logs, status views, or Flutter assets.
-- Exercise allowed and rejected AI requests at rate, conversation, and daily limits, including concurrent claims; confirm rejected requests do not reach the provider.
-- Verify upstream errors/timeouts produce safe responses and usage is settled without recording prompts in metrics.
-- Confirm saved conversations are visible/deletable only by their owner and opting out stores no message content.
-- Confirm the separate console's UI guard is usable while backend authorization still blocks direct unauthorized calls.
+- A newly sent plaintext message persists with `legacy_plaintext` and renders verbatim for the recipient in both the chat thread and conversation preview.
+- A legitimate plaintext message beginning with `sig1:` or `sig2:` remains readable; known historical Signal ciphertext remains a clearly labeled unavailable message rather than raw ciphertext.
+- Existing message validation, expiration, reply previews, and optimistic outbox behavior remain unchanged.
+- A release build gets a cache key distinct from the previous release, old `bro-pwa-*` caches are removed on activation, and no active built UI contains the obsolete E2EE banner.
+- Confirm documentation does not claim that current chat is end-to-end encrypted.
 
 # Delivery Steps
 
-### ✓ Step 1: Establish operator authorization and safe key control
-The backend has a private operator boundary, auditable key rotation, and safe system-status responses.
-- Add the private operator allowlist, Vault access helpers, key metadata, and admin audit records in a Supabase migration.
-- Implement `supabase/functions/ai-admin/index.ts` with verified user, operator, and AAL2 checks for mutations.
-- Add write-only provider-key rotation and safe status endpoints; never return or log secret values.
-- Add local Deno tests for authorization, secret redaction, and rotation outcomes.
+### ✓ Step 1: Make message rendering respect the stored content format
+Current plaintext messages and previews display exactly as sent, while historical ciphertext remains explicitly unavailable and the mapping is covered by regression tests.
+- Update `Supa.displayContent()` in `lib/services/supabase.dart` to receive `content_format` and classify plaintext independently of prefix-looking message text.
+- Pass each row's `content_format` through `watchMessages()` and conversation preview formatting.
+- Add focused tests for ordinary plaintext, plaintext beginning with `sig1:`/`sig2:`, and historical Signal ciphertext placeholders.
+- Preserve the existing `sendMessageWithReply()` plaintext contract and message ownership, expiry, and outbox flows.
+- Validate thread, preview, reply-preview, and realtime row mapping with local fixtures; run the focused Flutter messaging and chat widget tests.
 
-### ✓ Step 2: Build the separate operator web console
-Operators can sign in to a distinct web console, inspect safe system status, and rotate the central provider key.
-- Add `lib/admin_main.dart` and focused `lib/admin/` screens/services using the existing Supabase session and Edge Function patterns.
-- Provide status, credential metadata, and one-time key replacement UI; clear sensitive form state after submission.
-- Configure a separate Flutter Web build and Vercel project for the console, using a dedicated admin subdomain rather than sharing the consumer app deployment in `vercel.json`.
-- Add widget/service tests for loading, authorization-denied, successful rotation, and secret non-display states.
-
-### ✓ Step 3: Implement the AI gateway and backend usage controls
-Authenticated chat requests reach the provider only after atomic per-user rate, per-chat, and daily quota checks.
-- Add `supabase/functions/ai-chat/index.ts` and a provider adapter for the documented Dahl chat-completions API, with model allowlisting, bounded payload/output, timeouts, and safe errors.
-- Extend the migration with atomic quota reservation/settlement RPCs and counters for short-window rate, conversation cap, and daily user budget.
-- Add optional user-owned conversation/message storage with RLS; keep unsaved message content transient and retain only minimum usage metadata.
-- Extend admin status with aggregate request, error, and limit-hit metrics; test quotas, concurrency, ownership, and provider behavior using stubs.
-
-### ✓ Step 4: Integrate AI chat into the consumer Flutter app
-Signed-in users can chat with the AI, choose whether to save a conversation, and see clear usage-limit feedback.
-- Add `lib/services/ai_chat_service.dart` using the injectable Edge Function boundary and add the chat UI under `lib/screens/chat/`.
-- Implement save/unsaved conversation behavior, saved-history access/deletion, and progressive response rendering if supported by the provider contract.
-- Present rate, per-chat, and daily-limit states without allowing the client to override enforcement.
-- Add Flutter tests for request mapping, history choice, loading/error/limit states, and owner-visible saved conversations.
-
-### * Step 5: Deploy the Supabase backend and admin console; push changes
-Deploy the backend required by the admin console, publish the separate Vercel console, document manual CLI releases, then commit and push the authorized project changes.
-- Verify Vercel CLI authentication, project linkage, build settings, and production environment configuration without exposing credentials.
-- Validate and deploy the AI/admin migration and Edge Functions to the production Supabase project; leave operator access disabled until an operator account is provisioned.
-- Deploy the admin console to its separate Vercel project and verify the resulting deployment URL.
-- Document explicit Vercel CLI deployments; do not configure automatic GitHub deployment.
-- Provision an operator only after receiving the exact Supabase Auth user UUID.
-- Review the complete working tree, commit all user-authorized changes, and push to the configured remote without including secrets or generated artifacts.
+### ! Step 2: Invalidate stale web clients and remove outdated encryption claims
+New web releases replace old PWA bundles, and current documentation/UI no longer describes plaintext chat as end-to-end encrypted.
+- Version the cache in `web/service-worker.js` using the release/build identifier injected by `scripts/build.sh`; ensure activation deletes prior BRO caches.
+- Build the consumer web app and inspect its generated assets for the obsolete banner; the current source has no matching text, so do not add a redundant UI change if it is only in an old cached bundle.
+- Update `docs/E2EE_ARCHITECTURE.md` to distinguish the disabled Signal design from current server-readable plaintext chat and the unavailable historical ciphertext records.
+- Verify the release build gets a distinct cache key, old `bro-pwa-*` caches are removed, and no active built UI contains false E2EE claims.
+- Verify client version/build metadata is advanced as needed for a fresh web/native release; do not publish to production without deployment authorization.
+- Do not attempt to decrypt or rewrite historic Signal ciphertext or contact production services.

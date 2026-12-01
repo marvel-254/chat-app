@@ -1105,7 +1105,7 @@ class Supa {
   static Future<List<dynamic>> fetchConversationsWithCircles() async {
     try {
       final dynamic result = await client.rpc('get_all_conversations_for_user');
-      if (result is List) return _formatConversationPreviews(result);
+      if (result is List) return formatConversationPreviews(result);
       return [];
     } on PostgrestException catch (e) {
       // Fallback: the circles-enhanced RPC may not exist on production yet.
@@ -1120,7 +1120,7 @@ class Supa {
         );
         try {
           final fallback = await client.rpc('get_conversations_for_user');
-          if (fallback is List) return _formatConversationPreviews(fallback);
+          if (fallback is List) return formatConversationPreviews(fallback);
           return [];
         } catch (fb) {
           debugPrint('Fallback RPC also failed: $fb');
@@ -1141,20 +1141,27 @@ class Supa {
   /// Historical rows written while end-to-end encryption was enabled cannot be
   /// decrypted any more. Show an explicit placeholder instead of the raw
   /// envelope, both in the thread and in conversation previews.
-  static String displayContent(String content) {
-    if (content.startsWith('sig1:') || content.startsWith('sig2:')) {
-      return '[Encrypted message from before encryption was disabled]';
-    }
-    return content;
-  }
+  static String displayContent(String content, String? contentFormat) =>
+      switch (contentFormat) {
+        LegacyMessageCodec.plaintext => content,
+        LegacyMessageCodec.unversioned => content,
+        LegacyMessageCodec.signal =>
+          '[Encrypted message from before encryption was disabled]',
+        _ => 'Unsupported message format',
+      };
 
-  static List<dynamic> _formatConversationPreviews(List<dynamic> rows) => [
+  static List<dynamic> formatConversationPreviews(List<dynamic> rows) => [
         for (final raw in rows)
           if (raw is Map)
             {
               ...Map<String, dynamic>.from(raw),
               if (raw['last_message'] is String)
-                'last_message': displayContent(raw['last_message'] as String),
+                'last_message': displayContent(
+                  raw['last_message'] as String,
+                  raw['last_message_format'] is String
+                      ? raw['last_message_format'] as String
+                      : null,
+                ),
             }
           else
             raw,
@@ -1457,7 +1464,12 @@ class Supa {
             for (final row in visible)
               _messageFromRow(
                 row,
-                displayContent(row['content'] as String),
+                displayContent(
+                  row['content'] as String,
+                  row['content_format'] is String
+                      ? row['content_format'] as String
+                      : null,
+                ),
                 readByPeerSet,
                 reactionsMap,
               )
@@ -1752,7 +1764,7 @@ class Supa {
       id: message.id,
       conversationId: message.conversationId,
       senderId: message.senderId,
-      content: displayContent(message.content),
+      content: displayContent(message.content, message.contentFormat),
       contentFormat: message.contentFormat,
       createdAt: message.createdAt,
     );
@@ -1954,7 +1966,8 @@ class Supa {
       'p_artist_name': track.artistName,
       'p_artwork_url': track.artworkUrl,
       'p_canonical_url': track.canonicalUrl.isEmpty ? null : track.canonicalUrl,
-      'p_duration_seconds': track.durationSeconds > 0 ? track.durationSeconds : null,
+      'p_duration_seconds':
+          track.durationSeconds > 0 ? track.durationSeconds : null,
       'p_provider': track.provider,
     });
     return result as String;
@@ -1997,7 +2010,7 @@ class Supa {
   }
 
   /// Get favorite track IDs for a user
-    static Future<Set<String>> getFavoriteTrackIds({
+  static Future<Set<String>> getFavoriteTrackIds({
     required String userId,
   }) async {
     final me = currentUser;
@@ -2111,16 +2124,20 @@ class Supa {
   }
 
   /// Search for tracks on Audius
-    /// Provider search is handled by AudiusService; this facade returns the
+  /// Provider search is handled by AudiusService; this facade returns the
   /// empty result shape so callers have a stable Supabase boundary.
-  static Future<Map<String, List<Map<String, dynamic>>>> searchTracksAndArtists({
+  static Future<Map<String, List<Map<String, dynamic>>>>
+      searchTracksAndArtists({
     required String userId,
     required String query,
     int limit = 10,
   }) async {
     final me = currentUser;
     if (me == null || me.id != userId) throw StateError('Not authenticated');
-    return {'tracks': <Map<String, dynamic>>[], 'artists': <Map<String, dynamic>>[]};
+    return {
+      'tracks': <Map<String, dynamic>>[],
+      'artists': <Map<String, dynamic>>[]
+    };
   }
 
   // RLS policies are managed in supabase/migrations/20261126000000_bro_discover_music.sql
@@ -2138,7 +2155,8 @@ class Supa {
   }
 
   /// Replace the current user's Discover interests.
-  static Future<void> setUserInterests(String userId, List<String> topics) async {
+  static Future<void> setUserInterests(
+      String userId, List<String> topics) async {
     final me = currentUser;
     if (me == null || me.id != userId) throw StateError('Not authenticated');
     await client.from('discover_interests').delete().eq('user_id', userId);

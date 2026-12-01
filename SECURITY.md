@@ -29,9 +29,10 @@ public disclosure.
 
 ## Scope and known limitations
 
-- BRO's legacy message transport is **not end-to-end encrypted**. Server
-  operators can read message content, attachments, drafts and scheduled
-  messages. Do not describe it as E2EE.
+- BRO chat is **not end-to-end encrypted**. New text messages are stored as
+  plaintext and service operators can read them. Operators can also access
+  attachments, drafts and scheduled messages. Historical Signal ciphertext may
+  be unrecoverable without the original device keys. Do not describe chat as E2EE.
 - The local app lock is a device-convenience feature backed by PBKDF2 in
   platform secure storage; it is not a substitute for full-disk encryption.
 - Sideloaded APK updates are verified against the SHA-256 digest published on

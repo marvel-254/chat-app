@@ -59,4 +59,4 @@ NYX is proprietary software: the source is viewable but no usage, modification, 
 
 ### Messaging, calls, and notifications
 
-BRO's legacy messaging is **not end-to-end encrypted**. See the [security and infrastructure rollout guide](docs/security-calls-push.md) for the threat model, Recent Calls behavior, TURN, Android/Web push, deployment and validation steps.
+BRO chat messages are **not end-to-end encrypted**. New text is stored as plaintext and is readable by the service operator. See the [security and infrastructure rollout guide](docs/security-calls-push.md) for the threat model, Recent Calls behavior, TURN, Android/Web push, deployment and validation steps.

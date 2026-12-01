@@ -96,6 +96,7 @@ case "$TARGET" in
     cp web/manifest.json web/robots.txt web/sitemap.xml web/llms.txt web/favicon.png build/web/ 2>/dev/null || true
     cp web/manifest.json web/favicon.png build/web/app/ 2>/dev/null || true
     cp web/service-worker.js build/web/app/service-worker.js
+    # This generated config supplies the service worker's release-specific cache key.
     node scripts/web-push-config.mjs build/web/app/push-config.js "$APP_VERSION_FULL"
     cp -r web/css/. build/web/css/
     cp -r web/icons/. build/web/icons/

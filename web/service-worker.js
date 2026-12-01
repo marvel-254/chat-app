@@ -15,6 +15,7 @@ try {
  *  - Supabase/API calls → never cached (network-only, pass-through).
  */
 
+// scripts/build.sh writes BRO_APP_VERSION into the imported push-config.js.
 const VERSION = `bro-pwa-${self.BRO_APP_VERSION || 'v4'}`;
 const APP_SHELL = [
   'index.html',
