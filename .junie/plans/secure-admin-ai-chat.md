@@ -118,10 +118,10 @@ Signed-in users can chat with the AI, choose whether to save a conversation, and
 - Present rate, per-chat, and daily-limit states without allowing the client to override enforcement.
 - Add Flutter tests for request mapping, history choice, loading/error/limit states, and owner-visible saved conversations.
 
-### * Step 5: Deploy the Supabase backend and admin console with GitHub automation
-Deploy the backend required by the admin console, publish the separate Vercel console, connect deployments to GitHub through a workflow, then commit and push the authorized project changes.
+### * Step 5: Deploy the Supabase backend and admin console with GitHub integration
+Deploy the backend required by the admin console, publish the separate Vercel console, connect the Vercel project to GitHub, then commit and push the authorized project changes.
 - Verify Vercel CLI authentication, project linkage, build settings, and production environment configuration without exposing credentials.
 - Validate and deploy the AI/admin migration and Edge Functions to the production Supabase project; leave operator access disabled until an operator account is provisioned.
 - Deploy the admin console to its separate Vercel project and verify the resulting deployment URL.
-- Add GitHub Actions automation for the admin-console deployment using Vercel project secrets and an explicit production-branch trigger.
+- Connect the Vercel project to the GitHub repository through Vercel's native integration and verify the production-branch deployment path.
 - Review the complete working tree, commit all user-authorized changes, and push to the configured remote without including secrets or generated artifacts.
