@@ -127,7 +127,7 @@ Videos play inside the app without breaking layout, quota or YouTube policy.
 ### Step 5: Harden and reconcile the backend
 The repo can reproduce the deployed function, and only signed-in, rate-limited users can call it.
 - Port the deployed `videos`/cache behavior into the checked-in function; add JWT verification and the per-user quota RPC; validate inputs.
-- Resolve the `catalog-search` source gap before any deploy.
+- Resolve the `catalog-search` version mismatch before any deploy; add Deno tests for its lifetime and timeout behavior.
 - Add Deno tests for auth, quota, cache hit/expiry, and provider error mapping.
 
 ### Step 6: Verification and release

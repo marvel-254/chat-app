@@ -1028,7 +1028,7 @@ class _CallScreenState extends State<CallScreen> {
     }
     final route = ModalRoute.of(context);
     if (route?.isCurrent == true) {
-      Navigator.of(context).pop();
+      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
     } else if (route?.isActive == true) {
       route!.navigator?.removeRoute(route);
     }

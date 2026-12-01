@@ -36,6 +36,7 @@ import 'screens/auth/reset_password_screen.dart';
 import 'screens/chat/conversation_list_screen.dart';
 import 'screens/chat/suggest_friends_screen.dart';
 import 'screens/chat/chat_screen.dart';
+import 'screens/chat/ai_chat_screen.dart';
 import 'screens/bro_discover_screen.dart';
 import 'screens/bro_music_screen.dart';
 import 'screens/settings/account_settings_screen.dart';
@@ -249,6 +250,10 @@ final _router = GoRouter(
     GoRoute(
       path: '/conversations',
       builder: (_, __) => const ConversationListScreen(),
+    ),
+    GoRoute(
+      path: '/bestie',
+      builder: (_, __) => const AiChatScreen(),
     ),
     GoRoute(
       path: '/suggest-friends',

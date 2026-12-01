@@ -10,6 +10,12 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = true
 
+[functions.ai-admin]
+verify_jwt = true
+
+[functions.ai-chat]
+verify_jwt = true
+
 [api]
 enabled = true
 # Port to use for the API URL.
@@ -161,12 +167,12 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "https://bro.omixsystems.store/app/"
+site_url = "https://marvel-254.github.io/chat-app/app/"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 additional_redirect_urls = [
-  "https://bro.omixsystems.store/app/**",
+  "https://marvel-254.github.io/chat-app/app/**",
   "https://bro.omixsystems.store/app/#/reset-password",
   "https://bro-landing-lake.vercel.app/app/**",
   "https://bro-landing-twistedoliver211fs-1271.vercel.app/app/**",
@@ -351,14 +357,15 @@ skip_nonce_check = false
 email_optional = false
 
 [auth.external.google]
-enabled = false
-client_id = ""
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_REDIRECT)"
 skip_nonce_check = false
 
 [auth.external.github]
-enabled = false
-client_id = ""
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET)"
 
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.

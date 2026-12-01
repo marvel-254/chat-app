@@ -7,7 +7,8 @@
 #
 # Usage:
 #   ./scripts/build.sh            # release APK (split per-abi)
-#   ./scripts/build.sh web        # web build
+#   ./scripts/build.sh web        # consumer web build
+#   ./scripts/build.sh admin-web  # operator console web build
 #   ./scripts/build.sh --help
 #
 # .env.local must define SUPABASE_URL and SUPABASE_ANON_KEY with the
@@ -109,14 +110,26 @@ case "$TARGET" in
     test -s build/web/app/icons/Icon-192.png
     # Landing page links to the PWA under /app/ and contains no private-only design docs.
     ;;
+  admin-web)
+    ADMIN_BASE_HREF="${ADMIN_BASE_HREF:-/}"
+    ADMIN_OUTPUT_DIR="${ADMIN_OUTPUT_DIR:-build/admin-web}"
+    flutter build web --release \
+      --target lib/admin_main.dart \
+      --base-href "$ADMIN_BASE_HREF" \
+      --output "$ADMIN_OUTPUT_DIR" \
+      "${DEFINES[@]}"
+    test -s "$ADMIN_OUTPUT_DIR/index.html"
+    node scripts/admin-web-index.mjs "$ADMIN_OUTPUT_DIR/index.html"
+    ;;
   --help|-h)
-    echo "Usage: ./scripts/build.sh [apk|web]"
+    echo "Usage: ./scripts/build.sh [apk|web|admin-web]"
     echo "  apk (default): release APK, split per ABI, secrets from .env"
     echo "  web:           web release build (landing page + PWA at /app/), secrets from .env"
+    echo "  admin-web:     separate operator console web build"
     echo "  Env: BASE_HREF defaults to /app/ (override for project-site subpaths)"
     ;;
   *)
-    echo "Unknown target: $TARGET (use: apk, web, --help)" >&2
+    echo "Unknown target: $TARGET (use: apk, web, admin-web, --help)" >&2
     exit 1
     ;;
 esac

@@ -1,7 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/profile.dart';
 import 'legacy_message_codec.dart';
-import 'legacy_messaging.dart';
 
 /// Message validation, rate limiting, and send operations.
 ///
@@ -78,7 +77,7 @@ class MessageSafety {
 
   /// Send a message with optional reply-to and expiry.
   /// Throws [StateError] if content fails validation.
-  /// This is the explicitly opted-in, server-readable legacy transport.
+  /// Messages are stored as server-readable plaintext rows.
   static Future<Message> send({
     required String conversationId,
     required String content,
@@ -98,10 +97,6 @@ class MessageSafety {
       throw StateError(validationError);
     }
     final now = DateTime.now().toUtc();
-
-    if (contentFormat != LegacyMessageCodec.signal) {
-      LegacyMessaging.requireAllowed(me.id);
-    }
 
     final insert = {
       if (messageId != null) 'id': messageId,

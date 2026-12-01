@@ -150,10 +150,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       return;
     }
     if (ids.isNotEmpty && pos < 0) {
-      context.pop();
+      if (context.canPop()) context.pop();
       return;
     }
-    if (mounted) context.pop();
+    if (mounted && context.canPop()) context.pop();
   }
 
   void _previous() {
@@ -169,7 +169,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           extra: widget.peerUserIds);
       return;
     }
-    if (mounted) context.pop();
+    if (mounted && context.canPop()) context.pop();
   }
 
   void _pause() {
@@ -253,7 +253,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                     onLongPressEnd: (_) => _resume(),
                     onVerticalDragEnd: (d) {
                       if (d.primaryVelocity != null && d.primaryVelocity! > 280) {
-                        context.pop();
+                        if (context.canPop()) context.pop();
                       }
                     },
                     child: Stack(

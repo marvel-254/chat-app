@@ -106,6 +106,16 @@ class ConversationListScreen extends StatelessWidget {
         tooltip: 'Explore',
         onSelected: (route) => context.go(route),
         itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: '/bestie',
+            child: Row(
+              children: [
+                Icon(Icons.auto_awesome_outlined, size: 18),
+                SizedBox(width: 10),
+                Text('Bestie'),
+              ],
+            ),
+          ),
           PopupMenuItem(value: '/discover', child: Text('Discover')),
           PopupMenuItem(value: '/music', child: Text('Music')),
         ],

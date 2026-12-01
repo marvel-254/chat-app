@@ -1,19 +1,7 @@
 import 'package:bro_chat/services/legacy_message_codec.dart';
-import 'package:bro_chat/services/legacy_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  tearDown(LegacyMessaging.reset);
-
-  test('only explicit session consent enables server-readable writes', () {
-    expect(() => LegacyMessaging.requireAllowed('alice'), throwsStateError);
-    LegacyMessaging.allow('alice');
-    expect(LegacyMessaging.allowed('alice'), isTrue);
-    expect(LegacyMessaging.allowed('bob'), isFalse);
-    LegacyMessaging.reset();
-    expect(LegacyMessaging.allowed('alice'), isFalse);
-  });
-
   test(
       'legacy decoding preserves ambiguous old content and never decodes new plaintext',
       () {

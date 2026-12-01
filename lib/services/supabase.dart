@@ -18,9 +18,7 @@ import 'reactions.dart' as reactions;
 import 'message_safety.dart' as message_safety;
 import 'read_receipts.dart' as read_receipts;
 import 'block_report.dart' as block_report;
-import 'signal_e2ee.dart';
 import 'legacy_message_codec.dart';
-import 'legacy_messaging.dart';
 
 class Supa {
   static SupabaseClient get client => Supabase.instance.client;
@@ -98,24 +96,27 @@ class Supa {
     // also runs for confirmation-required sign-ups where no session exists
     // yet (#43). Do NOT insert from the client: with a null session the
     // INSERT is rejected by RLS (42501) and aborts the whole sign-up flow.
-    return client.auth.signUp(
+    final response = await client.auth.signUp(
       email: email,
       password: password,
       data: {'username': username},
       captchaToken: captchaToken,
     );
+    return response;
   }
 
   static Future<AuthResponse> signIn(
     String email,
     String password, {
     String? captchaToken,
-  }) =>
-      client.auth.signInWithPassword(
-        email: email,
-        password: password,
-        captchaToken: captchaToken,
-      );
+  }) async {
+    final response = await client.auth.signInWithPassword(
+      email: email,
+      password: password,
+      captchaToken: captchaToken,
+    );
+    return response;
+  }
 
   static Future<bool> signInWithOAuth(OAuthProvider provider) =>
       client.auth.signInWithOAuth(
@@ -125,7 +126,6 @@ class Supa {
 
   static Future<void> signOut() {
     passwordRecoveryPending.value = false;
-    LegacyMessaging.reset();
     return client.auth.signOut();
   }
 
@@ -185,10 +185,8 @@ class Supa {
   static Future<AuthMFAUnenrollResponse> unenrollMfaFactor(String factorId) =>
       client.auth.mfa.unenroll(factorId);
 
-  static Future<void> signOutLocally() {
-    LegacyMessaging.reset();
-    return client.auth.signOut(scope: SignOutScope.local);
-  }
+  static Future<void> signOutLocally() =>
+      client.auth.signOut(scope: SignOutScope.local);
 
   /// Permanently removes the signed-in account through the trusted backend.
   /// The caller handles local device cleanup and local sign-out after success.
@@ -1039,7 +1037,6 @@ class Supa {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
     final uid = me.id;
-    LegacyMessaging.requireAllowed(uid);
     final id = const Uuid().v4();
     final safeName =
         path.basename(filename).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
@@ -1094,7 +1091,6 @@ class Supa {
   static Future<Map<String, dynamic>> uploadAttachmentFromUrl(
       String conversationId, String url, String extension) async {
     final owner = currentUser?.id;
-    LegacyMessaging.requireAllowed(owner);
     final response = await http.get(Uri.parse(url));
     if (currentUser?.id != owner) throw StateError('Account changed');
     if (response.statusCode != 200) {
@@ -1109,9 +1105,7 @@ class Supa {
   static Future<List<dynamic>> fetchConversationsWithCircles() async {
     try {
       final dynamic result = await client.rpc('get_all_conversations_for_user');
-      if (result is List) {
-        return await _decryptConversationPreviews(result);
-      }
+      if (result is List) return _formatConversationPreviews(result);
       return [];
     } on PostgrestException catch (e) {
       // Fallback: the circles-enhanced RPC may not exist on production yet.
@@ -1126,9 +1120,7 @@ class Supa {
         );
         try {
           final fallback = await client.rpc('get_conversations_for_user');
-          if (fallback is List) {
-            return await _decryptConversationPreviews(fallback);
-          }
+          if (fallback is List) return _formatConversationPreviews(fallback);
           return [];
         } catch (fb) {
           debugPrint('Fallback RPC also failed: $fb');
@@ -1146,49 +1138,27 @@ class Supa {
     }
   }
 
-  static Future<List<dynamic>> _decryptConversationPreviews(
-    List<dynamic> rows,
-  ) async {
-    final owner = currentUser?.id;
-    if (owner == null) return rows;
-    final result = <dynamic>[];
-    for (final raw in rows) {
-      if (raw is! Map) {
-        result.add(raw);
-        continue;
-      }
-      final row = Map<String, dynamic>.from(raw);
-      final preview = row['last_message'];
-      final conversationId = row['conversation_id'];
-      if (preview is String &&
-          preview.startsWith('sig2:') &&
-          conversationId is String) {
-        try {
-          final latest = await client
-              .from('messages')
-              .select('id,sender_id,content')
-              .eq('conversation_id', conversationId)
-              .order('created_at', ascending: false)
-              .limit(1)
-              .maybeSingle();
-          if (latest != null && currentUser?.id == owner) {
-            row['last_message'] = await decryptForDisplay(
-              latest['sender_id'] as String,
-              latest['content'] as String,
-              recipientUserId: owner,
-              messageId: latest['id'] as String,
-            );
-          } else {
-            row['last_message'] = 'Encrypted message';
-          }
-        } catch (_) {
-          row['last_message'] = 'Encrypted message';
-        }
-      }
-      result.add(row);
+  /// Historical rows written while end-to-end encryption was enabled cannot be
+  /// decrypted any more. Show an explicit placeholder instead of the raw
+  /// envelope, both in the thread and in conversation previews.
+  static String displayContent(String content) {
+    if (content.startsWith('sig1:') || content.startsWith('sig2:')) {
+      return '[Encrypted message from before encryption was disabled]';
     }
-    return result;
+    return content;
   }
+
+  static List<dynamic> _formatConversationPreviews(List<dynamic> rows) => [
+        for (final raw in rows)
+          if (raw is Map)
+            {
+              ...Map<String, dynamic>.from(raw),
+              if (raw['last_message'] is String)
+                'last_message': displayContent(raw['last_message'] as String),
+            }
+          else
+            raw,
+      ];
 
   static Future<Conversation> getOrCreateDM(String otherUid) async {
     final me = currentUser?.id;
@@ -1483,20 +1453,11 @@ class Supa {
                   (r['expires_at'] == null ||
                       DateTime.parse(r['expires_at'] as String).isAfter(now)))
               .toList(growable: false);
-          final decrypted = <String>[];
-          for (final row in visible) {
-            decrypted.add(await decryptForDisplay(
-              row['sender_id'] as String,
-              row['content'] as String,
-              recipientUserId: currentUser?.id,
-              messageId: row['id'] as String,
-            ));
-          }
           return [
-            for (var i = 0; i < visible.length; i++)
-              _messageFromDecryptedRow(
-                visible[i],
-                decrypted[i],
+            for (final row in visible)
+              _messageFromRow(
+                row,
+                displayContent(row['content'] as String),
                 readByPeerSet,
                 reactionsMap,
               )
@@ -1504,7 +1465,7 @@ class Supa {
         });
   }
 
-  static Message _messageFromDecryptedRow(
+  static Message _messageFromRow(
     Map<String, dynamic> r,
     String content,
     Set<String> readByPeerSet,
@@ -1552,7 +1513,6 @@ class Supa {
 
   static Future<void> updateMessage(String messageId, String content) async {
     final owner = currentUser?.id;
-    LegacyMessaging.requireAllowed(owner);
     final current = await client
         .from('messages')
         .select('content')
@@ -1667,9 +1627,7 @@ class Supa {
   /// Save a draft for the current user in a conversation.
   static Future<void> saveDraft(String conversationId, String text) async {
     final me = currentUser;
-    if (me == null || (text.isNotEmpty && !LegacyMessaging.allowed(me.id))) {
-      return;
-    }
+    if (me == null) return;
     // Drafts only update an existing participation row. Inserting a row here
     // is forbidden by RLS and produced recurring 42501 errors in production.
     await client
@@ -1773,16 +1731,13 @@ class Supa {
         (expectedSenderId != null && expectedSenderId != owner)) {
       throw StateError('The sender is no longer signed in.');
     }
-    final envelope = await encryptForConversation(conversationId, content);
-    if (currentUser?.id != owner) throw StateError('Account changed');
     final messageId = const Uuid().v4();
-    await SignalE2ee.instance.cacheSentMessage(messageId, content);
     return message_safety.MessageSafety.send(
       conversationId: conversationId,
-      content: envelope,
+      content: content,
       messageId: messageId,
       validationContent: content,
-      contentFormat: LegacyMessageCodec.signal,
+      contentFormat: LegacyMessageCodec.plaintext,
       replyToId: replyToId,
       expiry: expiry,
       expectedSenderId: owner,
@@ -1793,17 +1748,11 @@ class Supa {
     final message =
         await message_safety.MessageSafety.getReplyPreview(messageId);
     if (message == null) return null;
-    final content = await decryptForDisplay(
-      message.senderId,
-      message.content,
-      recipientUserId: currentUser?.id,
-      messageId: message.id,
-    );
     return Message(
       id: message.id,
       conversationId: message.conversationId,
       senderId: message.senderId,
-      content: content,
+      content: displayContent(message.content),
       contentFormat: message.contentFormat,
       createdAt: message.createdAt,
     );
@@ -1859,282 +1808,6 @@ class Supa {
     } catch (_) {
       return null;
     }
-  }
-
-  /// Configure the Signal facade against the linked Supabase project.
-  /// Public keys only are registered; private keys stay on this device.
-  static Future<void> _configureSignal() async {
-    final signal = SignalE2ee.instance;
-    signal.fetchBundle ??= (userId) async {
-      final devices = await client
-          .from('signal_devices')
-          .select('id,device_id,registration_id,identity_key,signed_prekey_id,'
-              'signed_prekey,signed_prekey_signature')
-          .eq('user_id', userId)
-          .isFilter('revoked_at', null)
-          .order('device_id')
-          .limit(1);
-      if ((devices as List).isEmpty) return null;
-      final device = devices.first;
-      final deviceId = device['device_id'] as int;
-      final deviceRowId = device['id'] as String;
-      // Atomic claim; the RPC authorises own devices and conversation peers.
-      final claimed = await client.rpc('signal_claim_prekey', params: {
-        'p_device_row_id': deviceRowId,
-      });
-      final claimRows = claimed as List?;
-      final hasClaim = claimRows != null && claimRows.isNotEmpty;
-      final prekeyRow =
-          hasClaim ? claimRows.first as Map<String, dynamic> : null;
-      // Kyber public material is stored alongside the signed prekey record.
-      final claimedKyber =
-          await client.rpc('signal_claim_kyber_prekey', params: {
-        'p_device_row_id': deviceRowId,
-      });
-      final kyberRows = claimedKyber as List?;
-      if (kyberRows == null || kyberRows.isEmpty) return null;
-      final kyberRow = kyberRows.first as Map<String, dynamic>;
-      return SignalPublicBundle(
-        userId: userId,
-        deviceId: deviceId,
-        registrationId: device['registration_id'] as int,
-        identityKey: _decodeBytes(device['identity_key'] as String),
-        signedPreKeyId: device['signed_prekey_id'] as int,
-        signedPreKey: _decodeBytes(device['signed_prekey'] as String),
-        signedPreKeySignature:
-            _decodeBytes(device['signed_prekey_signature'] as String),
-        preKeyId: prekeyRow?['prekey_id'] as int?,
-        preKey: prekeyRow == null
-            ? null
-            : _decodeBytes(prekeyRow['public_key'] as String),
-        kyberPreKeyId: kyberRow['prekey_id'] as int,
-        kyberPreKey: _decodeBytes(kyberRow['public_key'] as String),
-        kyberPreKeySignature: _decodeBytes(kyberRow['signature'] as String),
-      );
-    };
-
-    signal.registerBundle ??= (
-      deviceId,
-      registrationId,
-      identityKey,
-      signedPreKeyId,
-      signedPreKey,
-      signedPreKeySignature,
-      oneTimePreKeys,
-      kyberPreKeyId,
-      kyberPreKey,
-      kyberPreKeySignature,
-    ) async {
-      final uid = currentUser?.id;
-      if (uid == null) {
-        throw const E2eeException(E2eeFailure.encryptionUnavailable);
-      }
-      final rows = await client
-          .from('signal_devices')
-          .upsert({
-            'user_id': uid,
-            'device_id': deviceId,
-            'identity_key': _encodeBytes(identityKey),
-            'registration_id': registrationId,
-            'signed_prekey_id': signedPreKeyId,
-            'signed_prekey': _encodeBytes(signedPreKey),
-            'signed_prekey_signature': _encodeBytes(signedPreKeySignature),
-            'last_seen_at': DateTime.now().toUtc().toIso8601String(),
-          }, onConflict: 'user_id,device_id')
-          .select('id')
-          .single();
-      final rowId = rows['id'] as String;
-      await client.from('signal_one_time_prekeys').upsert([
-        for (final entry in oneTimePreKeys)
-          {
-            'device_row_id': rowId,
-            'prekey_id': entry.$1,
-            'public_key': _encodeBytes(entry.$2),
-            'used_at': null,
-          }
-      ], onConflict: 'device_row_id,prekey_id', ignoreDuplicates: true);
-      await client.from('signal_kyber_prekeys').upsert({
-        'device_row_id': rowId,
-        'prekey_id': kyberPreKeyId,
-        'public_key': _encodeBytes(kyberPreKey),
-        'signature': _encodeBytes(kyberPreKeySignature),
-        'used_at': null,
-      }, onConflict: 'device_row_id,prekey_id', ignoreDuplicates: true);
-    };
-  }
-
-  // PostgREST exposes PostgreSQL bytea values as hex (`\\x...`).
-  static String _encodeBytes(List<int> bytes) =>
-      '\\x${bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join()}';
-
-  static Uint8List _decodeBytes(String value) {
-    if (value.startsWith(r'\x')) {
-      final hex = value.substring(2);
-      if (hex.length.isOdd) throw const FormatException('Invalid bytea hex');
-      return Uint8List.fromList([
-        for (var i = 0; i < hex.length; i += 2)
-          int.parse(hex.substring(i, i + 2), radix: 16),
-      ]);
-    }
-    return Uint8List.fromList(base64Decode(value));
-  }
-
-  /// Encrypts for every conversation member, including the sender's own copy.
-  /// Never returns plaintext if a participant has no registered key bundle.
-  static Future<String> encryptForConversation(
-    String conversationId,
-    String plaintext,
-  ) async {
-    final owner = currentUser?.id;
-    if (owner == null) throw StateError('Not authenticated');
-    await _configureSignal();
-    await SignalE2ee.instance.init(owner);
-    final rows = await client
-        .from('conversation_participants')
-        .select('user_id')
-        .eq('conversation_id', conversationId);
-    if (currentUser?.id != owner) throw StateError('Account changed');
-    final members =
-        (rows as List).map((row) => row['user_id'] as String).toSet();
-    if (!members.contains(owner) || members.length < 2 || members.length > 64) {
-      throw const E2eeException(E2eeFailure.peerBundleUnavailable);
-    }
-    final envelopes = <String, String>{};
-    for (final member in members) {
-      if (member == owner) continue;
-      if (currentUser?.id != owner) throw StateError('Account changed');
-      envelopes[member] = await SignalE2ee.instance.encrypt(
-        member,
-        utf8.encode(plaintext),
-      );
-    }
-    final encoded = base64Encode(utf8.encode(jsonEncode({
-      'v': 2,
-      'recipients': envelopes,
-    })));
-    return 'sig2:$encoded';
-  }
-
-  /// Initializes and publishes only this device's public Signal bundle.
-  static Future<void> initializeEncryptionKeys() async {
-    final owner = currentUser?.id;
-    if (owner == null) throw StateError('Not authenticated');
-    await _configureSignal();
-    await SignalE2ee.instance.init(owner);
-    if (currentUser?.id != owner) throw StateError('Account changed');
-  }
-
-  /// Returns display text for a stored message. Legacy plaintext is returned
-  /// unchanged and is NOT labelled encrypted. A `sig1:` envelope that fails
-  /// decryption becomes an explicit error state, never plaintext.
-  static String decryptMessageContent(
-    String conversationId,
-    String content,
-    String? key,
-  ) {
-    if (!content.startsWith('sig2:') &&
-        !SignalE2ee.instance.isSecureEnvelope(content)) {
-      return content;
-    }
-    // Decryption is asynchronous; watchMessages resolves it before mapping.
-    return '[Encrypted message]';
-  }
-
-  /// Decrypts an envelope for display. Throws [E2eeException] on failure.
-  static Future<String> decryptForDisplay(
-    String senderUserId,
-    String content, {
-    String? recipientUserId,
-    String? messageId,
-  }) async {
-    if (senderUserId == recipientUserId && messageId != null) {
-      final owner = currentUser?.id;
-      if (owner == null || owner != recipientUserId) {
-        return '[Encrypted message: account unavailable]';
-      }
-      await _configureSignal();
-      await SignalE2ee.instance.init(owner);
-      return await SignalE2ee.instance.cachedSentMessage(messageId) ??
-          '[Your encrypted message was sent from another device]';
-    }
-    var envelope = content;
-    if (content.startsWith('sig2:')) {
-      try {
-        final decoded = jsonDecode(
-          utf8.decode(base64Decode(content.substring(5))),
-        ) as Map<String, dynamic>;
-        if (decoded['v'] != 2) {
-          throw const E2eeException(E2eeFailure.malformedEnvelope);
-        }
-        final recipients = decoded['recipients'] as Map<String, dynamic>;
-        final selected =
-            recipientUserId == null ? null : recipients[recipientUserId];
-        if (selected is! String || !selected.startsWith('sig1:')) {
-          throw const E2eeException(E2eeFailure.decryptionFailed);
-        }
-        envelope = selected;
-      } on E2eeException {
-        rethrow;
-      } catch (_) {
-        return '[Encrypted message: invalid format]';
-      }
-    } else if (!SignalE2ee.instance.isSecureEnvelope(content)) {
-      return content;
-    }
-    await _configureSignal();
-    final owner = currentUser?.id;
-    if (owner == null) throw StateError('Not authenticated');
-    await SignalE2ee.instance.init(owner);
-    try {
-      final bytes = await SignalE2ee.instance.decrypt(senderUserId, envelope);
-      return utf8.decode(bytes);
-    } on E2eeException catch (error) {
-      return switch (error.reason) {
-        E2eeFailure.identityChanged =>
-          '[Security warning: contact identity changed]',
-        E2eeFailure.malformedEnvelope => '[Encrypted message: invalid format]',
-        _ => '[Encrypted message: could not decrypt]',
-      };
-    }
-  }
-
-  /// Kept for API compatibility. Signal derives per-message keys; there is no
-  /// reusable conversation key and no deterministic derivation.
-  static Future<String?> getConversationKey(String conversationId) async =>
-      null;
-
-  /// Safety number for out-of-band verification of the peer's Signal identity.
-  static Future<String> safetyNumberForConversation(
-      String conversationId) async {
-    final peer = await getPeerUserId(conversationId);
-    if (peer == null) {
-      throw const E2eeException(E2eeFailure.peerBundleUnavailable);
-    }
-    await _configureSignal();
-    final owner = currentUser?.id;
-    if (owner == null) throw StateError('Not authenticated');
-    await SignalE2ee.instance.init(owner);
-    return SignalE2ee.instance.safetyNumber(peer);
-  }
-
-  static Future<bool> isPeerVerifiedInConversation(
-    String conversationId,
-    String fingerprint,
-  ) async {
-    final peer = await getPeerUserId(conversationId);
-    if (peer == null) return false;
-    return SignalE2ee.instance.isPeerVerified(peer, fingerprint);
-  }
-
-  static Future<void> verifyPeerInConversation(
-    String conversationId,
-    String fingerprint,
-  ) async {
-    final peer = await getPeerUserId(conversationId);
-    if (peer == null) {
-      throw const E2eeException(E2eeFailure.peerBundleUnavailable);
-    }
-    await SignalE2ee.instance.verifyPeer(peer, fingerprint);
   }
 
   /// Notifier for chat background changes.
@@ -2229,12 +1902,9 @@ class Supa {
     if (me == null || me.id != userId) throw StateError('Not authenticated');
     final rows = await client
         .from('music_history')
-        .select(''',
-          *,
-          music_tracks!inner(external_track_id, title, artist_name, artwork_url, canonical_url, duration_seconds)
-        ''')
+        .select()
         .eq('user_id', userId)
-        .order('played_at', ascending: false)
+        .order('listened_at', ascending: false)
         .limit(limit);
     return (rows as List).cast<Map<String, dynamic>>();
   }
@@ -2350,7 +2020,7 @@ class Supa {
         .from('music_favorites')
         .select('''
           *,
-          music_tracks!inner(external_track_id, title, artist_name, artwork_url, canonical_url, duration_seconds)
+          music_tracks!inner(title, artist_name, artwork_url, stream_url, canonical_url)
         ''')
         .eq('user_id', userId)
         .order('created_at', ascending: false)
@@ -2398,14 +2068,9 @@ class Supa {
   }) async {
     final me = currentUser;
     if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final existing = await client
-        .from('music_playlist_tracks')
-        .select('id')
-        .eq('playlist_id', playlistId);
     await client.from('music_playlist_tracks').insert({
       'playlist_id': playlistId,
       'track_id': trackId,
-      'position': (existing as List).length,
       'added_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
@@ -2437,7 +2102,7 @@ class Supa {
         .from('music_playlist_tracks')
         .select('''
           *,
-          music_tracks!inner(external_track_id, title, artist_name, artwork_url, canonical_url, duration_seconds)
+          music_tracks!inner(title, artist_name, artwork_url, stream_url)
         ''')
         .eq('playlist_id', playlistId)
         .order('added_at', ascending: true)

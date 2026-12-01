@@ -14,7 +14,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
-import '../../services/signal_e2ee.dart';
 import '../../services/presence.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/message_outbox.dart';
@@ -303,7 +302,7 @@ class _ChatScreenState extends State<ChatScreen> {
         reason: reason,
         onUnlocked: () {
           passed = true;
-          Navigator.of(context).pop();
+          if (Navigator.of(context).canPop()) Navigator.of(context).pop();
         },
       ),
     ));
@@ -431,36 +430,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _openVoiceNote() async {
     if (kIsWeb) return;
-    _unsupported(
-      'Voice notes are temporarily unavailable while encrypted media transfer is being added.',
-    );
-  }
-
-  Future<bool> _ensureSecureMessaging() async {
-    final owner = Supa.currentUser?.id;
-    if (owner == null) return false;
-    try {
-      await Supa.initializeEncryptionKeys();
-      return mounted && Supa.currentUser?.id == owner;
-    } on E2eeException catch (error) {
-      if (mounted && Supa.currentUser?.id == owner) {
-        final message = switch (error.reason) {
-          E2eeFailure.peerBundleUnavailable =>
-            'Everyone in this chat needs the latest BRO app and must open it once before secure messaging is available.',
-          E2eeFailure.identityChanged =>
-            'A contact’s security key changed. Verify their safety number before continuing.',
-          _ => 'Secure messaging could not start. Your message was not sent.',
-        };
-        _unsupported(message);
-      }
-      return false;
-    } catch (_) {
-      if (mounted && Supa.currentUser?.id == owner) {
-        _unsupported(
-            'Secure messaging could not start. Your message was not sent.');
-      }
-      return false;
-    }
+    _unsupported('Voice notes are temporarily unavailable.');
   }
 
   Future<void> _send() async {
@@ -470,10 +440,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (senderId == null ||
         content.isEmpty ||
         _sendingMessage ||
-        !await _ensureSecureMessaging() ||
         !mounted ||
-        Supa.currentUser?.id != senderId ||
-        _sendingMessage) {
+        Supa.currentUser?.id != senderId) {
       return;
     }
 
@@ -515,11 +483,9 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (e) {
       _markPendingFailed(pending);
       if (mounted && Supa.currentUser?.id == senderId) {
-        final fallback = e is E2eeException &&
-                e.reason == E2eeFailure.peerBundleUnavailable
-            ? 'Secure messaging is not ready for everyone in this chat. Ask participants to open the latest BRO app, then retry.'
-            : "That message didn't go through. It's still in the box if you want to retry.";
-        _unsupported(friendlyErrorMessage(e, fallback: fallback));
+        _unsupported(friendlyErrorMessage(e,
+            fallback:
+                "That message didn't go through. It's still in the box if you want to retry."));
       }
     } finally {
       if (mounted) setState(() => _sendingMessage = false);
@@ -1049,7 +1015,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     if (confirmed == true) {
       await Supa.blockUser(peer.id);
-      if (mounted) context.pop(); // Close the chat screen
+      if (mounted && context.canPop()) context.pop(); // Close the chat screen
     }
   }
 
@@ -1096,7 +1062,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
     ).then((emoji) async {
-      if (mounted && emoji is String && await _ensureSecureMessaging()) {
+      if (mounted && emoji is String) {
         try {
           await Supa.addReaction(message.id, emoji);
         } catch (_) {
@@ -1116,7 +1082,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (hasReacted) {
       await Supa.removeReaction(messageId, emoji);
     } else {
-      if (mounted && await _ensureSecureMessaging()) {
+      if (mounted) {
         await Supa.addReaction(messageId, emoji);
       }
     }
@@ -1222,52 +1188,9 @@ class _ChatScreenState extends State<ChatScreen> {
     return '${dt.month}/${dt.day}/${dt.year} at $time';
   }
 
-  Future<void> _showSafetyNumber() async {
-    try {
-      final fingerprint =
-          await Supa.safetyNumberForConversation(widget.conversationId);
-      final verified = await Supa.isPeerVerifiedInConversation(
-        widget.conversationId,
-        fingerprint,
-      );
-      if (!mounted) return;
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Verify contact'),
-          content: SelectableText(
-            'Compare this safety number with your contact out of band.\n\n$fingerprint',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Close'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(verified ? 'Reverify' : 'Mark verified'),
-            ),
-          ],
-        ),
-      );
-      if (accepted == true) {
-        await Supa.verifyPeerInConversation(
-          widget.conversationId,
-          fingerprint,
-        );
-      }
-    } on E2eeException catch (error) {
-      if (!mounted) return;
-      _unsupported(error.reason.name == 'peerBundleUnavailable'
-          ? 'The other person has not set up encrypted messaging yet.'
-          : 'Could not load the safety number. Try again.');
-    }
-  }
-
   Future<void> _showMessageActions(Message message) async {
     final isMine = message.senderId == Supa.currentUser!.id;
-    // Edits need an encrypted history format; keep this disabled until it is
-    // implemented so plaintext never enters message_edit_history.
+    // Editing stays out of the UI until message revisions are handled safely.
     final messageAge = DateTime.now().difference(message.createdAt);
     final canDeleteForEveryone =
         isMine && messageAge <= const Duration(hours: 1);
@@ -1284,13 +1207,6 @@ class _ChatScreenState extends State<ChatScreen> {
               title: Text(
                   message.pinnedAt == null ? 'Pin message' : 'Unpin message'),
               onTap: () => Navigator.pop(sheetContext, 'pin')),
-        ListTile(
-            leading: const Icon(Icons.verified_user_outlined),
-            title: const Text('View safety number'),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              unawaited(_showSafetyNumber());
-            }),
         if (canDeleteForEveryone)
           ListTile(
               leading: const Icon(Icons.delete_forever_outlined,
@@ -1493,21 +1409,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Scheduling stays disabled until its server-side queue stores ciphertext.
   Future<void> _showSchedulePicker() async {
-    _unsupported(
-      'Scheduled messages are temporarily unavailable because they must be encrypted on this device.',
-    );
+    _unsupported('Scheduled messages are temporarily unavailable.');
   }
 
-  /// GIF payloads require encrypted media upload before they can be sent.
   Future<void> _showGifPicker() async {
-    _unsupported(
-      'GIF sharing is temporarily unavailable while encrypted media transfer is being added.',
-    );
+    _unsupported('GIF sharing is temporarily unavailable.');
   }
 
   /// Show a sticker picker and send the chosen sticker.
   Future<void> _showStickerPicker() async {
-    if (!await _ensureSecureMessaging() || !mounted) return;
+    if (!mounted) return;
     await showModalBottomSheet(
       context: context,
       backgroundColor: _P.surface,
@@ -1534,9 +1445,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _sendAttachment(
       Uint8List bytes, String name, String mimeType) async {
-    _unsupported(
-      'File sharing is temporarily unavailable while encrypted media transfer is being added.',
-    );
+    _unsupported('File sharing is temporarily unavailable.');
   }
 
   String _mimeType(String filename) {
@@ -1723,13 +1632,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildChatBody({required bool embedded}) {
     return Column(children: [
-      ListTile(
-        leading: const Icon(Icons.lock_outline_rounded, color: Colors.green),
-        title: const Text('New text messages are end-to-end encrypted'),
-        subtitle: const Text(
-          'Older messages remain unchanged. Files, voice notes, GIFs and scheduled messages are disabled until encrypted transfer is ready.',
-        ),
-      ),
       Expanded(
           child: LayoutBuilder(
               builder: (context, constraints) =>

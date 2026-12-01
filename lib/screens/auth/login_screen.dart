@@ -156,6 +156,13 @@ class _LoginScreenState extends State<LoginScreen> {
         // Supabase may require email confirmation before sign-in is allowed.
         // If no session was created, the user must confirm their email first.
         if (res.session == null) {
+          if (res.error != null && mounted) {
+            setState(() => _error = friendlyErrorMessage(
+                  res.error!,
+                  fallback: "We couldn't create your account. Please try again.",
+                ));
+            return;
+          }
           if (mounted) {
             context.go('/confirm', extra: email);
           }

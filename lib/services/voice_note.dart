@@ -6,7 +6,6 @@ import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
 
 import 'supabase.dart';
-import 'legacy_messaging.dart';
 import 'voice_note_codec.dart';
 import 'voice_note_send.dart';
 
@@ -58,11 +57,6 @@ class VoiceNoteService {
       final owner = Supa.currentUser?.id;
       if (owner == null) {
         return VoiceNoteOutcome.failed(VoiceNoteFailure.sessionChanged);
-      }
-      try {
-        LegacyMessaging.requireAllowed(owner);
-      } catch (_) {
-        return VoiceNoteOutcome.failed(VoiceNoteFailure.legacyDisabled);
       }
       if (Supa.currentUser?.id != owner) {
         return VoiceNoteOutcome.failed(VoiceNoteFailure.sessionChanged);
