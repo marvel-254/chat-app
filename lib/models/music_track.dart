@@ -1,5 +1,5 @@
-/// Provider-neutral music reference. Stream URLs are supplied by the provider
-/// at request time and are never persisted by Bro.
+/// Provider-neutral music reference. Stream URLs are NEVER exposed to the client.
+/// Playback goes through a server-side proxy that fetches signed URLs on demand.
 class MusicTrack {
   const MusicTrack({
     required this.id,
@@ -8,7 +8,6 @@ class MusicTrack {
     this.artworkUrl,
     this.durationSeconds = 0,
     this.canonicalUrl = '',
-    this.streamUrl,
     this.genre,
     this.explicit = false,
     this.plays = 0,
@@ -24,7 +23,7 @@ class MusicTrack {
   final String? artworkUrl;
   final int durationSeconds;
   final String canonicalUrl;
-  final String? streamUrl;
+  // REMOVED: final String? streamUrl;  <-- NEVER expose to client
   final String? genre;
   final bool explicit;
   final int plays;
@@ -33,7 +32,9 @@ class MusicTrack {
   final String provider;
   final bool previewOnly;
 
-  bool get canStream => available && (streamUrl?.isNotEmpty ?? false);
+  /// A track can stream if it's available and not preview-only.
+  /// The actual stream URL is fetched on-demand via proxy.
+  bool get canStream => available && !previewOnly;
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
     return MusicTrack(
@@ -56,8 +57,7 @@ class MusicTrack {
           (json['canonicalUrl'] as String?) ??
           (json['canonical_url'] as String?) ??
           '',
-      streamUrl:
-          (json['streamUrl'] as String?) ?? (json['stream_url'] as String?),
+      // REMOVED: streamUrl parsing
       genre: (json['genre'] as String?),
       explicit:
           (json['explicit'] as bool?) ?? (json['explicit_content'] as bool?) ?? false,
@@ -77,7 +77,7 @@ class MusicTrack {
     'artworkUrl': artworkUrl,
     'durationSeconds': durationSeconds,
     'canonicalUrl': canonicalUrl,
-    'streamUrl': streamUrl,
+    // REMOVED: 'streamUrl': streamUrl,
     'genre': genre,
     'explicit': explicit,
     'plays': plays,

@@ -377,6 +377,14 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onPeerTyping(String userId, bool isTyping) {
     final currentUserId = Supa.currentUser?.id;
     if (!mounted || currentUserId == null || userId == currentUserId) return;
+    
+    // Additional verification: ensure the typing user is actually the peer
+    // in this conversation (defense in depth against cross-conversation leaks)
+    if (_peer != null && userId != _peer!.id) {
+      // Typing event from unexpected user - ignore
+      return;
+    }
+    
     if (isTyping) {
       setState(() => _peerTyping = userId);
       _peerTypingTimer?.cancel();

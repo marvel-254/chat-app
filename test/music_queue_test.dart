@@ -8,7 +8,6 @@ MusicTrack _track(String id) => MusicTrack(
       id: id,
       title: id,
       artistName: 'Artist',
-      streamUrl: 'https://audio.example/$id',
     );
 
 void main() {

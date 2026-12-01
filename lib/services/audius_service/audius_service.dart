@@ -2,7 +2,8 @@ import '../../models/music_track.dart';
 import '../providers/music_repository.dart';
 
 /// Compatibility model used by the current Music screen. The provider-neutral
-/// source of truth is [MusicTrack].
+/// source of truth is [MusicTrack]. Stream URLs are NEVER exposed to the client.
+/// Playback goes through a server-side proxy via [MusicPlayerController].
 class AudiusTrack {
   const AudiusTrack({
     required this.id,
@@ -11,7 +12,6 @@ class AudiusTrack {
     this.artworkUrl,
     required this.durationSeconds,
     required this.canonicalUrl,
-    this.streamUrl,
     this.genre,
     this.explicitContent,
     this.likes,
@@ -24,7 +24,7 @@ class AudiusTrack {
   final String? artworkUrl;
   final int durationSeconds;
   final String canonicalUrl;
-  final String? streamUrl;
+  // REMOVED: final String? streamUrl;  <-- NEVER expose to client
   final String? genre;
   final bool? explicitContent;
   final int? likes;
@@ -37,7 +37,7 @@ class AudiusTrack {
     artworkUrl: track.artworkUrl,
     durationSeconds: track.durationSeconds,
     canonicalUrl: track.canonicalUrl,
-    streamUrl: track.streamUrl,
+    // REMOVED: streamUrl: track.streamUrl,
     genre: track.genre,
     explicitContent: track.explicit,
     likes: track.likes,
@@ -54,7 +54,7 @@ class AudiusTrack {
     artworkUrl: artworkUrl,
     durationSeconds: durationSeconds,
     canonicalUrl: canonicalUrl,
-    streamUrl: streamUrl,
+    // REMOVED: streamUrl: streamUrl,
     genre: genre,
     explicit: explicitContent ?? false,
     likes: likes ?? 0,
@@ -62,7 +62,10 @@ class AudiusTrack {
   ).toJson();
 
   String get shareUrl => canonicalUrl;
-  String get playUrl => streamUrl ?? canonicalUrl;
+  // Playback now goes through MusicPlayerController proxy, not direct URLs
+  String get playUrl => canonicalUrl;
+  
+  bool get canStream => canonicalUrl.isNotEmpty;
 }
 
 class AudiusArtist {
@@ -170,7 +173,7 @@ class AudiusService {
 
   Future<bool> isTrackAvailable(String trackId) async {
     final track = await getTrack(trackId: trackId);
-    return track != null && track.canonicalUrl.isNotEmpty && (track.streamUrl?.isNotEmpty ?? false);
+    return track != null && track.canonicalUrl.isNotEmpty && track.canStream;
   }
 
   void dispose() {}

@@ -176,9 +176,15 @@ class Conversation {
   }
 
   /// First character used for the avatar, uppercased.
+  /// Derived directly from the real peer fields so a generic fallback label
+  /// (e.g. "Chat") never produces a misleading initial; returns '?' if the
+  /// peer has no display name or username.
   String get peerInitial {
-    final name = peerLabel;
-    return name.isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+    final name = peerDisplayName?.trim();
+    if (name != null && name.isNotEmpty) return name[0].toUpperCase();
+    final user = peerUsername?.trim();
+    if (user != null && user.isNotEmpty) return user[0].toUpperCase();
+    return '?';
   }
 
   /// Enough of a Profile to render the chat header before the full fetch.
@@ -285,31 +291,54 @@ Duration? parseInterval(dynamic raw) {
       str == '0' ||
       str == '0 seconds' ||
       str == '00:00:00.000000') {
-    return null;
+    return null; // Explicitly means "no expiry"
   }
+
+  // Reject negative intervals explicitly
+  if (str.startsWith('-')) return null;
+
+  // Parse days
   final daysMatch = RegExp(r'(\d+(?:\.\d+)?)\s+days?').firstMatch(str);
   if (daysMatch != null) {
-    final secs = (double.parse(daysMatch.group(1)!) * 86400).round();
-    return secs == 0 ? null : Duration(seconds: secs);
+    final days = double.tryParse(daysMatch.group(1)!) ?? 0;
+    if (days <= 0 || days > 365) return null; // Cap at 1 year
+    final secs = (days * 86400).round();
+    return Duration(seconds: secs);
   }
+
+  // Parse hours
   final hoursMatch = RegExp(r'(\d+(?:\.\d+)?)\s+hours?').firstMatch(str);
   if (hoursMatch != null) {
-    final secs = (double.parse(hoursMatch.group(1)!) * 3600).round();
-    return secs == 0 ? null : Duration(seconds: secs);
+    final hours = double.tryParse(hoursMatch.group(1)!) ?? 0;
+    if (hours <= 0 || hours > 8760) return null; // Cap at 1 year
+    final secs = (hours * 3600).round();
+    return Duration(seconds: secs);
   }
+
+  // Parse seconds (including "N secs" and "N seconds")
   final secsMatch = RegExp(r'(\d+)\s+secs?|\b(\d+)\s+seconds?').firstMatch(str);
   if (secsMatch != null) {
     final s = int.tryParse(secsMatch.group(1) ?? secsMatch.group(2) ?? '') ?? 0;
-    return s == 0 ? null : Duration(seconds: s);
+    if (s <= 0) return null;
+    if (s > 31536000) return null; // Cap at 1 year (365 days)
+    return Duration(seconds: s);
   }
+
+  // Parse HH:MM:SS format
   final parts = str.split(':');
   if (parts.length == 3) {
     final hours = int.tryParse(parts[0]) ?? 0;
     final mins = int.tryParse(parts[1]) ?? 0;
     final secs = double.tryParse(parts[2]) ?? 0.0;
+    if (hours < 0 || mins < 0 || secs < 0) return null;
+    if (hours > 8760) return null; // Cap
     final dur = Duration(hours: hours, minutes: mins, seconds: secs.floor());
-    return dur == Duration.zero ? null : dur;
+    if (dur == Duration.zero) return null;
+    if (dur > const Duration(days: 365)) return null; // Cap at 1 year
+    return dur;
   }
+
+  // Unrecognized format - reject rather than guess
   return null;
 }
 

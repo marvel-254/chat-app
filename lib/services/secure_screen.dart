@@ -16,6 +16,9 @@ class SecureScreen {
   static bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   static Future<void> enable() async {
+    // No-op on web - screenshot prevention not supported in browsers
+    if (kIsWeb) return;
+    
     if (_android) {
       try {
         await _androidChannel.invokeMethod<void>('enable');
@@ -31,6 +34,9 @@ class SecureScreen {
   }
 
   static Future<void> disable() async {
+    // No-op on web
+    if (kIsWeb) return;
+    
     if (_android) {
       try {
         await _androidChannel.invokeMethod<void>('disable');

@@ -33,14 +33,25 @@ MusicTrack _trackFromLibraryRow(Map<String, dynamic> row) {
   final data = nested is Map
       ? Map<String, dynamic>.from(nested)
       : <String, dynamic>{};
+  // Validate required identifiers so a schema mismatch (e.g. a future
+  // migration changing the join shape) fails loudly instead of silently
+  // producing an unplayable, empty track.
+  final id = data['external_track_id'] ?? row['external_track_id'] ?? '';
+  if (id.toString().trim().isEmpty) {
+    throw const FormatException(
+        'Music library row is missing external_track_id (schema mismatch)');
+  }
   return MusicTrack(
-    id: (data['external_track_id'] ?? '').toString(),
-    title: (data['title'] ?? row['title'] ?? '').toString(),
-    artistName: (data['artist_name'] ?? row['artist_name'] ?? '').toString(),
-    artworkUrl: data['artwork_url'] as String?,
-    canonicalUrl: (data['canonical_url'] ?? '').toString(),
-    durationSeconds: (data['duration_seconds'] as num?)?.toInt() ?? 0,
-    provider: (data['provider'] as String?) ?? 'audius',
+    id: id.toString(),
+    title: (data['title'] ?? row['title'] ?? 'Unknown title').toString(),
+    artistName:
+        (data['artist_name'] ?? row['artist_name'] ?? 'Unknown artist').toString(),
+    artworkUrl: data['artwork_url'] as String? ?? row['artwork_url'] as String?,
+    canonicalUrl: (data['canonical_url'] ?? row['canonical_url'] ?? '').toString(),
+    durationSeconds: ((data['duration_seconds'] ?? row['duration_seconds']) as num?)
+            ?.toInt() ??
+        0,
+    provider: (data['provider'] ?? row['provider'] as String?) ?? 'audius',
   );
 }
 
@@ -71,26 +82,14 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
   @override
   void initState() {
     super.initState();
-    _player.trackRefresher = _refreshTrack;
     _loadFavorites();
     _load();
   }
 
   @override
   void dispose() {
-    if (identical(_player.trackRefresher, _refreshTrack)) {
-      _player.trackRefresher = null;
-    }
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<MusicTrack?> _refreshTrack(String trackId) {
-    final current = _player.current.value;
-    return _repo.track(
-      trackId: trackId,
-      provider: current == null ? _source : MusicProvider.from(current.provider),
-    );
   }
 
   String? get _userId => Supa.currentUser?.id;
@@ -272,6 +271,11 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       );
       if (fresh != null && fresh.canStream) {
         await _play(fresh);
+        return;
+      }
+      // Fallback: play stored track directly via proxy if fresh fetch failed
+      if (stored.canStream) {
+        await _play(stored);
         return;
       }
     } catch (_) {

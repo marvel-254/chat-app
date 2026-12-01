@@ -8,6 +8,41 @@ import 'circle_realtime.dart';
 class Circles {
   static final client = Supabase.instance.client;
 
+  /// Short-lived in-memory cache for [getCircle] to avoid N+1 RPC round-trips
+  /// when a detail screen re-fetches the same circle repeatedly (builds,
+  /// pull-to-refresh, navigation restores). Kept small and TTL-bounded.
+  static final Map<String, _CircleCacheEntry> _circleCache = {};
+  static const Duration _circleCacheTtl = Duration(seconds: 30);
+  static const int _circleCacheMax = 32;
+
+  static void _cacheCircle(String circleId, Circle? circle) {
+    if (_circleCache.length >= _circleCacheMax) {
+      // Drop the oldest entry if the cache is full.
+      final oldest = _circleCache.keys.firstOrNull;
+      if (oldest != null) _circleCache.remove(oldest);
+    }
+    _circleCache[circleId] = _CircleCacheEntry(circle, DateTime.now());
+  }
+
+  static Circle? _cachedCircle(String circleId) {
+    final entry = _circleCache[circleId];
+    if (entry == null) return null;
+    if (DateTime.now().difference(entry.fetchedAt) > _circleCacheTtl) {
+      _circleCache.remove(circleId);
+      return null;
+    }
+    return entry.value;
+  }
+
+  /// Clears the circle cache. Called when the user creates/joins/leaves a
+  /// circle or signs out so stale detail data is never shown.
+  static void invalidateCircleCache({String? circleId}) {
+    if (circleId == null) {
+      _circleCache.clear();
+    } else {
+      _circleCache.remove(circleId);
+    }
+  }
   /// Create a new circle
   static Future<String> create({
     required String name,
@@ -27,11 +62,13 @@ class Circles {
   /// Join a circle
   static Future<void> join(String circleId) async {
     await client.rpc('join_circle', params: {'p_circle_id': circleId});
+    invalidateCircleCache(circleId: circleId);
   }
 
   /// Leave a circle
   static Future<void> leave(String circleId) async {
     await client.rpc('leave_circle', params: {'p_circle_id': circleId});
+    invalidateCircleCache(circleId: circleId);
   }
 
   /// Get all circles for the current user (including groups)
@@ -174,6 +211,7 @@ class Circles {
   /// Delete a circle (only creator)
   static Future<void> deleteCircle(String circleId) async {
     await client.from('circles').delete().eq('id', circleId);
+    invalidateCircleCache(circleId: circleId);
   }
 
   /// Update circle details
@@ -199,6 +237,7 @@ class Circles {
         .update(updates)
         .eq('id', circleId)
         .eq('creator_id', currentUserId);
+    invalidateCircleCache(circleId: circleId);
   }
 
   /// Check if current user is an admin of a circle
@@ -242,10 +281,19 @@ class Circles {
   }
 
   /// Read a single circle without fetching every visible circle first.
+  /// Responses are cached in-memory for a short TTL to avoid N+1 round trips
+  /// when the same circle is fetched repeatedly. Use
+  /// [invalidateCircleCache] when the caller knows data changed.
   static Future<Circle?> getCircle(String circleId) async {
+    final cached = _cachedCircle(circleId);
+    if (cached != null) return cached;
+
     final result = await client.rpc('get_circle', params: {'p_circle_id': circleId});
-    if (result is! List || result.isEmpty) return null;
-    return _mapCircleRow(result.first as Map<String, dynamic>);
+    final circle = result is! List || result.isEmpty
+        ? null
+        : _mapCircleRow(result.first as Map<String, dynamic>);
+    _cacheCircle(circleId, circle);
+    return circle;
   }
 
   /// Invite a user by id. Authorization is enforced by the RPC, not the client.
@@ -254,7 +302,29 @@ class Circles {
       'p_circle_id': circleId,
       'p_user_id': userId,
     });
+    invalidateCircleCache(circleId: circleId);
     return result as String;
+  }
+
+  /// Look up a circle invite by its high-entropy invite code (for link sharing).
+  /// Returns the circle context for a preview screen, or null if invalid/expired.
+  static Future<Map<String, dynamic>?> getInviteByCode(String inviteCode) async {
+    try {
+      final result = await client.rpc('get_circle_invite_by_code', params: {
+        'p_invite_code': inviteCode,
+      });
+      if (result is! List || result.isEmpty) return null;
+      return Map<String, dynamic>.from(result.first as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Accept a circle invite by its code (used when joining from a shared link).
+  static Future<void> acceptInviteByCode(String inviteCode) async {
+    await client.rpc('accept_circle_invite_by_code', params: {
+      'p_invite_code': inviteCode,
+    });
   }
 
   /// Invitations addressed to the signed-in user.
@@ -286,4 +356,11 @@ class Circles {
         'p_circle_id': circleId,
         'p_user_id': userId,
       });
+}
+
+class _CircleCacheEntry {
+  const _CircleCacheEntry(this.value, this.fetchedAt);
+
+  final Circle? value;
+  final DateTime fetchedAt;
 }

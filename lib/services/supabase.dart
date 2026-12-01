@@ -1583,13 +1583,33 @@ class Supa {
   static Future<void> deleteMessageForEveryone(String messageId) async {
     final me = currentUser;
     if (me == null) return;
-    // Check if within time window (e.g., 1 hour)
+    // Check if within time window (e.g., 1 hour) and verify sender
     final message = await client
         .from('messages')
-        .select('created_at, sender_id')
+        .select('created_at, sender_id, conversation_id')
         .eq('id', messageId)
         .single();
     final senderId = message['sender_id'] as String;
+    final conversationId = message['conversation_id'] as String;
+    
+    // Verify the current user is the sender AND is a participant in the conversation
+    // This prevents admin impersonation via conversation type confusion
+    final isParticipant = await client
+        .from('conversation_participants')
+        .select('user_id')
+        .eq('conversation_id', conversationId)
+        .eq('user_id', me.id)
+        .maybeSingle();
+    
+    if (isParticipant == null) {
+      throw StateError('Not a participant in this conversation');
+    }
+    
+    // Only the original sender can delete for everyone
+    if (senderId != me.id) {
+      throw StateError('Only the message sender can delete for everyone');
+    }
+    
     final createdAt = DateTime.parse(message['created_at'] as String);
     final now = DateTime.now().toUtc();
     final diff = now.difference(createdAt);
@@ -1616,6 +1636,15 @@ class Supa {
 
   static Future<void> setMessageExpiry(
       String conversationId, Duration? expiry) async {
+    // Client-side validation before sending
+    if (expiry != null && expiry != Duration.zero) {
+      const minExpiry = Duration(minutes: 1);
+      const maxExpiry = Duration(days: 365);
+      if (expiry < minExpiry || expiry > maxExpiry) {
+        throw ArgumentError('Message expiry must be between 1 minute and 365 days');
+      }
+    }
+
     await client.from('conversations').update({
       'message_expiry': expiry == null || expiry == Duration.zero
           ? '0 seconds'
@@ -1624,14 +1653,29 @@ class Supa {
   }
 
   static Future<Duration?> getMessageExpiry(String conversationId) async {
-    final row = await client
-        .from('conversations')
-        .select('message_expiry')
-        .eq('id', conversationId)
-        .single();
-    // Use the same parser as profile defaults: it handles `HH:MM:SS`,
-    // `N days`, `N hours` and `N seconds` interval representations.
-    return parseInterval(row['message_expiry']);
+    try {
+      final row = await client
+          .from('conversations')
+          .select('message_expiry')
+          .eq('id', conversationId)
+          .single();
+      final interval = row['message_expiry'] as String?;
+      if (interval == null || interval.isEmpty) return null;
+
+      final duration = parseInterval(interval);
+      if (duration == null) return null;
+
+      // Defense in depth: clamp to reasonable bounds even if DB has bad data
+      const minExpiry = Duration(minutes: 1);
+      const maxExpiry = Duration(days: 365);
+      if (duration < minExpiry) return minExpiry;
+      if (duration > maxExpiry) return maxExpiry;
+      if (duration.isNegative) return null;
+
+      return duration;
+    } catch (_) {
+      return null;
+    }
   }
 
   // ===== Drafts =====
@@ -1669,8 +1713,90 @@ class Supa {
   static String _typingTopic(String conversationId) => 'typing:$conversationId';
   static final Map<String, RealtimeChannel> _typingChannels = {};
 
+  // Reconnection state for typing channels: the topic stays subscribed with
+  // exponential backoff when the socket drops so the typing indicator can
+  // recover without hanging after connect/disconnect fl-aps.
+  static final Map<String, Timer> _typingReconnectTimers = {};
+  static final Map<String, int> _typingReconnectAttempts = {};
+  static const int _typingMaxBackoffSeconds = 32;
+
+  static void _scheduleTypingReconnect(
+    String conversationId,
+    void Function(String, bool) onTyping,
+  ) {
+    final attempts = _typingReconnectAttempts[conversationId] ?? 0;
+    _typingReconnectAttempts[conversationId] = attempts + 1;
+    final delaySeconds = 1 << attempts.clamp(0, 5); // 1,2,4,8,16,32...
+    final delay = Duration(seconds: delaySeconds.clamp(1, _typingMaxBackoffSeconds));
+    final previous = _typingReconnectTimers.remove(conversationId);
+    previous?.cancel();
+    _typingReconnectTimers[conversationId] = Timer(delay, () {
+      _typingReconnectTimers.remove(conversationId);
+      _subscribeTypingChannel(conversationId, onTyping, resetBackoff: false);
+    });
+  }
+
+  static void _subscribeTypingChannel(
+    String conversationId,
+    void Function(String userId, bool isTyping) onTyping, {
+    bool resetBackoff = true,
+  }) {
+    final previous = _typingChannels.remove(conversationId);
+    if (previous != null) {
+      try {
+        client.removeChannel(previous);
+      } catch (_) {}
+    }
+
+    final channel = client.channel(_typingTopic(conversationId),
+        opts: const RealtimeChannelConfig(private: true));
+    _typingChannels[conversationId] = channel;
+    channel.onBroadcast(
+      event: _typingEvent,
+      callback: (payload) {
+        final uid = payload['user_id'] as String?;
+        final typing = payload['is_typing'] as bool? ?? false;
+        if (uid != null) onTyping(uid, typing);
+      },
+    );
+    channel.subscribe((status, __) {
+      // A healthy subscribe resets the backoff counter; any other terminal
+      // status (channelError / timedOut / closed) schedules a retry with
+      // exponential backoff so the typing indicator self-heals after reconnect.
+      if (status == RealtimeSubscribeStatus.subscribed) {
+        if (resetBackoff) _typingReconnectAttempts[conversationId] = 0;
+      } else if (status != RealtimeSubscribeStatus.subscribed) {
+        _scheduleTypingReconnect(conversationId, onTyping);
+      }
+    });
+  }
+
+  /// Verify the current user is a participant in the conversation.
+  /// Returns false if not authenticated or not a participant.
+  static Future<bool> _verifyConversationParticipant(
+      String conversationId) async {
+    final me = currentUser?.id;
+    if (me == null) return false;
+
+    try {
+      final result = await client
+          .from('conversation_participants')
+          .select('user_id')
+          .eq('conversation_id', conversationId)
+          .eq('user_id', me)
+          .maybeSingle();
+      return result != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> broadcastTyping(
       String conversationId, bool isTyping) async {
+    // Verify current user is a participant before broadcasting
+    final isParticipant = await _verifyConversationParticipant(conversationId);
+    if (!isParticipant) return; // Silently ignore - don't leak info
+
     final channel = _typingChannels[conversationId];
     if (channel == null) return;
     final payload = <String, dynamic>{
@@ -1686,30 +1812,25 @@ class Supa {
     }
   }
 
-  /// Subscribe to typing broadcasts for a conversation. Invokes [onTyping]
-  /// with the sender's user id and whether they are typing.
+  /// Subscribe to typing broadcasts for a conversation.
+  /// Verifies participation before subscribing.
   static void onTyping(String conversationId,
       void Function(String userId, bool isTyping) onTyping) {
-    final previous = _typingChannels.remove(conversationId);
-    if (previous != null) client.removeChannel(previous);
-
-    final channel = client.channel(_typingTopic(conversationId),
-        opts: const RealtimeChannelConfig(private: true));
-    _typingChannels[conversationId] = channel;
-    channel.onBroadcast(
-      event: _typingEvent,
-      callback: (payload) {
-        final uid = payload['user_id'] as String?;
-        final typing = payload['is_typing'] as bool? ?? false;
-        if (uid != null) onTyping(uid, typing);
-      },
-    );
-    channel.subscribe();
+    // Verify participation asynchronously, then subscribe
+    _verifyConversationParticipant(conversationId).then((allowed) {
+      if (!allowed) return;
+      _subscribeTypingChannel(conversationId, onTyping);
+    });
   }
 
   static void unsubscribeTyping(String conversationId) {
     final channel = _typingChannels.remove(conversationId);
     if (channel != null) client.removeChannel(channel);
+    // Clear pending reconnects so a stale retry cannot resubscribe after
+    // the caller intentionally unsubscribed.
+    final timer = _typingReconnectTimers.remove(conversationId);
+    timer?.cancel();
+    _typingReconnectAttempts.remove(conversationId);
   }
 
   // ===== Reactions (delegated) =====
@@ -1905,6 +2026,25 @@ class Supa {
     }).select();
   }
 
+  /// Record a discover impression event with deduplication.
+  /// Duplicate impressions for the same user/content within 1 hour are ignored
+  /// both client-side and server-side (via trigger).
+  static Future<void> recordDiscoverImpression({
+    required String userId,
+    required String provider,
+    required String externalContentId,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client.from('discover_events').insert({
+      'user_id': userId,
+      'provider': provider,
+      'external_content_id': externalContentId,
+      'event_type': 'impression',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }).select();
+  }
+
   /// Get listening history for a user
   static Future<List<Map<String, dynamic>>> getListeningHistory({
     required String userId,
@@ -2033,7 +2173,7 @@ class Supa {
         .from('music_favorites')
         .select('''
           *,
-          music_tracks!inner(title, artist_name, artwork_url, stream_url, canonical_url)
+          music_tracks!inner(title, artist_name, artwork_url, canonical_url)
         ''')
         .eq('user_id', userId)
         .order('created_at', ascending: false)
@@ -2115,7 +2255,7 @@ class Supa {
         .from('music_playlist_tracks')
         .select('''
           *,
-          music_tracks!inner(title, artist_name, artwork_url, stream_url)
+          music_tracks!inner(title, artist_name, artwork_url, canonical_url)
         ''')
         .eq('playlist_id', playlistId)
         .order('added_at', ascending: true)

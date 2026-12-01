@@ -258,14 +258,15 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
     final user = Supa.currentUser;
     if (user == null) return;
     try {
-      await Supa.recordDiscoverEvent(
+      // Use the dedicated impression method which adds server-side
+      // deduplication (1-hour window per user/content) via DB trigger.
+      await Supa.recordDiscoverImpression(
         userId: user.id,
         provider: video.provider,
         externalContentId: video.videoId,
-        eventType: 'impression',
       );
     } catch (_) {
-      // Best-effort signal.
+      // Best-effort signal. Server-side trigger also dedupes.
     }
   }
 
@@ -960,11 +961,21 @@ String _initial(String value) {
 String _compactCount(int value) {
   if (value >= 1000000) {
     final millions = value / 1000000;
-    return '${millions.toStringAsFixed(millions >= 10 ? 0 : 1)}M';
+    // Round-half-up to 1 decimal for values < 10M, otherwise integer
+    // (e.g. 1,050,000 -> "1.1M", 10,500,000 -> "11M")
+    final rounded = millions < 10
+        ? (millions * 10).round() / 10.0
+        : millions.round();
+    return '${rounded.toStringAsFixed(millions < 10 ? 1 : 0)}M';
   }
   if (value >= 1000) {
     final thousands = value / 1000;
-    return '${thousands.toStringAsFixed(thousands >= 10 ? 0 : 1)}K';
+    // Round-half-up to 1 decimal for values < 10K, otherwise integer
+    // (e.g. 1,050 -> "1.1K", 10,500 -> "11K")
+    final rounded = thousands < 10
+        ? (thousands * 10).round() / 10.0
+        : thousands.round();
+    return '${rounded.toStringAsFixed(thousands < 10 ? 1 : 0)}K';
   }
   return '$value';
 }
