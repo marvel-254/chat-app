@@ -36,12 +36,19 @@ test('background keys are owner-only; chat keys require membership', async () =>
     ok: true,
     json: async () => String(url).includes('/auth/v1/user') ? user : membership,
   });
+  const other = '99999999-9999-4999-8999-999999999999';
   try {
     assert.equal(await authorizedKey(user, `${user.id}/background.jpg`, env, 'Bearer token'), true);
     assert.equal(await authorizedKey(user, `${user.id.replace('1', '2')}/background.jpg`, env, 'Bearer token'), false);
-    assert.equal(await authorizedKey(user, `${conversation}/user/file.png`, env, 'Bearer token'), false);
+    // Chat keys are scoped to the uploader (conversationId/uploaderId/uuid-name).
+    // A member who is not the uploader may NOT sign another uploader's file.
     membership = [{ conversation_id: conversation }];
-    assert.equal(await authorizedKey(user, `${conversation}/user/file.png`, env, 'Bearer token'), true);
+    assert.equal(await authorizedKey(user, `${conversation}/${other}/file.png`, env, 'Bearer token'), false);
+    // The uploader who is also a member may sign their own file.
+    assert.equal(await authorizedKey(user, `${conversation}/${user.id}/file.png`, env, 'Bearer token'), true);
+    // Not a member at all — rejected even for the uploader's own file.
+    membership = [];
+    assert.equal(await authorizedKey(user, `${conversation}/${user.id}/file.png`, env, 'Bearer token'), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
