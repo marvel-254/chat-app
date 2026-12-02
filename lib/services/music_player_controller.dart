@@ -51,6 +51,8 @@ class MusicPlayerController {
       ValueNotifier<MusicRepeatMode>(MusicRepeatMode.off);
   final ValueNotifier<String?> error = ValueNotifier<String?>(null);
 
+  int _playGeneration = 0;
+
   List<MusicTrack> get upcoming => _queue.upcoming;
 
   void _publishQueue() => queue.value = _queue.tracks;
@@ -86,6 +88,7 @@ class MusicPlayerController {
   }
 
   Future<void> _start(MusicTrack track) async {
+    final generation = ++_playGeneration;
     current.value = track;
     position.value = Duration.zero;
     duration.value = Duration.zero;
@@ -97,6 +100,9 @@ class MusicPlayerController {
       provider: track.provider,
     );
 
+    // Ignore stale requests: if another play() started, abort.
+    if (generation != _playGeneration) return;
+
     if (streamUrl == null || streamUrl.isEmpty) {
       error.value = 'Could not get stream URL for this track';
       return;
@@ -105,11 +111,14 @@ class MusicPlayerController {
     try {
       await _player.play(UrlSource(streamUrl));
     } catch (_) {
-      error.value = 'Could not play this track';
+      if (generation == _playGeneration) {
+        error.value = 'Could not play this track';
+      }
     }
   }
 
   Future<void> _resume() async {
+    final generation = ++_playGeneration;
     final track = current.value;
     if (track == null) return;
 
@@ -122,14 +131,20 @@ class MusicPlayerController {
           trackId: track.id,
           provider: track.provider,
         );
+        // Ignore stale requests: if another play() started, abort.
+        if (generation != _playGeneration) return;
         if (streamUrl != null) {
           await _player.play(UrlSource(streamUrl));
         } else {
-          error.value = 'Could not resume this track';
+          if (generation == _playGeneration) {
+            error.value = 'Could not resume this track';
+          }
         }
       }
     } catch (_) {
-      error.value = 'Could not resume this track';
+      if (generation == _playGeneration) {
+        error.value = 'Could not resume this track';
+      }
     }
   }
 
