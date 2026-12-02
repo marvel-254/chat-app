@@ -8,7 +8,7 @@ import 'discover_repository.dart';
 /// newer topic's results.
 class DiscoverFeedController extends ChangeNotifier {
   DiscoverFeedController({DiscoverRepository? repository, this.pageSize = 10})
-    : _repository = repository ?? DiscoverRepository();
+      : _repository = repository ?? DiscoverRepository();
 
   static const List<String> topics = [
     'entertainment',
@@ -54,8 +54,9 @@ class DiscoverFeedController extends ChangeNotifier {
   bool get hasMore => _pageToken != null;
 
   /// Chip label for a topic. The default mix reads as "For you".
-  static String labelFor(String topic) =>
-      topic == topics.first ? 'For you' : topic[0].toUpperCase() + topic.substring(1);
+  static String labelFor(String topic) => topic == topics.first
+      ? 'For you'
+      : topic[0].toUpperCase() + topic.substring(1);
 
   /// Loads the first page for [topic], or reloads the current topic.
   Future<void> load({String? topic}) async {
@@ -110,6 +111,7 @@ class DiscoverFeedController extends ChangeNotifier {
       _pageToken = page.nextPageToken;
     } catch (e) {
       if (generation == _generation) {
+        _pageToken = null;
         debugPrint('Discover pagination failed: $e');
       }
     } finally {

@@ -155,6 +155,7 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
 
   void _selectTopic(String topic) {
     if (topic == _feed.topic) return;
+    _impressions.clear();
     _player?.pauseVideo();
     if (_pageController.hasClients) _pageController.jumpToPage(0);
     setState(() => _index = 0);
@@ -392,9 +393,7 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              hasError
-                  ? Icons.wifi_off_rounded
-                  : Icons.video_library_outlined,
+              hasError ? Icons.wifi_off_rounded : Icons.video_library_outlined,
               color: Colors.white54,
               size: 44,
             ),
@@ -416,7 +415,9 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
             ),
             const SizedBox(height: 18),
             FilledButton(
-              onPressed: hasError ? _retry : () => _selectTopic('music'),
+              onPressed: hasError
+                  ? _retry
+                  : () => _selectTopic(DiscoverFeedController.topics.first),
               child: Text(hasError ? 'Retry' : 'Browse music'),
             ),
           ],
@@ -462,13 +463,10 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
                   child: Text(
                     DiscoverFeedController.labelFor(topic),
                     style: TextStyle(
-                      color: selected
-                          ? app_colors.P.darkOnAccent
-                          : Colors.white,
+                      color:
+                          selected ? app_colors.P.darkOnAccent : Colors.white,
                       fontSize: 12,
-                      fontWeight: selected
-                          ? FontWeight.w800
-                          : FontWeight.w600,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
                 ),
@@ -968,22 +966,27 @@ String _initial(String value) {
 }
 
 String _compactCount(int value) {
+  if (value >= 1000000000) {
+    final billions = value / 1000000000;
+    // Round-half-up to 1 decimal for values < 10B, otherwise integer
+    final rounded =
+        billions < 10 ? (billions * 10).round() / 10.0 : billions.round();
+    return '${rounded.toStringAsFixed(billions < 10 ? 1 : 0)}B';
+  }
   if (value >= 1000000) {
     final millions = value / 1000000;
     // Round-half-up to 1 decimal for values < 10M, otherwise integer
     // (e.g. 1,050,000 -> "1.1M", 10,500,000 -> "11M")
-    final rounded = millions < 10
-        ? (millions * 10).round() / 10.0
-        : millions.round();
+    final rounded =
+        millions < 10 ? (millions * 10).round() / 10.0 : millions.round();
     return '${rounded.toStringAsFixed(millions < 10 ? 1 : 0)}M';
   }
   if (value >= 1000) {
     final thousands = value / 1000;
     // Round-half-up to 1 decimal for values < 10K, otherwise integer
     // (e.g. 1,050 -> "1.1K", 10,500 -> "11K")
-    final rounded = thousands < 10
-        ? (thousands * 10).round() / 10.0
-        : thousands.round();
+    final rounded =
+        thousands < 10 ? (thousands * 10).round() / 10.0 : thousands.round();
     return '${rounded.toStringAsFixed(thousands < 10 ? 1 : 0)}K';
   }
   return '$value';
