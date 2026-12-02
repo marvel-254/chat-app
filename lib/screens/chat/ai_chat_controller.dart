@@ -23,6 +23,7 @@ class AiChatController extends ChangeNotifier {
   bool _isSending = false;
   bool _isLoadingHistory = false;
   bool _isLoadingSaved = false;
+  bool _disposed = false;
 
   UnmodifiableListView<AiChatMessage> get messages =>
       UnmodifiableListView(_messages);
@@ -91,14 +92,19 @@ class AiChatController extends ChangeNotifier {
     } finally {
       _pendingText = null;
       _isSending = false;
-      notifyListeners();
+      _notify();
     }
+  }
+
+  void _notify() {
+    if (_disposed) return;
+    notifyListeners();
   }
 
   void setSaveHistory(bool value) {
     if (!canChangeSaveHistory || _saveHistory == value) return;
     _saveHistory = value;
-    notifyListeners();
+    _notify();
   }
 
   void startNewConversation() {
@@ -110,13 +116,13 @@ class AiChatController extends ChangeNotifier {
     _errorIsLimit = false;
     _saveHistory = false;
     _isSavedConversation = false;
-    notifyListeners();
+    _notify();
   }
 
   Future<void> loadSavedConversations() async {
     _isLoadingSaved = true;
     _historyError = null;
-    notifyListeners();
+    _notify();
     try {
       final conversations = await _service.listSavedConversations();
       _savedConversations
@@ -126,7 +132,7 @@ class AiChatController extends ChangeNotifier {
       _historyError = 'Saved conversations could not be loaded.';
     } finally {
       _isLoadingSaved = false;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -134,7 +140,7 @@ class AiChatController extends ChangeNotifier {
     if (_isSending) return;
     _isLoadingHistory = true;
     _historyError = null;
-    notifyListeners();
+    _notify();
     try {
       final messages = await _service.loadMessages(conversationId);
       if (messages.isNotEmpty && messages.last.role != AiChatRole.assistant) {
@@ -152,7 +158,7 @@ class AiChatController extends ChangeNotifier {
       _historyError = 'This saved conversation could not be opened.';
     } finally {
       _isLoadingHistory = false;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -167,6 +173,12 @@ class AiChatController extends ChangeNotifier {
     } catch (_) {
       _historyError = 'This saved conversation could not be deleted.';
     }
-    notifyListeners();
+    _notify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
