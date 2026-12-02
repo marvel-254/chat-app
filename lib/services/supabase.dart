@@ -2195,9 +2195,20 @@ class Supa {
     if (me == null || me.id != userId) throw StateError('Not authenticated');
     final rows = await client
         .from('music_history')
-        .select()
+        .select('''
+          *,
+          music_tracks!inner(
+            external_track_id,
+            title,
+            artist_name,
+            artwork_url,
+            canonical_url,
+            duration_seconds,
+            provider
+          )
+        ''')
         .eq('user_id', userId)
-        .order('listened_at', ascending: false)
+        .order('played_at', ascending: false)
         .limit(limit);
     return (rows as List).cast<Map<String, dynamic>>();
   }
@@ -2206,8 +2217,6 @@ class Supa {
   static Future<void> addFavoriteTrack({
     required String userId,
     required String trackId,
-    required String title,
-    required String artistName,
   }) async {
     final me = currentUser;
     if (me == null || me.id != userId) throw StateError('Not authenticated');
@@ -2215,8 +2224,6 @@ class Supa {
       {
         'user_id': userId,
         'track_id': trackId,
-        'title': title,
-        'artist_name': artistName,
       },
       onConflict: 'user_id,track_id',
     );
@@ -2314,7 +2321,15 @@ class Supa {
         .from('music_favorites')
         .select('''
           *,
-          music_tracks!inner(title, artist_name, artwork_url, canonical_url)
+          music_tracks!inner(
+            external_track_id,
+            title,
+            artist_name,
+            artwork_url,
+            canonical_url,
+            duration_seconds,
+            provider
+          )
         ''')
         .eq('user_id', userId)
         .order('created_at', ascending: false)
@@ -2396,7 +2411,15 @@ class Supa {
         .from('music_playlist_tracks')
         .select('''
           *,
-          music_tracks!inner(title, artist_name, artwork_url, canonical_url)
+          music_tracks!inner(
+            external_track_id,
+            title,
+            artist_name,
+            artwork_url,
+            canonical_url,
+            duration_seconds,
+            provider
+          )
         ''')
         .eq('playlist_id', playlistId)
         .order('added_at', ascending: true)

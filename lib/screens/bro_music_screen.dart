@@ -228,8 +228,6 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
         await Supa.addFavoriteTrack(
           userId: userId,
           trackId: internal,
-          title: track.title,
-          artistName: track.artistName,
         );
         if (mounted) {
           setState(() => _favoriteRows[_trackKey(track)] = internal);

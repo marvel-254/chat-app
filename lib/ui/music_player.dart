@@ -102,23 +102,33 @@ class NowPlayingPane extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: MusicArtwork(url: track.artworkUrl, size: 260),
-                ),
-              ),
-              const SizedBox(height: 28),
-              Text(
-                track.title,
-                style: const TextStyle(
-                  color: P.text,
-                  fontSize: 20,
+                  child: MusicArtwork(url: track.artworkUrl, size: 300),
+                  ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                  'Now Playing',
+                  style: TextStyle(
+                  color: P.muted,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                track.artistName,
-                style: const TextStyle(color: P.muted, fontSize: 13),
-              ),
+                  letterSpacing: 1.2,
+                  ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                  track.title,
+                  style: const TextStyle(
+                  color: P.text,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                  track.artistName,
+                  style: const TextStyle(color: P.muted, fontSize: 14),
+                  ),
               if (track.genre != null && track.genre!.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Align(
@@ -529,7 +539,7 @@ class MiniPlayer extends StatelessWidget {
                         ),
                       ),
                       ListTile(
-                        leading: MusicArtwork(url: track.artworkUrl, size: 44),
+                        leading: MusicArtwork(url: track.artworkUrl, size: 48),
                         title: Text(
                           track.title,
                           maxLines: 1,
@@ -554,7 +564,7 @@ class MiniPlayer extends StatelessWidget {
                                     ? Icons.pause_circle_filled
                                     : Icons.play_circle_filled,
                                 color: P.primary,
-                                size: 30,
+                                size: 36,
                               ),
                               onPressed: () =>
                                   unawaited(controller.togglePlay()),
