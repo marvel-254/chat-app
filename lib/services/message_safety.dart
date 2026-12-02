@@ -12,7 +12,10 @@ class MessageSafety {
   static SupabaseClient get _client => Supabase.instance.client;
   static User? get _currentUser => _client.auth.currentUser;
 
-  // Anti-spam protection
+  // Client-side anti-spam guard. This is ADVISORY ONLY — it lives in process
+  // memory and can be bypassed by a modified client or app restart. The
+  // authoritative, un-bypassable limit is enforced server-side by
+  // public.check_message_rate() via the guard_message_insert trigger.
   static DateTime? _lastMessageTime;
   static int _messageCountInWindow = 0;
   static const int _maxMessagesPerMinute = 30;
