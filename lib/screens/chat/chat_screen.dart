@@ -136,10 +136,15 @@ class _ChatScreenState extends State<ChatScreen> {
     bool isSenderActive() => Supa.currentUser?.id == senderId;
     await MessageOutbox.flush(
       (item) async {
+        final now = DateTime.now();
+        Duration? expiry;
+        if (item.expiresAt != null && item.expiresAt!.isAfter(now)) {
+          expiry = item.expiresAt!.difference(now);
+        }
         await Supa.sendMessage(
           item.conversationId,
           item.content,
-          expiry: item.expiresAt?.difference(DateTime.now()),
+          expiry: expiry,
           replyToId: item.replyToId,
           expectedSenderId: item.senderId,
         );
@@ -222,7 +227,15 @@ class _ChatScreenState extends State<ChatScreen> {
     _draftSaveTimer?.cancel();
     final text = _ctrl.text;
     if (text.isEmpty) {
-      // Clear draft when text is empty
+      // Clear draft when text is empty. This also fires on programmatic
+      // clears (_ctrl.clear()) where the field's onChanged never runs, so
+      // reset the typing indicator here to avoid an eternal "typing..."
+      // on the peer's side.
+      _typingTimer?.cancel();
+      if (_selfTyping) {
+        _selfTyping = false;
+        unawaited(Supa.broadcastTyping(widget.conversationId, false));
+      }
       unawaited(Supa.saveDraft(widget.conversationId, ''));
       return;
     }
@@ -422,12 +435,18 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _ctrl.removeListener(_onDraftChanged);
     unawaited(SecureScreen.disable());
+    // Ensure the peer doesn't see an eternal "typing..." indicator: cancel
+    // the pulse timer and broadcast false before tearing down the channel.
+    _typingTimer?.cancel();
+    if (_selfTyping) {
+      _selfTyping = false;
+      unawaited(Supa.broadcastTyping(widget.conversationId, false));
+    }
     Supa.unsubscribeTyping(widget.conversationId);
     Presence.unfocus(_peer?.id ?? widget.initialPeer?.id);
     _ctrl.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
-    _typingTimer?.cancel();
     _peerTypingTimer?.cancel();
     _draftSaveTimer?.cancel();
     ConnectionMonitor.isOnline.removeListener(_outboxConnectivityListener);
@@ -561,16 +580,18 @@ class _ChatScreenState extends State<ChatScreen> {
     // Only mark if the message list changed since the last time we marked read.
     // This avoids calling the RPC on every rebuild.
     final lastId = messages.last.id;
-    if (messages.length == _lastMarkedMessageCount &&
-        lastId == _lastMarkedMessageId) {
-      return;
-    }
+    final listChanged = messages.length != _lastMarkedMessageCount ||
+        lastId != _lastMarkedMessageId;
+    if (!listChanged) return;
     // Check if there are any unread inbound messages
     final hasUnread = messages
         .any((m) => m.senderId != Supa.currentUser!.id && m.readAt == null);
     if (!hasUnread) return;
     _lastMarkedMessageCount = messages.length;
     _lastMarkedMessageId = lastId;
+    // Reset the unread divider so it recomputes on the next emission
+    // with updated read states.
+    _unreadDividerResolved = false;
     // The RPC marks all unread messages in the conversation at once.
     unawaited(Supa.markRead(widget.conversationId));
   }

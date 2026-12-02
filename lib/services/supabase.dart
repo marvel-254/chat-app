@@ -26,9 +26,13 @@ class Supa {
     'CLOUD_STORAGE_URL',
   );
 
-  static Map<String, String> get _storageHeaders => {
-        'Authorization': 'Bearer ${client.auth.currentSession!.accessToken}',
-      };
+  static Map<String, String> get _storageHeaders {
+    final session = client.auth.currentSession;
+    if (session == null) {
+      throw StateError('Sign in again to upload files.');
+    }
+    return {'Authorization': 'Bearer ${session.accessToken}'};
+  }
 
   static Future<Map<String, dynamic>> _storagePost(String path,
       {Map<String, String>? query,
@@ -155,6 +159,34 @@ class Supa {
           aal.nextLevel == AuthenticatorAssuranceLevels.aal2;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Re-checks whether a TOTP challenge is still required *right now* for
+  /// the current session, returning a message to refuse the submit if not.
+  /// Returns `null` when the challenge is still valid and can proceed.
+  ///
+  /// This closes the TOCTOU gap between the gate's `needsMfaChallenge()`
+  /// snapshot and `MfaChallengeScreen._verify()`: if the session signed
+  /// out, expired, or was already upgraded to AAL2 meanwhile, we must not
+  /// blindly accept a second factor.
+  static String? authChallengeRefused() {
+    if (currentUser == null || client.auth.currentSession == null) {
+      return 'Your session ended. Please sign in again.';
+    }
+    try {
+      final aal = client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal.currentLevel == AuthenticatorAssuranceLevels.aal2) {
+        // Already verified elsewhere; nothing to challenge.
+        return null;
+      }
+      if (aal.currentLevel == AuthenticatorAssuranceLevels.aal1 &&
+          aal.nextLevel == AuthenticatorAssuranceLevels.aal2) {
+        return null; // Challenge still required — proceed.
+      }
+      return 'Two-factor verification is no longer required for this session.';
+    } catch (_) {
+      return 'Your session ended. Please sign in again.';
     }
   }
 
@@ -1380,9 +1412,18 @@ class Supa {
                 callback: (_) => schedule(),
               );
             }
-            channel = built..subscribe();
+            channel = built.subscribe((status, _) {
+              if (status != RealtimeSubscribeStatus.subscribed) {
+                // Schedule a reconnect so the stream stays alive instead of
+                // silently stopping when the channel drops.
+                _scheduleConvReconnect();
+              } else {
+                _convReconnectAttempts = 0;
+              }
+            });
           } catch (e) {
             dev.log('Conversation Realtime setup failed: $e', error: e);
+            _scheduleConvReconnect();
           }
         }
         poll = Stream<void>.periodic(const Duration(seconds: 60))
@@ -1408,73 +1449,146 @@ class Supa {
 
   // Messages
   static Stream<List<Message>> watchMessages(String conversationId) {
-    return client
-        .from('messages')
-        .stream(
-          primaryKey: ['id'],
-        )
-        .eq('conversation_id', conversationId)
-        .order('created_at', ascending: true)
-        .asyncMap((rows) async {
-          final messageIds = rows.map((r) => r['id'] as String).toList();
-          final readByPeerSet = <String>{};
-          final reactionsMap = <String, List<Map<String, dynamic>>>{};
-          final hiddenIds = <String>{};
-          if (messageIds.isNotEmpty && currentUser != null) {
-            final me = currentUser!;
-            try {
-              final reads = await client
-                  .from('message_reads')
-                  .select('message_id')
-                  .filter('message_id', 'in', messageIds)
-                  .neq('user_id', me.id);
-              for (final row in reads as List) {
-                readByPeerSet.add(row['message_id'] as String);
-              }
-              // Fetch reactions for all messages in batch
-              final reactions = await client
-                  .from('message_reactions')
-                  .select('message_id,emoji,user_id,created_at')
-                  .filter('message_id', 'in', messageIds);
-              for (final row in reactions as List) {
-                final mid = row['message_id'] as String;
-                reactionsMap.putIfAbsent(mid, () => []).add(row);
-              }
-              final hides = await client
-                  .from('message_hides')
-                  .select('message_id')
-                  .eq('user_id', me.id)
-                  .filter('message_id', 'in', messageIds);
-              for (final row in hides as List) {
-                hiddenIds.add(row['message_id'] as String);
-              }
-            } catch (e) {
-              _logUnexpected('watchMessages enrichment', e);
-            }
-          }
+    // Create a controller that merges messages and message_reads streams.
+    // This ensures read receipts (peer marks read) trigger an immediate UI update.
+    final controller = StreamController<List<Message>>.broadcast();
 
-          final now = DateTime.now();
-          final visible = rows
-              .where((r) =>
-                  !hiddenIds.contains(r['id'] as String) &&
-                  (r['expires_at'] == null ||
-                      DateTime.parse(r['expires_at'] as String).isAfter(now)))
-              .toList(growable: false);
-          return [
-            for (final row in visible)
-              _messageFromRow(
-                row,
-                displayContent(
-                  row['content'] as String,
-                  row['content_format'] is String
-                      ? row['content_format'] as String
-                      : null,
-                ),
-                readByPeerSet,
-                reactionsMap,
-              )
-          ];
+    Future<void> enrichAndEmit(List<Map<String, dynamic>> rows) async {
+      if (controller.isClosed) return;
+      try {
+        final messageIds = rows.map((r) => r['id'] as String).toList();
+        final readByPeerSet = <String>{};
+        final reactionsMap = <String, List<Map<String, dynamic>>>{};
+        final hiddenIds = <String>{};
+        if (messageIds.isNotEmpty && currentUser != null) {
+          final me = currentUser!;
+          try {
+            final reads = await client
+                .from('message_reads')
+                .select('message_id')
+                .filter('message_id', 'in', messageIds)
+                .neq('user_id', me.id);
+            for (final row in reads as List) {
+              readByPeerSet.add(row['message_id'] as String);
+            }
+            // Fetch reactions for all messages in batch
+            final reactions = await client
+                .from('message_reactions')
+                .select('message_id,emoji,user_id,created_at')
+                .filter('message_id', 'in', messageIds);
+            for (final row in reactions as List) {
+              final mid = row['message_id'] as String;
+              reactionsMap.putIfAbsent(mid, () => []).add(row);
+            }
+            final hides = await client
+                .from('message_hides')
+                .select('message_id')
+                .eq('user_id', me.id)
+                .filter('message_id', 'in', messageIds);
+            for (final row in hides as List) {
+              hiddenIds.add(row['message_id'] as String);
+            }
+          } catch (e) {
+            _logUnexpected('watchMessages enrichment', e);
+          }
+        }
+
+        final now = DateTime.now();
+        final visible = rows
+            .where((r) =>
+                !hiddenIds.contains(r['id'] as String) &&
+                (r['expires_at'] == null ||
+                    DateTime.parse(r['expires_at'] as String).isAfter(now)))
+            .toList(growable: false);
+        final enriched = [
+          for (final row in visible)
+            _messageFromRow(
+              row,
+              displayContent(
+                row['content'] as String,
+                row['content_format'] is String
+                    ? row['content_format'] as String
+                    : null,
+              ),
+              readByPeerSet,
+              reactionsMap,
+            )
+        ];
+        if (!controller.isClosed) controller.add(enriched);
+      } catch (e) {
+        if (!controller.isClosed) controller.addError(e);
+      }
+    }
+
+    // Subscribe to messages table
+    final messagesStream = client
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('conversation_id', conversationId)
+        .order('created_at', ascending: true);
+
+    // Subscribe to message_reads for this conversation (via message_id join)
+    // We filter message_reads by message_ids from the conversation.
+    // Since we can't join in the stream, we listen to all message_reads
+    // and re-enrich when any read receipt for our conversation arrives.
+    // This is acceptable because read receipts are low volume.
+    final readsStream = client
+        .from('message_reads')
+        .stream(primaryKey: ['message_id', 'user_id'])
+        .map((_) => <Map<String, dynamic>>[]); // placeholder, we re-fetch messages
+
+    StreamSubscription? messagesSub;
+    StreamSubscription? readsSub;
+    var listeners = 0;
+
+    controller.onListen = () {
+      listeners++;
+      if (listeners == 1) {
+        // Initial load + messages stream
+        messagesSub = messagesStream.listen(
+          enrichAndEmit,
+          onError: (e) {
+            if (!controller.isClosed) controller.addError(e);
+          },
+        );
+        // Re-enrich when any read receipt changes (triggers re-fetch of messages)
+        readsSub = readsStream.listen((_) {
+          // Trigger a re-fetch by getting current messages from the stream's cache
+          // We can't easily get the latest rows, so we rely on the messages stream
+          // to emit again. But readsStream doesn't give us message rows.
+          // Instead, we manually re-query messages when a read receipt arrives.
+          client
+              .from('messages')
+              .select()
+              .eq('conversation_id', conversationId)
+              .order('created_at', ascending: true)
+              .then(enrichAndEmit)
+              .catchError((e) {
+                if (!controller.isClosed) controller.addError(e);
+              });
         });
+        // Also do an initial enrich in case stream hasn't emitted yet
+        client
+            .from('messages')
+            .select()
+            .eq('conversation_id', conversationId)
+            .order('created_at', ascending: true)
+            .then(enrichAndEmit)
+            .catchError((e) {
+              if (!controller.isClosed) controller.addError(e);
+            });
+      }
+    };
+
+    controller.onCancel = () {
+      listeners--;
+      if (listeners == 0) {
+        messagesSub?.cancel();
+        readsSub?.cancel();
+      }
+    };
+
+    return controller.stream;
   }
 
   static Message _messageFromRow(
@@ -1578,6 +1692,8 @@ class Supa {
       'message_id': messageId,
       'user_id': me.id,
     }, onConflict: 'message_id,user_id');
+    // Trigger conversation list refresh so the chat list updates (last message, etc.)
+    triggerConversationRefresh();
   }
 
   static Future<void> deleteMessageForEveryone(String messageId) async {
@@ -1719,6 +1835,21 @@ class Supa {
   static final Map<String, Timer> _typingReconnectTimers = {};
   static final Map<String, int> _typingReconnectAttempts = {};
   static const int _typingMaxBackoffSeconds = 32;
+  static const int _convMaxBackoffSeconds = 32;
+  static Timer? _convReconnectTimer;
+  static int _convReconnectAttempts = 0;
+
+  static void _scheduleConvReconnect() {
+    final attempts = _convReconnectAttempts++;
+    final delaySeconds = 1 << attempts.clamp(0, 5); // 1,2,4,8,16,32...
+    final delay = Duration(seconds: delaySeconds.clamp(1, _convMaxBackoffSeconds));
+    _convReconnectTimer?.cancel();
+    _convReconnectTimer = Timer(delay, () {
+      _convReconnectTimer = null;
+      // Trigger a refresh which will re-establish the channel
+      triggerConversationRefresh();
+    });
+  }
 
   static void _scheduleTypingReconnect(
     String conversationId,
@@ -1794,13 +1925,15 @@ class Supa {
   static Future<void> broadcastTyping(
       String conversationId, bool isTyping) async {
     // Verify current user is a participant before broadcasting
+    final me = currentUser;
+    if (me == null) return;
     final isParticipant = await _verifyConversationParticipant(conversationId);
     if (!isParticipant) return; // Silently ignore - don't leak info
 
     final channel = _typingChannels[conversationId];
     if (channel == null) return;
     final payload = <String, dynamic>{
-      'user_id': currentUser?.id,
+      'user_id': me.id,
       'is_typing': isTyping,
     };
     try {
@@ -1819,6 +1952,14 @@ class Supa {
     // Verify participation asynchronously, then subscribe
     _verifyConversationParticipant(conversationId).then((allowed) {
       if (!allowed) return;
+      // Ensure any existing stale channel is cleaned up before subscribing
+      final existing = _typingChannels[conversationId];
+      if (existing != null) {
+        try {
+          client.removeChannel(existing);
+        } catch (_) {}
+        _typingChannels.remove(conversationId);
+      }
       _subscribeTypingChannel(conversationId, onTyping);
     });
   }
