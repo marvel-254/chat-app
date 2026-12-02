@@ -54,6 +54,18 @@ class _MfaChallengeScreenState extends State<MfaChallengeScreen> {
     });
 
     try {
+      // Re-validate the AAL state at verify time: the session may have
+      // changed since the gate decided to route here (refresh, expiry,
+      // sign-out, or MFA already completed on another device). Avoids
+      // TOCTOU where a stale AAL1 snapshot challenges an already-upgraded
+      // or now-different session. Gated on the injected test hook so
+      // widget tests can drive verification without a live session.
+      if (widget.onVerifyCode == null) {
+        final refusal = Supa.authChallengeRefused();
+        if (refusal != null) {
+          throw StateError(refusal);
+        }
+      }
       if (widget.onVerifyCode != null) {
         await widget.onVerifyCode!(code);
       } else {
