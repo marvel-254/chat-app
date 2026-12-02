@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -17,6 +18,7 @@ class AppLock {
   static const _secure = FlutterSecureStorage();
   static const _kdfIterations = 120000;
   static const _keyLength = 32;
+  static final _migrationLock = _MigrationLock();
 
   static Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
@@ -107,13 +109,18 @@ class AppLock {
       }
       return false;
     }
-    final legacy = (await _prefs).getString(pinKey);
-    if (legacy == null || legacy.isEmpty) return false;
-    if (_same(legacy, legacyHashPin(pin))) {
-      await setPin(pin);
-      return true;
-    }
-    return false;
+    // Legacy migration: serialize to avoid TOCTOU where concurrent calls
+    // could both read legacy, both verify, and leave the reversible hash
+    // in SharedPreferences until the last remove().
+    return _migrationLock.run<bool>(() async {
+      final legacy = (await _prefs).getString(pinKey);
+      if (legacy == null || legacy.isEmpty) return false;
+      if (_same(legacy, legacyHashPin(pin))) {
+        await setPin(pin);
+        return true;
+      }
+      return false;
+    });
   }
 
   static Future<int> timeoutSeconds() async =>
@@ -138,6 +145,27 @@ class AppLock {
       );
     } catch (_) {
       return false;
+    }
+  }
+}
+
+/// Simple in-process mutex to serialize the legacy→v2 PIN migration.
+/// Prevents TOCTOU where two concurrent verifyPin() calls could both read
+/// the legacy hash, both verify, and both call setPin() — leaving the
+/// reversible legacy hash in SharedPreferences until the second remove().
+class _MigrationLock {
+  Future<void>? _current;
+
+  Future<T> run<T>(Future<T> Function() action) async {
+    final prev = _current;
+    if (prev != null) await prev;
+    final completer = Completer<void>();
+    _current = completer.future;
+    try {
+      return await action();
+    } finally {
+      completer.complete();
+      if (_current == completer.future) _current = null;
     }
   }
 }
