@@ -8,13 +8,15 @@ import {
 const providerKey = "fixture-provider-key-never-returned";
 
 Deno.test("Dahl adapter sends bounded OpenAI-compatible requests with the allowlisted model", async () => {
-  let capturedUrl = "";
-  let capturedHeaders: Headers | null = null;
-  let capturedBody: Record<string, unknown> | null = null;
+  const captured = {
+    url: "" as string,
+    headers: null as Headers | null,
+    body: null as Record<string, unknown> | null,
+  };
   const complete = createDahlCompleter(DEFAULT_DAHL_MODEL, async (input, init) => {
-    capturedUrl = String(input);
-    capturedHeaders = new Headers(init?.headers);
-    capturedBody = JSON.parse(String(init?.body));
+    captured.url = String(input);
+    captured.headers = new Headers(init?.headers);
+    captured.body = JSON.parse(String(init?.body));
     return Response.json({
       choices: [{ message: { content: "Hello from a fixture" } }],
     });
@@ -28,9 +30,9 @@ Deno.test("Dahl adapter sends bounded OpenAI-compatible requests with the allowl
     2000,
   );
 
-  assert.equal(capturedUrl, "https://inference.dahl.global/v1/chat/completions");
-  assert.equal(capturedHeaders?.get("Authorization"), `Bearer ${providerKey}`);
-  assert.deepEqual(capturedBody, {
+  assert.equal(captured.url, "https://inference.dahl.global/v1/chat/completions");
+  assert.equal(captured.headers?.get("Authorization"), `Bearer ${providerKey}`);
+  assert.deepEqual(captured.body, {
     model: DEFAULT_DAHL_MODEL,
     messages: [{ role: "user", content: "fixture prompt" }],
     stream: false,

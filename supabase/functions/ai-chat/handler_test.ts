@@ -28,7 +28,7 @@ function makeHandler(overrides: Partial<ChatDependencies> = {}) {
   const calls = {
     reserves: [] as Array<{ userId: string; conversationId: string; saveHistory: boolean }>,
     settlements: [] as Array<{ id: string; succeeded: boolean }>,
-    providerMessages: [] as Array<ChatMessage | { role: "system"; content: string }>[],
+    providerMessages: [] as Array<ChatMessage | { role: "system"; content: string }>,
     persisted: [] as Array<{
       userId: string;
       conversationId: string;

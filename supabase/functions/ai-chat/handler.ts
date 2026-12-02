@@ -470,14 +470,15 @@ function readMessagesForStorage(value: unknown): ChatMessage[] | null {
   const messages: ChatMessage[] = [];
   for (let index = 0; index < value.length; index++) {
     const message = value[index];
+    const expectedRole = index % 2 === 0 ? "user" : "assistant";
     if (
       !isRecord(message) ||
-      message.role !== (index % 2 === 0 ? "user" : "assistant") ||
+      message.role !== expectedRole ||
       typeof message.content !== "string" ||
       message.content.trim().length === 0 ||
       Array.from(message.content).length > absoluteMaxMessageCharacters
     ) return null;
-    messages.push({ role: message.role, content: message.content });
+    messages.push({ role: expectedRole, content: message.content });
   }
   return messages;
 }
