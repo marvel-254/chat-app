@@ -155,16 +155,24 @@ class NavSidebar extends StatelessWidget {
             ),
             const Divider(color: app_colors.P.border, height: 1),
             const SizedBox(height: 8),
-            for (final item in items)
-              NavItem(
-                icon: item.icon,
-                selectedIcon: item.selectedIcon,
-                label: item.label,
-                selected: item.selected,
-                compact: compact,
-                onTap: () => go(item.route),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                // Keep the rail from overflowing short viewports: the nav
+                // items scroll instead of pushing the user card off-screen.
+                children: [
+                  for (final item in items)
+                    NavItem(
+                      icon: item.icon,
+                      selectedIcon: item.selectedIcon,
+                      label: item.label,
+                      selected: item.selected,
+                      compact: compact,
+                      onTap: () => go(item.route),
+                    ),
+                ],
               ),
-            const Spacer(),
+            ),
             const Divider(color: app_colors.P.border, height: 1),
             Padding(
               padding: EdgeInsets.all(compact ? 10 : 12),

@@ -102,7 +102,13 @@ void main() {
             'artist_name': 'Artist',
             'stream_url': 'https://audio.example/one',
           },
-          {'id': 'two', 'title': 'No stream', 'artist_name': 'Artist'},
+          {
+            'id': 'two',
+            'title': 'Preview only',
+            'artist_name': 'Artist',
+            'stream_url': 'https://audio.example/two',
+            'preview_only': true,
+          },
           {
             'id': 'three',
             'title': 'Unavailable',
@@ -151,7 +157,7 @@ void main() {
             'artist_name': 'Artist',
             'stream_url': 'https://preview.example/42',
             'provider': 'deezer',
-            'previewOnly': true,
+            'previewOnly': false,
           },
         ],
       };
@@ -164,7 +170,7 @@ void main() {
     expect(body['action'], 'trending');
     expect(body['limit'], 5);
     expect(page.tracks.single.provider, 'deezer');
-    expect(page.tracks.single.previewOnly, isTrue);
+    expect(page.tracks.single.previewOnly, isFalse);
   });
 
   test('itunes search goes through the catalog function', () async {
