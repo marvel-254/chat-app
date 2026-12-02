@@ -21,6 +21,7 @@ import '../../chat/widgets.dart';
 import '../../models/avatar_config.dart';
 import '../../services/voice_note.dart';
 import '../../services/voice_note_codec.dart';
+import '../../services/voice_note_send.dart';
 import '../../services/scheduled_messages.dart' as scheduled;
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
@@ -390,14 +391,14 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onPeerTyping(String userId, bool isTyping) {
     final currentUserId = Supa.currentUser?.id;
     if (!mounted || currentUserId == null || userId == currentUserId) return;
-    
+
     // Additional verification: ensure the typing user is actually the peer
     // in this conversation (defense in depth against cross-conversation leaks)
     if (_peer != null && userId != _peer!.id) {
       // Typing event from unexpected user - ignore
       return;
     }
-    
+
     if (isTyping) {
       setState(() => _peerTyping = userId);
       _peerTypingTimer?.cancel();
@@ -457,7 +458,44 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _openVoiceNote() async {
     if (kIsWeb) return;
-    _unsupported('Voice notes are temporarily unavailable.');
+    final outcome = await showDialog<VoiceNoteOutcome>(
+      context: context,
+      builder: (dialogContext) =>
+          _VoiceNoteDialog(conversationId: widget.conversationId),
+    );
+    if (outcome == null || !outcome.isSuccess || !mounted) return;
+    final senderId = Supa.currentUser?.id;
+    if (senderId == null || Supa.currentUser?.id != senderId) return;
+    final now = DateTime.now();
+    final localId = const Uuid().v4();
+    final pending = voiceNotePendingMessage(
+      outcome: outcome,
+      conversationId: widget.conversationId,
+      senderId: senderId,
+      localId: localId,
+      now: now,
+      expiry: _messageExpiry,
+    );
+    try {
+      await _addPending(pending);
+      await Supa.sendMessage(
+        widget.conversationId,
+        pending.content,
+        expiry: _messageExpiry,
+        expectedSenderId: senderId,
+      );
+      _removePending(localId);
+      if (Supa.currentUser?.id != senderId) return;
+      // Trigger chat list refresh so the sender sees the updated preview
+      Supa.triggerConversationRefresh();
+    } catch (e) {
+      _markPendingFailed(pending);
+      if (mounted && Supa.currentUser?.id == senderId) {
+        _unsupported(friendlyErrorMessage(e,
+            fallback:
+                "That voice note didn't go through. It's still in the box if you want to retry."));
+      }
+    }
   }
 
   Future<void> _send() async {
