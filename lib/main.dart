@@ -567,6 +567,10 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
           ),
         ),
       );
+      // Final check before pushing dialog: don't show incoming call over lock screen.
+      if (!mounted || !_foreground || _appLocked) {
+        return;
+      }
       _promptedCall = record;
       _incomingDialog = dialog;
       // Foreground incoming calls need an audible cue before the user answers.
