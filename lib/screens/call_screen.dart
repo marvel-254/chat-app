@@ -915,8 +915,8 @@ class _CallScreenState extends State<CallScreen> {
       }
     }
     // If call ended while acquiring stream, release it immediately.
-    if (_finished || stream == null) {
-      if (stream != null) await _releaseStream(stream);
+    if (_finished) {
+      await _releaseStream(stream);
       return;
     }
     var installed = false;
