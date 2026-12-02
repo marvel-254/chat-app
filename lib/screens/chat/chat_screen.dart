@@ -1,5 +1,6 @@
 import '../../services/calls.dart';
 import 'dart:async';
+import 'dart:math';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
@@ -390,14 +391,14 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onPeerTyping(String userId, bool isTyping) {
     final currentUserId = Supa.currentUser?.id;
     if (!mounted || currentUserId == null || userId == currentUserId) return;
-    
+
     // Additional verification: ensure the typing user is actually the peer
     // in this conversation (defense in depth against cross-conversation leaks)
     if (_peer != null && userId != _peer!.id) {
       // Typing event from unexpected user - ignore
       return;
     }
-    
+
     if (isTyping) {
       setState(() => _peerTyping = userId);
       _peerTypingTimer?.cancel();
@@ -2565,17 +2566,27 @@ class _VoiceMessage extends StatefulWidget {
 }
 
 class _VoiceMessageState extends State<_VoiceMessage> {
+  static _VoiceMessageState? _currentlyPlaying;
+
   final AudioPlayer _player = AudioPlayer();
   String? _path;
   String? _url;
   String? _error;
   bool _ready = false;
   bool _playing = false;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  double _playbackRate = 1.0;
+  late final List<double> _waveformHeights;
+  StreamSubscription? _posSub;
+  StreamSubscription? _durSub;
+  StreamSubscription? _completeSub;
 
   @override
   void initState() {
     super.initState();
     _parse();
+    _waveformHeights = _generateWaveform();
   }
 
   /// The message carries a private bucket object path, not a playable URL.
@@ -2598,6 +2609,39 @@ class _VoiceMessageState extends State<_VoiceMessage> {
     }
   }
 
+  /// Deterministic pseudo-random waveform so every message gets a stable,
+  /// unique-looking pattern without storing any data.
+  List<double> _generateWaveform() {
+    final seed = _path?.hashCode ?? widget.content.hashCode;
+    final rng = Random(seed);
+    return List.generate(40, (_) => 0.15 + rng.nextDouble() * 0.85);
+  }
+
+  void _attachStreams() {
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _completeSub?.cancel();
+
+    _posSub = _player.onPositionChanged.listen((pos) {
+      if (!mounted) return;
+      setState(() => _position = pos);
+    });
+
+    _durSub = _player.onDurationChanged.listen((dur) {
+      if (!mounted) return;
+      setState(() => _duration = dur);
+    });
+
+    _completeSub = _player.onPlayerComplete.listen((_) {
+      if (!mounted) return;
+      setState(() {
+        _playing = false;
+        _position = Duration.zero;
+      });
+      _VoiceMessageState._currentlyPlaying = null;
+    });
+  }
+
   Future<void> _toggle() async {
     if (_url == null) {
       await _parse();
@@ -2607,7 +2651,22 @@ class _VoiceMessageState extends State<_VoiceMessage> {
       if (_playing) {
         await _player.pause();
         if (mounted) setState(() => _playing = false);
+        if (_VoiceMessageState._currentlyPlaying == this) {
+          _VoiceMessageState._currentlyPlaying = null;
+        }
       } else {
+        // Only one voice note plays at a time: pause any other bubble first.
+        if (_VoiceMessageState._currentlyPlaying != null &&
+            _VoiceMessageState._currentlyPlaying != this) {
+          await _VoiceMessageState._currentlyPlaying!._player.pause();
+          _VoiceMessageState._currentlyPlaying!.setState(() {
+            _VoiceMessageState._currentlyPlaying!._playing = false;
+          });
+        }
+        _VoiceMessageState._currentlyPlaying = this;
+
+        _attachStreams();
+        await _player.setPlaybackRate(_playbackRate);
         await _player.play(UrlSource(_url!));
         if (mounted) setState(() => _playing = true);
       }
@@ -2618,12 +2677,45 @@ class _VoiceMessageState extends State<_VoiceMessage> {
           _error = 'Could not play voice note.';
         });
       }
+      if (_VoiceMessageState._currentlyPlaying == this) {
+        _VoiceMessageState._currentlyPlaying = null;
+      }
     }
+  }
+
+  Future<void> _seekTo(Duration position) async {
+    if (_url == null) return;
+    await _player.seek(position);
+    if (mounted) setState(() => _position = position);
+  }
+
+  Future<void> _cyclePlaybackRate() async {
+    const rates = [1.0, 1.5, 2.0];
+    final idx = rates.indexOf(_playbackRate);
+    final nextRate = rates[(idx + 1) % rates.length];
+    try {
+      await _player.setPlaybackRate(nextRate);
+      if (mounted) setState(() => _playbackRate = nextRate);
+    } catch (_) {
+      // Playback rate unsupported on this platform; silently stay at 1x.
+    }
+  }
+
+  String _formatDuration(Duration d) {
+    final mm = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final ss = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$mm:$ss';
   }
 
   @override
   void dispose() {
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _completeSub?.cancel();
     _player.dispose();
+    if (_VoiceMessageState._currentlyPlaying == this) {
+      _VoiceMessageState._currentlyPlaying = null;
+    }
     super.dispose();
   }
 
@@ -2635,6 +2727,13 @@ class _VoiceMessageState extends State<_VoiceMessage> {
 
   @override
   Widget build(BuildContext context) {
+    final barColor = widget.mine ? _P.darkOnAccent : _P.text;
+    final mutedColor =
+        widget.mine ? _P.darkOnAccent.withValues(alpha: 0.5) : _P.muted;
+    final progress = _duration.inMilliseconds > 0
+        ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
+        : 0.0;
+
     return Container(
       constraints: const BoxConstraints(maxWidth: 420),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -2703,20 +2802,156 @@ class _VoiceMessageState extends State<_VoiceMessage> {
                 style: const TextStyle(color: Colors.redAccent, fontSize: 11),
               ),
             )
-          else if (_ready)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: SizedBox(
-                height: 40,
-                child: _playing
-                    ? Center(
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: _P.darkOnAccent))
-                    : Icon(Icons.play_circle_fill,
-                        color: widget.mine ? _P.darkOnAccent : _P.text,
-                        size: 32),
+          else if (_ready) ...[
+            const SizedBox(height: 6),
+            // Waveform: bars fill progressively as playback advances.
+            SizedBox(
+              height: 40,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: List.generate(_waveformHeights.length, (i) {
+                  final h = _waveformHeights[i];
+                  final barProgress = progress * _waveformHeights.length;
+                  final isActive = i < barProgress.floor();
+                  final isPartial =
+                      i == barProgress.floor() && barProgress % 1 > 0;
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final maxH = constraints.maxHeight;
+                          final fillH = maxH * h;
+                          return Stack(
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              // Background bar
+                              Container(
+                                width: double.infinity,
+                                height: fillH,
+                                decoration: BoxDecoration(
+                                  color: barColor.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(1.5),
+                                ),
+                              ),
+                              // Active fill
+                              if (isActive || isPartial)
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 80),
+                                  curve: Curves.easeOut,
+                                  width: double.infinity,
+                                  height: isPartial
+                                      ? fillH * (barProgress % 1)
+                                      : fillH,
+                                  decoration: BoxDecoration(
+                                    color: barColor,
+                                    borderRadius: BorderRadius.circular(1.5),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  );
+                }),
               ),
             ),
+            const SizedBox(height: 6),
+            // Seek bar + duration labels + playback speed.
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTapDown: (details) {
+                      final dx = details.localPosition.dx;
+                      final w = context.size?.width ?? 1;
+                      final pos = Duration(
+                          milliseconds:
+                              (dx / w * _duration.inMilliseconds).round());
+                      _seekTo(pos);
+                    },
+                    onHorizontalDragUpdate: (details) {
+                      final w = context.size?.width ?? 1;
+                      final pos = Duration(
+                          milliseconds: ((_position.inMilliseconds +
+                                      details.delta.dx /
+                                          w *
+                                          _duration.inMilliseconds)
+                                  .round())
+                              .clamp(0, _duration.inMilliseconds));
+                      _seekTo(pos);
+                    },
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: mutedColor.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: progress,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: barColor,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _formatDuration(_position),
+                  style: TextStyle(
+                    color: mutedColor,
+                    fontSize: 10,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '/',
+                  style: TextStyle(color: mutedColor, fontSize: 10),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  _formatDuration(_duration),
+                  style: TextStyle(
+                    color: mutedColor,
+                    fontSize: 10,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                PressScale(
+                  onTap: _cyclePlaybackRate,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: mutedColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: mutedColor.withValues(alpha: 0.3),
+                        width: 0.5,
+                      ),
+                    ),
+                    child: Text(
+                      '${_playbackRate.toStringAsFixed(_playbackRate == 1.0 ? 0 : 1)}x',
+                      style: TextStyle(
+                        color: mutedColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
