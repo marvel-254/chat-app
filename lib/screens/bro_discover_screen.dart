@@ -65,6 +65,15 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
     if (player == null) return;
     if (state == AppLifecycleState.resumed) {
       if (_resumeOnForeground) {
+        // Re-apply mute state and re-sync current video before resuming:
+        // the feed/page may have advanced (and `loadVideoById` reset YouTube's
+        // mute) while the app was backgrounded.
+        _syncPlayer();
+        if (_muted) {
+          player.mute();
+        } else {
+          player.unMute();
+        }
         player.playVideo();
       }
       _resumeOnForeground = false;
