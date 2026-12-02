@@ -21,6 +21,21 @@ export interface SavedConversation {
   messages: ChatMessage[];
 }
 
+export type ProviderMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
+
+export interface ProviderConfig {
+  id: string;
+  provider: string;
+  name: string;
+  endpoint_url: string;
+  model_name: string;
+  api_key: string;
+  config: Record<string, unknown>;
+}
+
 export interface ChatDependencies {
   authenticate(token: string): Promise<{ id: string } | null>;
   reserveTurn(
@@ -29,7 +44,7 @@ export interface ChatDependencies {
     saveHistory: boolean,
   ): Promise<unknown>;
   settleTurn(reservationId: string, succeeded: boolean): Promise<unknown>;
-  getProviderKey(): Promise<string | null>;
+  getProviderConfig(): Promise<ProviderConfig | null>;
   loadSavedConversation(
     userId: string,
     conversationId: string,
@@ -42,12 +57,13 @@ export interface ChatDependencies {
     title: string,
   ): Promise<void>;
   complete(
-    providerKey: string,
+    config: ProviderConfig,
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
     maxOutputTokens: number,
     maxOutputCharacters: number,
     timeoutMs: number,
   ): Promise<string>;
+  recordUsage(providerId: string, succeeded: boolean): Promise<void>;
 }
 
 interface RuntimeLimits {
@@ -394,8 +410,8 @@ export function createAiChatHandler(deps: ChatDependencies) {
         );
       }
 
-      const providerKey = await deps.getProviderKey();
-      if (!providerKey) {
+      const providerConfig = await deps.getProviderConfig();
+      if (!providerConfig) {
         throw new ChatRequestError(
           503,
           "provider_not_configured",
@@ -404,13 +420,18 @@ export function createAiChatHandler(deps: ChatDependencies) {
       }
 
       const assistantContent = await deps.complete(
-        providerKey,
+        providerConfig,
         [{ role: "system", content: systemMessage }, ...contextMessages],
         limits.maxOutputTokens,
         limits.maxOutputCharacters,
         limits.requestTimeoutMs,
       );
       providerSucceeded = true;
+      try {
+        await deps.recordUsage(providerConfig.id, true);
+      } catch (_) {
+        // Usage recording failure should not block the chat response
+      }
       const assistantMessage: ChatMessage = {
         role: "assistant",
         content: assistantContent,

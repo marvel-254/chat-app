@@ -120,6 +120,80 @@ export function createDahlCompleter(
   };
 }
 
+export function createGenericCompleter(
+  endpoint: string,
+  model: string,
+  fetcher: typeof fetch = fetch,
+) {
+  const maxResponseBytes = 128 * 1024;
+
+  return async (
+    providerKey: string,
+    messages: ProviderMessage[],
+    maxOutputTokens: number,
+    maxOutputCharacters: number,
+    timeoutMs: number,
+  ): Promise<string> => {
+    let response: Response;
+    try {
+      response = await fetcher(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${providerKey}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          stream: false,
+          max_tokens: maxOutputTokens,
+          temperature: 0.7,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError")
+      ) throw new DahlProviderError("timeout");
+      throw new DahlProviderError("unavailable");
+    }
+
+    if (!response.ok) {
+      try {
+        await response.body?.cancel();
+      } catch (_) {}
+      throw new DahlProviderError("unavailable");
+    }
+
+    let payload: unknown;
+    try {
+      payload = await boundedJson(response);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError")
+      ) throw new DahlProviderError("timeout");
+      throw error;
+    }
+    if (!isRecord(payload) || !Array.isArray(payload.choices)) {
+      throw new DahlProviderError("invalid_response");
+    }
+    const firstChoice = payload.choices[0];
+    if (!isRecord(firstChoice) || !isRecord(firstChoice.message)) {
+      throw new DahlProviderError("invalid_response");
+    }
+    const content = firstChoice.message.content;
+    if (
+      typeof content !== "string" ||
+      content.trim().length === 0 ||
+      Array.from(content).length > maxOutputCharacters
+    ) throw new DahlProviderError("invalid_response");
+    return content;
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

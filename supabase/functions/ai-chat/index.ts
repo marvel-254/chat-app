@@ -2,9 +2,11 @@ import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 import {
   createAiChatHandler,
   type ChatDependencies,
+  type ProviderConfig,
+  type ProviderMessage,
 } from "./handler.ts";
 import {
-  createDahlCompleter,
+  createGenericCompleter,
   DEFAULT_DAHL_MODEL,
 } from "./dahl_provider.ts";
 
@@ -25,6 +27,30 @@ function serverClient() {
   return createClient(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+// Select the completer based on provider config from the DB (admin-controlled trust boundary).
+async function completeForProvider(
+  config: ProviderConfig,
+  messages: ProviderMessage[],
+  maxOutputTokens: number,
+  maxOutputCharacters: number,
+  timeoutMs: number,
+): Promise<string> {
+  // Model and endpoint come from the admin-managed provider_configs table.
+  const model = (config.model_name || DEFAULT_DAHL_MODEL) as string;
+  const endpoint = config.endpoint_url ||
+    "https://inference.dahl.global/v1/chat/completions";
+
+  // Generic OpenAI-compatible completer works for Dahl and other providers.
+  const completer = createGenericCompleter(endpoint, model);
+  return await completer(
+    config.api_key,
+    messages,
+    maxOutputTokens,
+    maxOutputCharacters,
+    timeoutMs,
+  );
 }
 
 const dependencies: ChatDependencies = {
@@ -50,10 +76,28 @@ const dependencies: ChatDependencies = {
     if (error) throw new Error("Usage settlement failed");
     return data;
   },
-  async getProviderKey() {
-    const { data, error } = await serverClient().rpc("ai_chat_provider_key");
-    if (error || typeof data !== "string") return null;
-    return data;
+  async getProviderConfig() {
+    const { data, error } = await serverClient().rpc("ai_chat_get_provider_config");
+    if (error || !data) return null;
+    const value = data as Record<string, unknown>;
+    if (
+      typeof value.id !== "string" ||
+      typeof value.provider !== "string" ||
+      typeof value.endpoint_url !== "string" ||
+      typeof value.model_name !== "string" ||
+      typeof value.api_key !== "string"
+    ) return null;
+    return {
+      id: value.id,
+      provider: value.provider,
+      name: typeof value.name === "string" ? value.name : value.provider,
+      endpoint_url: value.endpoint_url,
+      model_name: value.model_name,
+      api_key: value.api_key,
+      config: typeof value.config === "object" && value.config !== null
+        ? (value.config as Record<string, unknown>)
+        : {},
+    };
   },
   async loadSavedConversation(userId, conversationId) {
     const admin = serverClient();
@@ -95,15 +139,21 @@ const dependencies: ChatDependencies = {
     });
     if (error) throw new Error("Saved conversation write failed");
   },
-  async complete(providerKey, messages, maxOutputTokens, maxOutputCharacters, timeoutMs) {
-    const model = Deno.env.get("DAHL_CHAT_MODEL") ?? DEFAULT_DAHL_MODEL;
-    return await createDahlCompleter(model)(
-      providerKey,
+  async complete(config, messages, maxOutputTokens, maxOutputCharacters, timeoutMs) {
+    return await completeForProvider(
+      config,
       messages,
       maxOutputTokens,
       maxOutputCharacters,
       timeoutMs,
     );
+  },
+  async recordUsage(providerId, succeeded) {
+    const { error } = await serverClient().rpc("ai_chat_increment_provider_usage", {
+      p_provider_id: providerId,
+      p_succeeded: succeeded,
+    });
+    if (error) throw new Error("Usage recording failed");
   },
 };
 
