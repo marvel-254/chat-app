@@ -52,7 +52,7 @@ class _CallScreenState extends State<CallScreen> {
   RTCRtpSender? _videoSender;
   Future<void>? _rendererSetup, _cameraOperation;
   Future<void> _signals = Future.value();
-  Timer? _poll, _deadline, _ticker, _recovery;
+  Timer? _poll, _deadline, _ticker, _recovery, _feedbackDisposeTimer;
   StreamSubscription<AuthState>? _auth;
   StreamSubscription<List<ConnectivityResult>>? _network;
   String? _networkSignature;
@@ -61,6 +61,7 @@ class _CallScreenState extends State<CallScreen> {
   _PipCorner _pipCorner = _PipCorner.topRight;
   Offset? _pipDragOffset;
   final CallFeedback _feedback = CallFeedback();
+  bool _feedbackDisposed = false;
   List<CallDeviceEntry> _devices = <CallDeviceEntry>[];
   String? _audioInputId, _audioOutputId, _videoInputId;
   late final CallStateMachine _machine;
@@ -77,6 +78,7 @@ class _CallScreenState extends State<CallScreen> {
       _remoteDescriptionPending = true;
   bool _receivedOffer = false, _offeredInitially = false;
   bool _sessionCreated = false, _serverConnectedReported = false;
+  bool _finishing = false;
   DateTime? _lastHeartbeat;
   String _status = 'Preparing call…';
   late final String _myId;
@@ -885,25 +887,38 @@ class _CallScreenState extends State<CallScreen> {
     if (sender == null) return;
     final activeId = old.getSettings()['deviceId'];
     final facing = _front ? 'environment' : 'user';
-    final stream = await navigator.mediaDevices.getUserMedia({
-      'audio': false,
-      'video': {
-        'facingMode': {'exact': facing},
-      },
-    }).catchError((Object _) {
-      if (_finished) throw StateError('Call ended');
+    MediaStream? stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': {
+          'facingMode': {'exact': facing},
+        },
+      });
+    } catch (_) {
+      if (_finished) return;
       // Desktops often have no facing-mode metadata. Cycle actual device IDs.
       final index = cameras.indexWhere(
         (camera) => camera.deviceId == activeId,
       );
       final next = cameras[(index + 1) % cameras.length];
-      return navigator.mediaDevices.getUserMedia({
-        'audio': false,
-        'video': {
-          'deviceId': {'exact': next.deviceId},
-        },
-      });
-    });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          'audio': false,
+          'video': {
+            'deviceId': {'exact': next.deviceId},
+          },
+        });
+      } catch (_) {
+        if (_finished) return;
+        rethrow;
+      }
+    }
+    // If call ended while acquiring stream, release it immediately.
+    if (_finished || stream == null) {
+      if (stream != null) await _releaseStream(stream);
+      return;
+    }
     var installed = false;
     try {
       if (_finished) return;
@@ -951,7 +966,8 @@ class _CallScreenState extends State<CallScreen> {
     String? error,
     bool navigate = true,
   }) async {
-    if (_finished) return;
+    if (_finished || _finishing) return;
+    _finishing = true;
     _transition(
       action == 'fail' ? CallPhase.failed : CallPhase.ended,
       reason: _machine.reasonFor(error),
@@ -1038,8 +1054,12 @@ class _CallScreenState extends State<CallScreen> {
   void dispose() {
     unawaited(_finish(action: 'end', navigate: false));
     // Let the hangup cue finish before tearing the player down.
-    Timer(const Duration(milliseconds: 1200), () {
-      unawaited(_feedback.dispose());
+    _feedbackDisposeTimer?.cancel();
+    _feedbackDisposeTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (!_feedbackDisposed) {
+        _feedbackDisposed = true;
+        unawaited(_feedback.dispose());
+      }
     });
     super.dispose();
   }
