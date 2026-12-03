@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart'; // for PlatformException
 
 import '../models/music_track.dart';
 import 'music_queue.dart';
@@ -109,7 +110,19 @@ class MusicPlayerController {
     }
 
     try {
+      // Validate URL before playing
+      final uri = Uri.tryParse(streamUrl);
+      if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
+        if (generation == _playGeneration) {
+          error.value = 'Unsupported audio URL';}
+        return;
+      }
       await _player.play(UrlSource(streamUrl));
+    } on PlatformException catch (e) {
+      if (generation == _playGeneration) {
+        error.value = 'Audio format not supported on this device';
+        debugPrint('Music playback failed: $e');
+      }
     } catch (_) {
       if (generation == _playGeneration) {
         error.value = 'Could not play this track';

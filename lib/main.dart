@@ -307,6 +307,7 @@ final _router = GoRouter(
     ),
     GoRoute(
       path: '/call/:conversationId',
+      redirect: (context, state) => state.extra is Profile ? null : '/recent-calls',
       builder: (_, state) => CallScreen(
         conversationId: state.pathParameters['conversationId']!,
         peer: state.extra as Profile,

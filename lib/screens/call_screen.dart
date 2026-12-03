@@ -101,6 +101,22 @@ class _CallScreenState extends State<CallScreen> {
     _armDeadline(const Duration(seconds: 30), 'Could not prepare the call.');
     unawaited(_start());
   }
+        });
+      });
+      return;
+    }
+    _myId = Supa.currentUser!.id;
+    _client = Supa.client;
+    _machine = CallStateMachine(
+      initial: widget.outgoing ? CallPhase.outgoing : CallPhase.incoming,
+    );
+    _auth = Supa.authStateChanges.listen((_) {
+      if (Supa.currentUser?.id != _myId) unawaited(_finish());
+    });
+    unawaited(MusicPlayerController.instance.pauseForCall());
+    _armDeadline(const Duration(seconds: 30), 'Could not prepare the call.');
+    unawaited(_start());
+  }
 
   /// Browsers block remote audio when the video element was created without a
   /// user gesture. Called after each media attachment so playback is retried.

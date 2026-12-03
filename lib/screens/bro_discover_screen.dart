@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../models/discover_video.dart';
@@ -130,18 +131,7 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
 
     final player = _player;
     if (player == null) {
-      _player = YoutubePlayerController.fromVideoId(
-        videoId: video.videoId,
-        autoPlay: true,
-        params: YoutubePlayerParams(
-          mute: _muted,
-          showControls: true,
-          showFullscreenButton: true,
-          playsInline: true,
-          strictRelatedVideos: true,
-          privacyEnhancedMode: true,
-        ),
-      );
+      _initPlayerWithRetry(video.videoId);
       return;
     }
 
@@ -150,6 +140,40 @@ class _BroDiscoverScreenState extends State<BroDiscoverScreen>
       player.mute();
     } else {
       player.unMute();
+    }
+  }
+
+  /// Initializes the YouTube player with exponential backoff retry.
+  /// The youtube_player_iframe package can occasionally timeout on first load;
+  /// we retry up to 2 times with 2s/5s delays to handle transient network issues.
+  Future<void> _initPlayerWithRetry(String videoId) async {
+    const maxRetries = 2;
+    const delays = <int>[2000, 5000]; // milliseconds
+    for (int attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        _player = YoutubePlayerController.fromVideoId(
+          videoId: videoId,
+          autoPlay: true,
+          params: YoutubePlayerParams(
+            mute: _muted,
+            showControls: true,
+            showFullscreenButton: true,
+            playsInline: true,
+            strictRelatedVideos: true,
+            privacyEnhancedMode: true,
+          ),
+        );
+        return; // Success
+      } catch (e) {
+        if (attempt == maxRetries) {
+          debugPrint('YouTube player init failed after $maxRetries retries: $e');
+          await Sentry.captureException(e);
+          // Don't rethrow — the UI will show a blank player and the user can retry.
+          return;
+        }
+        debugPrint('YouTube player init attempt ${attempt + 1} failed: $e, retrying...');
+        await Future.delayed(Duration(milliseconds: delays[attempt]));
+      }
     }
   }
 

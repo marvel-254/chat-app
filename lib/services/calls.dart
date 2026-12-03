@@ -7,6 +7,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/call_exception.dart';
 import '../models/call_record.dart';
 import 'supabase.dart';
 
@@ -41,10 +42,40 @@ class Calls {
         ).timeout(timeout),
       );
     } catch (e) {
+      final friendly = callUnavailableMessage(e);
+      if (friendly != null) {
+        // Server-side call validation (RLS/guard) — expected, not a crash.
+        throw CallException(friendly, code: _errorCode(e));
+      }
       debugPrint('Calls.start failed: $e');
       await Sentry.captureException(e);
       rethrow;
     }
+  }
+
+  /// Returns the PostgREST/SQL error code for [error], if any.
+  static String? _errorCode(Object error) =>
+      error is PostgrestException ? error.code : null;
+
+  /// Maps a server-side call validation failure to a message we can show.
+  ///
+  /// `start_bro_call` / `advance_bro_call` raise `42501` for several distinct
+  /// conditions (blocked user, conversation mismatch, duplicate call, ...).
+  /// Returns `null` when [error] is not such a failure.
+  @visibleForTesting
+  static String? callUnavailableMessage(Object error) {
+    if (error is! PostgrestException || error.code != '42501') return null;
+    final detail = error.message.toLowerCase();
+    if (detail.contains('block')) return 'User blocked';
+    if (detail.contains('already') || detail.contains('duplicate')) {
+      return 'Already in a call';
+    }
+    if (detail.contains('participant') ||
+        detail.contains('conversation') ||
+        detail.contains('not found')) {
+      return 'Invalid call request';
+    }
+    return 'Call unavailable';
   }
 
   static DateTime? _lastRefreshAttempt;
@@ -88,6 +119,10 @@ class Calls {
             params: {'p_id': id, 'p_action': action}).timeout(timeout),
       );
     } catch (e) {
+      final friendly = callUnavailableMessage(e);
+      if (friendly != null) {
+        throw CallException(friendly, code: _errorCode(e));
+      }
       await _handleCallError('Calls.advance', e);
       rethrow;
     }
