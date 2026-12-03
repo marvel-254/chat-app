@@ -63,15 +63,15 @@ class Profile {
         avatarUrl: json['avatar_url'] as String?,
         chatBackground: json['chat_background'] as String? ?? 'default',
         chatBackgroundImagePath: json['chat_background_image_path'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-        updatedAt: DateTime.parse(json['updated_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+        updatedAt: DateTime.parse(json['updated_at'] as String).toLocal(),
         about: json['about'] as String?,
         photoVisibility: json['photo_visibility'] as String? ?? 'everyone',
         statusVisibility: json['status_visibility'] as String? ?? 'everyone',
         aboutVisibility: json['about_visibility'] as String? ?? 'everyone',
         lastSeenAt: json['last_seen_at'] == null
             ? null
-            : DateTime.parse(json['last_seen_at'] as String),
+            : DateTime.parse(json['last_seen_at'] as String).toLocal(),
         readReceiptsEnabled: json['read_receipts_enabled'] as bool? ?? true,
         defaultMessageExpiry: parseInterval(json['default_message_expiry']),
         autoLockTimer: parseInterval(json['auto_lock_timer']),
@@ -143,15 +143,15 @@ class Conversation {
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
         id: json['id'] as String,
-        createdAt: DateTime.parse(json['created_at'] as String),
-        updatedAt: DateTime.parse(json['updated_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+        updatedAt: DateTime.parse(json['updated_at'] as String).toLocal(),
         messages: (json['messages'] as List?)
             ?.map((m) => Message.fromJson(m as Map<String, dynamic>))
             .toList(),
         lastMessage: json['last_message'] as String?,
         lastMessageAt: json['last_message_at'] == null
             ? null
-            : DateTime.parse(json['last_message_at'] as String),
+            : DateTime.parse(json['last_message_at'] as String).toLocal(),
         peerId: json['peer_id'] as String?,
         peerUsername: json['peer_username'] as String?,
         peerDisplayName: json['peer_display_name'] as String?,
@@ -246,19 +246,19 @@ class Message {
         content: json['content'] as String,
         contentFormat:
             json['content_format'] as String? ?? 'legacy_unversioned',
-        createdAt: DateTime.parse(json['created_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
         readAt: json['read_at'] != null
-            ? DateTime.parse(json['read_at'] as String)
+            ? DateTime.parse(json['read_at'] as String).toLocal()
             : null,
         expiresAt: json['expires_at'] == null
             ? null
-            : DateTime.parse(json['expires_at'] as String),
+            : DateTime.parse(json['expires_at'] as String).toLocal(),
         pinnedAt: json['pinned_at'] == null
             ? null
-            : DateTime.parse(json['pinned_at'] as String),
+            : DateTime.parse(json['pinned_at'] as String).toLocal(),
         editedAt: json['edited_at'] == null
             ? null
-            : DateTime.parse(json['edited_at'] as String),
+            : DateTime.parse(json['edited_at'] as String).toLocal(),
         originalContent: json['original_content'] as String?,
         readByPeer: (json['message_reads'] as List?)?.isNotEmpty ?? false,
         replyToId: json['reply_to_id'] as String?,

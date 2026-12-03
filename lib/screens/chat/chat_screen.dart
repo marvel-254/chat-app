@@ -1513,7 +1513,18 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _sendAttachment(
       Uint8List bytes, String name, String mimeType) async {
-    _unsupported('File sharing is temporarily unavailable.');
+    try {
+      final attachment = await Supa.uploadAttachment(
+        widget.conversationId, bytes, name, mimeType);
+      final content = 'attachment:${jsonEncode(attachment)}';
+      await Supa.sendMessage(widget.conversationId, content);
+      if (mounted) _rollToBottom();
+    } catch (e) {
+      if (mounted) {
+        _unsupported(friendlyErrorMessage(e,
+            fallback: "Couldn't send that file. Please try again."));
+      }
+    }
   }
 
   String _mimeType(String filename) {
@@ -3361,9 +3372,10 @@ class _Bubble extends StatelessWidget {
   }
 
   static String _fmtTime(DateTime t) {
-    final h = t.hour == 0 ? 12 : (t.hour > 12 ? t.hour - 12 : t.hour);
-    final m = t.minute.toString().padLeft(2, '0');
-    final ap = t.hour >= 12 ? 'PM' : 'AM';
+    final local = t.toLocal();
+    final h = local.hour == 0 ? 12 : (local.hour > 12 ? local.hour - 12 : local.hour);
+    final m = local.minute.toString().padLeft(2, '0');
+    final ap = local.hour >= 12 ? 'PM' : 'AM';
     return '$h:$m $ap';
   }
 }
