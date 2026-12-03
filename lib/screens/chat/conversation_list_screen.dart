@@ -116,7 +116,6 @@ class ConversationListScreen extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuItem(value: '/discover', child: Text('Discover')),
           PopupMenuItem(value: '/music', child: Text('Music')),
         ],
       ),
