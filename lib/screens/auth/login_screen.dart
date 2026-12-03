@@ -16,7 +16,6 @@ import 'widgets/auth_controls.dart';
 import 'widgets/auth_prop_backdrop.dart';
 import 'widgets/bro_wordmark.dart';
 import 'widgets/password_strength_meter.dart';
-import 'widgets/turnstile_widget.dart';
 import 'widgets/welcome_hero.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -46,7 +45,6 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
   String? _notice;
   final Map<String, String?> _fieldErrors = {};
-  String? _captchaToken;
   int _failedSignInAttempts = 0;
   int _cooldownSeconds = 0;
   Timer? _cooldownTimer;
@@ -151,7 +149,6 @@ class _LoginScreenState extends State<LoginScreen> {
           email,
           password,
           _username.text.trim(),
-          captchaToken: _captchaToken,
         );
         // Supabase may require email confirmation before sign-in is allowed.
         // If no session was created, the user must confirm their email first.
@@ -172,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _failedSignInAttempts = 0;
           return;
         }
-        await Supa.signIn(email, password, captchaToken: _captchaToken);
+        await Supa.signIn(email, password);
         _failedSignInAttempts = 0;
         if (Supa.needsMfaChallenge()) {
           if (mounted) context.go('/mfa-challenge');
@@ -250,7 +247,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _fieldErrors.remove('email');
     });
     try {
-      await Supa.resetPasswordForEmail(email, captchaToken: _captchaToken);
+      await Supa.resetPasswordForEmail(email);
       if (mounted) {
         setState(() => _notice =
             'If an account exists for $email, a reset link is on the way. Check your inbox.');
@@ -446,9 +443,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ] else
             const SizedBox(height: 24),
 
-          TurnstileWidget(
-            onToken: (token) => _captchaToken = token,
-          ),
           if (_cooldownSeconds > 0 && isSignIn)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
