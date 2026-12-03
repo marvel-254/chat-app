@@ -1448,11 +1448,31 @@ class Supa {
   }
 
   // Messages
-  static Stream<List<Message>> watchMessages(String conversationId) {
-    // Create a controller that merges messages and message_reads streams.
-    // This ensures read receipts (peer marks read) trigger an immediate UI update.
-    final controller = StreamController<List<Message>>.broadcast();
+  /// Cache of broadcast controllers per conversation so that repeated
+  /// [watchMessages] calls for the same conversation share one underlying
+  /// Supabase stream subscription and do not hit "already listened to".
+  static final _messageStreams = <String, StreamController<List<Message>>>{};
 
+  static Stream<List<Message>> watchMessages(String conversationId) {
+    final controller = _messageStreams.putIfAbsent(
+      conversationId,
+      () => StreamController<List<Message>>.broadcast(),
+    );
+
+    // Initialize the controller's subscriptions on first use
+    if (!controller.hasListener) {
+      _initMessageController(controller, conversationId);
+    }
+
+    return controller.stream;
+  }
+
+  /// Initializes a [controller] for [conversationId] with Supabase stream
+  /// subscriptions. Called once per conversation.
+  static void _initMessageController(
+    StreamController<List<Message>> controller,
+    String conversationId,
+  ) {
     Future<void> enrichAndEmit(List<Map<String, dynamic>> rows) async {
       if (controller.isClosed) return;
       try {
@@ -1525,7 +1545,8 @@ class Supa {
         .from('messages')
         .stream(primaryKey: ['id'])
         .eq('conversation_id', conversationId)
-        .order('created_at', ascending: true);
+        .order('created_at', ascending: true)
+        .asBroadcastStream();
 
     // Subscribe to message_reads for this conversation (via message_id join)
     // We filter message_reads by message_ids from the conversation.
@@ -1535,7 +1556,8 @@ class Supa {
     final readsStream = client
         .from('message_reads')
         .stream(primaryKey: ['message_id', 'user_id'])
-        .map((_) => <Map<String, dynamic>>[]); // placeholder, we re-fetch messages
+        .map((_) => <Map<String, dynamic>>[]) // placeholder, we re-fetch messages
+        .asBroadcastStream();
 
     StreamSubscription? messagesSub;
     StreamSubscription? readsSub;
@@ -1564,8 +1586,8 @@ class Supa {
               .order('created_at', ascending: true)
               .then(enrichAndEmit)
               .catchError((e) {
-                if (!controller.isClosed) controller.addError(e);
-              });
+            if (!controller.isClosed) controller.addError(e);
+          });
         });
         // Also do an initial enrich in case stream hasn't emitted yet
         client
@@ -1575,8 +1597,8 @@ class Supa {
             .order('created_at', ascending: true)
             .then(enrichAndEmit)
             .catchError((e) {
-              if (!controller.isClosed) controller.addError(e);
-            });
+          if (!controller.isClosed) controller.addError(e);
+        });
       }
     };
 
@@ -1587,8 +1609,6 @@ class Supa {
         readsSub?.cancel();
       }
     };
-
-    return controller.stream;
   }
 
   static Message _messageFromRow(

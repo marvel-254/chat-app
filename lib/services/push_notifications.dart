@@ -204,6 +204,15 @@ class PushNotifications {
         .timeout(_timeout);
     if (_activeUserId != owner) return;
     if (token == null || token.isEmpty) throw StateError('No push token');
+    // Ensure the device id is set before registration: initialise inline if it
+    // has not yet been persisted (avoids the BRO-Q race where `_deviceId` is
+    // null when the RPC is called, e.g. after a background re-attach).
+    var deviceId = _deviceId;
+    if (deviceId == null) {
+      deviceId = await _storage.read(key: _deviceKey) ?? const Uuid().v4();
+      await _storage.write(key: _deviceKey, value: deviceId);
+      _deviceId = deviceId;
+    }
     // Persist before the RPC: a process kill after registration still rotates on account switch.
     await _storage.write(key: _ownerKey, value: owner);
     _lastOwner = owner;
@@ -212,7 +221,7 @@ class PushNotifications {
       'register_bro_push',
       params: {
         'p_owner': owner,
-        'p_device': _deviceId,
+        'p_device': deviceId,
         'p_token': token,
         'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
       },

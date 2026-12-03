@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/circle.dart';
 import '../models/profile.dart';
@@ -73,6 +74,13 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
         _invites = (results[3] as List).cast<Map<String, dynamic>>();
         _isLoading = false;
         _error = null;
+      });
+    } on PostgrestException catch (e) {
+      debugPrint('Failed to load circle (database error): $e');
+      if (!mounted) return;
+      setState(() {
+        _error = friendlyErrorMessage(e, fallback: 'Could not load this circle');
+        _isLoading = false;
       });
     } catch (e, st) {
       debugPrint('Failed to load circle: $e');

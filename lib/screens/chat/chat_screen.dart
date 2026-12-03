@@ -2685,6 +2685,14 @@ class _VoiceMessageState extends State<_VoiceMessage> {
       await _parse();
       if (_url == null) return;
     }
+    // Validate URL before playing: reject non-http/https schemes and URLs
+    // with obvious format problems to avoid WebAudioError crashes on bad audio.
+    final url = _url!;
+    final uri = Uri.tryParse(url);
+    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
+      if (mounted) setState(() => _error = 'Unsupported audio URL. Please try again.');
+      return;
+    }
     try {
       if (_playing) {
         await _player.pause();
@@ -2705,8 +2713,21 @@ class _VoiceMessageState extends State<_VoiceMessage> {
 
         _attachStreams();
         await _player.setPlaybackRate(_playbackRate);
-        await _player.play(UrlSource(_url!));
+        await _player.play(UrlSource(url));
         if (mounted) setState(() => _playing = true);
+      }
+    } on PlatformException catch (e) {
+      // Catch WebAudio errors (e.g. MEDIA_ELEMENT_ERROR: Format error) and
+      // show a friendly toast instead of letting it crash to Sentry.
+      debugPrint('Audio playback failed: $e');
+      if (mounted) {
+        setState(() {
+          _playing = false;
+          _error = 'Audio format not supported on this device.';
+        });
+      }
+      if (_VoiceMessageState._currentlyPlaying == this) {
+        _VoiceMessageState._currentlyPlaying = null;
       }
     } catch (_) {
       if (mounted) {
