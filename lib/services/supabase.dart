@@ -92,9 +92,8 @@ class Supa {
   static Future<AuthResponse> signUp(
     String email,
     String password,
-    String username, {
-    String? captchaToken,
-  }) async {
+    String username,
+  ) async {
     // The profile row is created by the on_auth_user_created database
     // trigger (migration 20261031000000_profile_creation_trigger.sql), which
     // also runs for confirmation-required sign-ups where no session exists
@@ -104,20 +103,17 @@ class Supa {
       email: email,
       password: password,
       data: {'username': username},
-      captchaToken: captchaToken,
     );
     return response;
   }
 
   static Future<AuthResponse> signIn(
     String email,
-    String password, {
-    String? captchaToken,
-  }) async {
+    String password,
+  ) async {
     final response = await client.auth.signInWithPassword(
       email: email,
       password: password,
-      captchaToken: captchaToken,
     );
     return response;
   }
@@ -249,14 +245,10 @@ class Supa {
   // Send a password-reset email. The recovery link lands on the configured
   // site URL / deep link with a recovery session; AuthGate / BroApp routes
   // AuthChangeEvent.passwordRecovery to /reset-password.
-  static Future<void> resetPasswordForEmail(
-    String email, {
-    String? captchaToken,
-  }) =>
+  static Future<void> resetPasswordForEmail(String email) =>
       client.auth.resetPasswordForEmail(
         email.trim(),
         redirectTo: passwordResetRedirectUrl(),
-        captchaToken: captchaToken,
       );
 
   // Profiles
