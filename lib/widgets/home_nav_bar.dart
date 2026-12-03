@@ -60,11 +60,6 @@ class HomeNavBar extends StatelessWidget {
               label: 'Chats',
             ),
             NavigationDestination(
-              icon: Icon(Icons.explore_outlined),
-              selectedIcon: Icon(Icons.explore),
-              label: 'Discover',
-            ),
-            NavigationDestination(
               icon: Icon(Icons.groups_outlined),
               selectedIcon: Icon(Icons.groups_rounded),
               label: 'Circles',
