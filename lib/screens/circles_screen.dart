@@ -7,12 +7,14 @@ import 'package:flutter/services.dart';
 import '../ui/states.dart';
 import '../ui/errors.dart';
 import '../ui/motion.dart';
+import '../ui/feature_nudge.dart';
 import '../models/circle.dart';
 import '../services/circles.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../widgets/circle_invite_tile.dart';
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/desktop_workspace_shell.dart';
+import '../services/onboarding_flags.dart';
 import 'circle_detail_screen.dart';
 
 class CirclesScreen extends StatefulWidget {
@@ -22,7 +24,7 @@ class CirclesScreen extends StatefulWidget {
   State<CirclesScreen> createState() => _CirclesScreenState();
 }
 
-class _CirclesScreenState extends State<CirclesScreen> {
+class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
   final _scrollController = ScrollController();
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -38,11 +40,13 @@ class _CirclesScreenState extends State<CirclesScreen> {
   List<Circle> _circles = [];
   List<CircleInvite> _invites = [];
   String? _error;
+  bool _circlesNudgeSeen = false;
 
   @override
   void initState() {
     super.initState();
     _loadCircles();
+    _checkCirclesNudge();
     _invitesSub = Circles.watchPendingInvites().listen((invites) {
       if (!mounted) return;
       setState(() => _invites = invites);
@@ -62,6 +66,13 @@ class _CirclesScreenState extends State<CirclesScreen> {
         _isLoading = false;
       });
     });
+  }
+
+  Future<void> _checkCirclesNudge() async {
+    _circlesNudgeSeen = await OnboardingFlags.hasSeenCirclesNudge();
+    if (!_circlesNudgeSeen) {
+      showNudge();
+    }
   }
 
   Future<void> _loadCircles() async {
@@ -406,11 +417,20 @@ class _CirclesScreenState extends State<CirclesScreen> {
                               child: const Text('Create circle'),
                             ),
                           )
-                        : Padding(
+                    : Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                maybeBuildNudge(
+                                  icon: Icons.groups_rounded,
+                                  title: 'Welcome to Circles',
+                                  message:
+                                      'Create small groups for the people who matter most. Drag to reorder, long-press for options.',
+                                  markSeen: OnboardingFlags.markCirclesNudgeSeen,
+                                  actionLabel: 'Create your first circle',
+                                  onAction: _showCreateCircleDialog,
+                                ),
                                 Text(
                                   'Your Circles (${_circles.length})',
                                   style:

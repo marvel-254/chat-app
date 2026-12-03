@@ -8,6 +8,7 @@ import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
 import '../../ui/motion.dart';
 import '../../ui/auth_backdrop.dart';
+import '../../services/onboarding_flags.dart';
 import 'widgets/auth_prop.dart';
 import 'widgets/bro_wordmark.dart';
 
@@ -23,6 +24,7 @@ Future<void> markOnboardingComplete() async {
   final preferences = await SharedPreferences.getInstance();
   await preferences.setBool(_onboardingSeenKey, true);
   onboardingCompleted = true;
+  await OnboardingFlags.markCoreComplete();
 }
 
 /// Multi-page onboarding with smooth page transitions and staggered entrance animations.
@@ -37,6 +39,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _continuing = false;
   late final PageController _pageController;
   int _currentPage = 0;
+  late final ValueNotifier<double> _pagePosition = ValueNotifier(0.0);
 
   @override
   void initState() {
@@ -48,13 +51,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (page != _currentPage) {
           setState(() => _currentPage = page);
         }
+        _pagePosition.value = _pageController.page!;
       }
     });
+    _checkDeepLink();
+  }
+
+  Future<void> _checkDeepLink() async {
+    final deepLinkPage = await OnboardingFlags.getDeepLinkPage();
+    if (deepLinkPage != null && deepLinkPage >= 0 && deepLinkPage <= 2) {
+      // Small delay to let PageView settle, then jump
+      await Future.delayed(const Duration(milliseconds: 100));
+      if (mounted && !reduceMotionOf(context)) {
+        await _pageController.animateToPage(
+          deepLinkPage,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      } else if (mounted) {
+        _pageController.jumpToPage(deepLinkPage);
+      }
+    }
   }
 
   @override
   void dispose() {
     _pageController.dispose();
+    _pagePosition.dispose();
     super.dispose();
   }
 
@@ -66,7 +89,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } catch (_) {
       // Keep the first-run path usable if local persistence is unavailable.
     }
+    OnboardingAnalytics.logEvent(
+      OnboardingAnalytics.eventComplete,
+      params: {'final_page': _currentPage},
+    );
+    // Confetti burst on completion (respects reduce-motion)
+    if (mounted && !reduceMotionOf(context)) {
+      _showConfetti();
+      await Future.delayed(const Duration(milliseconds: 600));
+    }
     if (mounted) context.go('/login');
+  }
+
+  void _showConfetti() {
+    final overlay = Overlay.of(context);
+    final entry = OverlayEntry(
+      builder: (context) => const _ConfettiBurst(),
+    );
+    overlay.insert(entry);
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (entry.mounted) entry.remove();
+    });
   }
 
   void _nextPage() {
@@ -82,6 +125,46 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } else {
       _continue();
     }
+    OnboardingAnalytics.logEvent(
+      OnboardingAnalytics.eventNext,
+      params: {'from_page': _currentPage},
+    );
+  }
+
+  void _openDemo() {
+    if (_currentPage == 0) {
+      OnboardingAnalytics.logEvent(
+        OnboardingAnalytics.eventTryDemo,
+        params: {'page': 0, 'demo': 'circles'},
+      );
+      _showCircleBuilderDemo();
+    } else if (_currentPage == 1) {
+      OnboardingAnalytics.logEvent(
+        OnboardingAnalytics.eventTryDemo,
+        params: {'page': 1, 'demo': 'music_share'},
+      );
+      _showMusicShareDemo();
+    }
+  }
+
+  void _showCircleBuilderDemo() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: app_colors.P.surface,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _CircleBuilderDemo(),
+    );
+  }
+
+  void _showMusicShareDemo() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: app_colors.P.surface,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _MusicShareDemo(),
+    );
   }
 
   @override
@@ -97,36 +180,49 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: PageView(
                 controller: _pageController,
                 physics: const ClampingScrollPhysics(),
+                onPageChanged: (page) {
+                  setState(() => _currentPage = page);
+                  OnboardingAnalytics.logEvent(
+                    OnboardingAnalytics.eventPageView,
+                    params: {'page': page},
+                  );
+                },
                 children: [
                   _OnboardingPage(
-                    title: 'For the people\nwho feel like home.',
+                    title: 'Private chat for your\ninner circle.',
                     subtitle:
-                        'A calmer corner of your phone for your favorite conversations.',
-                    artwork: const _PropArtwork(
+                        'No ads. No algorithms. Just the people who feel like home.',
+                    artwork: _PropArtwork(
                       asset: AuthArt.chat,
                       aspectRatio: AuthArt.chatAspect,
                       height: 214,
+                      pageIndex: 0,
+                      pagePosition: _pagePosition,
                     ),
                   ),
                   _OnboardingPage(
-                    title: 'Your circle.\nYour rules.',
+                    title: 'Create circles for\nfamily, squad, work.',
                     subtitle:
-                        'Share moments with the people who matter most — no noise, no strangers.',
-                    artwork: const _PropArtwork(
+                        'Each with its own vibe. Drag to reorder. Long-press for options.',
+                    artwork: _PropArtwork(
                       asset: AuthArt.circle,
                       aspectRatio: AuthArt.circleAspect,
                       height: 232,
+                      pageIndex: 1,
+                      pagePosition: _pagePosition,
                     ),
                   ),
                   _OnboardingPage(
-                    title: 'Fast. Personal.\nYours.',
+                    title: 'Share tracks, voice notes,\nreplies — instant.',
                     subtitle:
-                        'Messages for your circle — quick to deliver, quiet by default.',
-                    artwork: const _PropArtwork(
+                        'Even offline. Music, messages, moments. All in one thread.',
+                    artwork: _PropArtwork(
                       asset: AuthArt.bolt,
                       aspectRatio: AuthArt.boltAspect,
                       height: 244,
                       shadow: false,
+                      pageIndex: 2,
+                      pagePosition: _pagePosition,
                     ),
                   ),
                 ],
@@ -178,19 +274,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                       vertical: 18, horizontal: 8),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    width: _currentPage == i ? 20 : 8,
-                                    height: 8,
-                                    margin: const EdgeInsets.symmetric(
-                                        horizontal: 3),
-                                    decoration: BoxDecoration(
-                                      color: _currentPage == i
-                                          ? app_colors.P.primary
-                                          : app_colors.P.primary
-                                              .withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
+                                  child: _PageIndicatorDot(
+                                    isActive: _currentPage == i,
+                                    color: app_colors.P.primary,
                                   ),
                                 ),
                               ),
@@ -228,22 +314,58 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      _currentPage < 2
-                                          ? 'Next'
-                                          : 'Get started',
+                                      switch (_currentPage) {
+                                        0 => 'Show me circles',
+                                        1 => 'Show me music',
+                                        _ => "Let's go",
+                                      },
                                       style: AppText.button,
                                     ),
                                     const SizedBox(width: 9),
                                     Icon(
-                                      _currentPage < 2
-                                          ? Icons.arrow_forward_rounded
-                                          : Icons.rocket_launch_rounded,
+                                      switch (_currentPage) {
+                                        0 => Icons.group_add_rounded,
+                                        1 => Icons.music_note_rounded,
+                                        _ => Icons.rocket_launch_rounded,
+                                      },
                                       size: 20,
                                     ),
                                   ],
                                 ),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      // "Try it" secondary button for interactive previews
+                      if (_currentPage < 2)
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: _openDemo,
+                            icon: Icon(
+                              _currentPage == 0
+                                  ? Icons.group_add_rounded
+                                  : Icons.music_note_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _currentPage == 0
+                                  ? 'Try circles demo'
+                                  : 'Try music share demo',
+                              style: AppText.button.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: app_colors.P.primary,
+                              side: BorderSide(
+                                color: app_colors.P.primary,
+                                width: 1.5,
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 10),
                       Center(
                         child: Text(
@@ -270,23 +392,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                  const BroWordmark(),
-                  TextButton(
-                    onPressed: _continue,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 12),
-                      foregroundColor: app_colors.P.muted,
-                    ),
-                    child: const Text(
-                      'Skip',
-                      style: TextStyle(
-                        color: app_colors.P.muted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                      const BroWordmark(),
+                      PressScale(
+                        onTap: _continue,
+                        child: TextButton.icon(
+                          onPressed: _continue,
+                          icon: const Icon(Icons.skip_next_rounded, size: 18),
+                          label: const Text('Skip'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18, vertical: 12),
+                            foregroundColor: app_colors.P.muted,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
                     ],
                   ),
                 ),
@@ -458,27 +577,991 @@ class _PropArtwork extends StatelessWidget {
     required this.aspectRatio,
     required this.height,
     this.shadow = true,
+    this.pageIndex = 0,
+    this.pagePosition,
   });
 
   final String asset;
   final double aspectRatio;
   final double height;
   final bool shadow;
+  final int pageIndex;
+  final ValueNotifier<double>? pagePosition;
 
   @override
   Widget build(BuildContext context) {
+    final reduce = reduceMotionOf(context);
     return SizedBox(
       height: 278,
       width: double.infinity,
       child: Center(
-        child: AuthProp(
-          asset: asset,
-          height: height,
-          aspectRatio: aspectRatio,
-          shadow: shadow,
-          floatAmplitude: 5,
-          parallax: 12,
+        child: ValueListenableBuilder<double>(
+          valueListenable: pagePosition ?? ValueNotifier(0.0),
+          builder: (context, position, _) {
+            if (reduce) return _buildProp(context);
+            // Scroll parallax: prop lags behind page by a fraction
+            final delta = (position - pageIndex).clamp(-1.0, 1.0);
+            final parallaxX = delta * 30; // pixels of horizontal lag
+            return Transform.translate(
+              offset: Offset(parallaxX, 0),
+              child: _buildProp(context),
+            );
+          },
+          child: _buildProp(context), // placeholder for type
         ),
+      ),
+    );
+  }
+
+  Widget _buildProp(BuildContext context) {
+    return AuthProp(
+      asset: asset,
+      height: height,
+      aspectRatio: aspectRatio,
+      shadow: shadow,
+      floatAmplitude: 5,
+      parallax: 12,
+    );
+  }
+}
+
+/// Animated page indicator dot — pulses when active.
+class _PageIndicatorDot extends StatefulWidget {
+  const _PageIndicatorDot({
+    required this.isActive,
+    required this.color,
+  });
+
+  final bool isActive;
+  final Color color;
+
+  @override
+  State<_PageIndicatorDot> createState() => _PageIndicatorDotState();
+}
+
+class _PageIndicatorDotState extends State<_PageIndicatorDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+  late final Animation<double> _pulse = Tween<double>(begin: 1.0, end: 1.15)
+      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine));
+
+  @override
+  void didUpdateWidget(covariant _PageIndicatorDot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive != oldWidget.isActive) {
+      if (widget.isActive && !reduceMotionOf(context)) {
+        _controller.repeat(reverse: true);
+      } else {
+        _controller.stop();
+        _controller.value = 0.0;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = reduceMotionOf(context);
+    final isActive = widget.isActive && !reduce;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: widget.isActive ? 20 : 8,
+      height: 8,
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(
+        color: widget.isActive
+            ? widget.color
+            : widget.color.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: isActive
+          ? ScaleTransition(
+              scale: _pulse,
+              child: const SizedBox.expand(),
+            )
+          : null,
+    );
+  }
+}
+
+/// Lightweight confetti burst for onboarding completion.
+class _ConfettiBurst extends StatefulWidget {
+  const _ConfettiBurst();
+
+  @override
+  State<_ConfettiBurst> createState() => _ConfettiBurstState();
+}
+
+class _ConfettiBurstState extends State<_ConfettiBurst>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
+
+  static final _random = math.Random();
+  late final List<_ConfettiPiece> _pieces = List.generate(40, (i) {
+    return _ConfettiPiece(
+      color: [
+        app_colors.P.primary,
+        app_colors.P.primary.withValues(alpha: 0.8),
+        const Color(0xFF00E676),
+        const Color(0xFF64B5F6),
+      ][_random.nextInt(4)],
+      startX: _random.nextDouble(),
+      rotationSpeed: (_random.nextDouble() - 0.5) * 6,
+      fallSpeed: 0.5 + _random.nextDouble() * 0.8,
+      drift: (_random.nextDouble() - 0.5) * 0.3,
+      size: 6 + _random.nextDouble() * 6,
+    );
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return CustomPaint(
+          size: Size.infinite,
+          painter: _ConfettiPainter(
+            progress: _controller.value,
+            pieces: _pieces,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ConfettiPiece {
+  _ConfettiPiece({
+    required this.color,
+    required this.startX,
+    required this.rotationSpeed,
+    required this.fallSpeed,
+    required this.drift,
+    required this.size,
+  });
+
+  final Color color;
+  final double startX; // 0..1
+  final double rotationSpeed;
+  final double fallSpeed;
+  final double drift;
+  final double size;
+}
+
+class _ConfettiPainter extends CustomPainter {
+  _ConfettiPainter({required this.progress, required this.pieces});
+
+  final double progress;
+  final List<_ConfettiPiece> pieces;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final piece in pieces) {
+      final y = progress * (size.height + piece.size * 2);
+      final x = piece.startX * size.width + piece.drift * y;
+      final rotation = progress * piece.rotationSpeed * math.pi * 4;
+
+      canvas.save();
+      canvas.translate(x, -piece.size + y);
+      canvas.rotate(rotation);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: piece.size,
+            height: piece.size * 0.4,
+          ),
+          Radius.circular(piece.size * 0.1),
+        ),
+        Paint()..color = piece.color,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+/// Interactive circle builder demo for onboarding page 2.
+class _CircleBuilderDemo extends StatefulWidget {
+  const _CircleBuilderDemo();
+
+  @override
+  State<_CircleBuilderDemo> createState() => _CircleBuilderDemoState();
+}
+
+class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
+  final List<_DemoMember> _members = [
+    _DemoMember(
+      name: 'You',
+      isCurrentUser: true,
+      avatarColor: app_colors.P.primary,
+    ),
+  ];
+  final TextEditingController _nameController = TextEditingController();
+  static const _maxMembers = 6;
+  static final _avatarColors = [
+    app_colors.P.primary,
+    const Color(0xFF00E676),
+    const Color(0xFF64B5F6),
+    const Color(0xFFFFB74D),
+    const Color(0xFFE57373),
+    const Color(0xFFBA68C8),
+  ];
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _addMember() {
+    final name = _nameController.text.trim();
+    if (name.isEmpty || _members.length >= _maxMembers) return;
+    setState(() {
+      _members.add(_DemoMember(
+        name: name,
+        isCurrentUser: false,
+        avatarColor: _avatarColors[_members.length % _avatarColors.length],
+      ));
+      _nameController.clear();
+    });
+  }
+
+  void _removeMember(int index) {
+    if (index == 0) return; // Can't remove "You"
+    setState(() => _members.removeAt(index));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Try Circles',
+                    style: TextStyle(
+                      color: app_colors.P.text,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: app_colors.P.muted),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Add people to your circle. Drag to reorder (in the app).',
+              style: AppText.body.copyWith(color: app_colors.P.muted),
+            ),
+            const SizedBox(height: 20),
+            // Member avatars
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: List.generate(_members.length, (i) {
+                final member = _members[i];
+                return _DemoAvatar(
+                  member: member,
+                  onRemove: i > 0 ? () => _removeMember(i) : null,
+                );
+              }),
+            ),
+            const SizedBox(height: 20),
+            // Add member input
+            if (_members.length < _maxMembers)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _nameController,
+                      style: const TextStyle(color: app_colors.P.text),
+                      decoration: InputDecoration(
+                        hintText: 'Add a name...',
+                        hintStyle: const TextStyle(color: app_colors.P.muted),
+                        filled: true,
+                        fillColor: app_colors.P.bg,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: app_colors.P.primary, width: 2),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                      onSubmitted: (_) => _addMember(),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    onPressed: _addMember,
+                    icon: const Icon(Icons.add_rounded, size: 20),
+                    label: const Text('Add'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: app_colors.P.primary,
+                      foregroundColor: app_colors.P.darkOnAccent,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 16),
+            // Preview of the circle card
+            if (_members.length > 1) ...[
+              const Divider(color: app_colors.P.border),
+              const SizedBox(height: 12),
+              Text(
+                'Circle Preview',
+                style: AppText.body.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: app_colors.P.text,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _CircleCardPreview(members: _members),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DemoMember {
+  const _DemoMember({
+    required this.name,
+    required this.isCurrentUser,
+    required this.avatarColor,
+  });
+  final String name;
+  final bool isCurrentUser;
+  final Color avatarColor;
+}
+
+class _DemoAvatar extends StatelessWidget {
+  const _DemoAvatar({
+    required this.member,
+    this.onRemove,
+  });
+
+  final _DemoMember member;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: member.isCurrentUser ? app_colors.P.primary : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: CircleAvatar(
+            radius: 36,
+            backgroundColor: member.avatarColor.withValues(alpha: 0.2),
+            child: Text(
+              member.name.isNotEmpty ? member.name[0].toUpperCase() : '?',
+              style: TextStyle(
+                color: member.avatarColor,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        if (onRemove != null)
+          Positioned(
+            right: -4,
+            top: -4,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: const BoxDecoration(
+                  color: Colors.redAccent,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+              ),
+            ),
+          ),
+        if (member.isCurrentUser)
+          Positioned(
+            bottom: -4,
+            right: -4,
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: app_colors.P.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: app_colors.P.surface, width: 2),
+              ),
+              child: const Icon(Icons.check_rounded, size: 12, color: Colors.white),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _CircleCardPreview extends StatelessWidget {
+  const _CircleCardPreview({required this.members});
+
+  final List<_DemoMember> members;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: app_colors.P.bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: app_colors.P.border),
+      ),
+      child: Row(
+        children: [
+          // Stacked avatars
+          Stack(
+            children: List.generate(
+              members.length.clamp(0, 4),
+              (i) => Positioned(
+                left: i * 24.0,
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: members[i].avatarColor.withValues(alpha: 0.2),
+                  child: Text(
+                    members[i].name[0].toUpperCase(),
+                    style: TextStyle(
+                      color: members[i].avatarColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'My Circle',
+                  style: const TextStyle(
+                    color: app_colors.P.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${members.length} member${members.length == 1 ? '' : 's'}',
+                  style: const TextStyle(
+                    color: app_colors.P.muted,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: app_colors.P.muted,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Music share demo for onboarding page 3.
+class _MusicShareDemo extends StatefulWidget {
+  const _MusicShareDemo();
+
+  @override
+  State<_MusicShareDemo> createState() => _MusicShareDemoState();
+}
+
+class _MusicShareDemoState extends State<_MusicShareDemo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  );
+  late final Animation<double> _slideAnimation = Tween<double>(begin: 1.0, end: 0.0)
+      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+  late final Animation<double> _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0)
+      .animate(CurvedAnimation(parent: _controller, curve: const Interval(0.2, 1.0)));
+
+  bool _showShareSheet = false;
+  int _selectedCircle = 0;
+
+  static final _demoTrack = _DemoTrack(
+    title: 'Late Night Drive',
+    artist: 'Synthwave Collective',
+    artworkUrl: 'https://picsum.photos/seed/bro-music/300/300.jpg',
+    duration: 234,
+  );
+
+  static final _demoCircles = [
+    _DemoCircle(name: 'Family', memberCount: 4, color: Color(0xFF64B5F6)),
+    _DemoCircle(name: 'Squad', memberCount: 6, color: Color(0xFF00E676)),
+    _DemoCircle(name: 'Work', memberCount: 8, color: Color(0xFFFFB74D)),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _showShareSheet = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Stack(
+        children: [
+          // Background track card
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Try Music Share',
+                        style: TextStyle(
+                          color: app_colors.P.text,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: app_colors.P.muted),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _TrackCard(track: _demoTrack, onTap: () {
+                  setState(() => _showShareSheet = true);
+                  _controller.forward(from: 0);
+                }),
+              ],
+            ),
+          ),
+          // Share sheet overlay
+          if (_showShareSheet)
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                return Positioned.fill(
+                  child: Material(
+                    color: Colors.black.withValues(alpha: 0.4 * _fadeAnimation.value),
+                    child: GestureDetector(
+                      onTap: () {
+                        _controller.reverse().then((_) {
+                          if (mounted) setState(() => _showShareSheet = false);
+                        });
+                      },
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Transform.translate(
+                          offset: Offset(0, _slideAnimation.value * 400),
+                          child: _ShareSheetContent(
+                            track: _demoTrack,
+                            circles: _demoCircles,
+                            selectedCircle: _selectedCircle,
+                            onCircleChanged: (i) => setState(() => _selectedCircle = i),
+                            onShare: () {
+                              _controller.reverse().then((_) {
+                                if (mounted) {
+                                  setState(() => _showShareSheet = false);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Shared to ${_demoCircles[_selectedCircle].name}!'),
+                                      backgroundColor: app_colors.P.primary,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              });
+                            },
+                            onClose: () {
+                              _controller.reverse().then((_) {
+                                if (mounted) setState(() => _showShareSheet = false);
+                              });
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DemoTrack {
+  const _DemoTrack({
+    required this.title,
+    required this.artist,
+    required this.artworkUrl,
+    required this.duration,
+  });
+  final String title;
+  final String artist;
+  final String artworkUrl;
+  final int duration;
+}
+
+class _DemoCircle {
+  const _DemoCircle({
+    required this.name,
+    required this.memberCount,
+    required this.color,
+  });
+  final String name;
+  final int memberCount;
+  final Color color;
+}
+
+class _TrackCard extends StatelessWidget {
+  const _TrackCard({
+    required this.track,
+    required this.onTap,
+  });
+
+  final _DemoTrack track;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: app_colors.P.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: app_colors.P.border),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                track.artworkUrl,
+                width: 64,
+                height: 64,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 64,
+                  height: 64,
+                  color: app_colors.P.surfaceHigh,
+                  child: const Icon(Icons.music_note, color: app_colors.P.muted),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    track.title,
+                    style: const TextStyle(
+                      color: app_colors.P.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    track.artist,
+                    style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${track.duration ~/ 60}:${(track.duration % 60).toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: app_colors.P.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.ios_share_rounded,
+              color: app_colors.P.primary,
+              size: 24,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareSheetContent extends StatelessWidget {
+  const _ShareSheetContent({
+    required this.track,
+    required this.circles,
+    required this.selectedCircle,
+    required this.onCircleChanged,
+    required this.onShare,
+    required this.onClose,
+  });
+
+  final _DemoTrack track;
+  final List<_DemoCircle> circles;
+  final int selectedCircle;
+  final ValueChanged<int> onCircleChanged;
+  final VoidCallback onShare;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: app_colors.P.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Handle bar
+          Container(
+            width: 40,
+            height: 4,
+            margin: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: app_colors.P.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          // Track info
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(
+                    track.artworkUrl,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 56,
+                      height: 56,
+                      color: app_colors.P.surfaceHigh,
+                      child: const Icon(Icons.music_note, color: app_colors.P.muted),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Share to circle',
+                        style: TextStyle(color: app_colors.P.muted, fontSize: 12),
+                      ),
+                      Text(
+                        track.title,
+                        style: const TextStyle(
+                          color: app_colors.P.text,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        track.artist,
+                        style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: app_colors.P.muted),
+                  onPressed: onClose,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: app_colors.P.border),
+          // Circle selection
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(
+                    'Choose a circle',
+                    style: AppText.body.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: app_colors.P.text,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: circles.length,
+                  separatorBuilder: (_, __) => Divider(
+                    height: 1,
+                    color: app_colors.P.border,
+                    indent: 64,
+                    endIndent: 20,
+                  ),
+                  itemBuilder: (context, i) {
+                    final circle = circles[i];
+                    final isSelected = i == selectedCircle;
+                    return InkWell(
+                      onTap: () => onCircleChanged(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: circle.color.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.group_rounded,
+                                color: circle.color,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    circle.name,
+                                    style: TextStyle(
+                                      color: app_colors.P.text,
+                                      fontSize: 16,
+                                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${circle.memberCount} members',
+                                    style: const TextStyle(color: app_colors.P.muted, fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isSelected)
+                              Icon(
+                                Icons.check_circle_rounded,
+                                color: app_colors.P.primary,
+                                size: 24,
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: app_colors.P.border),
+          // Share button
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: FilledButton.icon(
+              onPressed: onShare,
+              icon: const Icon(Icons.send_rounded, size: 20),
+              label: const Text('Share Track'),
+              style: FilledButton.styleFrom(
+                backgroundColor: app_colors.P.primary,
+                foregroundColor: app_colors.P.darkOnAccent,
+                minimumSize: const Size(double.infinity, 52),
+                shape: const StadiumBorder(),
+                textStyle: AppText.button,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

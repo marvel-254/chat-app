@@ -21,6 +21,86 @@ String providerLabel(String provider) => switch (provider) {
       _ => 'Audius',
     };
 
+/// A reusable animated artwork widget with optional "active" scale/fade.
+class _AnimatedArtwork extends StatefulWidget {
+  const _AnimatedArtwork({
+    required this.url,
+    required this.size,
+    this.active = false,
+  });
+
+  final String? url;
+  final double size;
+  final bool active;
+
+  @override
+  State<_AnimatedArtwork> createState() => _AnimatedArtworkState();
+}
+
+class _AnimatedArtworkState extends State<_AnimatedArtwork>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  late final Animation<double> _scale = Tween<double>(begin: 1.0, end: 1.04)
+      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+  late final Animation<double> _opacity = Tween<double>(begin: 1.0, end: 0.85)
+      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  @override
+  void didUpdateWidget(covariant _AnimatedArtwork oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active) {
+      if (widget.active) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => Transform.scale(
+        scale: _scale.value,
+        child: Opacity(
+          opacity: _opacity.value,
+          child: child,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: widget.url == null || widget.url!.isEmpty
+              ? Container(
+                  color: P.surfaceHigh,
+                  child: Icon(Icons.music_note, color: P.muted, size: widget.size / 3),
+                )
+              : Image.network(
+                  widget.url!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: P.surfaceHigh,
+                    child: Icon(Icons.music_note, color: P.muted, size: widget.size / 3),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 class MusicArtwork extends StatelessWidget {
   const MusicArtwork({super.key, required this.url, required this.size});
 
@@ -29,26 +109,7 @@ class MusicArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: url == null || url!.isEmpty
-            ? Container(
-                color: P.surfaceHigh,
-                child: Icon(Icons.music_note, color: P.muted, size: size / 3),
-              )
-            : Image.network(
-                url!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: P.surfaceHigh,
-                  child: Icon(Icons.music_note, color: P.muted, size: size / 3),
-                ),
-              ),
-      ),
-    );
+    return _AnimatedArtwork(url: url, size: size, active: false);
   }
 }
 
@@ -91,44 +152,56 @@ class NowPlayingPane extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: P.bg.withValues(alpha: 0.6),
-                        blurRadius: 28,
-                        offset: const Offset(0, 14),
-                      ),
-                    ],
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: Container(
+                    key: ValueKey(track.id),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: P.bg.withValues(alpha: 0.6),
+                          blurRadius: 28,
+                          offset: const Offset(0, 14),
+                        ),
+                      ],
+                    ),
+                    child: _AnimatedArtwork(
+                      url: track.artworkUrl,
+                      size: 300,
+                      active: true,
+                    ),
                   ),
-                  child: MusicArtwork(url: track.artworkUrl, size: 300),
-                  ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                  'Now Playing',
-                  style: TextStyle(
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Now Playing',
+                style: TextStyle(
                   color: P.muted,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.2,
-                  ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                  track.title,
-                  style: const TextStyle(
+                ),
+              ),
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: const TextStyle(
                   color: P.text,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
-                  ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                  track.artistName,
-                  style: const TextStyle(color: P.muted, fontSize: 14),
-                  ),
+                ),
+                child: Text(track.title),
+              ),
+              const SizedBox(height: 4),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: const TextStyle(color: P.muted, fontSize: 14),
+                child: Text(track.artistName),
+              ),
               if (track.genre != null && track.genre!.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Align(
@@ -344,10 +417,16 @@ class _Controls extends StatelessWidget {
                       ),
                       child: IconButton(
                         tooltip: playing ? 'Pause' : 'Play',
-                        icon: Icon(
-                          playing ? Icons.pause : Icons.play_arrow,
-                          color: P.darkOnAccent,
-                          size: 30,
+                        icon: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          transitionBuilder: (child, anim) =>
+                              ScaleTransition(scale: anim, child: child),
+                          child: Icon(
+                            playing ? Icons.pause : Icons.play_arrow,
+                            color: P.darkOnAccent,
+                            size: 30,
+                            key: ValueKey(playing),
+                          ),
                         ),
                         onPressed: () => unawaited(controller.togglePlay()),
                       ),
@@ -420,11 +499,35 @@ class _UpNextSheet extends StatelessWidget {
               builder: (context, _, __) {
                 final queue = controller.upcoming;
                 if (queue.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Text(
-                      'Nothing queued yet',
-                      style: TextStyle(color: P.muted),
+                  return Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 100,
+                          height: 100,
+                          decoration: BoxDecoration(
+                            color: P.surfaceHigh,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: P.border),
+                          ),
+                          child: const Icon(Icons.queue_music,
+                              color: P.muted, size: 40),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Nothing queued yet',
+                          style: TextStyle(
+                              color: P.text, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Tracks you play next will appear here',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: P.muted, fontSize: 12),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -530,12 +633,62 @@ class MiniPlayer extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Progress bar with a visible scrubbing thumb.
                       SizedBox(
-                        height: 2,
-                        child: LinearProgressIndicator(
-                          value: fraction.toDouble(),
-                          color: P.primary,
-                          backgroundColor: P.surfaceHigh,
+                        height: 14,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final usable = constraints.maxWidth;
+                              final progress = fraction.clamp(0.0, 1.0);
+                              final fillWidth = progress * usable;
+                              final thumbLeft =
+                                  (fillWidth - 3).clamp(0.0, usable - 6);
+                              return Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.center,
+                                    child: Container(
+                                      height: 3,
+                                      decoration: BoxDecoration(
+                                        color: P.surfaceHigh,
+                                        borderRadius:
+                                            BorderRadius.circular(99),
+                                      ),
+                                    ),
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Container(
+                                      width: fillWidth,
+                                      height: 3,
+                                      decoration: BoxDecoration(
+                                        color: P.primary,
+                                        borderRadius:
+                                            BorderRadius.circular(99),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: thumbLeft,
+                                    top: (14 - 6) / 2,
+                                    child: IgnorePointer(
+                                      child: Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: const BoxDecoration(
+                                          color: P.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
                         ),
                       ),
                       ListTile(
@@ -555,16 +708,22 @@ class MiniPlayer extends StatelessWidget {
                         trailing: ValueListenableBuilder<PlayerState>(
                           valueListenable: controller.state,
                           builder: (context, playback, _) {
+                            final playing = playback == PlayerState.playing;
                             return IconButton(
-                              tooltip: playback == PlayerState.playing
-                                  ? 'Pause'
-                                  : 'Play',
-                              icon: Icon(
-                                playback == PlayerState.playing
-                                    ? Icons.pause_circle_filled
-                                    : Icons.play_circle_filled,
-                                color: P.primary,
-                                size: 36,
+                              tooltip: playing ? 'Pause' : 'Play',
+                              icon: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                transitionBuilder: (child, anim) =>
+                                    ScaleTransition(
+                                        scale: anim, child: child),
+                                child: Icon(
+                                  playing
+                                      ? Icons.pause_circle_filled
+                                      : Icons.play_circle_filled,
+                                  color: P.primary,
+                                  size: 36,
+                                  key: ValueKey(playing),
+                                ),
                               ),
                               onPressed: () =>
                                   unawaited(controller.togglePlay()),

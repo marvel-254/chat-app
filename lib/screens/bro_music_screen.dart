@@ -668,10 +668,41 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       return const Center(child: CircularProgressIndicator(color: P.primary));
     }
     if (_playlists.isEmpty) {
-      return const Center(
-        child: Text(
-          'No playlists yet',
-          style: TextStyle(color: P.text),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: P.surfaceHigh,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: P.border),
+                ),
+                child: const Icon(Icons.queue_music, color: P.muted, size: 48),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'No playlists yet',
+                style: TextStyle(color: P.text, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Create your first playlist to save tracks',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: P.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _createPlaylist,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Create Playlist'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -741,10 +772,57 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
     }
     if (_section == _MusicSection.playlists) return _buildPlaylistList();
     if (_tracks.isEmpty) {
+      final isExplore = _section == _MusicSection.explore;
+      final icon = switch (_section) {
+        _MusicSection.explore => Icons.explore_outlined,
+        _MusicSection.favorites => Icons.favorite_border,
+        _MusicSection.playlists => Icons.queue_music,
+        _MusicSection.history => Icons.history,
+      };
+      final title = isExplore
+          ? 'Nothing to explore yet'
+          : 'Nothing in ${_sectionLabel(_section)} yet';
+      final subtitle = isExplore
+          ? 'Try a different genre, source or search'
+          : _section == _MusicSection.favorites
+              ? 'Tap the heart on any track to save it here'
+              : _section == _MusicSection.history
+                  ? 'Tracks you listen to will appear here'
+                  : 'Create one to start collecting tracks';
       return Center(
-        child: Text(
-          'Nothing in ${_sectionLabel(_section)} yet',
-          style: const TextStyle(color: P.text),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: P.surfaceHigh,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: P.border),
+                ),
+                child: Icon(icon, color: P.muted, size: 48),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                style:
+                    const TextStyle(color: P.text, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: P.muted, fontSize: 12),
+              ),
+              if (_error == null && isExplore) ...[
+                const SizedBox(height: 16),
+                OutlinedButton(onPressed: _load, child: const Text('Refresh')),
+              ],
+            ],
+          ),
         ),
       );
     }
@@ -1090,11 +1168,46 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
                 child: CircularProgressIndicator(color: P.primary),
               )
             else if (_tracks.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'No tracks in this playlist',
-                  style: TextStyle(color: P.text),
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        color: P.surfaceHigh,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: P.border),
+                      ),
+                      child:
+                          const Icon(Icons.queue_music, color: P.muted, size: 48),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'No tracks in this playlist',
+                      style:
+                          TextStyle(color: P.text, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Add the current track or browse to fill it up',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: P.muted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => unawaited(_addCurrent()),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Add Current Track'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               )
             else
