@@ -38,7 +38,7 @@ class MusicTrack {
   bool get canStream => available;
 
   /// Stable identity scoped by provider. External IDs may collide across providers.
-  String get providerQualifiedId => '${provider}:$id';
+  String get providerQualifiedId => '$provider:$id';
 
   /// Equality based on provider-qualified ID.
   @override

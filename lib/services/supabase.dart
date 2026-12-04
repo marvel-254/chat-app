@@ -2347,7 +2347,7 @@ class Supa {
         .eq('playlist_id', playlistId)
         .order('position', ascending: false)
         .limit(1);
-    final nextPosition = (positionResp is List && positionResp.isNotEmpty)
+    final nextPosition = (positionResp.isNotEmpty)
         ? ((positionResp[0]['position'] as int) + 1)
         : 0;
 
