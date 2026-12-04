@@ -149,6 +149,7 @@ class _ChatScreenState extends State<ChatScreen> {
           expiry: expiry,
           replyToId: item.replyToId,
           expectedSenderId: item.senderId,
+          messageId: item.localId,
         );
         if (mounted &&
             isSenderActive() &&
@@ -499,6 +500,7 @@ class _ChatScreenState extends State<ChatScreen> {
         pending.content,
         expiry: _messageExpiry,
         expectedSenderId: senderId,
+        messageId: localId,
       );
       _removePending(localId);
       if (Supa.currentUser?.id != senderId) return;
@@ -551,6 +553,7 @@ class _ChatScreenState extends State<ChatScreen> {
         expiry: _messageExpiry,
         replyToId: replyToId,
         expectedSenderId: senderId,
+        messageId: localId,
       );
       _removePending(localId);
       if (Supa.currentUser?.id != senderId) return;
@@ -1528,13 +1531,18 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _sendAttachment(
       Uint8List bytes, String name, String mimeType) async {
+    Map<String, dynamic>? uploadedAttachment;
     try {
-      final attachment = await Supa.uploadAttachment(
+      uploadedAttachment = await Supa.uploadAttachment(
         widget.conversationId, bytes, name, mimeType);
-      final content = 'attachment:${jsonEncode(attachment)}';
+      final content = 'attachment:${jsonEncode(uploadedAttachment)}';
       await Supa.sendMessage(widget.conversationId, content);
       if (mounted) _rollToBottom();
     } catch (e) {
+      // Upload succeeded but send failed: clean up the orphaned attachment object
+      if (uploadedAttachment != null) {
+        await Supa.deleteAttachment(uploadedAttachment['path'] as String);
+      }
       if (mounted) {
         _unsupported(friendlyErrorMessage(e,
             fallback: "Couldn't send that file. Please try again."));

@@ -69,9 +69,8 @@ async function authorizedKey(user, key, env, authorization) {
   const segments = key.split('/');
   if (segments.length === 2 && segments[0] === user.id && /^background\.(jpe?g|png|webp|gif)$/i.test(segments[1])) return true;
   // Chat files are scoped to the uploader: conversationId/uploaderId/uuid-name.
-  // Only the uploader may generate signed URLs for their own uploads.
+  // Any conversation member may generate signed URLs for attachments in their conversations.
   if (segments.length >= 3) {
-    if (segments[1] !== user.id) return false;
     return isConversationMember(user, segments[0], env, authorization);
   }
   return false;

@@ -1103,6 +1103,22 @@ class Supa {
     }
   }
 
+  /// Extract attachment path from message content (format: 'attachment:{json}')
+  /// and delete the corresponding storage object. Best-effort; failures logged.
+  static Future<void> _cleanupAttachmentFromContent(String content) async {
+    if (!content.startsWith('attachment:')) return;
+    try {
+      final jsonStr = content.substring('attachment:'.length);
+      final attachment = jsonDecode(jsonStr) as Map<String, dynamic>;
+      final objectPath = attachment['path'] as String?;
+      if (objectPath != null) {
+        await deleteAttachment(objectPath);
+      }
+    } catch (e) {
+      debugPrint('_cleanupAttachmentFromContent failed: $e');
+    }
+  }
+
   static Future<String> attachmentUrl(String objectPath) async {
     if (_cloudStorageUrl.isNotEmpty) {
       return (await _storagePost('/sign', query: {'key': objectPath}))['url']
@@ -1630,13 +1646,17 @@ class Supa {
   }
 
   static Future<Message> sendMessage(String conversationId, String content,
-      {Duration? expiry, String? replyToId, String? expectedSenderId}) async {
+      {Duration? expiry,
+      String? replyToId,
+      String? expectedSenderId,
+      String? messageId}) async {
     return sendMessageWithReply(
       conversationId: conversationId,
       content: content,
       replyToId: replyToId,
       expiry: expiry,
       expectedSenderId: expectedSenderId,
+      messageId: messageId,
     );
   }
 
@@ -1742,6 +1762,9 @@ class Supa {
     final now = DateTime.now().toUtc();
     final diff = now.difference(createdAt);
 
+    // Get message content before deletion to clean up any attachment
+    final content = message['content'] as String;
+    
     if (diff > const Duration(hours: 1)) {
       // Soft delete - replace content with "This message was deleted"
       await client
@@ -1752,6 +1775,10 @@ class Supa {
           })
           .eq('id', messageId)
           .eq('sender_id', senderId);
+      // Clean up attachment if it was an attachment message
+      if (content.startsWith('attachment:')) {
+        await _cleanupAttachmentFromContent(content);
+      }
     } else {
       // Hard delete within 1 hour
       await client
@@ -1759,6 +1786,10 @@ class Supa {
           .delete()
           .eq('id', messageId)
           .eq('sender_id', senderId);
+      // Clean up attachment if it was an attachment message
+      if (content.startsWith('attachment:')) {
+        await _cleanupAttachmentFromContent(content);
+      }
     }
   }
 
@@ -2011,17 +2042,18 @@ class Supa {
     String? replyToId,
     Duration? expiry,
     String? expectedSenderId,
+    String? messageId,
   }) async {
     final owner = currentUser?.id;
     if (owner == null ||
         (expectedSenderId != null && expectedSenderId != owner)) {
       throw StateError('The sender is no longer signed in.');
     }
-    final messageId = const Uuid().v4();
+    final effectiveMessageId = messageId ?? const Uuid().v4();
     return message_safety.MessageSafety.send(
       conversationId: conversationId,
       content: content,
-      messageId: messageId,
+      messageId: effectiveMessageId,
       validationContent: content,
       contentFormat: LegacyMessageCodec.plaintext,
       replyToId: replyToId,

@@ -29,7 +29,7 @@ test('dangerous content types are forced to octet-stream', () => {
   assert.equal(safeContentType('image/png; charset=binary'), 'image/png');
 });
 
-test('background keys are owner-only; chat keys require membership', async () => {
+test('background keys are owner-only; chat keys allow any conversation member', async () => {
   const originalFetch = globalThis.fetch;
   let membership = [];
   globalThis.fetch = async (url) => ({
@@ -40,10 +40,9 @@ test('background keys are owner-only; chat keys require membership', async () =>
   try {
     assert.equal(await authorizedKey(user, `${user.id}/background.jpg`, env, 'Bearer token'), true);
     assert.equal(await authorizedKey(user, `${user.id.replace('1', '2')}/background.jpg`, env, 'Bearer token'), false);
-    // Chat keys are scoped to the uploader (conversationId/uploaderId/uuid-name).
-    // A member who is not the uploader may NOT sign another uploader's file.
+    // Chat keys: any conversation member may sign, not just the uploader.
     membership = [{ conversation_id: conversation }];
-    assert.equal(await authorizedKey(user, `${conversation}/${other}/file.png`, env, 'Bearer token'), false);
+    assert.equal(await authorizedKey(user, `${conversation}/${other}/file.png`, env, 'Bearer token'), true);
     // The uploader who is also a member may sign their own file.
     assert.equal(await authorizedKey(user, `${conversation}/${user.id}/file.png`, env, 'Bearer token'), true);
     // Not a member at all — rejected even for the uploader's own file.

@@ -140,4 +140,52 @@ void main() {
     expect(remaining.single.localId, 'switch-1');
     expect(remaining.single.status, 'queued');
   });
+
+  test('outbox retry uses localId as stable server message ID (lost-response replay)', () async {
+    const sender = 'replay-sender';
+    const conversation = 'replay-conversation';
+    final item = PendingMessage(
+      localId: 'stable-message-id',
+      conversationId: conversation,
+      senderId: sender,
+      content: 'replay test',
+      createdAt: DateTime.now(),
+      status: 'failed',
+      retryCount: 1,
+    );
+    await MessageOutbox.put(item);
+
+    final sentIds = <String>[];
+    // First attempt fails (simulating lost response)
+    await MessageOutbox.flush(
+      (it) async {
+        sentIds.add(it.localId); // localId passed as messageId
+        throw StateError('network error');
+      },
+      senderId: sender,
+      isSenderActive: () => true,
+    );
+
+    // Verify the message is still in outbox with failed status
+    var remaining = MessageOutbox.forConversation(conversation, senderId: sender);
+    expect(remaining, hasLength(1));
+    expect(remaining.single.status, 'failed');
+    expect(remaining.single.retryCount, 2);
+    expect(remaining.single.localId, 'stable-message-id');
+
+    // Second attempt succeeds - should use same localId as messageId
+    sentIds.clear();
+    await MessageOutbox.flush(
+      (it) async {
+        sentIds.add(it.localId);
+      },
+      senderId: sender,
+      isSenderActive: () => true,
+    );
+
+    expect(sentIds, ['stable-message-id']);
+    // Message should be removed from outbox on success
+    remaining = MessageOutbox.forConversation(conversation, senderId: sender);
+    expect(remaining, isEmpty);
+  });
 }
