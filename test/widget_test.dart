@@ -20,7 +20,7 @@ void main() {
 
     expect(conversation.lastMessage, 'See you soon');
     expect(conversation.lastMessageAt,
-        DateTime.parse('2026-10-30T10:05:00.000Z').toLocal());
+        DateTime.parse('2026-10-30T10:05:00.000Z'));
     expect(conversation.peerId, 'user-maya');
     expect(conversation.toPeerProfile()?.avatarUrl, 'https://example/maya.png');
     expect(conversation.toPeerProfile()?.label, 'Maya');
