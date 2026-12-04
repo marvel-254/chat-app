@@ -32,9 +32,10 @@ class MusicTrack {
   final String provider;
   final bool previewOnly;
 
-  /// A track can stream if it's available and not preview-only.
+  /// A track can stream if it's available and has a stream URL (full or preview).
+  /// Preview-only tracks (Deezer, Apple Music) have 30-second preview URLs.
   /// The actual stream URL is fetched on-demand via proxy.
-  bool get canStream => available && !previewOnly;
+  bool get canStream => available;
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
     return MusicTrack(

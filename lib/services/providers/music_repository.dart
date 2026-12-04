@@ -143,7 +143,7 @@ class MusicRepository {
     final tracks = (rawTracks is List ? rawTracks : const <dynamic>[])
         .whereType<Map>()
         .map((item) => MusicTrack.fromJson(Map<String, dynamic>.from(item)))
-        .where((track) => track.canStream)
+        .where((track) => track.available)
         .toList(growable: false);
     final rawArtists = data['artists'] ?? const <dynamic>[];
     final artists = (rawArtists is List ? rawArtists : const <dynamic>[])

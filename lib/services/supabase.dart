@@ -2339,9 +2339,22 @@ class Supa {
   }) async {
     final me = currentUser;
     if (me == null || me.id != userId) throw StateError('Not authenticated');
+
+    // Calculate next position to avoid unique constraint collision
+    final positionResp = await client
+        .from('music_playlist_tracks')
+        .select('position')
+        .eq('playlist_id', playlistId)
+        .order('position', ascending: false)
+        .limit(1);
+    final nextPosition = (positionResp is List && positionResp.isNotEmpty)
+        ? ((positionResp[0]['position'] as int) + 1)
+        : 0;
+
     await client.from('music_playlist_tracks').insert({
       'playlist_id': playlistId,
       'track_id': trackId,
+      'position': nextPosition,
       'added_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
