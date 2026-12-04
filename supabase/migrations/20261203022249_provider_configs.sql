@@ -1,8 +1,6 @@
 -- Multi-provider AI configuration for admin console integration
 -- Supports multiple AI providers (e.g., inference.dahl.global) with per-provider config, quotas, and usage tracking
 
-create extension if not exists vault;
-
 -- Provider configurations table (replaces singleton ai_provider_key_state)
 create table if not exists private.provider_configs (
   id uuid primary key default gen_random_uuid(),
@@ -301,7 +299,8 @@ begin
   v_secret_id := vault.create_secret(
     p_api_key,
     'bro_ai_provider_key_' || p_provider || '_' || p_name,
-    'BRO AI provider key for ' || p_provider
+    'BRO AI provider key for ' || p_provider,
+    null
   );
 
   insert into private.provider_configs (
@@ -402,7 +401,8 @@ begin
       v_provider.api_key_secret_id,
       p_api_key,
       'bro_ai_provider_key_' || v_provider.provider || '_' || v_provider.name,
-      'BRO AI provider key for ' || v_provider.provider
+      'BRO AI provider key for ' || v_provider.provider,
+      null
     );
     update private.provider_configs set api_key_secret_id = v_secret_id, updated_at = now() where id = p_provider_id;
     insert into private.provider_admin_audit (actor_id, action, provider_id, details)
