@@ -153,7 +153,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       autofillHints: const [AutofillHints.newPassword],
                       errorText: _passwordError,
                       helperText:
-                          'At least 8 characters with letters and numbers or symbols.',
+                          'At least 8 characters with a lowercase letter, an uppercase letter, and a number.',
                       onFocus: () => setState(() => _passwordError = null),
                     ),
                     PasswordStrengthMeter(password: _password.text),

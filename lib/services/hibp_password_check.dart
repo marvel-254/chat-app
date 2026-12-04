@@ -11,7 +11,7 @@ import 'package:http/http.dart' as http;
 class HibpPasswordCheck {
   HibpPasswordCheck._();
 
-  static const Duration defaultTimeout = Duration(seconds: 2);
+  static const Duration defaultTimeout = Duration(seconds: 1);
 
   /// Computes the uppercase SHA-1 hex digest of [password].
   static String sha1HexUpper(String password) {

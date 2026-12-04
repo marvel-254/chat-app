@@ -22,11 +22,17 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     this.onSignIn,
+    this.onSignUp,
     this.onLeakedCheck,
   });
 
   /// Optional test hook overriding `Supa.signIn`.
   final Future<void> Function(String email, String password)? onSignIn;
+
+  /// Optional test hook overriding `Supa.signUp`. Returns true when a session
+  /// was created, false when the user must confirm their email first.
+  final Future<bool> Function(String email, String password, String username)?
+      onSignUp;
 
   /// Optional test hook overriding `HibpPasswordCheck.isLeaked`.
   final Future<bool> Function(String password)? onLeakedCheck;
@@ -80,6 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _switchMode(bool isSignUp) {
+    if (_loading) return;
     setState(() {
       _isSignUp = isSignUp;
       _guideTarget = isSignUp ? 'username' : 'email';
@@ -89,12 +96,12 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  String? _validateForm() {
+  String? _validateForm({required bool isSignUp}) {
     final errors = <String, String?>{};
     final email = _email.text.trim();
     final password = _password.text;
 
-    if (_isSignUp) {
+    if (isSignUp) {
       errors['username'] = validateUsername(_username.text);
       errors['password'] = validatePassword(password);
     } else {
@@ -113,14 +120,15 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (_cooldownSeconds > 0 && !_isSignUp) return;
+    final isSignUp = _isSignUp;
+    if (_cooldownSeconds > 0 && !isSignUp) return;
     setState(() {
       _loading = true;
       _error = null;
       _notice = null;
     });
     try {
-      final validation = _validateForm();
+      final validation = _validateForm(isSignUp: isSignUp);
       if (validation != null) {
         return; // inline errors already set; no banner needed
       }
@@ -133,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       final email = _email.text.trim();
       final password = _password.text;
-      if (_isSignUp) {
+      if (isSignUp) {
         final leaked = await (widget.onLeakedCheck ??
             HibpPasswordCheck.isLeaked)(password);
         if (leaked) {
@@ -145,21 +153,18 @@ class _LoginScreenState extends State<LoginScreen> {
           }
           return;
         }
-        final res = await Supa.signUp(
-          email,
-          password,
-          _username.text.trim(),
-        );
+        final sessionCreated = widget.onSignUp != null
+            ? await widget.onSignUp!(email, password, _username.text.trim())
+            : (await Supa.signUp(
+                  email,
+                  password,
+                  _username.text.trim(),
+                )).session != null;
         // Supabase may require email confirmation before sign-in is allowed.
         // If no session was created, the user must confirm their email first.
-        if (res.session == null) {
-          if (res.user != null && mounted) {
+        if (!sessionCreated) {
+          if (mounted) {
             context.go('/confirm', extra: email);
-          } else if (mounted) {
-            setState(() => _error = friendlyErrorMessage(
-                  "We couldn't create your account. Please try again.",
-                  fallback: "We couldn't create your account. Please try again.",
-                ));
           }
           return;
         }
@@ -187,7 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) context.go('/confirm', extra: _email.text.trim());
         return;
       }
-      if (!_isSignUp) {
+      if (!isSignUp) {
         _failedSignInAttempts += 1;
         final cooldown = loginCooldownForFailures(_failedSignInAttempts);
         if (cooldown > Duration.zero) {
@@ -265,27 +270,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _signInWithOAuth(OAuthProvider provider) async {
-    if (_loading) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-      _notice = null;
-    });
-    try {
-      await Supa.signInWithOAuth(provider);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = friendlyErrorMessage(
-              e,
-              fallback: "We couldn't start social sign-in right now.",
-            ));
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   @override
   void dispose() {
     _cooldownTimer?.cancel();
@@ -335,6 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
           AuthModeToggle(
             isSignUp: _isSignUp,
             onChanged: _switchMode,
+            enabled: !_loading,
           ),
           const SizedBox(height: 24),
 
@@ -412,7 +397,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 : const [AutofillHints.newPassword],
             errorText: _fieldErrors['password'],
             helperText: _isSignUp
-                ? 'At least 8 characters with letters and numbers or symbols.'
+                ? 'At least 8 characters with a lowercase letter, an uppercase letter, and a number.'
                 : null,
             onFocus: () {
               _clearFieldError('password');
@@ -466,42 +451,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     : 'Sign In'),
             loading: _loading,
             onPressed: (_cooldownSeconds > 0 && isSignIn) ? null : _submit,
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _loading
-                      ? null
-                      : () => _signInWithOAuth(OAuthProvider.google),
-                  icon: const Icon(Icons.g_mobiledata, size: 22),
-                  label: const Text('Google'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: app_colors.P.text,
-                    side: BorderSide(color: app_colors.P.border),
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _loading
-                      ? null
-                      : () => _signInWithOAuth(OAuthProvider.github),
-                  icon: const Icon(Icons.code, size: 18),
-                  label: const Text('GitHub'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: app_colors.P.text,
-                    side: BorderSide(color: app_colors.P.border),
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-              ),
-            ],
           ),
           const SizedBox(height: 16),
           TextButton(

@@ -25,16 +25,19 @@ void main() {
       expect(validatePassword('Ab1!567'), isNotNull);
     });
 
-    test('rejects single-class passwords', () {
+    test('rejects passwords missing a required character class', () {
       expect(validatePassword('abcdefgh'), isNotNull);
-      expect(validatePassword('12345678'), isNotNull);
       expect(validatePassword('ABCDEFGH'), isNotNull);
+      expect(validatePassword('12345678'), isNotNull);
+      expect(validatePassword('brochat1'), isNotNull);
+      expect(validatePassword('BROCHAT1'), isNotNull);
+      expect(validatePassword('BroChat!'), isNotNull);
     });
 
-    test('accepts 8+ characters with at least two character classes', () {
-      expect(validatePassword('brochat1'), isNull);
-      expect(validatePassword('BroChat!'), isNull);
-      expect(validatePassword('correct1 horse'), isNull);
+    test('accepts 8+ characters with lower, upper, and digit', () {
+      expect(validatePassword('BroChat1'), isNull);
+      expect(validatePassword('BroChat!1'), isNull);
+      expect(validatePassword('correct1 Horse'), isNull);
     });
   });
 
@@ -49,8 +52,9 @@ void main() {
     test('classifies weak, fair, and strong passwords', () {
       expect(evaluatePasswordStrength('short'), PasswordStrength.weak);
       expect(evaluatePasswordStrength('onlyletters'), PasswordStrength.weak);
-      expect(evaluatePasswordStrength('brochat1'), PasswordStrength.fair);
-      expect(evaluatePasswordStrength('BroChat123'), PasswordStrength.strong);
+      expect(evaluatePasswordStrength('brochat1'), PasswordStrength.weak);
+      expect(evaluatePasswordStrength('BroChat1'), PasswordStrength.fair);
+      expect(evaluatePasswordStrength('BroChat123'), PasswordStrength.fair);
       expect(
         evaluatePasswordStrength('Correct!Horse99'),
         PasswordStrength.strong,

@@ -73,10 +73,12 @@ class AuthModeToggle extends StatelessWidget {
     super.key,
     required this.isSignUp,
     required this.onChanged,
+    this.enabled = true,
   });
 
   final bool isSignUp;
   final ValueChanged<bool> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +99,7 @@ class AuthModeToggle extends StatelessWidget {
                 selected: isSignUp == value,
                 label: label,
                 child: InkWell(
-                  onTap: () => onChanged(value),
+                  onTap: enabled ? () => onChanged(value) : null,
                   borderRadius: BorderRadius.circular(36),
                   focusColor: app_colors.P.primary.withValues(alpha: 0.18),
                   hoverColor: app_colors.P.primary.withValues(alpha: 0.06),

@@ -66,7 +66,7 @@ String _authMessage(AuthException error, String fallback) {
     case 'signup_disabled':
       return "New accounts aren't being created right now.";
     case 'weak_password':
-      return 'Please choose a stronger password — at least 8 characters with letters and numbers or symbols.';
+      return 'Please choose a stronger password — at least 8 characters with a lowercase letter, an uppercase letter, and a number.';
     case 'mfa_verification_failed':
     case 'invalid_mfa_code':
       return "That 6-digit code didn't match. Check your authenticator app and try again.";

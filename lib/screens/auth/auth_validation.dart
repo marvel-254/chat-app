@@ -25,9 +25,9 @@ String? validateEmail(String input) {
 /// Password strength level for live feedback on sign-up and password changes.
 enum PasswordStrength { weak, fair, strong }
 
-/// Returns null when [input] meets BRO's password policy:
-/// at least 8 characters and at least two character classes
-/// (letters, numbers, or symbols).
+/// Mirrors Supabase's `lower_upper_letters_digits` password policy:
+/// at least 8 characters with a lowercase letter, an uppercase letter,
+/// and a digit. Symbols are optional.
 String? validatePassword(String input) {
   if (input.length < 8) {
     return 'Use at least 8 characters for your password.';
@@ -35,10 +35,8 @@ String? validatePassword(String input) {
   final hasLower = RegExp(r'[a-z]').hasMatch(input);
   final hasUpper = RegExp(r'[A-Z]').hasMatch(input);
   final hasDigit = RegExp(r'[0-9]').hasMatch(input);
-  final hasSymbol = RegExp(r'[^a-zA-Z0-9\s]').hasMatch(input);
-  final classes = [hasLower || hasUpper, hasDigit, hasSymbol].where((c) => c).length;
-  if (classes < 2) {
-    return 'Mix in at least two of letters, numbers, or symbols.';
+  if (!hasLower || !hasUpper || !hasDigit) {
+    return 'Use a lowercase letter, an uppercase letter, and a number.';
   }
   return null;
 }
@@ -54,22 +52,12 @@ String? validateSignInPassword(String input) {
 
 /// Evaluates [password] into a 3-tier [PasswordStrength] for UI feedback.
 PasswordStrength evaluatePasswordStrength(String password) {
-  if (password.length < 8) return PasswordStrength.weak;
-  final hasLower = RegExp(r'[a-z]').hasMatch(password);
-  final hasUpper = RegExp(r'[A-Z]').hasMatch(password);
-  final hasDigit = RegExp(r'[0-9]').hasMatch(password);
+  if (validatePassword(password) != null) return PasswordStrength.weak;
   final hasSymbol = RegExp(r'[^a-zA-Z0-9\s]').hasMatch(password);
-  final classes = [hasLower, hasUpper, hasDigit, hasSymbol].where((c) => c).length;
-  if (password.length >= 12 && classes >= 3) {
+  if (password.length >= 10 && (hasSymbol || password.length >= 12)) {
     return PasswordStrength.strong;
   }
-  if (classes >= 2 && (password.length >= 10 || classes >= 3)) {
-    return PasswordStrength.strong;
-  }
-  if (classes >= 2) {
-    return PasswordStrength.fair;
-  }
-  return PasswordStrength.weak;
+  return PasswordStrength.fair;
 }
 
 /// Progressive client-side cooldown after repeated failed sign-in attempts.

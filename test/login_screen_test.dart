@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:bro_chat/screens/auth/login_screen.dart';
 
@@ -22,6 +25,35 @@ Widget _app({
       home: LoginScreen(
         onSignIn: onSignIn,
         onLeakedCheck: onLeakedCheck,
+      ),
+    );
+
+Widget _routerApp({
+  required Future<bool> Function(String, String, String) onSignUp,
+}) =>
+    MaterialApp.router(
+      routerConfig: GoRouter(
+        initialLocation: '/login',
+        routes: [
+          GoRoute(
+            path: '/login',
+            builder: (_, __) => LoginScreen(
+              onSignUp: onSignUp,
+              onLeakedCheck: (_) async => false,
+            ),
+          ),
+          GoRoute(
+            path: '/conversations',
+            builder: (_, __) => const Scaffold(
+              body: Center(child: Text('conversations-destination')),
+            ),
+          ),
+          GoRoute(
+            path: '/confirm',
+            builder: (_, state) =>
+                Scaffold(body: Center(child: Text('confirm:${state.extra}'))),
+          ),
+        ],
       ),
     );
 
@@ -121,6 +153,10 @@ void main() {
 
     await tester.enterText(_fieldWithHint('••••••••'), 'brochat1');
     await tester.pump();
+    expect(find.text('Weak'), findsOneWidget);
+
+    await tester.enterText(_fieldWithHint('••••••••'), 'BroChat1');
+    await tester.pump();
     expect(find.text('Fair'), findsOneWidget);
 
     await tester.enterText(_fieldWithHint('••••••••'), 'BroChat!2026');
@@ -157,11 +193,91 @@ void main() {
     expect(find.text('Sign In'), findsWidgets);
   });
 
-  testWidgets('renders Google and GitHub OAuth buttons', (tester) async {
+  testWidgets('offers email and password auth without social buttons',
+      (tester) async {
     await tester.pumpWidget(_app());
     await tester.pump();
 
-    expect(find.text('Google'), findsOneWidget);
-    expect(find.text('GitHub'), findsOneWidget);
+    expect(find.text('Google'), findsNothing);
+    expect(find.text('GitHub'), findsNothing);
+    expect(_fieldWithHint('you@bro.network'), findsOneWidget);
+    expect(_fieldWithHint('••••••••'), findsOneWidget);
+    expect(find.byKey(const Key('auth-cta')), findsOneWidget);
+  });
+
+  testWidgets('mode stays stable while a sign-in request is in flight',
+      (tester) async {
+    final pending = Completer<void>();
+    await tester.pumpWidget(_app(
+      onSignIn: (_, __) => pending.future,
+    ));
+    await tester.pump();
+
+    await tester
+        .enterText(_fieldWithHint('you@bro.network'), 'bro@example.com');
+    await tester.enterText(_fieldWithHint('••••••••'), 'password1');
+    await tester.tap(find.byKey(const Key('auth-cta')));
+    await tester.pump();
+
+    await tester.tap(find.text('Create Account'));
+    await tester.pump();
+    expect(find.text('WHAT THEY CALL YOU'), findsNothing);
+    expect(find.text('Good to see you, Bro.'), findsOneWidget);
+
+    pending.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('email sign-up continues when a session is created',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    String? capturedEmail;
+    String? capturedUsername;
+    await tester.pumpWidget(_routerApp(
+      onSignUp: (email, password, username) async {
+        capturedEmail = email;
+        capturedUsername = username;
+        return true;
+      },
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_fieldWithHint('alex_vance'), 'bro_tester');
+    await tester
+        .enterText(_fieldWithHint('you@bro.network'), 'tester@example.com');
+    await tester.enterText(_fieldWithHint('••••••••'), 'BroTest123');
+    await tester.tap(find.byKey(const Key('auth-cta')));
+    await tester.pumpAndSettle();
+
+    expect(capturedEmail, 'tester@example.com');
+    expect(capturedUsername, 'bro_tester');
+    expect(find.text('conversations-destination'), findsOneWidget);
+  });
+
+  testWidgets('email sign-up routes to confirmation when email is unverified',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_routerApp(
+      onSignUp: (_, __, ___) async => false,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_fieldWithHint('alex_vance'), 'bro_tester');
+    await tester
+        .enterText(_fieldWithHint('you@bro.network'), 'tester@example.com');
+    await tester.enterText(_fieldWithHint('••••••••'), 'BroTest123');
+    await tester.tap(find.byKey(const Key('auth-cta')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('confirm:tester@example.com'),
+      findsOneWidget,
+    );
   });
 }
