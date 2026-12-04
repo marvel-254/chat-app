@@ -149,6 +149,7 @@ class _ChatScreenState extends State<ChatScreen> {
           expiry: expiry,
           replyToId: item.replyToId,
           expectedSenderId: item.senderId,
+          messageId: item.localId,
         );
         if (mounted &&
             isSenderActive() &&
@@ -499,6 +500,7 @@ class _ChatScreenState extends State<ChatScreen> {
         pending.content,
         expiry: _messageExpiry,
         expectedSenderId: senderId,
+        messageId: localId,
       );
       _removePending(localId);
       if (Supa.currentUser?.id != senderId) return;
@@ -551,6 +553,7 @@ class _ChatScreenState extends State<ChatScreen> {
         expiry: _messageExpiry,
         replyToId: replyToId,
         expectedSenderId: senderId,
+        messageId: localId,
       );
       _removePending(localId);
       if (Supa.currentUser?.id != senderId) return;

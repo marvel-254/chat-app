@@ -1630,13 +1630,17 @@ class Supa {
   }
 
   static Future<Message> sendMessage(String conversationId, String content,
-      {Duration? expiry, String? replyToId, String? expectedSenderId}) async {
+      {Duration? expiry,
+      String? replyToId,
+      String? expectedSenderId,
+      String? messageId}) async {
     return sendMessageWithReply(
       conversationId: conversationId,
       content: content,
       replyToId: replyToId,
       expiry: expiry,
       expectedSenderId: expectedSenderId,
+      messageId: messageId,
     );
   }
 
@@ -2011,17 +2015,18 @@ class Supa {
     String? replyToId,
     Duration? expiry,
     String? expectedSenderId,
+    String? messageId,
   }) async {
     final owner = currentUser?.id;
     if (owner == null ||
         (expectedSenderId != null && expectedSenderId != owner)) {
       throw StateError('The sender is no longer signed in.');
     }
-    final messageId = const Uuid().v4();
+    final effectiveMessageId = messageId ?? const Uuid().v4();
     return message_safety.MessageSafety.send(
       conversationId: conversationId,
       content: content,
-      messageId: messageId,
+      messageId: effectiveMessageId,
       validationContent: content,
       contentFormat: LegacyMessageCodec.plaintext,
       replyToId: replyToId,
