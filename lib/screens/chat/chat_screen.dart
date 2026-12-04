@@ -412,6 +412,8 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  bool _callsSupported = false;
+
   Future<void> _loadPeer() async {
     try {
       final ids = await Supa.client
@@ -419,11 +421,24 @@ class _ChatScreenState extends State<ChatScreen> {
           .select('user_id')
           .eq('conversation_id', widget.conversationId)
           .not('user_id', 'eq', Supa.currentUser!.id)
-          .limit(1);
+          .limit(2);
       if (!mounted) return;
-      final uid = (ids as List)
-          .cast<Map<String, dynamic>>()
-          .firstOrNull?['user_id'] as String?;
+      final otherIds = (ids as List).cast<Map<String, dynamic>>();
+      final uid = otherIds.firstOrNull?['user_id'] as String?;
+      bool isTwoPersonDm = otherIds.length == 1 && uid != null;
+      if (isTwoPersonDm) {
+        final circleRows = await Supa.client
+            .from('conversation_participants_extra')
+            .select('circle_id')
+            .eq('conversation_id', widget.conversationId)
+            .not('circle_id', 'is', null)
+            .limit(1);
+        if (!mounted) return;
+        isTwoPersonDm = (circleRows as List).isEmpty;
+      }
+      if (mounted && _callsSupported != isTwoPersonDm) {
+        setState(() => _callsSupported = isTwoPersonDm);
+      }
       if (uid == null) return;
       Presence.focus(uid);
       final profile = await Supa.getProfile(uid);
@@ -1698,10 +1713,12 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
       actions: [
-        _ActionBtn(Icons.videocam_rounded,
-            tooltip: 'Video call', onTap: () => _startCall(video: true)),
-        _ActionBtn(Icons.phone_rounded,
-            tooltip: 'Voice call', onTap: () => _startCall(video: false)),
+        if (_callsSupported) ...[
+          _ActionBtn(Icons.videocam_rounded,
+              tooltip: 'Video call', onTap: () => _startCall(video: true)),
+          _ActionBtn(Icons.phone_rounded,
+              tooltip: 'Voice call', onTap: () => _startCall(video: false)),
+        ],
         _ActionBtn(Icons.more_vert,
             tooltip: 'More options', onTap: () => _showChatMenu(context)),
         const SizedBox(width: 6),
