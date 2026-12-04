@@ -52,17 +52,19 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    expect(find.text('For the people\nwho feel like home.'), findsOneWidget);
+    expect(find.text('Private chat for your\ninner circle.'), findsOneWidget);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Show me circles'));
     await tester.pumpAndSettle();
-    expect(find.text('Your circle.\nYour rules.'), findsOneWidget);
+    expect(find.text('Create circles for\nfamily, squad, work.'),
+        findsOneWidget);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Show me music'));
     await tester.pumpAndSettle();
-    expect(find.text('Fast. Personal.\nYours.'), findsOneWidget);
+    expect(find.text('Share tracks, voice notes,\nreplies — instant.'),
+        findsOneWidget);
 
-    await tester.tap(find.text('Get started'));
+    await tester.tap(find.text("Let's go"));
     await tester.pumpAndSettle();
 
     expect(find.text('login-destination'), findsOneWidget);
@@ -90,7 +92,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Go to page 3 of 3'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fast. Personal.\nYours.'), findsOneWidget);
+    expect(find.text('Share tracks, voice notes,\nreplies — instant.'),
+        findsOneWidget);
   });
 
   testWidgets('each page carries its own 3D prop', (tester) async {
@@ -100,11 +103,11 @@ void main() {
     expect(_image(AuthArt.chat), findsOneWidget);
     expect(_image(AuthArt.bolt), findsNothing);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Show me circles'));
     await tester.pumpAndSettle();
     expect(_image(AuthArt.circle), findsOneWidget);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Show me music'));
     await tester.pumpAndSettle();
     expect(_image(AuthArt.bolt), findsOneWidget);
   });
@@ -114,7 +117,7 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: false));
     await tester.pump();
 
-    expect(find.text('For the people\nwho feel like home.'), findsOneWidget);
+    expect(find.text('Private chat for your\ninner circle.'), findsOneWidget);
 
     // Let the staggered entrance finish so no timers are left pending.
     await tester.pump(const Duration(seconds: 2));
