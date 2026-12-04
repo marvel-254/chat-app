@@ -62,7 +62,7 @@ String _authMessage(AuthException error, String fallback) {
     case 'email_not_confirmed':
       return 'Please confirm your email, then come back to sign in.';
     case 'user_already_exists':
-      return 'That email already has an account. Try signing in instead.';
+      return "If that email exists, a confirmation link is on the way. Check your inbox.";
     case 'signup_disabled':
       return "New accounts aren't being created right now.";
     case 'weak_password':
@@ -87,7 +87,7 @@ String _authMessage(AuthException error, String fallback) {
   }
   if (message.contains('already registered') ||
       message.contains('already been registered')) {
-    return 'That email already has an account. Try signing in instead.';
+    return "If that email exists, a confirmation link is on the way. Check your inbox.";
   }
   if (message.contains('rate limit') || message.contains('too many')) {
     return 'Please wait a moment, then try again.';

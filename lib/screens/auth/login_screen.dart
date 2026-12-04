@@ -85,6 +85,25 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _fieldErrors.remove(field));
   }
 
+  /// Focuses the first field with an error for accessibility.
+  /// Uses a post-frame callback to ensure the field is rendered after
+  /// the state update that sets the error text.
+  void _focusFirstError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_fieldErrors['username'] != null) {
+        _guideTarget = 'username';
+        setState(() {});
+      } else if (_fieldErrors['email'] != null) {
+        _guideTarget = 'email';
+        setState(() {});
+      } else if (_fieldErrors['password'] != null) {
+        _guideTarget = 'password';
+        setState(() {});
+      }
+    });
+  }
+
   void _switchMode(bool isSignUp) {
     if (_loading) return;
     setState(() {
@@ -130,6 +149,8 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final validation = _validateForm(isSignUp: isSignUp);
       if (validation != null) {
+        // Focus the first field with an error for accessibility
+        _focusFirstError();
         return; // inline errors already set; no banner needed
       }
       if (!ConnectionMonitor.isOnline.value && widget.onSignIn == null) {
@@ -185,6 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
         context.go('/conversations');
       }
     } catch (e) {
+      // Handle special cases that should NOT show a generic error banner
       if (e is AuthApiException && e.code == 'email_not_confirmed') {
         // The account exists but the email hasn't been confirmed yet (#49).
         // Route to the confirmation screen (which can resend the email)
@@ -199,36 +221,19 @@ class _LoginScreenState extends State<LoginScreen> {
           _startCooldown(cooldown);
         }
       }
-      if (e is AuthRetryableFetchException) {
-        if (mounted) {
-          setState(() => _error = friendlyErrorMessage(e));
-        }
-        return;
+      // Generic error handling for all other exceptions
+      if (mounted) {
+        setState(() {
+          _error = friendlyErrorMessage(
+            e,
+            fallback: isSignUp
+                ? "We couldn't create your account. Please try again."
+                : "We couldn't sign you in. Please try again.",
+          );
+        });
+        // Focus the first field with an error for accessibility
+        _focusFirstError();
       }
-      if (e is AuthException) {
-        if (mounted) {
-          setState(() => _error = friendlyErrorMessage(
-                e,
-                fallback: "We couldn't sign you in. Please try again.",
-              ));
-        }
-        return;
-      }
-      if (e is StateError) {
-        if (mounted) setState(() => _error = friendlyErrorMessage(e));
-        return;
-      }
-      if (e is PostgrestException) {
-        if (mounted) {
-          setState(() => _error = friendlyErrorMessage(
-                e,
-                fallback:
-                    "We couldn't finish creating your account. Please try again.",
-              ));
-        }
-        return;
-      }
-      if (mounted) setState(() => _error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -334,14 +339,8 @@ class _LoginScreenState extends State<LoginScreen> {
               );
             },
           ),
-          if (_error != null)
-            Semantics(
-              liveRegion: true,
-              child: SoftErrorBanner(message: _error!),
-            ),
-          if (_notice != null)
-            Semantics(
-                liveRegion: true, child: AuthNoticeBanner(message: _notice!)),
+          if (_error != null) AuthErrorSummary(message: _error!),
+          if (_notice != null) AuthNoticeBanner(message: _notice!),
 
           // Fields
           if (_isSignUp) ...[

@@ -115,8 +115,8 @@ class AuthModeToggle extends StatelessWidget {
                       boxShadow: isSignUp == value
                           ? [
                               BoxShadow(
-                                color: app_colors.P.primary
-                                    .withValues(alpha: 0.3),
+                                color:
+                                    app_colors.P.primary.withValues(alpha: 0.3),
                                 blurRadius: 16,
                               ),
                             ]
@@ -138,6 +138,53 @@ class AuthModeToggle extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A small, reusable banner that announces form-level errors to screen readers
+/// via [Semantics] with a [liveRegion] marker.  Used by the auth forms after a
+/// failed submit so assistive tech can read the summary without scrolling.
+class AuthErrorSummary extends StatelessWidget {
+  const AuthErrorSummary({
+    super.key,
+    required this.message,
+  });
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      label: 'Form error',
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: app_colors.P.error.withValues(alpha: 0.10),
+          border: Border.all(color: app_colors.P.error.withValues(alpha: 0.35)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, color: app_colors.P.error, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: app_colors.P.error,
+                  fontSize: 13,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -207,110 +254,128 @@ class _AuthTextFieldState extends State<AuthTextField> {
     final hasError = widget.errorText != null;
     final highlight = widget.isGuideTarget || hasError;
     final accent = hasError ? _errorColor : app_colors.P.primary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Text(
-            widget.label.toUpperCase(),
-            style: AppText.fieldLabel,
-          ),
-        ),
-        Container(
-          height: 54,
-          decoration: BoxDecoration(
-            color: app_colors.P.surfaceLow,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color: highlight ? accent : app_colors.P.border,
-              width: highlight ? 1.5 : 1,
+
+    // Build a semantic label that includes the field label and error state.
+    // Screen readers will announce the label + error when the field focuses.
+    final semanticLabel =
+        hasError ? '${widget.label}. Error: ${widget.errorText}' : widget.label;
+
+    return Semantics(
+      // Associate the label with the input and announce errors when they
+      // change so assistive tech hears the problem immediately.
+      container: true,
+      label: semanticLabel,
+      textField: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              widget.label.toUpperCase(),
+              style: AppText.fieldLabel,
             ),
-            boxShadow: highlight
-                ? [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.12),
-                      blurRadius: 16,
-                    ),
-                  ]
-                : null,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: TextField(
-            controller: widget.controller,
-            obscureText: _obscured,
-            keyboardType: widget.keyboardType,
-            textInputAction: widget.textInputAction,
-            onSubmitted: widget.onSubmitted,
-            onTap: widget.onFocus,
-            autofillHints: widget.autofillHints,
-            textCapitalization: widget.textCapitalization,
-            autocorrect: widget.autocorrect,
-            enableSuggestions: false,
-            style: const TextStyle(color: app_colors.P.text, fontSize: 15),
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              prefixIcon:
-                  Icon(widget.prefix, color: app_colors.P.muted, size: 20),
-              prefixIconConstraints:
-                  const BoxConstraints(minWidth: 48, minHeight: 48),
-              hintText: widget.placeholder,
-              hintStyle:
-                  TextStyle(color: app_colors.P.muted.withValues(alpha: 0.6)),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(28),
-                borderSide: BorderSide(color: accent, width: 1.5),
+          Container(
+            height: 54,
+            decoration: BoxDecoration(
+              color: app_colors.P.surfaceLow,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: highlight ? accent : app_colors.P.border,
+                width: highlight ? 1.5 : 1,
               ),
-              suffixIconConstraints:
-                  const BoxConstraints(minWidth: 48, minHeight: 48),
-              suffixIcon: widget.obscureText
-                  ? IconButton(
-                      icon: Icon(
-                        _obscured
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        color: app_colors.P.muted,
-                        size: 20,
+              boxShadow: highlight
+                  ? [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.12),
+                        blurRadius: 16,
                       ),
-                      tooltip: _obscured ? 'Show password' : 'Hide password',
-                      onPressed: () => setState(() => _obscured = !_obscured),
-                    )
-                  : (widget.suffix != null
-                      ? Icon(widget.suffix,
-                          color: widget.suffixColor ?? app_colors.P.muted,
-                          size: 20)
-                      : null),
+                    ]
+                  : null,
             ),
-          ),
-        ),
-        if (hasError) ...[
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              widget.errorText!,
-              style: const TextStyle(fontSize: 12, color: _errorColor),
-            ),
-          ),
-        ] else if (widget.helperText != null) ...[
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              widget.helperText!,
-              style: const TextStyle(
-                fontSize: 12,
-                color: app_colors.P.muted,
+            clipBehavior: Clip.antiAlias,
+            child: TextField(
+              controller: widget.controller,
+              obscureText: _obscured,
+              keyboardType: widget.keyboardType,
+              textInputAction: widget.textInputAction,
+              onSubmitted: widget.onSubmitted,
+              onTap: widget.onFocus,
+              autofillHints: widget.autofillHints,
+              textCapitalization: widget.textCapitalization,
+              autocorrect: widget.autocorrect,
+              enableSuggestions: false,
+              style: const TextStyle(color: app_colors.P.text, fontSize: 15),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                prefixIcon:
+                    Icon(widget.prefix, color: app_colors.P.muted, size: 20),
+                prefixIconConstraints:
+                    const BoxConstraints(minWidth: 48, minHeight: 48),
+                hintText: widget.placeholder,
+                hintStyle:
+                    TextStyle(color: app_colors.P.muted.withValues(alpha: 0.6)),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide(color: accent, width: 1.5),
+                ),
+                // We render inline error/helper text below manually for design
+                // control, so disable the built-in ones.
+                errorText: null,
+                helperText: null,
+                suffixIconConstraints:
+                    const BoxConstraints(minWidth: 48, minHeight: 48),
+                suffixIcon: widget.obscureText
+                    ? IconButton(
+                        icon: Icon(
+                          _obscured
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: app_colors.P.muted,
+                          size: 20,
+                        ),
+                        tooltip: _obscured ? 'Show password' : 'Hide password',
+                        onPressed: () => setState(() => _obscured = !_obscured),
+                      )
+                    : (widget.suffix != null
+                        ? Icon(widget.suffix,
+                            color: widget.suffixColor ?? app_colors.P.muted,
+                            size: 20)
+                        : null),
               ),
             ),
           ),
+          // Render inline error or helper text below the field for design control.
+          if (hasError) ...[
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(
+                widget.errorText!,
+                style: const TextStyle(fontSize: 12, color: _errorColor),
+              ),
+            ),
+          ] else if (widget.helperText != null) ...[
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(
+                widget.helperText!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: app_colors.P.muted,
+                ),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
