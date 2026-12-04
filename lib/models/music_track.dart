@@ -37,6 +37,18 @@ class MusicTrack {
   /// The actual stream URL is fetched on-demand via proxy.
   bool get canStream => available;
 
+  /// Stable identity scoped by provider. External IDs may collide across providers.
+  String get providerQualifiedId => '${provider}:$id';
+
+  /// Equality based on provider-qualified ID.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MusicTrack && providerQualifiedId == other.providerQualifiedId;
+
+  @override
+  int get hashCode => providerQualifiedId.hashCode;
+
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
     return MusicTrack(
       id: (json['id'] ?? json['trackId'] ?? json['external_track_id'])

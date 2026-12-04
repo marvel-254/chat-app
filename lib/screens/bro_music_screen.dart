@@ -946,7 +946,7 @@ class _TrackRow extends StatelessWidget {
         return ValueListenableBuilder<PlayerState>(
           valueListenable: controller.state,
           builder: (context, playback, _) {
-            final active = current?.id == track.id;
+            final active = current?.providerQualifiedId == track.providerQualifiedId;
             final playing = active && playback == PlayerState.playing;
             return ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),

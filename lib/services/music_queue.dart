@@ -37,7 +37,7 @@ class MusicQueue {
   void setRepeat(MusicRepeatMode mode) => _repeat = mode;
 
   int indexOf(String trackId) =>
-      _tracks.indexWhere((track) => track.id == trackId);
+      _tracks.indexWhere((track) => track.providerQualifiedId == trackId);
 
   bool select(String trackId) {
     final position = indexOf(trackId);

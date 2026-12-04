@@ -10,6 +10,8 @@ MusicTrack _track(String id) => MusicTrack(
       artistName: 'Artist',
     );
 
+String _pqid(String id) => 'audius:$id';
+
 void main() {
   test('next walks the queue in order then stops', () {
     final queue = MusicQueue()
@@ -29,7 +31,7 @@ void main() {
 
     queue
       ..setRepeat(MusicRepeatMode.one)
-      ..select('b');
+      ..select(_pqid('b'));
     expect(queue.next()!.id, 'b');
     expect(queue.next()!.id, 'b');
   });
@@ -48,7 +50,7 @@ void main() {
   test('play next inserts directly after the current track', () {
     final queue = MusicQueue()
       ..setTracks([_track('a'), _track('b')])
-      ..select('a');
+      ..select(_pqid('a'));
     queue.addNext(_track('x'));
     expect(queue.upcoming.map((track) => track.id), ['x', 'b']);
   });

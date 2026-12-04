@@ -61,13 +61,13 @@ class MusicPlayerController {
   Future<void> play(MusicTrack track, {List<MusicTrack>? tracks}) async {
     if (tracks != null) {
       _queue.setTracks(tracks);
-      _queue.select(track.id);
+      _queue.select(track.providerQualifiedId);
       _publishQueue();
-    } else if (_queue.indexOf(track.id) < 0) {
+    } else if (_queue.indexOf(track.providerQualifiedId) < 0) {
       _queue.addNext(track);
       _publishQueue();
-    } else if (_queue.current?.id != track.id) {
-      _queue.select(track.id);
+    } else if (_queue.current?.providerQualifiedId != track.providerQualifiedId) {
+      _queue.select(track.providerQualifiedId);
     }
 
     final selected = _queue.current;
@@ -76,11 +76,11 @@ class MusicPlayerController {
       error.value = 'This track is not available to stream';
       return;
     }
-    if (current.value?.id == selected.id &&
+    if (current.value?.providerQualifiedId == selected.providerQualifiedId &&
         state.value == PlayerState.playing) {
       return;
     }
-    if (current.value?.id == selected.id &&
+    if (current.value?.providerQualifiedId == selected.providerQualifiedId &&
         state.value == PlayerState.paused) {
       await _resume();
       return;
