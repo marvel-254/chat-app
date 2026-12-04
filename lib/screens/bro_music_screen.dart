@@ -78,6 +78,7 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
   _MusicSection _section = _MusicSection.explore;
   bool _loading = false;
   String? _error;
+  int _loadGeneration = 0; // Prevents stale responses from overwriting newer requests
 
   @override
   void initState() {
@@ -134,6 +135,9 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
   }
 
   Future<void> _load() async {
+    // Capture the generation at the start of this load
+    final myGeneration = ++_loadGeneration;
+
     setState(() {
       _loading = true;
       _error = null;
@@ -145,7 +149,7 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
           final page = query.isEmpty
               ? await _repo.trending(genre: _genre, provider: _source)
               : await _repo.search(query: query, provider: _source);
-          if (!mounted) return;
+          if (!mounted || myGeneration != _loadGeneration) return;
           setState(() {
             _tracks = page.tracks;
             _loading = false;
@@ -159,7 +163,7 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
               .map(_trackFromLibraryRow)
               .where((track) => track.id.isNotEmpty)
               .toList();
-          if (!mounted) return;
+          if (!mounted || myGeneration != _loadGeneration) return;
           setState(() {
             _tracks = loaded;
             _loading = false;
@@ -169,7 +173,7 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
           final userId = _userId;
           if (userId == null) throw StateError('Not authenticated');
           final rows = await Supa.getPlaylists(userId: userId);
-          if (!mounted) return;
+          if (!mounted || myGeneration != _loadGeneration) return;
           setState(() {
             _playlists = rows;
             _tracks = <MusicTrack>[];
@@ -185,7 +189,7 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
               .map(_trackFromLibraryRow)
               .where((track) => track.id.isNotEmpty && seen.add(track.id))
               .toList();
-          if (!mounted) return;
+          if (!mounted || myGeneration != _loadGeneration) return;
           setState(() {
             _tracks = loaded;
             _loading = false;
@@ -193,7 +197,7 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
           return;
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && myGeneration == _loadGeneration) {
         setState(() {
           _error = 'Could not load music: $e';
           _loading = false;
