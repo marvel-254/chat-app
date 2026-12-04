@@ -21,6 +21,7 @@ class StatusViewerScreen extends StatefulWidget {
     this.loadStatuses = Supa.fetchStatusesOnce,
     this.recordView = Supa.recordStatusView,
     this.currentUserId = _currentUserId,
+    this.statusMediaUrl = Supa.statusMediaUrl,
   });
 
   final String userId;
@@ -28,6 +29,7 @@ class StatusViewerScreen extends StatefulWidget {
   final Future<List<StatusPost>> Function() loadStatuses;
   final Future<void> Function(String statusId) recordView;
   final String? Function() currentUserId;
+  final Future<String?> Function(String? mediaPath) statusMediaUrl;
 
   static String? _currentUserId() => Supa.currentUser?.id;
 
@@ -259,7 +261,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        _Backdrop(post: post!),
+                        _Backdrop(post: post!, statusMediaUrl: widget.statusMediaUrl),
                         Row(
                           children: [
                             Expanded(
@@ -397,15 +399,56 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   }
 }
 
-class _Backdrop extends StatelessWidget {
-  const _Backdrop({required this.post});
+class _Backdrop extends StatefulWidget {
+  const _Backdrop({required this.post, required this.statusMediaUrl});
   final StatusPost post;
+  final Future<String?> Function(String? mediaPath) statusMediaUrl;
+
+  @override
+  State<_Backdrop> createState() => _BackdropState();
+}
+
+class _BackdropState extends State<_Backdrop> {
+  String? _mediaUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Backdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.post.id != widget.post.id) {
+      _mediaUrl = null;
+      _resolve();
+    }
+  }
+
+  Future<void> _resolve() async {
+    try {
+      final url = await widget.statusMediaUrl(widget.post.mediaPath);
+      if (!mounted) return;
+      setState(() {
+        _mediaUrl = url;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      // Signed-URL failures fall back to the colour wash; the text of the
+      // status still renders. A network blip shouldn't block the feed.
+      setState(() {
+        _mediaUrl = null;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final post = widget.post;
     final colors = app_colors.statusBackdrops[
         post.userId.hashCode.abs() % app_colors.statusBackdrops.length];
-    final media = Supa.statusMediaUrl(post.mediaPath);
+    final media = _mediaUrl;
     return Stack(
       fit: StackFit.expand,
       children: [
