@@ -66,6 +66,7 @@ class P {
   static const primary = Color(0xFFD4FF00);
   static const volt = Color(0xFFD4FF00);
   static const darkOnAccent = Color(0xFF0C0D12);
+  static const error = Color(0xFFFF5252); // standard red for error states
 }
 
 BoxDecoration chatCanvas(String name, {String? imageUrl}) {
