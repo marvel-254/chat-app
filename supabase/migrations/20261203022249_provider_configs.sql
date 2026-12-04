@@ -397,14 +397,30 @@ begin
       raise exception using errcode = '22023', message = 'API key is invalid';
     end if;
     v_details := v_details || jsonb_build_object('key_rotated', true);
-    v_secret_id := vault.update_secret(
-      v_provider.api_key_secret_id,
-      p_api_key,
-      'bro_ai_provider_key_' || v_provider.provider || '_' || v_provider.name,
-      'BRO AI provider key for ' || v_provider.provider,
-      null
-    );
-    update private.provider_configs set api_key_secret_id = v_secret_id, updated_at = now() where id = p_provider_id;
+    
+    -- Use create_secret if no existing secret, otherwise update_secret
+    -- create_secret returns new uuid, update_secret returns void (keeps same id)
+    if v_provider.api_key_secret_id is null then
+      v_secret_id := vault.create_secret(
+        p_api_key,
+        'bro_ai_provider_key_' || v_provider.provider || '_' || v_provider.name,
+        'BRO AI provider key for ' || v_provider.provider,
+        gen_random_uuid()
+      );
+      update private.provider_configs set api_key_secret_id = v_secret_id, updated_at = now() where id = p_provider_id;
+    else
+      -- update_secret returns void, secret_id remains the same
+      v_secret_id := v_provider.api_key_secret_id;
+      perform vault.update_secret(
+        v_provider.api_key_secret_id,
+        p_api_key,
+        'bro_ai_provider_key_' || v_provider.provider || '_' || v_provider.name,
+        'BRO AI provider key for ' || v_provider.provider,
+        gen_random_uuid()
+      );
+      update private.provider_configs set updated_at = now() where id = p_provider_id;
+    end if;
+    
     insert into private.provider_admin_audit (actor_id, action, provider_id, details)
     values (v_actor, 'rotate_key', p_provider_id, v_details || jsonb_build_object('provider', v_provider.provider));
   end if;
