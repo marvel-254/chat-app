@@ -37,6 +37,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _continuing = false;
+  String? _persistenceError;
   late final PageController _pageController;
   int _currentPage = 0;
   late final ValueNotifier<double> _pagePosition = ValueNotifier(0.0);
@@ -83,11 +84,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _continue() async {
     if (_continuing) return;
-    setState(() => _continuing = true);
+    setState(() {
+      _continuing = true;
+      _persistenceError = null;
+    });
     try {
       await markOnboardingComplete();
-    } catch (_) {
-      // Keep the first-run path usable if local persistence is unavailable.
+    } catch (e) {
+      // Persistence failed - surface error and DON'T navigate to avoid redirect loops.
+      // User can retry after seeing the error.
+      if (mounted) {
+        setState(() {
+          _persistenceError =
+              'Could not save onboarding status. Please try again.';
+          _continuing = false;
+        });
+      }
+      return;
     }
     OnboardingAnalytics.logEvent(
       OnboardingAnalytics.eventComplete,
@@ -176,241 +189,270 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: SafeArea(
           child: Stack(
             children: [
-            Center(
-              child: PageView(
-                controller: _pageController,
-                physics: const ClampingScrollPhysics(),
-                onPageChanged: (page) {
-                  setState(() => _currentPage = page);
-                  OnboardingAnalytics.logEvent(
-                    OnboardingAnalytics.eventPageView,
-                    params: {'page': page},
-                  );
-                },
-                children: [
-                  _OnboardingPage(
-                    title: 'Private chat for your\ninner circle.',
-                    subtitle:
-                        'No ads. No algorithms. Just the people who feel like home.',
-                    artwork: _PropArtwork(
-                      asset: AuthArt.chat,
-                      aspectRatio: AuthArt.chatAspect,
-                      height: 214,
-                      pageIndex: 0,
-                      pagePosition: _pagePosition,
+              Center(
+                child: PageView(
+                  controller: _pageController,
+                  physics: const ClampingScrollPhysics(),
+                  onPageChanged: (page) {
+                    setState(() => _currentPage = page);
+                    OnboardingAnalytics.logEvent(
+                      OnboardingAnalytics.eventPageView,
+                      params: {'page': page},
+                    );
+                  },
+                  children: [
+                    _OnboardingPage(
+                      title: 'Private chat for your\ninner circle.',
+                      subtitle:
+                          'No ads. No algorithms. Just the people who feel like home.',
+                      artwork: _PropArtwork(
+                        asset: AuthArt.chat,
+                        aspectRatio: AuthArt.chatAspect,
+                        height: 214,
+                        pageIndex: 0,
+                        pagePosition: _pagePosition,
+                      ),
                     ),
-                  ),
-                  _OnboardingPage(
-                    title: 'Create circles for\nfamily, squad, work.',
-                    subtitle:
-                        'Each with its own vibe. Drag to reorder. Long-press for options.',
-                    artwork: _PropArtwork(
-                      asset: AuthArt.circle,
-                      aspectRatio: AuthArt.circleAspect,
-                      height: 232,
-                      pageIndex: 1,
-                      pagePosition: _pagePosition,
+                    _OnboardingPage(
+                      title: 'Create circles for\nfamily, squad, work.',
+                      subtitle:
+                          'Each with its own vibe. Drag to reorder. Long-press for options.',
+                      artwork: _PropArtwork(
+                        asset: AuthArt.circle,
+                        aspectRatio: AuthArt.circleAspect,
+                        height: 232,
+                        pageIndex: 1,
+                        pagePosition: _pagePosition,
+                      ),
                     ),
-                  ),
-                  _OnboardingPage(
-                    title: 'Share tracks, voice notes,\nreplies — instant.',
-                    subtitle:
-                        'Even offline. Music, messages, moments. All in one thread.',
-                    artwork: _PropArtwork(
-                      asset: AuthArt.bolt,
-                      aspectRatio: AuthArt.boltAspect,
-                      height: 244,
-                      shadow: false,
-                      pageIndex: 2,
-                      pagePosition: _pagePosition,
+                    _OnboardingPage(
+                      title: 'Share tracks, voice notes,\nreplies — instant.',
+                      subtitle:
+                          'Even offline. Music, messages, moments. All in one thread.',
+                      artwork: _PropArtwork(
+                        asset: AuthArt.bolt,
+                        aspectRatio: AuthArt.boltAspect,
+                        height: 244,
+                        shadow: false,
+                        pageIndex: 2,
+                        pagePosition: _pagePosition,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            // Bottom controls overlay
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                child: Padding(
-                  padding:
-                      const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Page indicators (accessible buttons, 44px targets)
-                      Semantics(
-                        container: true,
-                        label:
-                            'Page ${_currentPage + 1} of 3',
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(
-                            3,
-                            (i) => Semantics(
-                              button: true,
-                              selected: _currentPage == i,
-                              label: 'Go to page ${i + 1} of 3',
-                              child: InkWell(
-                                onTap: () {
-                                  if (reduce) {
-                                    _pageController.jumpToPage(i);
-                                  } else {
-                                    _pageController.animateToPage(
-                                      i,
-                                      duration:
-                                          const Duration(milliseconds: 350),
-                                      curve: Curves.easeOutCubic,
-                                    );
-                                  }
-                                },
-                                borderRadius: BorderRadius.circular(20),
-                                hoverColor: app_colors.P.primary
-                                    .withValues(alpha: 0.08),
-                                focusColor: app_colors.P.primary
-                                    .withValues(alpha: 0.15),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      vertical: 18, horizontal: 8),
-                                  child: _PageIndicatorDot(
-                                    isActive: _currentPage == i,
-                                    color: app_colors.P.primary,
+              // Bottom controls overlay
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Page indicators (accessible buttons, 44px targets)
+                        Semantics(
+                          container: true,
+                          label: 'Page ${_currentPage + 1} of 3',
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(
+                              3,
+                              (i) => Semantics(
+                                button: true,
+                                selected: _currentPage == i,
+                                label: 'Go to page ${i + 1} of 3',
+                                child: InkWell(
+                                  onTap: () {
+                                    if (reduce) {
+                                      _pageController.jumpToPage(i);
+                                    } else {
+                                      _pageController.animateToPage(
+                                        i,
+                                        duration:
+                                            const Duration(milliseconds: 350),
+                                        curve: Curves.easeOutCubic,
+                                      );
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(20),
+                                  hoverColor: app_colors.P.primary
+                                      .withValues(alpha: 0.08),
+                                  focusColor: app_colors.P.primary
+                                      .withValues(alpha: 0.15),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 18, horizontal: 8),
+                                    child: _PageIndicatorDot(
+                                      isActive: _currentPage == i,
+                                      color: app_colors.P.primary,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      // Action button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: _continuing ? null : _nextPage,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: app_colors.P.primary,
-                            foregroundColor: app_colors.P.darkOnAccent,
-                            disabledBackgroundColor:
-                                app_colors.P.primary.withValues(alpha: 0.7),
-                            shape: const StadiumBorder(),
-                            elevation: 0,
-                            animationDuration:
-                                const Duration(milliseconds: 200),
-                          ),
-                          child: _continuing
-                              ? const SizedBox(
-                                  width: 21,
-                                  height: 21,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.3,
-                                    color: app_colors.P.darkOnAccent,
-                                  ),
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      switch (_currentPage) {
-                                        0 => 'Show me circles',
-                                        1 => 'Show me music',
-                                        _ => "Let's go",
-                                      },
-                                      style: AppText.button,
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Icon(
-                                      switch (_currentPage) {
-                                        0 => Icons.group_add_rounded,
-                                        1 => Icons.music_note_rounded,
-                                        _ => Icons.rocket_launch_rounded,
-                                      },
-                                      size: 20,
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      // "Try it" secondary button for interactive previews
-                      if (_currentPage < 2)
+                        const SizedBox(height: 20),
+                        // Action button
                         SizedBox(
                           width: double.infinity,
-                          height: 48,
-                          child: OutlinedButton.icon(
-                            onPressed: _openDemo,
-                            icon: Icon(
-                              _currentPage == 0
-                                  ? Icons.group_add_rounded
-                                  : Icons.music_note_rounded,
-                              size: 18,
-                            ),
-                            label: Text(
-                              _currentPage == 0
-                                  ? 'Try circles demo'
-                                  : 'Try music share demo',
-                              style: AppText.button.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: app_colors.P.primary,
-                              side: BorderSide(
-                                color: app_colors.P.primary,
-                                width: 1.5,
-                              ),
+                          height: 56,
+                          child: ElevatedButton(
+                            onPressed: _continuing ? null : _nextPage,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: app_colors.P.primary,
+                              foregroundColor: app_colors.P.darkOnAccent,
+                              disabledBackgroundColor:
+                                  app_colors.P.primary.withValues(alpha: 0.7),
                               shape: const StadiumBorder(),
+                              elevation: 0,
+                              animationDuration:
+                                  const Duration(milliseconds: 200),
+                            ),
+                            child: _continuing
+                                ? const SizedBox(
+                                    width: 21,
+                                    height: 21,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.3,
+                                      color: app_colors.P.darkOnAccent,
+                                    ),
+                                  )
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        switch (_currentPage) {
+                                          0 => 'Show me circles',
+                                          1 => 'Show me music',
+                                          _ => "Let's go",
+                                        },
+                                        style: AppText.button,
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Icon(
+                                        switch (_currentPage) {
+                                          0 => Icons.group_add_rounded,
+                                          1 => Icons.music_note_rounded,
+                                          _ => Icons.rocket_launch_rounded,
+                                        },
+                                        size: 20,
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        // "Try it" secondary button for interactive previews
+                        if (_currentPage < 2)
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: OutlinedButton.icon(
+                              onPressed: _openDemo,
+                              icon: Icon(
+                                _currentPage == 0
+                                    ? Icons.group_add_rounded
+                                    : Icons.music_note_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                _currentPage == 0
+                                    ? 'Try circles demo'
+                                    : 'Try music share demo',
+                                style: AppText.button.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: app_colors.P.primary,
+                                side: BorderSide(
+                                  color: app_colors.P.primary,
+                                  width: 1.5,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 10),
+                        if (_persistenceError != null)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: app_colors.P.error.withValues(alpha: 0.10),
+                              border: Border.all(
+                                  color: app_colors.P.error
+                                      .withValues(alpha: 0.35)),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(Icons.error_outline,
+                                    color: app_colors.P.error, size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    _persistenceError!,
+                                    style: const TextStyle(
+                                      color: app_colors.P.error,
+                                      fontSize: 13,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        Center(
+                          child: Text(
+                            'Create an account or sign in · free, no ads',
+                            style: AppText.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
                             ),
                           ),
                         ),
-                      const SizedBox(height: 10),
-                      Center(
-                        child: Text(
-                          'Create an account or sign in · free, no ads',
-                          style: AppText.caption.copyWith(
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Top wordmark overlay
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const BroWordmark(),
-                      PressScale(
-                        onTap: _continue,
-                        child: TextButton.icon(
-                          onPressed: _continue,
-                          icon: const Icon(Icons.skip_next_rounded, size: 18),
-                          label: const Text('Skip'),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 12),
-                            foregroundColor: app_colors.P.muted,
+              // Top wordmark overlay
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const BroWordmark(),
+                        PressScale(
+                          onTap: _continue,
+                          child: TextButton.icon(
+                            onPressed: _continue,
+                            icon: const Icon(Icons.skip_next_rounded, size: 18),
+                            label: const Text('Skip'),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 18, vertical: 12),
+                              foregroundColor: app_colors.P.muted,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             ],
           ),
         ),
@@ -506,8 +548,7 @@ class _OnboardingPageState extends State<_OnboardingPage>
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 maxWidth: 440,
-                minHeight:
-                    math.max(0, constraints.maxHeight - 96 - 148),
+                minHeight: math.max(0, constraints.maxHeight - 96 - 148),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -523,7 +564,8 @@ class _OnboardingPageState extends State<_OnboardingPage>
                           offset: Offset(0, _slideTitle.value),
                           child: Text(
                             widget.title,
-                            style: compact ? AppText.displayLG : AppText.displayXL,
+                            style:
+                                compact ? AppText.displayLG : AppText.displayXL,
                           ),
                         ),
                       );
@@ -646,7 +688,8 @@ class _PageIndicatorDotState extends State<_PageIndicatorDot>
     duration: const Duration(milliseconds: 1400),
   );
   late final Animation<double> _pulse = Tween<double>(begin: 1.0, end: 1.15)
-      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine));
+      .animate(
+          CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine));
 
   @override
   void didUpdateWidget(covariant _PageIndicatorDot oldWidget) {
@@ -884,7 +927,8 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: app_colors.P.muted),
+                  icon: const Icon(Icons.close_rounded,
+                      color: app_colors.P.muted),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -927,9 +971,11 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: app_colors.P.primary, width: 2),
+                          borderSide:
+                              BorderSide(color: app_colors.P.primary, width: 2),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
                       ),
                       onSubmitted: (_) => _addMember(),
                     ),
@@ -942,7 +988,8 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
                     style: FilledButton.styleFrom(
                       backgroundColor: app_colors.P.primary,
                       foregroundColor: app_colors.P.darkOnAccent,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 14),
                       shape: const StadiumBorder(),
                     ),
                   ),
@@ -1000,7 +1047,9 @@ class _DemoAvatar extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: member.isCurrentUser ? app_colors.P.primary : Colors.transparent,
+              color: member.isCurrentUser
+                  ? app_colors.P.primary
+                  : Colors.transparent,
               width: 2,
             ),
           ),
@@ -1030,7 +1079,8 @@ class _DemoAvatar extends StatelessWidget {
                   color: Colors.redAccent,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+                child: const Icon(Icons.close_rounded,
+                    size: 12, color: Colors.white),
               ),
             ),
           ),
@@ -1046,7 +1096,8 @@ class _DemoAvatar extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: app_colors.P.surface, width: 2),
               ),
-              child: const Icon(Icons.check_rounded, size: 12, color: Colors.white),
+              child: const Icon(Icons.check_rounded,
+                  size: 12, color: Colors.white),
             ),
           ),
       ],
@@ -1078,7 +1129,8 @@ class _CircleCardPreview extends StatelessWidget {
                 left: i * 24.0,
                 child: CircleAvatar(
                   radius: 20,
-                  backgroundColor: members[i].avatarColor.withValues(alpha: 0.2),
+                  backgroundColor:
+                      members[i].avatarColor.withValues(alpha: 0.2),
                   child: Text(
                     members[i].name[0].toUpperCase(),
                     style: TextStyle(
@@ -1139,10 +1191,12 @@ class _MusicShareDemoState extends State<_MusicShareDemo>
     vsync: this,
     duration: const Duration(milliseconds: 400),
   );
-  late final Animation<double> _slideAnimation = Tween<double>(begin: 1.0, end: 0.0)
-      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-  late final Animation<double> _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0)
-      .animate(CurvedAnimation(parent: _controller, curve: const Interval(0.2, 1.0)));
+  late final Animation<double> _slideAnimation =
+      Tween<double>(begin: 1.0, end: 0.0).animate(
+          CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+  late final Animation<double> _fadeAnimation =
+      Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(
+          parent: _controller, curve: const Interval(0.2, 1.0)));
 
   bool _showShareSheet = false;
   int _selectedCircle = 0;
@@ -1199,16 +1253,19 @@ class _MusicShareDemoState extends State<_MusicShareDemo>
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: app_colors.P.muted),
+                      icon: const Icon(Icons.close_rounded,
+                          color: app_colors.P.muted),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _TrackCard(track: _demoTrack, onTap: () {
-                  setState(() => _showShareSheet = true);
-                  _controller.forward(from: 0);
-                }),
+                _TrackCard(
+                    track: _demoTrack,
+                    onTap: () {
+                      setState(() => _showShareSheet = true);
+                      _controller.forward(from: 0);
+                    }),
               ],
             ),
           ),
@@ -1219,7 +1276,8 @@ class _MusicShareDemoState extends State<_MusicShareDemo>
               builder: (context, child) {
                 return Positioned.fill(
                   child: Material(
-                    color: Colors.black.withValues(alpha: 0.4 * _fadeAnimation.value),
+                    color: Colors.black
+                        .withValues(alpha: 0.4 * _fadeAnimation.value),
                     child: GestureDetector(
                       onTap: () {
                         _controller.reverse().then((_) {
@@ -1234,14 +1292,16 @@ class _MusicShareDemoState extends State<_MusicShareDemo>
                             track: _demoTrack,
                             circles: _demoCircles,
                             selectedCircle: _selectedCircle,
-                            onCircleChanged: (i) => setState(() => _selectedCircle = i),
+                            onCircleChanged: (i) =>
+                                setState(() => _selectedCircle = i),
                             onShare: () {
                               _controller.reverse().then((_) {
                                 if (mounted) {
                                   setState(() => _showShareSheet = false);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('Shared to ${_demoCircles[_selectedCircle].name}!'),
+                                      content: Text(
+                                          'Shared to ${_demoCircles[_selectedCircle].name}!'),
                                       backgroundColor: app_colors.P.primary,
                                       behavior: SnackBarBehavior.floating,
                                     ),
@@ -1251,7 +1311,9 @@ class _MusicShareDemoState extends State<_MusicShareDemo>
                             },
                             onClose: () {
                               _controller.reverse().then((_) {
-                                if (mounted) setState(() => _showShareSheet = false);
+                                if (mounted) {
+                                  setState(() => _showShareSheet = false);
+                                }
                               });
                             },
                           ),
@@ -1325,7 +1387,8 @@ class _TrackCard extends StatelessWidget {
                   width: 64,
                   height: 64,
                   color: app_colors.P.surfaceHigh,
-                  child: const Icon(Icons.music_note, color: app_colors.P.muted),
+                  child:
+                      const Icon(Icons.music_note, color: app_colors.P.muted),
                 ),
               ),
             ),
@@ -1347,12 +1410,14 @@ class _TrackCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     track.artist,
-                    style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
+                    style: const TextStyle(
+                        color: app_colors.P.muted, fontSize: 13),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${track.duration ~/ 60}:${(track.duration % 60).toString().padLeft(2, '0')}',
-                    style: const TextStyle(color: app_colors.P.muted, fontSize: 12),
+                    style: const TextStyle(
+                        color: app_colors.P.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -1422,7 +1487,8 @@ class _ShareSheetContent extends StatelessWidget {
                       width: 56,
                       height: 56,
                       color: app_colors.P.surfaceHigh,
-                      child: const Icon(Icons.music_note, color: app_colors.P.muted),
+                      child: const Icon(Icons.music_note,
+                          color: app_colors.P.muted),
                     ),
                   ),
                 ),
@@ -1433,7 +1499,8 @@ class _ShareSheetContent extends StatelessWidget {
                     children: [
                       Text(
                         'Share to circle',
-                        style: TextStyle(color: app_colors.P.muted, fontSize: 12),
+                        style:
+                            TextStyle(color: app_colors.P.muted, fontSize: 12),
                       ),
                       Text(
                         track.title,
@@ -1447,13 +1514,15 @@ class _ShareSheetContent extends StatelessWidget {
                       ),
                       Text(
                         track.artist,
-                        style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
+                        style: const TextStyle(
+                            color: app_colors.P.muted, fontSize: 13),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: app_colors.P.muted),
+                  icon: const Icon(Icons.close_rounded,
+                      color: app_colors.P.muted),
                   onPressed: onClose,
                 ),
               ],
@@ -1493,7 +1562,8 @@ class _ShareSheetContent extends StatelessWidget {
                     return InkWell(
                       onTap: () => onCircleChanged(i),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
                         child: Row(
                           children: [
                             Container(
@@ -1519,12 +1589,16 @@ class _ShareSheetContent extends StatelessWidget {
                                     style: TextStyle(
                                       color: app_colors.P.text,
                                       fontSize: 16,
-                                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
                                     ),
                                   ),
                                   Text(
                                     '${circle.memberCount} members',
-                                    style: const TextStyle(color: app_colors.P.muted, fontSize: 12),
+                                    style: const TextStyle(
+                                        color: app_colors.P.muted,
+                                        fontSize: 12),
                                   ),
                                 ],
                               ),
