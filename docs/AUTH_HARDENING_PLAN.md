@@ -10,7 +10,7 @@ Audited from the current tree:
 - **No Two-Factor Authentication (2FA)**: No `mfa` enrollment, challenge, or assurance-level check exists anywhere in `lib/`, even though Supabase Auth supports TOTP MFA on the free tier (`[auth.mfa.totp]` in `supabase/config.toml`).
 - **Incomplete Password Recovery flow**: `Supa.resetPasswordForEmail` (`lib/services/supabase.dart`) does not pass a `redirectTo` URL, and neither `AuthGate` (`lib/screens/auth/auth_gate.dart`) nor `lib/main.dart` handles `AuthChangeEvent.passwordRecovery` to route users to a dedicated "Set new password" screen.
 - **Email confirmation disabled in local config**: `enable_confirmations = false` in `supabase/config.toml` (production must have email confirmation enabled + custom SMTP so accounts cannot be claimed with unverified addresses).
-- **No bot / brute-force protection**: `[auth.captcha]` in `supabase/config.toml` is unconfigured, and `LoginScreen` (`lib/screens/auth/login_screen.dart`) has no client-side cooldown/backoff after repeated failures.
+- **No bot / brute-force protection**: Supabase Auth CAPTCHA is disabled, and `LoginScreen` (`lib/screens/auth/login_screen.dart`) has no client-side cooldown/backoff after repeated failures.
 - **Single-device sign-out & missing re-auth**: `Supa.signOut()` only signs out the current device (`SignOutScope.others` is not exposed in Settings), and sensitive account changes do not require recent re-authentication.
 
 ---
@@ -58,14 +58,11 @@ Audited from the current tree:
 3. **Audit error messages**:
    - Verify `friendlyErrorMessage` (`lib/ui/errors.dart`) returns generic copy on sign-in failures (e.g. `"Email or password didn't match"`) and password resets (`"If an account exists for that email..."`) to prevent account enumeration.
 
-### Phase 5: Bot Protection & Passwordless / OAuth
+### Phase 5: Retry Backoff & Passwordless / OAuth
 
-1. **Cloudflare Turnstile (Free)**:
-   - Configure Turnstile in Cloudflare (free) and Supabase Auth (`[auth.captcha]` -> `provider = "turnstile"`).
-   - Render the Turnstile widget on web sign-up, sign-in, and password reset and pass `captchaToken` to `signUp`, `signInWithPassword`, and `resetPasswordForEmail`.
-2. **Client-side retry backoff**:
+1. **Client-side retry backoff**:
    - After 3+ consecutive failed sign-in attempts in `LoginScreen`, enforce a brief progressive cooldown (e.g. 5s -> 15s -> 30s) with a countdown timer.
-3. **Free OAuth providers**:
+2. **Free OAuth providers**:
    - Enable **Google** and/or **GitHub** OAuth in Supabase Auth (`signInWithOAuth`) to reduce password-reuse exposure at $0 cost.
 
 ---
@@ -79,7 +76,6 @@ Audited from the current tree:
 | **Transactional Auth Emails (Alt 1)** | **SMTP2GO** | **1,000 emails/month free**, reliable SPF/DKIM setup |
 | **Transactional Auth Emails (Alt 2)** | **Mailjet** | **200 emails/day (6,000/mo) free forever**, standard SMTP |
 | **Transactional Auth Emails (Alt 3)** | **Resend** | **3,000 emails/month (100/day) free** |
-| **CAPTCHA / Bot Protection** | **Cloudflare Turnstile** | Free tier, native Supabase Auth integration |
 | **Edge WAF & Rate Limiting** | **Cloudflare Free Plan** | Free DNS proxy, DDoS protection, basic WAF rules on custom domain |
 | **Leaked Password Check** | **HIBP Range API** | Free, anonymous 5-char SHA-1 prefix lookup (`api.pwnedpasswords.com`) |
 | **Auth Error & Spike Monitoring** | **Sentry** (already integrated) | Free developer tier for tracking auth failures & anomalies |
