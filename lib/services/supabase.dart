@@ -1103,6 +1103,22 @@ class Supa {
     }
   }
 
+  /// Extract attachment path from message content (format: 'attachment:{json}')
+  /// and delete the corresponding storage object. Best-effort; failures logged.
+  static Future<void> _cleanupAttachmentFromContent(String content) async {
+    if (!content.startsWith('attachment:')) return;
+    try {
+      final jsonStr = content.substring('attachment:'.length);
+      final attachment = jsonDecode(jsonStr) as Map<String, dynamic>;
+      final objectPath = attachment['path'] as String?;
+      if (objectPath != null) {
+        await deleteAttachment(objectPath);
+      }
+    } catch (e) {
+      debugPrint('_cleanupAttachmentFromContent failed: $e');
+    }
+  }
+
   static Future<String> attachmentUrl(String objectPath) async {
     if (_cloudStorageUrl.isNotEmpty) {
       return (await _storagePost('/sign', query: {'key': objectPath}))['url']
@@ -1746,6 +1762,9 @@ class Supa {
     final now = DateTime.now().toUtc();
     final diff = now.difference(createdAt);
 
+    // Get message content before deletion to clean up any attachment
+    final content = message['content'] as String;
+    
     if (diff > const Duration(hours: 1)) {
       // Soft delete - replace content with "This message was deleted"
       await client
@@ -1756,6 +1775,10 @@ class Supa {
           })
           .eq('id', messageId)
           .eq('sender_id', senderId);
+      // Clean up attachment if it was an attachment message
+      if (content.startsWith('attachment:')) {
+        await _cleanupAttachmentFromContent(content);
+      }
     } else {
       // Hard delete within 1 hour
       await client
@@ -1763,6 +1786,10 @@ class Supa {
           .delete()
           .eq('id', messageId)
           .eq('sender_id', senderId);
+      // Clean up attachment if it was an attachment message
+      if (content.startsWith('attachment:')) {
+        await _cleanupAttachmentFromContent(content);
+      }
     }
   }
 
