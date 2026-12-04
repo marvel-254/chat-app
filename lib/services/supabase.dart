@@ -879,8 +879,10 @@ class Supa {
       '.gif' => 'image/gif',
       _ => 'image/jpeg',
     };
-    final objectPath = '$uid/status/${const Uuid().v4()}$safeExt';
-    await client.storage.from('avatars').uploadBinary(
+    // Status media lives in a private bucket (#169); access goes through
+    // signed URLs so only the owner and authorized viewers can read it.
+    final objectPath = '$uid/${const Uuid().v4()}$safeExt';
+    await client.storage.from('status-media').uploadBinary(
           objectPath,
           bytes,
           fileOptions: FileOptions(
@@ -889,15 +891,22 @@ class Supa {
             contentType: contentType,
           ),
         );
-    return client.storage.from('avatars').getPublicUrl(objectPath);
+    return objectPath;
   }
 
-  static String? statusMediaUrl(String? mediaPath) {
+  /// Signed URL for status media stored in the private `status-media` bucket.
+  ///
+  /// Legacy rows may still hold a full public URL; those pass through. Object
+  /// paths get a signed URL — Supabase Storage verifies on every request that
+  /// the caller's token grants read access, so only the owner and currently
+  /// authorized viewers of an active status can actually fetch the bytes
+  /// (enforced by the bucket's RLS policies, #169).
+  static Future<String?> statusMediaUrl(String? mediaPath) async {
     if (mediaPath == null || mediaPath.trim().isEmpty) return null;
     if (mediaPath.startsWith('http://') || mediaPath.startsWith('https://')) {
       return mediaPath;
     }
-    return client.storage.from('avatars').getPublicUrl(mediaPath);
+    return client.storage.from('status-media').createSignedUrl(mediaPath, 3600);
   }
 
   // Conversation lock
