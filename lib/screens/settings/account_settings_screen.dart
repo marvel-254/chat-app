@@ -589,7 +589,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           aboutVisibility: _aboutVisibility,
           readReceiptsEnabled: _readReceiptsEnabled,
           defaultMessageExpiry: _defaultMessageExpiry,
-          autoLockTimer: _autoLockTimer);
+          autoLockTimer: _autoLockTimer,
+          clearDefaultMessageExpiry: _defaultMessageExpiry == null,
+          clearAutoLockTimer: _autoLockTimer == null);
       await Supa.updateGameProfile(
         platform: _gamePlatform,
         username: _gamePlatform == null ? null : _gameUsername.text.trim(),

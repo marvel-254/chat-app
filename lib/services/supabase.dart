@@ -390,7 +390,9 @@ class Supa {
       String? gamePlatform,
       String? gameUsername,
       String? gameStatus,
-      String? gameVisibility}) async {
+      String? gameVisibility,
+      bool clearDefaultMessageExpiry = false,
+      bool clearAutoLockTimer = false}) async {
     final updates = <String, dynamic>{
       'about': about.trim().isEmpty ? null : about.trim(),
       'photo_visibility': photoVisibility,
@@ -399,12 +401,16 @@ class Supa {
       'read_receipts_enabled': readReceiptsEnabled,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
-    // Only include if explicitly set (not null) to avoid overwriting with '0 seconds'
-    if (defaultMessageExpiry != null) {
+    // Handle explicit clear (Off) vs not provided
+    if (clearDefaultMessageExpiry) {
+      updates['default_message_expiry'] = null;
+    } else if (defaultMessageExpiry != null) {
       updates['default_message_expiry'] =
           _intervalLiteral(defaultMessageExpiry);
     }
-    if (autoLockTimer != null) {
+    if (clearAutoLockTimer) {
+      updates['auto_lock_timer'] = null;
+    } else if (autoLockTimer != null) {
       updates['auto_lock_timer'] = _intervalLiteral(autoLockTimer);
     }
     // Gaming fields
