@@ -6,26 +6,37 @@ const corsHeaders = {
   "Cache-Control": "no-store",
 };
 
-const maxBodyBytes = 16 * 1024;
+const maxBodyBytes = 64 * 1024;
 
 export interface AdminIdentity {
   id: string;
+  email: string | null;
 }
 
-export interface RotationMetadata {
-  version: number;
-  rotatedAt: string;
+export interface ProviderInput {
+  provider: string;
+  name: string;
+  endpointUrl: string;
+  modelName: string;
+  apiKey: string;
+  enabled?: boolean;
+  quotaLimit?: number;
+  priority?: number;
+  config?: Record<string, unknown>;
 }
 
 export interface AiAdminDependencies {
   authenticate(token: string): Promise<AdminIdentity | null>;
-  authorize(token: string, userId: string, requireAal2: boolean): Promise<boolean>;
-  getStatus(token: string, userId: string): Promise<unknown>;
-  rotateKey(
+  isAuthorizedAdmin(email: string | null): Promise<boolean>;
+  listProviders(token: string): Promise<unknown>;
+  createProvider(token: string, input: ProviderInput): Promise<unknown>;
+  updateProvider(
     token: string,
-    userId: string,
-    providerKey: string,
+    providerId: string,
+    input: Partial<ProviderInput>,
   ): Promise<unknown>;
+  deleteProvider(token: string, providerId: string): Promise<unknown>;
+  resetQuota(token: string, providerId: string): Promise<unknown>;
 }
 
 function reply(status: number, body: unknown): Response {
@@ -70,59 +81,96 @@ async function readJson(request: Request): Promise<Record<string, unknown>> {
   return value;
 }
 
-function statusResponse(value: unknown): Record<string, unknown> | null {
+type Action =
+  | { kind: "providers" }
+  | { kind: "create" }
+  | { kind: "update"; providerId: string }
+  | { kind: "delete"; providerId: string }
+  | { kind: "reset_quota"; providerId: string };
+
+function resolveAction(method: string, pathname: string, body: Record<string, unknown>): Action | null {
+  const path = pathname.replace(/\/+$/, "");
+
+  if (method === "GET" && path.endsWith("/providers")) {
+    return { kind: "providers" };
+  }
+
+  if (method === "POST") {
+    if (path.endsWith("/providers/create")) return { kind: "create" };
+    if (path.endsWith("/providers/update")) {
+      const providerId = body.providerId;
+      if (typeof providerId !== "string" || !providerId) return null;
+      return { kind: "update", providerId };
+    }
+    if (path.endsWith("/providers/delete")) {
+      const providerId = body.providerId;
+      if (typeof providerId !== "string" || !providerId) return null;
+      return { kind: "delete", providerId };
+    }
+    if (path.endsWith("/providers/reset-quota")) {
+      const providerId = body.providerId;
+      if (typeof providerId !== "string" || !providerId) return null;
+      return { kind: "reset_quota", providerId };
+    }
+  }
+
+  return null;
+}
+
+function parseProviderInput(body: Record<string, unknown>): ProviderInput | null {
+  const provider = body.provider;
+  const name = body.name;
+  const endpointUrl = body.endpointUrl;
+  const modelName = body.modelName;
+  const apiKey = body.apiKey;
+
   if (
-    !isRecord(value) || !isRecord(value.provider) || !isRecord(value.metrics)
-  ) return null;
-  const provider = value.provider;
-  if (typeof provider.configured !== "boolean") return null;
-  const metrics = value.metrics;
-  const metricFields = ["requests", "successes", "errors", "limitHits"] as const;
-  if (
-    !Number.isSafeInteger(metrics.periodDays) ||
-    (metrics.periodDays as number) < 1 ||
-    metricFields.some((field) =>
-      !Number.isSafeInteger(metrics[field]) || (metrics[field] as number) < 0
-    )
+    typeof provider !== "string" || !provider ||
+    typeof name !== "string" || !name ||
+    typeof endpointUrl !== "string" || !/^https?:\/\//i.test(endpointUrl) ||
+    typeof modelName !== "string" || !modelName ||
+    typeof apiKey !== "string" || apiKey.length < 16
   ) return null;
 
-  const activeVersion = provider.activeVersion;
-  const rotatedAt = provider.rotatedAt;
-  const history = Array.isArray(value.rotationHistory)
-    ? value.rotationHistory.slice(0, 10).flatMap((entry) => {
-      if (
-        !isRecord(entry) || !Number.isSafeInteger(entry.version) ||
-        typeof entry.rotatedAt !== "string"
-      ) return [];
-      return [{ version: entry.version, rotatedAt: entry.rotatedAt }];
-    })
-    : [];
+  const enabled = body.enabled;
+  const quotaLimit = body.quotaLimit;
+  const priority = body.priority;
+  const config = body.config;
 
   return {
-    provider: {
-      name: "inference.dahl.global",
-      configured: provider.configured,
-      activeVersion: Number.isSafeInteger(activeVersion) ? activeVersion : null,
-      rotatedAt: typeof rotatedAt === "string" ? rotatedAt : null,
-      connectivity: "not_checked",
-    },
-    rotationHistory: history,
-    metrics: {
-      periodDays: metrics.periodDays,
-      requests: metrics.requests,
-      successes: metrics.successes,
-      errors: metrics.errors,
-      limitHits: metrics.limitHits,
-    },
+    provider,
+    name,
+    endpointUrl,
+    modelName,
+    apiKey,
+    enabled: typeof enabled === "boolean" ? enabled : undefined,
+    quotaLimit: Number.isSafeInteger(quotaLimit) && (quotaLimit as number) >= 0
+      ? quotaLimit as number
+      : undefined,
+    priority: Number.isSafeInteger(priority)
+      ? priority as number
+      : undefined,
+    config: isRecord(config) ? config : undefined,
   };
 }
 
-function rotationResponse(value: unknown): Record<string, unknown> | null {
-  if (
-    !isRecord(value) || !Number.isSafeInteger(value.version) ||
-    typeof value.rotatedAt !== "string"
-  ) return null;
-  return { rotated: true, version: value.version, rotatedAt: value.rotatedAt };
+function parseProviderUpdate(body: Record<string, unknown>): Partial<ProviderInput> {
+  const update: Partial<ProviderInput> = {};
+
+  if (typeof body.name === "string" && body.name) update.name = body.name;
+  if (typeof body.endpointUrl === "string" && /^https?:\/\//i.test(body.endpointUrl)) {
+    update.endpointUrl = body.endpointUrl;
+  }
+  if (typeof body.modelName === "string" && body.modelName) update.modelName = body.modelName;
+  if (typeof body.apiKey === "string" && body.apiKey.length >= 16) update.apiKey = body.apiKey;
+  if (typeof body.enabled === "boolean") update.enabled = body.enabled;
+  if (Number.isSafeInteger(body.quotaLimit) && (body.quotaLimit as number) >= 0) {
+    update.quotaLimit = body.quotaLimit as number;
+  }
+  if (Number.isSafeInteger(body.priority)) update.priority = body.priority as number;
+  if (isRecord(body.config)) update.config = body.config;
+
+  return update;
 }
 
 export function createAiAdminHandler(deps: AiAdminDependencies) {
@@ -131,27 +179,18 @@ export function createAiAdminHandler(deps: AiAdminDependencies) {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    const pathname = new URL(request.url).pathname.replace(/\/+$/, "");
-    let action: "status" | "rotate" | null = null;
+    const pathname = new URL(request.url).pathname;
     let body: Record<string, unknown> = {};
 
-    if (request.method === "GET" && pathname.endsWith("/status")) {
-      action = "status";
-    } else if (request.method === "POST") {
+    if (request.method === "POST") {
       try {
         body = await readJson(request);
       } catch (_) {
         return reply(400, { error: "Invalid request body" });
       }
-
-      if (pathname.endsWith("/keys/rotate")) action = "rotate";
-      else if (pathname.endsWith("/status")) action = "status";
-      else if (pathname.endsWith("/ai-admin")) {
-        if (body.action === "status") action = "status";
-        if (body.action === "rotate") action = "rotate";
-      }
     }
 
+    const action = resolveAction(request.method, pathname, body);
     if (!action) {
       return reply(
         request.method === "GET" || request.method === "POST" ? 404 : 405,
@@ -174,47 +213,45 @@ export function createAiAdminHandler(deps: AiAdminDependencies) {
     }
     if (!identity) return reply(401, { error: "Your session is invalid" });
 
-    const requiresAal2 = action === "rotate";
     let allowed: boolean;
     try {
-      allowed = await deps.authorize(token, identity.id, requiresAal2);
+      allowed = await deps.isAuthorizedAdmin(identity.email);
     } catch (_) {
       return reply(503, { error: "Admin service is temporarily unavailable" });
     }
-    if (!allowed) {
-      return reply(403, {
-        error: requiresAal2
-          ? "Operator access with MFA is required"
-          : "Operator access is required",
-      });
-    }
-
-    if (action === "status") {
-      try {
-        const status = statusResponse(await deps.getStatus(token, identity.id));
-        if (!status) throw new Error("Invalid status response");
-        return reply(200, status);
-      } catch (_) {
-        return reply(503, { error: "System status is temporarily unavailable" });
-      }
-    }
-
-    const providerKey = body.providerKey;
-    if (
-      typeof providerKey !== "string" || providerKey.trim().length === 0 ||
-      providerKey.length < 16 || providerKey.length > 4096
-    ) {
-      return reply(400, { error: "Enter a valid provider key" });
-    }
+    if (!allowed) return reply(403, { error: "Admin access is required" });
 
     try {
-      const metadata = rotationResponse(
-        await deps.rotateKey(token, identity.id, providerKey),
-      );
-      if (!metadata) throw new Error("Invalid rotation response");
-      return reply(200, metadata);
+      switch (action.kind) {
+        case "providers": {
+          const result = await deps.listProviders(token);
+          return reply(200, result);
+        }
+        case "create": {
+          const input = parseProviderInput(body);
+          if (!input) return reply(400, { error: "Provider details are invalid" });
+          const result = await deps.createProvider(token, input);
+          return reply(200, result);
+        }
+        case "update": {
+          const update = parseProviderUpdate(body);
+          if (Object.keys(update).length === 0) {
+            return reply(400, { error: "No changes provided" });
+          }
+          const result = await deps.updateProvider(token, action.providerId, update);
+          return reply(200, result);
+        }
+        case "delete": {
+          const result = await deps.deleteProvider(token, action.providerId);
+          return reply(200, result);
+        }
+        case "reset_quota": {
+          const result = await deps.resetQuota(token, action.providerId);
+          return reply(200, result);
+        }
+      }
     } catch (_) {
-      return reply(503, { error: "Key rotation could not be completed" });
+      return reply(503, { error: "Admin operation could not be completed" });
     }
   };
 }

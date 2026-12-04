@@ -3,19 +3,30 @@ import {
   createAiChatHandler,
   type ChatDependencies,
   type ChatMessage,
+  type ProviderConfig,
 } from "./handler.ts";
 
 const userId = "10000000-0000-4000-8000-000000000001";
 const otherUserId = "10000000-0000-4000-8000-000000000002";
 const conversationId = "20000000-0000-4000-8000-000000000001";
 const reservationId = "30000000-0000-4000-8000-000000000001";
+const providerId = "40000000-0000-4000-8000-000000000001";
 const providerKey = "fixture-provider-key-never-returned";
+const providerConfig: ProviderConfig = {
+  id: providerId,
+  provider: "dahl",
+  name: "Dahl Inference",
+  endpoint_url: "https://inference.dahl.global/v1/chat/completions",
+  model_name: "MiniMaxAI/MiniMax-M2.7",
+  api_key: providerKey,
+  config: {},
+};
 const limits = {
   rateRemaining: 9,
   conversationRemaining: 19,
   dailyRemaining: 99,
   rateResetAt: "2026-11-29T18:01:00.000Z",
-  dailyResetAt: "2026-11-30T00:00:00.000Z",
+  dailyResetAt: "2026-11-30T00:00:00:00.000Z",
   maxRequestBytes: 65536,
   maxMessageCharacters: 4000,
   maxContextMessages: 39,
@@ -37,7 +48,8 @@ function makeHandler(overrides: Partial<ChatDependencies> = {}) {
       title: string;
     }>,
     providerCalls: 0,
-    keyReads: 0,
+    configReads: 0,
+    usageRecords: [] as Array<{ providerId: string; succeeded: boolean }>,
     historyReads: 0,
   };
   const dependencies: ChatDependencies = {
@@ -56,9 +68,9 @@ function makeHandler(overrides: Partial<ChatDependencies> = {}) {
       calls.settlements.push({ id, succeeded });
       return { limits };
     },
-    async getProviderKey() {
-      calls.keyReads++;
-      return providerKey;
+    async getProviderConfig() {
+      calls.configReads++;
+      return providerConfig;
     },
     async loadSavedConversation() {
       calls.historyReads++;
@@ -73,10 +85,13 @@ function makeHandler(overrides: Partial<ChatDependencies> = {}) {
         title,
       });
     },
-    async complete(_key, messages) {
+    async complete(_config, messages) {
       calls.providerCalls++;
       calls.providerMessages.push(...messages);
       return "Hello from Bestie";
+    },
+    async recordUsage(providerId, succeeded) {
+      calls.usageRecords.push({ providerId, succeeded });
     },
     ...overrides,
   };
@@ -129,6 +144,7 @@ Deno.test("an unsaved request reaches the stub provider and returns only safe me
   assert.equal(calls.settlements[0].succeeded, true);
   assert.equal(calls.providerMessages[0].role, "system");
   assert.match(calls.providerMessages[0].content, /Bestie/);
+  assert.deepEqual(calls.usageRecords, [{ providerId, succeeded: true }]);
 });
 
 Deno.test("new saved conversations persist validated history under the verified user", async () => {
@@ -209,7 +225,7 @@ Deno.test("saved history is server-loaded and another user's conversation is rej
   assert.equal(denied.calls.providerCalls, 0);
 });
 
-Deno.test("quota rejection happens before key access or provider calls", async () => {
+Deno.test("quota rejection happens before config access or provider calls", async () => {
   for (const reason of ["rate_limit", "conversation_limit", "daily_limit"]) {
     const { handler, calls } = makeHandler({
       async reserveTurn() {
@@ -223,7 +239,7 @@ Deno.test("quota rejection happens before key access or provider calls", async (
     const body = await response.text();
     assert.equal(response.status, 429);
     assert.equal(body.includes(providerKey), false);
-    assert.equal(calls.keyReads, 0);
+    assert.equal(calls.configReads, 0);
     assert.equal(calls.historyReads, 0);
     assert.equal(calls.providerCalls, 0);
   }
@@ -242,8 +258,24 @@ Deno.test("saved-history lookup failure refunds the reservation before any provi
 
   assert.equal(response.status, 503);
   assert.deepEqual(calls.settlements, [{ id: reservationId, succeeded: false }]);
-  assert.equal(calls.keyReads, 0);
+  assert.equal(calls.configReads, 0);
   assert.equal(calls.providerCalls, 0);
+});
+
+Deno.test("provider config unavailable returns 503 without provider call", async () => {
+  const { handler, calls } = makeHandler({
+    async getProviderConfig() {
+      calls.configReads++;
+      return null;
+    },
+  });
+  const response = await handler(request(userMessage()));
+  const body = await response.text();
+
+  assert.equal(response.status, 503);
+  assert.equal(body.includes(providerKey), false);
+  assert.equal(calls.providerCalls, 0);
+  assert.equal(calls.usageRecords.length, 0);
 });
 
 Deno.test("invalid roles and oversized messages are rejected before quota reservation", async () => {
