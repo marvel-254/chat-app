@@ -719,21 +719,31 @@ class Supa {
     });
   }
 
+  /// Watch active statuses with live updates. Errors on the realtime channel
+  /// propagate to the caller so the UI can show a retryable state (#172).
+  /// Optional profile enrichment (avatar, display name) is best-effort:
+  /// a transient failure to fetch profiles will not reject the stream — the
+  /// statuses still render with fallback labels.
   static Stream<List<StatusPost>> watchStatuses() {
     return client
         .from('statuses')
         .stream(primaryKey: ['id'])
         .order('created_at', ascending: false)
         .asyncMap((rows) async {
+          final now = DateTime.now();
+          final activeRows = rows.where((r) {
+            final exp = DateTime.tryParse(r['expires_at'] as String? ?? '');
+            return exp != null && exp.isAfter(now);
+          }).toList();
+
+          // Profile enrichment is optional: a transient auth glitch on the
+          // sub-query must not reject the whole feed. The catch block below
+          // falls back to rendering statuses without avatars/names.
+          Map<String, Map<String, dynamic>> profilesMap =
+              <String, Map<String, dynamic>>{};
           try {
-            final now = DateTime.now();
-            final activeRows = rows.where((r) {
-              final exp = DateTime.tryParse(r['expires_at'] as String? ?? '');
-              return exp != null && exp.isAfter(now);
-            }).toList();
             final userIds =
                 activeRows.map((r) => r['user_id'] as String).toSet().toList();
-            final profilesMap = <String, Map<String, dynamic>>{};
             if (userIds.isNotEmpty) {
               final profs = await client
                   .from('visible_profiles')
@@ -743,27 +753,19 @@ class Supa {
                 profilesMap[p['id'] as String] = p as Map<String, dynamic>;
               }
             }
-            return activeRows.map((r) {
-              final rowWithProfile = Map<String, dynamic>.from(r);
-              rowWithProfile['profiles'] = profilesMap[r['user_id']];
-              return StatusPost.fromJson(rowWithProfile);
-            }).toList();
           } catch (_) {
-            // If the profile fetch fails, still return the statuses so the
-            // feed never goes blank just because avatars/names are missing.
-            final now = DateTime.now();
-            return rows
-                .where((r) {
-                  final exp =
-                      DateTime.tryParse(r['expires_at'] as String? ?? '');
-                  return exp != null && exp.isAfter(now);
-                })
-                .map((r) => StatusPost.fromJson(Map<String, dynamic>.from(r)))
-                .toList();
+            // Profile enrichment is best-effort. Statuses still render without
+            // avatars/names when the enrichment query fails.
           }
+
+          return activeRows.map((r) {
+            final rowWithProfile = Map<String, dynamic>.from(r);
+            rowWithProfile['profiles'] = profilesMap[r['user_id']];
+            return StatusPost.fromJson(rowWithProfile);
+          }).toList();
         })
-        // Never let a channel error kill the stream silently.
-        .handleError((_) {});
+        // Channel errors propagate so the UI can surface them (#172).
+        ;
   }
 
   /// One-shot fetch of active statuses via a plain REST query.
