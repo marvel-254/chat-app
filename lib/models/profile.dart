@@ -453,6 +453,7 @@ class StatusPost {
   final String? userUsername;
   final String? userDisplayName;
   final String? userAvatarUrl;
+  final String? imageDescription;
 
   StatusPost({
     required this.id,
@@ -466,6 +467,7 @@ class StatusPost {
     this.userUsername,
     this.userDisplayName,
     this.userAvatarUrl,
+    this.imageDescription,
   });
 
   factory StatusPost.fromJson(Map<String, dynamic> json) {
@@ -482,6 +484,7 @@ class StatusPost {
       userUsername: profile?['username'] as String?,
       userDisplayName: profile?['display_name'] as String?,
       userAvatarUrl: profile?['avatar_url'] as String?,
+      imageDescription: json['image_description'] as String?,
     );
   }
 

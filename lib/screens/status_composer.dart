@@ -28,6 +28,7 @@ class StatusComposerScreen extends StatefulWidget {
 class _StatusComposerScreenState extends State<StatusComposerScreen> {
   final _text = TextEditingController();
   final _caption = TextEditingController();
+  final _imageDescription = TextEditingController();
   final _picker = ImagePicker();
   Uint8List? _photo;
   String? _photoName;
@@ -103,11 +104,13 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
             await Supa.uploadStatusMedia(_photo!, _photoName ?? 'status.jpg');
       }
       final body = _photo != null ? _caption.text.trim() : _text.text.trim();
+      final desc = _photo != null ? _imageDescription.text.trim() : null;
       await Supa.createStatus(
         content: body.isEmpty ? null : body,
         mediaPath: mediaPath,
         mood: _mood,
         privacy: _privacy,
+        imageDescription: (desc != null && desc.isNotEmpty) ? desc : null,
       );
       if (!mounted) return;
       // Confirm before navigating so the user knows the post landed even if
@@ -250,7 +253,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (_photo != null)
+              if (_photo != null) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
@@ -271,6 +274,28 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    controller: _imageDescription,
+                    maxLength: 200,
+                    style: const TextStyle(color: app_colors.P.text),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: 'Image description (for accessibility)',
+                      hintStyle: const TextStyle(color: app_colors.P.muted),
+                      filled: true,
+                      fillColor: app_colors.P.surface.withValues(alpha: 0.92),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

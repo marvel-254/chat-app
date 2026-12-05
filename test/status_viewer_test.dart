@@ -4,31 +4,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> _openViewer(WidgetTester tester, List<String> viewed) async {
+Future<void> _openViewer(WidgetTester tester, List<String> viewed,
+    {bool reduceMotion = false, String? imageDescription}) async {
   final now = DateTime.now();
   await tester.pumpWidget(MaterialApp(
-    home: StatusViewerScreen(
-      userId: 'peer',
-      currentUserId: () => 'me',
-      loadStatuses: () async => [
-        StatusPost(
-          id: 'first',
-          userId: 'peer',
-          content: 'First status',
-          createdAt: now.subtract(const Duration(minutes: 1)),
-          expiresAt: now.add(const Duration(hours: 47)),
-        ),
-        StatusPost(
-          id: 'second',
-          userId: 'peer',
-          content: 'Second status',
-          createdAt: now,
-          expiresAt: now.add(const Duration(hours: 48)),
-        ),
-      ],
-      recordView: (id) async {
-        viewed.add(id);
-      },
+    home: MediaQuery(
+      data: MediaQueryData(
+        disableAnimations: reduceMotion,
+      ),
+      child: StatusViewerScreen(
+        userId: 'peer',
+        currentUserId: () => 'me',
+        loadStatuses: () async => [
+          StatusPost(
+            id: 'first',
+            userId: 'peer',
+            content: 'First status',
+            createdAt: now.subtract(const Duration(minutes: 1)),
+            expiresAt: now.add(const Duration(hours: 47)),
+            imageDescription: imageDescription,
+          ),
+          StatusPost(
+            id: 'second',
+            userId: 'peer',
+            content: 'Second status',
+            createdAt: now,
+            expiresAt: now.add(const Duration(hours: 48)),
+          ),
+        ],
+        recordView: (id) async {
+          viewed.add(id);
+        },
+      ),
     ),
   ));
   await tester.pump();
@@ -84,5 +91,64 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump(const Duration(minutes: 3));
     expect(find.text('Second status'), findsOneWidget);
+  });
+
+  testWidgets('pause/resume button toggles auto-advance', (tester) async {
+    final viewed = <String>[];
+    await _openViewer(tester, viewed);
+
+    final pauseBtn = find.byIcon(Icons.pause);
+    expect(pauseBtn, findsOneWidget);
+
+    await tester.tap(pauseBtn);
+    await tester.pump();
+
+    final playBtn = find.byIcon(Icons.play_arrow);
+    expect(playBtn, findsOneWidget);
+
+    await tester.tap(playBtn);
+    await tester.pump();
+
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+  });
+
+  testWidgets('reduced motion disables auto-advance and shows notice',
+      (tester) async {
+    final viewed = <String>[];
+    await _openViewer(tester, viewed, reduceMotion: true);
+
+    expect(find.text('Auto-advance disabled (reduced motion)'), findsOneWidget);
+
+    await tester.pump(const Duration(minutes: 3));
+    expect(find.text('First status'), findsOneWidget);
+  });
+
+  testWidgets('image description is exposed via semantics', (tester) async {
+    final viewed = <String>[];
+    await _openViewer(
+      tester,
+      viewed,
+      imageDescription: 'A sunset over mountains',
+    );
+
+    final semantics = tester.getSemantics(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.label?.contains('A sunset over mountains') == true,
+      ),
+    );
+    expect(semantics.label, contains('A sunset over mountains'));
+  });
+
+  testWidgets('R key opens reaction picker', (tester) async {
+    final viewed = <String>[];
+    await _openViewer(tester, viewed);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pump();
+
+    expect(find.text('👍'), findsOneWidget);
+    expect(find.text('❤️'), findsOneWidget);
   });
 }

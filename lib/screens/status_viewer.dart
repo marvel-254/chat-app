@@ -8,10 +8,13 @@ import '../theme/app_colors.dart' as app_colors;
 import '../models/profile.dart';
 import '../services/status_feed.dart';
 import '../services/supabase.dart';
+import '../services/status_reactions.dart';
 import '../ui/errors.dart';
 import '../ui/states.dart';
+import '../ui/motion.dart';
 
 const _statusViewDuration = Duration(minutes: 2, seconds: 30);
+const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 class StatusViewerScreen extends StatefulWidget {
   const StatusViewerScreen({
@@ -45,7 +48,12 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   bool _loading = true;
   String? _error;
   bool _paused = false;
+  bool _autoAdvanceEnabled = true;
   final FocusNode _keyFocus = FocusNode(debugLabel: 'status-viewer');
+  Map<String, List<StatusReaction>> _reactions = {};
+  String? _myReaction;
+  bool _showReactions = false;
+  OverlayEntry? _reactionOverlay;
 
   StatusPost? get _current =>
       _posts.isEmpty ? null : _posts[_index.clamp(0, _posts.length - 1)];
@@ -58,18 +66,16 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     _progress = AnimationController(
       vsync: this,
       duration: _statusViewDuration,
-      // Reduced motion must not shorten the time available to read a status.
       animationBehavior: AnimationBehavior.preserve,
     )..addStatusListener((status) {
         if (status == AnimationStatus.completed) _next();
       });
     _load();
+    _loadReactions();
   }
 
   Future<void> _load() async {
     try {
-      // One-shot REST fetch: the viewer doesn't need live updates, and this
-      // keeps it working even when the realtime channel is slow or down.
       final posts = await widget.loadStatuses().timeout(
             const Duration(seconds: 10),
           );
@@ -84,10 +90,9 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
         _error = mine.isEmpty ? 'This status expired.' : null;
       });
       if (mine.isNotEmpty) {
-          _progress.forward(from: 0);
-          // Record view for the first status
-          unawaited(widget.recordView(mine.first.id));
-        }
+        _startAutoAdvance();
+        unawaited(widget.recordView(mine.first.id));
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -98,10 +103,32 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     }
   }
 
+  void _startAutoAdvance() {
+    final reduceMotion = reduceMotionOf(context);
+    _autoAdvanceEnabled = !reduceMotion;
+    if (_autoAdvanceEnabled && !_paused) {
+      _progress.forward(from: 0);
+    }
+  }
+
+  Future<void> _loadReactions() async {
+    if (_current == null) return;
+    try {
+      final reactions = await StatusReactionsService.getReactionsGrouped(_current!.id);
+      final myReaction = await StatusReactionsService.getMyReaction(_current!.id);
+      if (!mounted) return;
+      setState(() {
+        _reactions = reactions;
+        _myReaction = myReaction;
+      });
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _keyFocus.dispose();
     _progress.dispose();
+    _reactionOverlay?.remove();
     super.dispose();
   }
 
@@ -127,7 +154,15 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape && mounted && context.canPop()) {
+      _dismissReactions();
+      if (_reactionOverlay != null) {
+        return KeyEventResult.handled;
+      }
       context.pop();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyR && _showReactions == false) {
+      _toggleReactions();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.delete && _isMine) {
@@ -142,17 +177,13 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       setState(() => _index++);
       _progress.forward(from: 0);
       unawaited(widget.recordView(_posts[_index].id));
+      _loadReactions();
       return;
     }
-    final ids = widget.peerUserIds.where((id) => id != widget.userId).toList();
     final pos = widget.peerUserIds.indexOf(widget.userId);
     if (pos >= 0 && pos + 1 < widget.peerUserIds.length) {
       context.pushReplacement('/status/view/${widget.peerUserIds[pos + 1]}',
           extra: widget.peerUserIds);
-      return;
-    }
-    if (ids.isNotEmpty && pos < 0) {
-      if (context.canPop()) context.pop();
       return;
     }
     if (mounted && context.canPop()) context.pop();
@@ -163,6 +194,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       setState(() => _index--);
       _progress.forward(from: 0);
       unawaited(widget.recordView(_posts[_index].id));
+      _loadReactions();
       return;
     }
     final pos = widget.peerUserIds.indexOf(widget.userId);
@@ -175,14 +207,129 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   }
 
   void _pause() {
-    _paused = true;
+    setState(() {
+      _paused = true;
+    });
     _progress.stop();
   }
 
   void _resume() {
     if (!_paused) return;
-    _paused = false;
-    _progress.forward();
+    setState(() {
+      _paused = false;
+    });
+    if (_autoAdvanceEnabled) {
+      _progress.forward();
+    }
+  }
+
+  void _togglePauseResume() {
+    if (_paused) {
+      _resume();
+    } else {
+      _pause();
+    }
+  }
+
+  void _toggleReactions() {
+    if (_showReactions) {
+      _dismissReactions();
+    } else {
+      _showReactionPicker();
+    }
+  }
+
+  void _showReactionPicker() {
+    final post = _current;
+    if (post == null) return;
+
+    final overlay = Overlay.of(context);
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+
+    _reactionOverlay = OverlayEntry(
+      builder: (ctx) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: _dismissReactions,
+              behavior: HitTestBehavior.opaque,
+              child: Container(color: Colors.transparent),
+            ),
+          ),
+          Positioned(
+            bottom: 100,
+            left: 16,
+            right: 16,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: app_colors.P.surface.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: Colors.white24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final emoji in _reactionEmojis) ...[
+                      const SizedBox(width: 4),
+                      _ReactionButton(
+                        emoji: emoji,
+                        isSelected: _myReaction == emoji,
+                        count: _reactions[emoji]?.length ?? 0,
+                        onTap: () => _sendReaction(emoji),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    overlay.insert(_reactionOverlay!);
+    setState(() => _showReactions = true);
+  }
+
+  void _dismissReactions() {
+    _reactionOverlay?.remove();
+    _reactionOverlay = null;
+    setState(() => _showReactions = false);
+  }
+
+  Future<void> _sendReaction(String emoji) async {
+    final post = _current;
+    if (post == null) return;
+
+    try {
+      if (_myReaction == emoji) {
+        await StatusReactionsService.removeReaction(post.id);
+        setState(() => _myReaction = null);
+      } else {
+        await StatusReactionsService.upsertReaction(statusId: post.id, emoji: emoji);
+        setState(() => _myReaction = emoji);
+      }
+      _loadReactions();
+      _dismissReactions();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Couldn't send reaction")),
+        );
+      }
+    }
   }
 
   Future<void> _delete() async {
@@ -228,9 +375,16 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     }
   }
 
+  Future<void> _openInsights() async {
+    if (!_isMine || _current == null) return;
+    context.push('/status/insights/${_current!.id}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = _current;
+    final reduceMotion = reduceMotionOf(context);
+
     return Focus(
       autofocus: true,
       focusNode: _keyFocus,
@@ -238,161 +392,323 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
-        backgroundColor: app_colors.P.bg,
-        body: _loading
-            ? const AppLoader()
-            : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(_error!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: app_colors.P.muted, fontSize: 16)),
-                    ),
-                  )
-                : GestureDetector(
-                    onLongPressStart: (_) => _pause(),
-                    onLongPressEnd: (_) => _resume(),
-                    onVerticalDragEnd: (d) {
-                      if (d.primaryVelocity != null && d.primaryVelocity! > 280) {
-                        if (context.canPop()) context.pop();
-                      }
-                    },
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _Backdrop(post: post!, statusMediaUrl: widget.statusMediaUrl),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: Semantics(
-                                  label: 'Previous status',
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: _previous,
-                                    child: const SizedBox.expand(),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: Semantics(
-                                  label: 'Next status',
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: _next,
-                                    child: const SizedBox.expand(),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SafeArea(
-                          child: Column(
+          backgroundColor: app_colors.P.bg,
+          body: _loading
+              ? const AppLoader()
+              : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(_error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: app_colors.P.muted, fontSize: 16)),
+                      ),
+                    )
+                  : GestureDetector(
+                      onLongPressStart: (_) => _pause(),
+                      onLongPressEnd: (_) => _resume(),
+                      onVerticalDragEnd: (d) {
+                        if (d.primaryVelocity != null && d.primaryVelocity! > 280) {
+                          if (context.canPop()) context.pop();
+                        }
+                      },
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _Backdrop(
+                            post: post!,
+                            statusMediaUrl: widget.statusMediaUrl,
+                            imageDescription: post.imageDescription,
+                          ),
+                          Row(
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                                child: Row(
-                                  children: [
-                                    for (var i = 0; i < _posts.length; i++) ...[
-                                      if (i > 0) const SizedBox(width: 4),
-                                      Expanded(
-                                        child: AnimatedBuilder(
-                                          animation: _progress,
-                                          builder: (_, __) {
-                                            final value = i < _index
-                                                ? 1.0
-                                                : i == _index
-                                                    ? _progress.value
-                                                    : 0.0;
-                                            return ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(99),
-                                              child: LinearProgressIndicator(
-                                                value: value,
-                                                minHeight: 3,
-                                                backgroundColor:
-                                                    Colors.white24,
-                                                color: Colors.white,
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              ListTile(
-                                leading: CircleAvatar(
-                                  backgroundImage:
-                                      (post.userAvatarUrl ?? '').isEmpty
-                                          ? null
-                                          : NetworkImage(post.userAvatarUrl!),
-                                  backgroundColor: app_colors.surfaceHigh,
-                                  child: (post.userAvatarUrl ?? '').isEmpty
-                                      ? Text(post.userInitial,
-                                          style: const TextStyle(
-                                              color: app_colors.P.text,
-                                              fontWeight: FontWeight.w700))
-                                      : null,
-                                ),
-                                title: Text(post.userLabel,
-                                    style: const TextStyle(
-                                        color: app_colors.P.text,
-                                        fontWeight: FontWeight.w700)),
-                                subtitle: Text(
-                                  '${statusTimeAgo(post.createdAt, DateTime.now())} · ${statusTimeLeft(post.expiresAt, DateTime.now())}',
-                                  style: const TextStyle(
-                                      color: app_colors.P.muted, fontSize: 12),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (_isMine)
-                                      IconButton(
-                                        tooltip: 'Delete',
-                                        onPressed: _delete,
-                                        icon: const Icon(Icons.delete_outline,
-                                            color: Colors.white),
-                                      ),
-                                    IconButton(
-                                      tooltip: 'Close',
-                                      onPressed: () => context.pop(),
-                                      icon: const Icon(Icons.close,
-                                          color: Colors.white),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Spacer(),
-                              if (!_isMine)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                                  child: FilledButton.tonalIcon(
-                                    onPressed: _reply,
-                                    icon: const Icon(Icons.reply),
-                                    label: const Text('Reply in chat'),
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor:
-                                          Colors.white.withValues(alpha: 0.12),
-                                      foregroundColor: app_colors.P.text,
-                                      minimumSize: const Size.fromHeight(48),
+                              Expanded(
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: Semantics(
+                                    label: 'Previous status',
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: _previous,
+                                      child: const SizedBox.expand(),
                                     ),
                                   ),
                                 ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: Semantics(
+                                    label: 'Next status',
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: _next,
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
-                        ),
-                      ],
+                          SafeArea(
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                                  child: Row(
+                                    children: [
+                                      for (var i = 0; i < _posts.length; i++) ...[
+                                        if (i > 0) const SizedBox(width: 4),
+                                        Expanded(
+                                          child: AnimatedBuilder(
+                                            animation: _progress,
+                                            builder: (_, __) {
+                                              final value = i < _index
+                                                  ? 1.0
+                                                  : i == _index
+                                                      ? _progress.value
+                                                      : 0.0;
+                                              return Semantics(
+                                                label:
+                                                    'Status ${i + 1} of ${_posts.length}, ${i < _index ? 'viewed' : i == _index ? 'viewing' : 'upcoming'}',
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(99),
+                                                  child: LinearProgressIndicator(
+                                                    value: value,
+                                                    minHeight: 3,
+                                                    backgroundColor:
+                                                        Colors.white24,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundImage:
+                                        (post.userAvatarUrl ?? '').isEmpty
+                                            ? null
+                                            : NetworkImage(post.userAvatarUrl!),
+                                    backgroundColor: app_colors.surfaceHigh,
+                                    child: (post.userAvatarUrl ?? '').isEmpty
+                                        ? Text(post.userInitial,
+                                            style: const TextStyle(
+                                                color: app_colors.P.text,
+                                                fontWeight: FontWeight.w700))
+                                        : null,
+                                  ),
+                                  title: Text(post.userLabel,
+                                      style: const TextStyle(
+                                          color: app_colors.P.text,
+                                          fontWeight: FontWeight.w700)),
+                                  subtitle: Text(
+                                    '${statusTimeAgo(post.createdAt, DateTime.now())} · ${statusTimeLeft(post.expiresAt, DateTime.now())}',
+                                    style: const TextStyle(
+                                        color: app_colors.P.muted, fontSize: 12),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_isMine) ...[
+                                        IconButton(
+                                          tooltip: 'Delete',
+                                          onPressed: _delete,
+                                          icon: const Icon(Icons.delete_outline,
+                                              color: Colors.white),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'View insights',
+                                          onPressed: _openInsights,
+                                          icon: const Icon(Icons.analytics_outlined,
+                                              color: Colors.white),
+                                        ),
+                                      ],
+                                      IconButton(
+                                        tooltip: _paused ? 'Resume auto-advance' : 'Pause auto-advance',
+                                        onPressed: _togglePauseResume,
+                                        icon: Icon(
+                                          _paused ? Icons.play_arrow : Icons.pause,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Close',
+                                        onPressed: () => context.pop(),
+                                        icon: const Icon(Icons.close,
+                                            color: Colors.white),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (!_isMine)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                                    child: Column(
+                                      children: [
+                                        FilledButton.tonalIcon(
+                                          onPressed: _reply,
+                                          icon: const Icon(Icons.reply),
+                                          label: const Text('Reply in chat'),
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor:
+                                                Colors.white.withValues(alpha: 0.12),
+                                            foregroundColor: app_colors.P.text,
+                                            minimumSize: const Size.fromHeight(48),
+                                          ),
+                                        ),
+                                        if (reduceMotion || !_autoAdvanceEnabled)
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 8),
+                                            child: Text(
+                                              'Auto-advance disabled (reduced motion)',
+                                              style: TextStyle(
+                                                color: app_colors.P.muted,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            IconButton.filledTonal(
+                                              tooltip: 'Add reaction (R)',
+                                              onPressed: _toggleReactions,
+                                              icon: const Icon(Icons.add_reaction_outlined),
+                                              style: IconButton.styleFrom(
+                                                backgroundColor:
+                                                    Colors.white.withValues(alpha: 0.12),
+                                                foregroundColor: app_colors.P.text,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            if (_reactions.isNotEmpty)
+                                              _ReactionSummary(
+                                                reactions: _reactions,
+                                                myReaction: _myReaction,
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReactionButton extends StatelessWidget {
+  const _ReactionButton({
+    required this.emoji,
+    required this.isSelected,
+    required this.count,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final bool isSelected;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'React with $emoji${count > 0 ? ', $count reactions' : ''}',
+      button: true,
+      selected: isSelected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? Colors.white.withValues(alpha: 0.3)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            border: isSelected
+                ? Border.all(color: Colors.white, width: 2)
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 18)),
+              if (count > 0) ...[
+                const SizedBox(width: 4),
+                Text('$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    )),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReactionSummary extends StatelessWidget {
+  const _ReactionSummary({
+    required this.reactions,
+    required this.myReaction,
+  });
+
+  final Map<String, List<StatusReaction>> reactions;
+  final String? myReaction;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = reactions.values.fold(0, (sum, list) => sum + list.length);
+    return Semantics(
+      label: '$total reactions',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final entry in reactions.entries.take(3)) ...[
+              Text(entry.key, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 2),
+              Text(
+                '${entry.value.length}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (reactions.length > 3)
+              Text(
+                '+${reactions.length - 3} more',
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+          ],
         ),
       ),
     );
@@ -400,9 +716,14 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 }
 
 class _Backdrop extends StatefulWidget {
-  const _Backdrop({required this.post, required this.statusMediaUrl});
+  const _Backdrop({
+    required this.post,
+    required this.statusMediaUrl,
+    this.imageDescription,
+  });
   final StatusPost post;
   final Future<String?> Function(String? mediaPath) statusMediaUrl;
+  final String? imageDescription;
 
   @override
   State<_Backdrop> createState() => _BackdropState();
@@ -435,8 +756,6 @@ class _BackdropState extends State<_Backdrop> {
       });
     } catch (_) {
       if (!mounted) return;
-      // Signed-URL failures fall back to the colour wash; the text of the
-      // status still renders. A network blip shouldn't block the feed.
       setState(() {
         _mediaUrl = null;
       });
@@ -449,42 +768,56 @@ class _BackdropState extends State<_Backdrop> {
     final colors = app_colors.statusBackdrops[
         post.userId.hashCode.abs() % app_colors.statusBackdrops.length];
     final media = _mediaUrl;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (media != null)
-          Image.network(media, fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _wash(colors))
-        else
-          _wash(colors),
-        Container(color: Colors.black.withValues(alpha: 0.22)),
-        if (post.mood != null)
-          Positioned(
-            top: 120,
-            left: 0,
-            right: 0,
-            child: Text(post.mood!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 64)),
-          ),
-        if (post.hasText)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Text(
-                post.content!.trim(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  height: 1.3,
-                  shadows: [Shadow(color: Colors.black54, blurRadius: 12)],
+    final hasImageDesc = widget.imageDescription != null &&
+        widget.imageDescription!.trim().isNotEmpty;
+
+    return Semantics(
+      label: hasImageDesc
+          ? 'Status image. ${widget.imageDescription}'
+          : post.hasText
+              ? 'Status text: ${post.content}'
+              : 'Status with mood ${post.mood ?? 'none'}',
+      image: hasImageDesc,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (media != null)
+            Image.network(media, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _wash(colors))
+          else
+            _wash(colors),
+          Container(color: Colors.black.withValues(alpha: 0.22)),
+          if (post.mood != null)
+            Positioned(
+              top: 120,
+              left: 0,
+              right: 0,
+              child: Semantics(
+                label: 'Mood: ${post.mood}',
+                child: Text(post.mood!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 64)),
+              ),
+            ),
+          if (post.hasText)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Text(
+                  post.content!.trim(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                    shadows: [Shadow(color: Colors.black54, blurRadius: 12)],
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 

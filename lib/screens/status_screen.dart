@@ -233,10 +233,24 @@ class _MyStatusTile extends StatelessWidget {
             : 'Tap to share a photo or a thought',
         style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
       ),
-      trailing: IconButton(
-        tooltip: 'New status',
-        onPressed: () => context.push('/status/new?source=text'),
-        icon: const Icon(Icons.add_circle_outline, color: app_colors.P.primary),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (has)
+            IconButton(
+              tooltip: 'View insights',
+              onPressed: () => context.push(
+                '/status/insights/${post!.id}?owner=${Uri.encodeComponent(Supa.currentUser!.id)}',
+              ),
+              icon: const Icon(Icons.analytics_outlined,
+                  color: app_colors.P.primary),
+            ),
+          IconButton(
+            tooltip: 'New status',
+            onPressed: () => context.push('/status/new?source=text'),
+            icon: const Icon(Icons.add_circle_outline, color: app_colors.P.primary),
+          ),
+        ],
       ),
     );
   }
