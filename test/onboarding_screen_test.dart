@@ -91,7 +91,7 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip to sign in'));
     await tester.pumpAndSettle();
 
     expect(find.text('login-destination'), findsOneWidget);

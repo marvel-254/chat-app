@@ -27,6 +27,10 @@ Future<void> markOnboardingComplete() async {
   await OnboardingFlags.markCoreComplete();
 }
 
+void goToSignIn(BuildContext context) => context.go('/login');
+
+void goToSignUp(BuildContext context) => context.go('/login');
+
 /// Multi-page onboarding with smooth page transitions and staggered entrance animations.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -296,127 +300,224 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        // Action button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton(
-                            onPressed: _continuing ? null : _nextPage,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: app_colors.P.primary,
-                              foregroundColor: app_colors.P.darkOnAccent,
-                              disabledBackgroundColor:
-                                  app_colors.P.primary.withValues(alpha: 0.7),
-                              shape: const StadiumBorder(),
-                              elevation: 0,
-                              animationDuration:
-                                  const Duration(milliseconds: 200),
-                            ),
-                            child: _continuing
-                                ? const SizedBox(
-                                    width: 21,
-                                    height: 21,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.3,
-                                      color: app_colors.P.darkOnAccent,
-                                    ),
-                                  )
-                                : Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        switch (_currentPage) {
-                                          0 => 'Show me circles',
-                                          1 => 'Show me music',
-                                          _ => "Let's go",
-                                        },
-                                        style: AppText.button,
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isDesktop = constraints.maxWidth >
+                                app_colors.desktopBreakpoint;
+                            final maxContentWidth = 440.0;
+                            final buttonWidth =
+                                isDesktop ? maxContentWidth : double.infinity;
+                            return Center(
+                              child: ConstrainedBox(
+                                constraints:
+                                    BoxConstraints(maxWidth: buttonWidth),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 56,
+                                      child: ElevatedButton(
+                                        onPressed:
+                                            _continuing ? null : _nextPage,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              app_colors.P.primary,
+                                          foregroundColor:
+                                              app_colors.P.darkOnAccent,
+                                          disabledBackgroundColor:
+                                              app_colors.P.primary
+                                                  .withValues(alpha: 0.7),
+                                          shape: const StadiumBorder(),
+                                          elevation: 0,
+                                          animationDuration:
+                                              const Duration(
+                                                  milliseconds: 200),
+                                        ),
+                                        child: _continuing
+                                            ? const SizedBox(
+                                                width: 21,
+                                                height: 21,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2.3,
+                                                      color:
+                                                          app_colors.P
+                                                              .darkOnAccent,
+                                                    ),
+                                              )
+                                            : Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    switch (_currentPage) {
+                                                      0 => 'Show me circles',
+                                                      1 => 'Show me music',
+                                                      _ => "Let's go",
+                                                    },
+                                                    style: AppText.button,
+                                                  ),
+                                                  const SizedBox(width: 9),
+                                                  Icon(
+                                                    switch (_currentPage) {
+                                                      0 =>
+                                                          Icons.group_add_rounded,
+                                                      1 =>
+                                                          Icons.music_note_rounded,
+                                                      _ =>
+                                                          Icons.rocket_launch_rounded,
+                                                    },
+                                                    size: 20,
+                                                  ),
+                                                ],
+                                              ),
                                       ),
-                                      const SizedBox(width: 9),
-                                      Icon(
-                                        switch (_currentPage) {
-                                          0 => Icons.group_add_rounded,
-                                          1 => Icons.music_note_rounded,
-                                          _ => Icons.rocket_launch_rounded,
-                                        },
-                                        size: 20,
+                                    ),
+                                    if (_currentPage == 0) ...[
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: OutlinedButton.icon(
+                                          onPressed:
+                                              () => goToSignUp(context),
+                                          icon: const Icon(
+                                              Icons.person_add_rounded,
+                                              size: 18),
+                                          label: Text(
+                                            'Create account',
+                                            style:
+                                                AppText.button.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor:
+                                                app_colors.P.primary,
+                                            side: BorderSide(
+                                              color: app_colors.P.primary,
+                                              width: 1.5,
+                                            ),
+                                            shape: const StadiumBorder(),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: OutlinedButton.icon(
+                                          onPressed:
+                                              () => goToSignIn(context),
+                                          icon: const Icon(
+                                              Icons.login_rounded,
+                                              size: 18),
+                                          label: Text(
+                                            'Sign in',
+                                            style:
+                                                AppText.button.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor:
+                                                app_colors.P.primary,
+                                            side: BorderSide(
+                                              color: app_colors.P.primary,
+                                              width: 1.5,
+                                            ),
+                                            shape: const StadiumBorder(),
+                                          ),
+                                        ),
                                       ),
                                     ],
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        // "Try it" secondary button for interactive previews
-                        if (_currentPage < 2)
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: OutlinedButton.icon(
-                              onPressed: _openDemo,
-                              icon: Icon(
-                                _currentPage == 0
-                                    ? Icons.group_add_rounded
-                                    : Icons.music_note_rounded,
-                                size: 18,
-                              ),
-                              label: Text(
-                                _currentPage == 0
-                                    ? 'Try circles demo'
-                                    : 'Try music share demo',
-                                style: AppText.button.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: app_colors.P.primary,
-                                side: BorderSide(
-                                  color: app_colors.P.primary,
-                                  width: 1.5,
-                                ),
-                                shape: const StadiumBorder(),
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 10),
-                        if (_persistenceError != null)
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            margin: const EdgeInsets.only(bottom: 10),
-                            decoration: BoxDecoration(
-                              color: app_colors.P.error.withValues(alpha: 0.10),
-                              border: Border.all(
-                                  color: app_colors.P.error
-                                      .withValues(alpha: 0.35)),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(Icons.error_outline,
-                                    color: app_colors.P.error, size: 20),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    _persistenceError!,
-                                    style: const TextStyle(
-                                      color: app_colors.P.error,
-                                      fontSize: 13,
-                                      height: 1.35,
+                                    if (_currentPage < 2) ...[
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: OutlinedButton.icon(
+                                          onPressed: _openDemo,
+                                          icon: Icon(
+                                            _currentPage == 0
+                                                ? Icons.group_add_rounded
+                                                : Icons.music_note_rounded,
+                                            size: 18,
+                                          ),
+                                          label: Text(
+                                            _currentPage == 0
+                                                ? 'Try circles demo'
+                                                : 'Try music share demo',
+                                            style: AppText.button.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor:
+                                                app_colors.P.primary,
+                                            side: BorderSide(
+                                              color: app_colors.P.primary,
+                                              width: 1.5,
+                                            ),
+                                            shape: const StadiumBorder(),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 10),
+                                    if (_persistenceError != null)
+                                      Container(
+                                        width: double.infinity,
+                                        padding:
+                                            const EdgeInsets.all(12),
+                                        margin:
+                                            const EdgeInsets.only(bottom: 10),
+                                        decoration: BoxDecoration(
+                                          color: app_colors.P.error
+                                              .withValues(alpha: 0.10),
+                                          border: Border.all(
+                                              color: app_colors.P.error
+                                                  .withValues(alpha: 0.35)),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Icon(Icons.error_outline,
+                                                color: app_colors.P.error,
+                                                size: 20),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                _persistenceError!,
+                                                style: const TextStyle(
+                                                  color: app_colors.P.error,
+                                                  fontSize: 13,
+                                                  height: 1.35,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    const SizedBox(height: 10),
+                                    Center(
+                                      child: Text(
+                                        'Create an account or sign in · free, no ads',
+                                        style: AppText.caption.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 0.2,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
-                        Center(
-                          child: Text(
-                            'Create an account or sign in · free, no ads',
-                            style: AppText.caption.copyWith(
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -440,7 +541,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           child: TextButton.icon(
                             onPressed: _continue,
                             icon: const Icon(Icons.skip_next_rounded, size: 18),
-                            label: const Text('Skip'),
+                            label: const Text('Skip to sign in'),
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 18, vertical: 12),
