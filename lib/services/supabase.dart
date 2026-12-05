@@ -782,16 +782,25 @@ class Supa {
   }) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
-    await client.from('statuses').insert({
+    final payload = <String, dynamic>{
       'user_id': me.id,
       if (content != null && content.trim().isNotEmpty)
         'content': content.trim(),
       if (mediaPath != null) 'media_path': mediaPath,
       if (mood != null && mood.trim().isNotEmpty) 'mood': mood.trim(),
-      if (imageDescription != null && imageDescription.trim().isNotEmpty)
-        'image_description': imageDescription.trim(),
       'privacy': privacy,
-    });
+    };
+    final description = imageDescription?.trim();
+    if (description != null && description.isNotEmpty) {
+      payload['image_description'] = description;
+      try {
+        await client.from('statuses').insert(payload);
+        return;
+      } catch (_) {
+        payload.remove('image_description');
+      }
+    }
+    await client.from('statuses').insert(payload);
   }
 
   /// Watch active statuses with live updates. Errors on the realtime channel
