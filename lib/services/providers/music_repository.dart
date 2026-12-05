@@ -28,6 +28,20 @@ enum MusicProvider {
   bool get previewOnly => this != MusicProvider.audius;
 }
 
+/// Sort options for library sections
+enum SortOption { relevance, newest, oldest, titleAz, titleZA, artistAz, playsDesc, durationDesc }
+
+/// Filter options for library sections
+enum FilterOption { all, byProvider, byGenre, byPreviewOnly, byExplicit }
+
+/// Pagination parameters
+class Pagination {
+  const Pagination({this.limit = 20, this.offset = 0, this.hasMore = false});
+  final int limit;
+  final int offset;
+  final bool hasMore;
+}
+
 /// Provider-neutral catalogue access through server-side Edge Functions.
 class MusicRepository {
   MusicRepository({EdgeInvoker? invoker})
@@ -132,6 +146,88 @@ class MusicRepository {
       'offset': offset,
     });
     return _parse(data);
+  }
+
+  /// Client-side pagination helper
+  static MusicSearchPage paginate(
+    List<MusicTrack> tracks,
+    List<MusicArtist> artists,
+    int limit,
+    int offset,
+  ) {
+    final start = offset;
+    final end = (offset + limit).clamp(0, tracks.length);
+    return MusicSearchPage(
+      tracks: tracks.sublist(start, end),
+      artists: artists,
+    );
+  }
+
+  /// Client-side filter/sort for library tracks
+  static MusicSearchPage filterAndSort(
+    List<MusicTrack> tracks,
+    List<MusicArtist> artists, {
+    String? searchQuery,
+    String? genre,
+    MusicProvider? provider,
+    bool? previewOnly,
+    bool? explicit,
+    SortOption sort = SortOption.newest,
+  }) {
+    var filtered = List<MusicTrack>.from(tracks);
+
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      final query = searchQuery.toLowerCase();
+      filtered = filtered.where((track) {
+        return track.title.toLowerCase().contains(query) ||
+            track.artistName.toLowerCase().contains(query);
+      }).toList();
+    }
+
+    if (genre != null && genre.isNotEmpty) {
+      filtered = filtered.where((track) {
+        return track.genre?.toLowerCase() == genre.toLowerCase();
+      }).toList();
+    }
+
+    if (provider != null) {
+      filtered = filtered.where((track) => track.provider == provider.wireName).toList();
+    }
+
+    if (previewOnly != null) {
+      filtered = filtered.where((track) => track.previewOnly == previewOnly).toList();
+    }
+
+    if (explicit != null) {
+      filtered = filtered.where((track) => track.explicit == explicit).toList();
+    }
+
+    switch (sort) {
+      case SortOption.relevance:
+        break;
+      case SortOption.newest:
+        break;
+      case SortOption.oldest:
+        filtered = filtered.reversed.toList();
+        break;
+      case SortOption.titleAz:
+        filtered.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        break;
+      case SortOption.titleZA:
+        filtered.sort((a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()));
+        break;
+      case SortOption.artistAz:
+        filtered.sort((a, b) => a.artistName.toLowerCase().compareTo(b.artistName.toLowerCase()));
+        break;
+      case SortOption.playsDesc:
+        filtered.sort((a, b) => b.plays.compareTo(a.plays));
+        break;
+      case SortOption.durationDesc:
+        filtered.sort((a, b) => b.durationSeconds.compareTo(a.durationSeconds));
+        break;
+    }
+
+    return MusicSearchPage(tracks: filtered, artists: artists);
   }
 
   MusicSearchPage _parse(Map<String, dynamic> data) {

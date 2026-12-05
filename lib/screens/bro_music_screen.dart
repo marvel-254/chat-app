@@ -80,6 +80,17 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
   String? _error;
   int _loadGeneration = 0; // Prevents stale responses from overwriting newer requests
 
+  String _librarySearchQuery = '';
+  SortOption _sortOption = SortOption.newest;
+  MusicProvider? _filterProvider;
+  String? _filterGenre;
+  bool? _filterPreviewOnly;
+  bool? _filterExplicit;
+  int _libraryOffset = 0;
+  final int _libraryLimit = 20;
+  bool _hasMoreLibrary = true;
+  bool _loadingMore = false;
+
   @override
   void initState() {
     super.initState();
@@ -158,40 +169,116 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
         case _MusicSection.favorites:
           final userId = _userId;
           if (userId == null) throw StateError('Not authenticated');
+
           final rows = await Supa.getFavoriteTracks(userId: userId);
-          final loaded = rows
+          final allTracks = rows
               .map(_trackFromLibraryRow)
               .where((track) => track.id.isNotEmpty)
               .toList();
+
+          final filtered = MusicRepository.filterAndSort(
+            allTracks,
+            const [],
+            searchQuery: _librarySearchQuery.isEmpty ? null : _librarySearchQuery,
+            genre: _filterGenre,
+            provider: _filterProvider,
+            previewOnly: _filterPreviewOnly,
+            explicit: _filterExplicit,
+            sort: _sortOption,
+          );
+
+          final page = MusicRepository.paginate(
+            filtered.tracks,
+            filtered.artists,
+            _libraryLimit,
+            _libraryOffset,
+          );
+
           if (!mounted || myGeneration != _loadGeneration) return;
           setState(() {
-            _tracks = loaded;
+            _tracks = page.tracks;
+            _hasMoreLibrary = page.tracks.length == _libraryLimit;
             _loading = false;
           });
           return;
         case _MusicSection.playlists:
           final userId = _userId;
           if (userId == null) throw StateError('Not authenticated');
-          final rows = await Supa.getPlaylists(userId: userId);
+
+          final playlistRows = await Supa.getPlaylists(userId: userId);
+
+          var filteredPlaylists = List<Map<String, dynamic>>.from(playlistRows);
+
+          if (_librarySearchQuery.isNotEmpty) {
+            final query = _librarySearchQuery.toLowerCase();
+            filteredPlaylists = filteredPlaylists.where((p) {
+              final name = (p['name'] ?? '').toString().toLowerCase();
+              final desc = (p['description'] ?? '').toString().toLowerCase();
+              return name.contains(query) || desc.contains(query);
+            }).toList();
+          }
+
+          switch (_sortOption) {
+            case SortOption.newest:
+              break;
+            case SortOption.oldest:
+              filteredPlaylists = filteredPlaylists.reversed.toList();
+              break;
+            case SortOption.titleAz:
+              filteredPlaylists.sort((a, b) => (a['name'] ?? '').toString().toLowerCase().compareTo((b['name'] ?? '').toString().toLowerCase()));
+              break;
+            case SortOption.titleZA:
+              filteredPlaylists.sort((a, b) => (b['name'] ?? '').toString().toLowerCase().compareTo((a['name'] ?? '').toString().toLowerCase()));
+              break;
+            default:
+              break;
+          }
+
+          final start = _libraryOffset;
+          final end = (_libraryOffset + _libraryLimit).clamp(0, filteredPlaylists.length);
+          final paginatedPlaylists = filteredPlaylists.sublist(start, end);
+
           if (!mounted || myGeneration != _loadGeneration) return;
           setState(() {
-            _playlists = rows;
+            _playlists = paginatedPlaylists;
             _tracks = <MusicTrack>[];
+            _hasMoreLibrary = filteredPlaylists.length > end;
             _loading = false;
           });
           return;
         case _MusicSection.history:
           final userId = _userId;
           if (userId == null) throw StateError('Not authenticated');
+
           final rows = await Supa.getListeningHistory(userId: userId);
           final seen = <String>{};
-          final loaded = rows
+          final allTracks = rows
               .map(_trackFromLibraryRow)
               .where((track) => track.id.isNotEmpty && seen.add(track.id))
               .toList();
+
+          final filtered = MusicRepository.filterAndSort(
+            allTracks,
+            const [],
+            searchQuery: _librarySearchQuery.isEmpty ? null : _librarySearchQuery,
+            genre: _filterGenre,
+            provider: _filterProvider,
+            previewOnly: _filterPreviewOnly,
+            explicit: _filterExplicit,
+            sort: _sortOption,
+          );
+
+          final page = MusicRepository.paginate(
+            filtered.tracks,
+            filtered.artists,
+            _libraryLimit,
+            _libraryOffset,
+          );
+
           if (!mounted || myGeneration != _loadGeneration) return;
           setState(() {
-            _tracks = loaded;
+            _tracks = page.tracks;
+            _hasMoreLibrary = page.tracks.length == _libraryLimit;
             _loading = false;
           });
           return;
@@ -206,8 +293,27 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
     }
   }
 
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMoreLibrary) return;
+
+    setState(() => _loadingMore = true);
+
+    _libraryOffset += _libraryLimit;
+    await _load();
+
+    if (mounted) {
+      setState(() => _loadingMore = false);
+    }
+  }
+
   void _selectSection(_MusicSection section) {
-    setState(() => _section = section);
+    setState(() {
+      _section = section;
+      _libraryOffset = 0;
+      _librarySearchQuery = '';
+      _hasMoreLibrary = true;
+      _searchController.clear();
+    });
     _load();
   }
 
@@ -455,6 +561,118 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
     }
   }
 
+  Future<void> _renamePlaylist(Map<String, dynamic> playlist) async {
+    final userId = _userId;
+    if (userId == null) return;
+    final nameController = TextEditingController();
+    nameController.text = (playlist['name'] ?? '').toString();
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: P.surface,
+        title: const Text(
+          'Rename playlist',
+          style: TextStyle(color: P.text),
+        ),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          style: const TextStyle(color: P.text),
+          decoration: const InputDecoration(
+            hintText: 'Playlist name',
+            hintStyle: TextStyle(color: P.muted),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final name = nameController.text.trim();
+    nameController.dispose();
+    if (created != true || name.isEmpty) return;
+
+    try {
+      await Supa.renamePlaylist(
+        userId: userId,
+        playlistId: playlist['id'] as String,
+        name: name,
+        description: (playlist['description'] ?? '').toString(),
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Playlist renamed')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not rename playlist')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deletePlaylist(Map<String, dynamic> playlist) async {
+    final userId = _userId;
+    if (userId == null) return;
+    final name = (playlist['name'] ?? 'Playlist').toString();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: P.surface,
+        title: const Text(
+          'Delete playlist?',
+          style: TextStyle(color: P.text),
+        ),
+        content: Text(
+          '"$name" and all its tracks will be permanently deleted.',
+          style: const TextStyle(color: P.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete', style: TextStyle(color: P.error)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await Supa.deletePlaylist(
+        userId: userId,
+        playlistId: playlist['id'] as String,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Playlist deleted')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not delete playlist')),
+        );
+      }
+    }
+  }
+
   void _openPlaylist(Map<String, dynamic> playlist) {
     final id = playlist['id'] as String;
     final name = (playlist['name'] ?? 'Playlist').toString();
@@ -661,9 +879,273 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _sectionControls(),
-          if (_section == _MusicSection.explore) _exploreControls(),
+          if (_section == _MusicSection.explore)
+            _exploreControls()
+          else
+            _libraryControls(),
         ],
       ),
+    );
+  }
+
+  Widget _libraryControls() {
+    if (_section == _MusicSection.explore) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        TextField(
+          controller: _searchController,
+          onChanged: (value) {
+            _librarySearchQuery = value.trim();
+            _libraryOffset = 0;
+            _hasMoreLibrary = true;
+            _load();
+          },
+          style: const TextStyle(color: P.text),
+          decoration: InputDecoration(
+            hintText: 'Search ${_sectionLabel(_section).toLowerCase()}',
+            hintStyle: const TextStyle(color: P.muted),
+            prefixIcon: const Icon(Icons.search, color: P.muted),
+            filled: true,
+            fillColor: P.surface,
+            border: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: P.border),
+            ),
+            enabledBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: P.border),
+            ),
+            focusedBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: P.primary),
+            ),
+            suffixIcon: _librarySearchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear, color: P.muted),
+                    onPressed: () {
+                      _searchController.clear();
+                      _librarySearchQuery = '';
+                      _libraryOffset = 0;
+                      _hasMoreLibrary = true;
+                      _load();
+                    },
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<SortOption>(
+                initialValue: _sortOption,
+                decoration: InputDecoration(
+                  labelText: 'Sort',
+                  labelStyle: const TextStyle(color: P.muted, fontSize: 12),
+                  filled: true,
+                  fillColor: P.surface,
+                  border: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide(color: P.border),
+                  ),
+                  enabledBorder: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide(color: P.border),
+                  ),
+                  focusedBorder: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide(color: P.primary),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                dropdownColor: P.surface,
+                style: const TextStyle(color: P.text),
+                items: SortOption.values.map((option) {
+                  final label = switch (option) {
+                    SortOption.relevance => 'Relevance',
+                    SortOption.newest => 'Newest',
+                    SortOption.oldest => 'Oldest',
+                    SortOption.titleAz => 'Title (A-Z)',
+                    SortOption.titleZA => 'Title (Z-A)',
+                    SortOption.artistAz => 'Artist (A-Z)',
+                    SortOption.playsDesc => 'Most Plays',
+                    SortOption.durationDesc => 'Longest',
+                  };
+                  return DropdownMenuItem(
+                    value: option,
+                    child: Text(label, style: const TextStyle(color: P.text)),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _sortOption = value;
+                      _libraryOffset = 0;
+                      _hasMoreLibrary = true;
+                    });
+                    _load();
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (_section == _MusicSection.favorites || _section == _MusicSection.history) ...[
+              Expanded(
+                child: DropdownButtonFormField<MusicProvider?>(
+                  initialValue: _filterProvider,
+                  decoration: InputDecoration(
+                    labelText: 'Provider',
+                    labelStyle: const TextStyle(color: P.muted, fontSize: 12),
+                    filled: true,
+                    fillColor: P.surface,
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.border),
+                    ),
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.border),
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.primary),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  dropdownColor: P.surface,
+                  style: const TextStyle(color: P.text),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('All', style: TextStyle(color: P.text)),
+                    ),
+                    ...MusicProvider.values.map((provider) => DropdownMenuItem(
+                      value: provider,
+                      child: Text(provider.label, style: const TextStyle(color: P.text)),
+                    )),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _filterProvider = value;
+                      _libraryOffset = 0;
+                      _hasMoreLibrary = true;
+                    });
+                    _load();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ],
+        ),
+        if (_section == _MusicSection.favorites || _section == _MusicSection.history) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<bool?>(
+                  initialValue: _filterPreviewOnly,
+                  decoration: InputDecoration(
+                    labelText: 'Preview',
+                    labelStyle: const TextStyle(color: P.muted, fontSize: 12),
+                    filled: true,
+                    fillColor: P.surface,
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.border),
+                    ),
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.border),
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.primary),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  dropdownColor: P.surface,
+                  style: const TextStyle(color: P.text),
+                  items: const [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text('All', style: TextStyle(color: P.text)),
+                    ),
+                    DropdownMenuItem(
+                      value: false,
+                      child: Text('Full tracks', style: TextStyle(color: P.text)),
+                    ),
+                    DropdownMenuItem(
+                      value: true,
+                      child: Text('Previews only', style: TextStyle(color: P.text)),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _filterPreviewOnly = value;
+                      _libraryOffset = 0;
+                      _hasMoreLibrary = true;
+                    });
+                    _load();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<bool?>(
+                  initialValue: _filterExplicit,
+                  decoration: InputDecoration(
+                    labelText: 'Explicit',
+                    labelStyle: const TextStyle(color: P.muted, fontSize: 12),
+                    filled: true,
+                    fillColor: P.surface,
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.border),
+                    ),
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.border),
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                      borderSide: BorderSide(color: P.primary),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  dropdownColor: P.surface,
+                  style: const TextStyle(color: P.text),
+                  items: const [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text('All', style: TextStyle(color: P.text)),
+                    ),
+                    DropdownMenuItem(
+                      value: false,
+                      child: Text('Clean', style: TextStyle(color: P.text)),
+                    ),
+                    DropdownMenuItem(
+                      value: true,
+                      child: Text('Explicit', style: TextStyle(color: P.text)),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _filterExplicit = value;
+                      _libraryOffset = 0;
+                      _hasMoreLibrary = true;
+                    });
+                    _load();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -740,7 +1222,28 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: P.muted),
           ),
-          trailing: const Icon(Icons.chevron_right, color: P.muted),
+          trailing: PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz, color: P.muted),
+            onSelected: (value) {
+              if (value == 'rename') _renamePlaylist(playlist);
+              if (value == 'delete') _deletePlaylist(playlist);
+              if (value == 'open') _openPlaylist(playlist);
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'open',
+                child: Text('Open'),
+              ),
+              const PopupMenuItem(
+                value: 'rename',
+                child: Text('Rename'),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text('Delete', style: const TextStyle(color: P.error)),
+              ),
+            ],
+          ),
           onTap: () => _openPlaylist(playlist),
         );
       },
@@ -831,28 +1334,48 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
       );
     }
     final fromLibrary = _section != _MusicSection.explore;
-    return ListView.separated(
-      padding: const EdgeInsets.only(left: 12, right: 12, bottom: 16),
-      itemCount: _tracks.length,
-      separatorBuilder: (_, __) => Divider(
-        height: 1,
-        thickness: 1,
-        color: P.border.withValues(alpha: 0.45),
-      ),
-      itemBuilder: (context, index) => _TrackRow(
-        track: _tracks[index],
-        rank: index + 1,
-        favorite: _favoriteRows.containsKey(_trackKey(_tracks[index])),
-        controller: _player,
-        onFavorite: () => unawaited(_toggleFavorite(_tracks[index])),
-        onPlay: () => unawaited(
-          fromLibrary ? _playLibraryTrack(_tracks[index]) : _play(_tracks[index]),
+    final children = [
+      ListView.separated(
+        padding: const EdgeInsets.only(left: 12, right: 12, bottom: 16),
+        itemCount: _tracks.length + (fromLibrary && _hasMoreLibrary ? 1 : 0),
+        separatorBuilder: (_, __) => Divider(
+          height: 1,
+          thickness: 1,
+          color: P.border.withValues(alpha: 0.45),
         ),
-        onPlayNext: () => _player.playNext(_tracks[index]),
-        onAddToPlaylist: () => unawaited(_addToPlaylist(_tracks[index])),
-        onShare: () => unawaited(_share(_tracks[index])),
+        itemBuilder: (context, index) {
+          if (index == _tracks.length) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: _loadingMore
+                    ? const CircularProgressIndicator(color: P.primary, strokeWidth: 2)
+                    : OutlinedButton.icon(
+                        onPressed: _loadMore,
+                        icon: const Icon(Icons.more_horiz, size: 18),
+                        label: const Text('Load more'),
+                      ),
+              ),
+            );
+          }
+          final track = _tracks[index];
+          return _TrackRow(
+            track: track,
+            rank: index + 1,
+            favorite: _favoriteRows.containsKey(_trackKey(track)),
+            controller: _player,
+            onFavorite: () => unawaited(_toggleFavorite(track)),
+            onPlay: () => unawaited(
+              fromLibrary ? _playLibraryTrack(track) : _play(track),
+            ),
+            onPlayNext: () => _player.playNext(track),
+            onAddToPlaylist: () => unawaited(_addToPlaylist(track)),
+            onShare: () => unawaited(_share(track)),
+          );
+        },
       ),
-    );
+    ];
+    return children.first;
   }
 
   Widget _buildBrowsePane() => Column(
@@ -1067,8 +1590,10 @@ class _PlaylistSheet extends StatefulWidget {
 
 class _PlaylistSheetState extends State<_PlaylistSheet> {
   List<MusicTrack> _tracks = <MusicTrack>[];
+  List<String> _trackIds = <String>[];
   bool _loading = true;
   String? _error;
+  bool _reordering = false;
 
   @override
   void initState() {
@@ -1086,10 +1611,18 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
       );
       if (!mounted) return;
       setState(() {
-        _tracks = rows
-            .map(_trackFromLibraryRow)
-            .where((track) => track.id.isNotEmpty)
-            .toList();
+        final tracks = <MusicTrack>[];
+        final ids = <String>[];
+        for (final row in rows) {
+          final internalId = row['track_id']?.toString();
+          final track = _trackFromLibraryRow(row);
+          if (track.id.isNotEmpty && (internalId?.isNotEmpty ?? false)) {
+            tracks.add(track);
+            ids.add(internalId!);
+          }
+        }
+        _tracks = tracks;
+        _trackIds = ids;
         _loading = false;
         _error = null;
       });
@@ -1127,12 +1660,16 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
   Future<void> _remove(MusicTrack track) async {
     final userId = Supa.currentUser?.id;
     if (userId == null) return;
+    final index = _tracks.indexOf(track);
+    final internalId = index >= 0 && index < _trackIds.length
+        ? _trackIds[index]
+        : null;
+    if (internalId == null) return;
     try {
-      final internal = await Supa.ensureMusicTrack(track);
       await Supa.removeTrackFromPlaylist(
         userId: userId,
         playlistId: widget.playlistId,
-        trackId: internal,
+        trackId: internalId,
       );
       await _loadTracks();
     } catch (_) {
@@ -1142,6 +1679,59 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
         );
       }
     }
+  }
+
+  Future<void> _reorderTracks(int oldIndex, int newIndex) async {
+    final userId = Supa.currentUser?.id;
+    if (userId == null) return;
+
+    if (newIndex >= _tracks.length) {
+      _tracks.insert(_tracks.length, _tracks.removeAt(oldIndex));
+      _trackIds.insert(_trackIds.length, _trackIds.removeAt(oldIndex));
+    } else {
+      final item = _tracks.removeAt(oldIndex);
+      final itemId = _trackIds.removeAt(oldIndex);
+      _tracks.insert(newIndex, item);
+      _trackIds.insert(newIndex, itemId);
+    }
+
+    final trackIdsInOrder = List<String>.from(_trackIds);
+
+    try {
+      await Supa.reorderPlaylistTracks(
+        userId: userId,
+        playlistId: widget.playlistId,
+        trackIdsInOrder: trackIdsInOrder,
+      );
+      if (mounted) {
+        setState(() {
+          _reordering = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Track order saved')),
+        );
+      }
+    } catch (_) {
+      await _loadTracks();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save track order')),
+        );
+      }
+    }
+  }
+
+  Widget _buildReorderableTrackTile(MusicTrack track, int index) {
+    return ListTile(
+      key: ValueKey(track.id),
+      leading: MusicArtwork(url: track.artworkUrl, size: 42),
+      title: Text(track.title, style: const TextStyle(color: P.text)),
+      subtitle: Text(track.artistName, style: const TextStyle(color: P.muted)),
+      trailing: IconButton(
+        icon: const Icon(Icons.delete_outline, color: P.muted, size: 20),
+        onPressed: () => unawaited(_remove(track)),
+      ),
+    );
   }
 
   @override
@@ -1165,11 +1755,18 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: () => unawaited(_addCurrent()),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Current'),
-                  ),
+                  if (!_reordering)
+                    TextButton.icon(
+                      onPressed: () => setState(() => _reordering = true),
+                      icon: const Icon(Icons.drag_indicator, size: 18),
+                      label: const Text('Reorder'),
+                    )
+                  else
+                    TextButton.icon(
+                      onPressed: () => unawaited(_addCurrent()),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Current'),
+                    ),
                 ],
               ),
             ),
@@ -1250,31 +1847,65 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
               )
             else
               Flexible(
-                child: ListView.separated(
-                  itemCount: _tracks.length,
-                  separatorBuilder: (_, __) => Divider(
-                    height: 1,
-                    color: P.border.withValues(alpha: 0.5),
-                  ),
-                  itemBuilder: (context, index) {
-                    final track = _tracks[index];
-                    return ListTile(
-                      leading: MusicArtwork(url: track.artworkUrl, size: 42),
-                      title: Text(track.title,
-                          style: const TextStyle(color: P.text)),
-                      subtitle: Text(track.artistName,
-                          style: const TextStyle(color: P.muted)),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline,
-                            color: P.muted, size: 20),
-                        onPressed: () => unawaited(_remove(track)),
+                child: _reordering
+                    ? ReorderableListView(
+                        onReorderItem: (int oldIndex, int newIndex) {
+                          if (newIndex > oldIndex) {
+                            newIndex -= 1;
+                          }
+                          final item = _tracks.removeAt(oldIndex);
+                          _tracks.insert(newIndex, item);
+                        },
+                        buildDefaultDragHandles: true,
+                        children: [
+                          for (int i = 0; i < _tracks.length; i++)
+                            _buildReorderableTrackTile(_tracks[i], i),
+                          Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Center(
+                              child: TextButton.icon(
+                                onPressed: () => unawaited(_reorderTracks(_tracks.length, _tracks.length)),
+                                icon: const Icon(Icons.check, size: 18),
+                                label: const Text('Save Order'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView.separated(
+                        itemCount: _tracks.length,
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: P.border.withValues(alpha: 0.5),
+                        ),
+                        itemBuilder: (context, index) {
+                          final track = _tracks[index];
+                          return ListTile(
+                            leading: MusicArtwork(url: track.artworkUrl, size: 42),
+                            title: Text(track.title,
+                                style: const TextStyle(color: P.text)),
+                            subtitle: Text(track.artistName,
+                                style: const TextStyle(color: P.muted)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline,
+                                  color: P.muted, size: 20),
+                              onPressed: () => unawaited(_remove(track)),
+                            ),
+                            onTap: () {
+                              widget.onPlay(track);
+                              Navigator.of(context).pop();
+                            },
+                          );
+                        },
                       ),
-                      onTap: () {
-                        widget.onPlay(track);
-                        Navigator.of(context).pop();
-                      },
-                    );
-                  },
+              ),
+            if (_reordering)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: TextButton.icon(
+                  onPressed: () => unawaited(_reorderTracks(0, _tracks.length)),
+                  icon: const Icon(Icons.check, size: 18),
+                  label: const Text('Save Order'),
                 ),
               ),
           ],
