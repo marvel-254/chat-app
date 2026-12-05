@@ -10,7 +10,7 @@ Verified against the linked project on 2026-11-24. No secret values are stored h
 4. Message and call triggers write opaque events to `public.bro_push_events`; no message text, sender name, or ciphertext is stored in the push queue.
 5. `public.bro_eligible_push` applies notification preferences, blocks, sender exclusion, membership, call state and expiry.
 6. `public.claim_bro_push()` leases at most 32 due devices per invocation, one delivery per `(kind, source, day, device)`.
-7. The `push-new-message` Edge Function (ACTIVE, version 5) sends FCM HTTP v1 `message.token` and removes invalid tokens on `UNREGISTERED`. It requires `FIREBASE_SERVICE_ACCOUNT_B64`, `PUSH_WEBHOOK_SECRET`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, all present as Supabase secrets.
+7. The `push-new-message` Edge Function (ACTIVE, version 7) sends FCM HTTP v1 `message.token` and removes invalid tokens on `UNREGISTERED`. It requires `FIREBASE_SERVICE_ACCOUNT_B64`, `PUSH_WEBHOOK_SECRET`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, all present as Supabase secrets. Android deliveries route message alerts to the `bro_messages` channel and call alerts to the `bro_calls` channel (both created in `MainActivity.kt` on API 26+).
 8. `wake_bro_push` is scheduled every 10 seconds and invokes the function when work is queued. `bro-push-retention` prunes stale devices and expired events daily.
 
 `public.push_tokens` and the `dispatch_message_push` trigger from `20261102030000_message_push_tokens.sql` are legacy Firebase Installation ID code. They are superseded and must not be used for new sends. The authoritative trigger is `bro_queue_push` in `20261120130000_push_delivery.sql`.

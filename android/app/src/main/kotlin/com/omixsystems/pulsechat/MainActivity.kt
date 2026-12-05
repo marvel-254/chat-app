@@ -19,7 +19,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val manager = getSystemService(NotificationManager::class.java)
+            val callsChannel = NotificationChannel(
                 "bro_calls",
                 "Incoming calls",
                 NotificationManager.IMPORTANCE_HIGH,
@@ -34,8 +35,16 @@ class MainActivity : FlutterFragmentActivity() {
                         .build(),
                 )
             }
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
+            val messagesChannel = NotificationChannel(
+                "bro_messages",
+                "Messages",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "New message and reminder alerts"
+                enableVibration(true)
+            }
+            manager.createNotificationChannel(callsChannel)
+            manager.createNotificationChannel(messagesChannel)
         }
     }
 
