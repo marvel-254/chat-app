@@ -1608,10 +1608,20 @@ class _ChatScreenState extends State<ChatScreen> {
         onUnlocked: () => setState(() => _conversationUnlocked = true),
       );
     }
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _onRootKeyEvent,
-      child: LayoutBuilder(builder: (context, outer) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/conversations');
+        }
+      },
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _onRootKeyEvent,
+        child: LayoutBuilder(builder: (context, outer) {
         if (outer.maxWidth >= app_colors.desktopWideBreakpoint) {
           return Scaffold(
             body: DesktopWorkspaceShell(
@@ -1637,7 +1647,7 @@ class _ChatScreenState extends State<ChatScreen> {
           body: _buildChatBody(embedded: false),
         );
       }),
-    );
+    ));
   }
 
   KeyEventResult _onRootKeyEvent(FocusNode node, KeyEvent event) {

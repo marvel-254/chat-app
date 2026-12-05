@@ -203,7 +203,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
       if (mounted) {
-        context.go('/conversations');
+        context.go(_redirectDestination(context));
       }
     } catch (e) {
       // Handle special cases that should NOT show a generic error banner
@@ -568,5 +568,15 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+  }
+
+  String _redirectDestination(BuildContext context) {
+    final redirect = GoRouterState.of(context).uri.queryParameters['redirect'];
+    if (redirect != null &&
+        redirect.startsWith('/') &&
+        !redirect.startsWith('//')) {
+      return redirect;
+    }
+    return '/conversations';
   }
 }

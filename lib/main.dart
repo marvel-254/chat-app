@@ -18,6 +18,7 @@ import 'screens/lock_gate.dart';
 import 'screens/status_composer.dart';
 import 'screens/status_screen.dart';
 import 'screens/status_viewer.dart';
+import 'screens/status_insights.dart';
 import 'services/supabase.dart';
 import 'services/presence.dart';
 import 'services/push_notifications.dart';
@@ -277,6 +278,13 @@ final _router = GoRouter(
       ),
     ),
     GoRoute(
+      path: '/status/insights/:statusId',
+      builder: (_, state) => StatusInsightsScreen(
+        statusId: state.pathParameters['statusId']!,
+        ownerUserId: state.uri.queryParameters['owner'],
+      ),
+    ),
+    GoRoute(
       path: '/settings/notifications',
       builder: (_, __) => const NotificationSettingsScreen(),
     ),
@@ -348,7 +356,10 @@ final _router = GoRouter(
         return isOnboarding ? null : '/onboarding';
       }
       if (isOnboarding) return '/login';
-      if (!loggingIn && !resettingPassword) return '/login';
+      if (!loggingIn && !resettingPassword) {
+        final redirect = Uri.encodeComponent(state.uri.toString());
+        return '/login?redirect=$redirect';
+      }
       return null;
     }
     if (Supa.passwordRecoveryPending.value) {
