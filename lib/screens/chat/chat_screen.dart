@@ -90,6 +90,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Timer? _draftSaveTimer;
   int _lastMarkedMessageCount = 0;
   String? _lastMarkedMessageId;
+  List<Message> _cachedMessages = const [];
   bool _showJumpToBottom = false;
   String? _unreadDividerId;
   bool _unreadDividerResolved = false;
@@ -1766,11 +1767,42 @@ class _ChatScreenState extends State<ChatScreen> {
           _ActionBtn(Icons.phone_rounded,
               tooltip: 'Voice call', onTap: () => _startCall(video: false)),
         ],
+        _ActionBtn(Icons.search_rounded,
+            tooltip: 'Search messages', onTap: () => _showSearchSheet(context)),
         _ActionBtn(Icons.more_vert,
             tooltip: 'More options', onTap: () => _showChatMenu(context)),
         const SizedBox(width: 6),
       ],
     );
+  }
+
+  /// Full-text search within this conversation.
+  Future<void> _showSearchSheet(BuildContext context) async {
+    if (!mounted) return;
+    final results = await showModalBottomSheet<List<Map<String, dynamic>>>(
+      context: context,
+      backgroundColor: _P.surface,
+      isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _SearchSheet(conversationId: widget.conversationId),
+    );
+    if (results == null || results.isEmpty || !mounted) return;
+    final messageId = results.first['id'] as String?;
+    if (messageId == null) return;
+    final messages = _loadedMessages;
+    final index = messages.indexWhere((m) => m.id == messageId);
+    if (index >= 0) {
+      _scrollToMessage(index, messages.length);
+    }
+  }
+
+  List<Message> get _loadedMessages {
+    // The current in-memory messages list used by the thread builders.
+    return _cachedMessages;
   }
 
   Widget _buildChatBody({required bool embedded}) {
@@ -1794,6 +1826,7 @@ class _ChatScreenState extends State<ChatScreen> {
       stream: Supa.watchMessages(widget.conversationId),
       builder: (context, snapshot) {
         final messages = snapshot.data ?? [];
+        _cachedMessages = messages;
         _resolveUnreadDivider(messages);
         final display = _displayMessages(messages);
         final pinnedMessages = messages
@@ -4386,6 +4419,214 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
         ],
       ),
     );
+  }
+}
+
+/// In-chat full-text search bottom sheet. Returns the selected message row
+/// (so the caller can scroll to it) via `Navigator.pop`.
+class _SearchSheet extends StatefulWidget {
+  const _SearchSheet({required this.conversationId});
+  final String conversationId;
+
+  @override
+  State<_SearchSheet> createState() => _SearchSheetState();
+}
+
+class _SearchSheetState extends State<_SearchSheet> {
+  final _searchCtrl = TextEditingController();
+  Timer? _debounce;
+  bool _searching = false;
+  List<Map<String, dynamic>> _results = const [];
+  String? _error;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String query) {
+    _debounce?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _results = const [];
+        _searching = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _debounce = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final results = await Supa.searchMessages(
+          conversationId: widget.conversationId,
+          query: trimmed,
+        );
+        if (!mounted) return;
+        setState(() {
+          _results = results;
+          _searching = false;
+          _error = null;
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _searching = false;
+          _error = 'Search failed. Try again.';
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 12,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _P.muted.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _searchCtrl,
+              onChanged: _onChanged,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search in this chat',
+                prefixIcon: const Icon(Icons.search_rounded, color: _P.muted),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: BroSpinner(size: 18),
+                      )
+                    : _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: _P.muted),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              _onChanged('');
+                            },
+                          )
+                        : null,
+                filled: true,
+                fillColor: _P.surfaceHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_error!,
+                    style: const TextStyle(color: Colors.redAccent)),
+              )
+            else if (_results.isEmpty && !_searching && _searchCtrl.text.trim().isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No messages found.',
+                    style: TextStyle(color: _P.muted)),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  controller: ScrollController(),
+                  itemCount: _results.length,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: 1,
+                    color: _P.border,
+                  ),
+                  itemBuilder: (context, index) {
+                    final row = _results[index];
+                    final snippet = row['snippet'] as String? ?? '';
+                    final content =
+                        (row['content'] as String? ?? '').replaceAll('\n', ' ');
+                    final contentFormat = row['content_format'] as String?;
+                    final createdAt =
+                        DateTime.tryParse(row['created_at'] as String? ?? '');
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.chat_bubble_outline,
+                          size: 20, color: _P.muted),
+                      title: Text(
+                        _cleanSnippet(snippet, content, contentFormat),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, color: _P.text),
+                      ),
+                      subtitle: createdAt == null
+                          ? null
+                          : Text(
+                              _formatSearchTime(createdAt),
+                              style: const TextStyle(
+                                  fontSize: 11, color: _P.muted),
+                            ),
+                      onTap: () => Navigator.pop(context, row),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Use the DB snippet when available (has <mark> highlights); otherwise
+  /// fall back to the raw content. Strip any markup if present.
+  String _cleanSnippet(
+      String snippet, String content, String? contentFormat) {
+    final finalSnippet = snippet.isNotEmpty ? snippet : content;
+    if (contentFormat == LegacyMessageCodec.poll) {
+      return _pollSnippetText(content.isNotEmpty
+          ? (jsonDecode(content) as Map)['question']?.toString() ?? ''
+          : 'Poll');
+    }
+    return finalSnippet
+        .replaceAll('<mark>', '')
+        .replaceAll('</mark>', '')
+        .trim();
+  }
+
+  String _pollSnippetText(String question) =>
+      question.isEmpty ? '📊 Poll' : '📊 Poll: $question';
+
+  String _formatSearchTime(DateTime dt) {
+    final now = DateTime.now();
+    final diff = now.difference(dt);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+    if (diff.inDays < 1) {
+      final h = dt.hour.toString().padLeft(2, '0');
+      final m = dt.minute.toString().padLeft(2, '0');
+      return 'today at $h:$m';
+    }
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    final d = dt.day.toString().padLeft(2, '0');
+    final mo = (dt.month + 1).toString().padLeft(2, '0');
+    return '$d/$mo/${dt.year}';
   }
 }
 

@@ -2195,6 +2195,27 @@ class Supa {
     return Poll.fromJson(decoded);
   }
 
+  // ===== In-chat message search =====
+
+  /// Full-text search within a conversation. Returns messages with a
+  /// highlighted snippet. The result rows use the same shape as [Message]
+  /// plus a `snippet` field.
+  static Future<List<Map<String, dynamic>>> searchMessages({
+    required String conversationId,
+    required String query,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final result = await client.rpc('search_messages', params: {
+      'p_conversation_id': conversationId,
+      'p_query': query,
+      'p_limit': limit,
+      'p_offset': offset,
+    });
+    if (result is! List) return [];
+    return List<Map<String, dynamic>>.from(result);
+  }
+
   static Future<Message> sendMessageWithReply({
     required String conversationId,
     required String content,
