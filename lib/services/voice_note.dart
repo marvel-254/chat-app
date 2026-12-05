@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'supabase.dart';
 import 'voice_note_codec.dart';
 import 'voice_note_send.dart';
+import 'web_voice_note.dart';
 
 /// Recording and upload only. Playing a note is the player's job: the private
 /// `chat-files` bucket needs a short-lived signed URL, which is resolved at
@@ -20,7 +21,7 @@ class VoiceNoteService {
 
   /// Returns null when recording started, otherwise the reason it did not.
   static Future<VoiceNoteFailure?> start() async {
-    if (kIsWeb) return VoiceNoteFailure.unsupportedPlatform;
+    if (kIsWeb) return WebVoiceNoteService.start();
     final status = await Permission.microphone.request();
     if (status != PermissionStatus.granted) {
       return VoiceNoteFailure.permissionDenied;
@@ -38,9 +39,7 @@ class VoiceNoteService {
   /// the encoded content into [MessageOutbox] so it gets the same optimistic
   /// status, retries and identity checks as a text message.
   static Future<VoiceNoteOutcome> stopAndUpload(String conversationId) async {
-    if (kIsWeb) {
-      return VoiceNoteOutcome.failed(VoiceNoteFailure.unsupportedPlatform);
-    }
+    if (kIsWeb) return WebVoiceNoteService.stopAndUpload(conversationId);
     final path = await _recorder.stop();
     if (path == null) {
       return VoiceNoteOutcome.failed(VoiceNoteFailure.recorderUnavailable);
@@ -87,6 +86,7 @@ class VoiceNoteService {
 
   /// Abort an in-progress recording when the dialog is dismissed.
   static Future<void> cancel() async {
+    if (kIsWeb) return WebVoiceNoteService.cancel();
     try {
       await _recorder.stop();
     } catch (_) {}

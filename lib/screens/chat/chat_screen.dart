@@ -3717,32 +3717,30 @@ class _ComposerState extends State<_Composer> {
                                   ),
                                 ),
                               )
-                            : kIsWeb
-                                ? const SizedBox(width: 36)
-                                : PressScale(
-                                    key: const ValueKey('mic-btn'),
-                                    scaleFactor: 0.88,
-                                    onTap: widget.onVoice,
-                                    child: Container(
-                                      width: 36,
-                                      height: 36,
-                                      decoration: BoxDecoration(
-                                        color: _P.surfaceHigh,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color:
-                                              _P.border.withValues(alpha: 0.35),
-                                        ),
-                                      ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.mic_none_rounded,
-                                          color: _P.primary,
-                                          size: 20,
-                                        ),
-                                      ),
+                            : PressScale(
+                                key: const ValueKey('mic-btn'),
+                                scaleFactor: 0.88,
+                                onTap: widget.onVoice,
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: _P.surfaceHigh,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color:
+                                          _P.border.withValues(alpha: 0.35),
                                     ),
                                   ),
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.mic_none_rounded,
+                                      color: _P.primary,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ),
                       ),
                     );
                   },
