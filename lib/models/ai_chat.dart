@@ -136,3 +136,113 @@ DateTime? _optionalDate(Object? value) {
   }
   return date;
 }
+
+class AiProviderDisclosure {
+  const AiProviderDisclosure({
+    required this.providerName,
+    required this.providerPrivacyUrl,
+    this.retentionDescription,
+    this.retentionUrl,
+    this.dataProcessingDescription,
+  });
+
+  final String providerName;
+  final String providerPrivacyUrl;
+  final String? retentionDescription;
+  final String? retentionUrl;
+  final String? dataProcessingDescription;
+
+  factory AiProviderDisclosure.fromJson(Map<String, dynamic> json) {
+    final providerName = json['providerName'];
+    final providerPrivacyUrl = json['providerPrivacyUrl'];
+    if (providerName is! String || providerName.trim().isEmpty) {
+      throw const FormatException('Invalid provider disclosure.');
+    }
+    if (providerPrivacyUrl is! String || providerPrivacyUrl.trim().isEmpty) {
+      throw const FormatException('Invalid provider privacy URL.');
+    }
+    return AiProviderDisclosure(
+      providerName: providerName,
+      providerPrivacyUrl: providerPrivacyUrl,
+      retentionDescription:
+          json['retentionDescription'] as String?,
+      retentionUrl: json['retentionUrl'] as String?,
+      dataProcessingDescription:
+          json['dataProcessingDescription'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'providerName': providerName,
+        'providerPrivacyUrl': providerPrivacyUrl,
+        'retentionDescription': retentionDescription,
+        'retentionUrl': retentionUrl,
+        'dataProcessingDescription': dataProcessingDescription,
+      };
+}
+
+class AiQuotaDetails {
+  const AiQuotaDetails({
+    required this.quota,
+    this.fetchedAt,
+    this.refreshAvailable = false,
+  });
+
+  final AiQuotaSnapshot quota;
+  final DateTime? fetchedAt;
+  final bool refreshAvailable;
+
+  factory AiQuotaDetails.fromJson(Map<String, dynamic> json) {
+    final quotaJson = json['quota'];
+    if (quotaJson is! Map) {
+      throw const FormatException('Invalid quota details.');
+    }
+    return AiQuotaDetails(
+      quota: AiQuotaSnapshot.fromJson(Map<String, dynamic>.from(quotaJson)),
+      fetchedAt: _optionalDate(json['fetchedAt']),
+      refreshAvailable: json['refreshAvailable'] == true,
+    );
+  }
+}
+
+class StarterPrompt {
+  const StarterPrompt({
+    required this.id,
+    required this.label,
+    required this.prompt,
+    this.category,
+  });
+
+  final String id;
+  final String label;
+  final String prompt;
+  final String? category;
+
+  factory StarterPrompt.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final label = json['label'];
+    final prompt = json['prompt'];
+    if (id is! String || id.trim().isEmpty) {
+      throw const FormatException('Invalid starter prompt id.');
+    }
+    if (label is! String || label.trim().isEmpty) {
+      throw const FormatException('Invalid starter prompt label.');
+    }
+    if (prompt is! String || prompt.trim().isEmpty) {
+      throw const FormatException('Invalid starter prompt text.');
+    }
+    return StarterPrompt(
+      id: id,
+      label: label,
+      prompt: prompt,
+      category: json['category'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'prompt': prompt,
+        'category': category,
+      };
+}

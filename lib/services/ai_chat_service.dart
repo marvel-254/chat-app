@@ -164,4 +164,42 @@ class AiChatService {
 
   Future<void> deleteConversation(String conversationId) =>
       _conversations.deleteConversation(conversationId);
+
+  Future<AiProviderDisclosure?> fetchProviderDisclosure() async {
+    try {
+      final response = await _invoker('ai-provider-disclosure', {});
+      final disclosureJson = response['disclosure'];
+      if (disclosureJson is! Map) return null;
+      return AiProviderDisclosure.fromJson(
+        Map<String, dynamic>.from(disclosureJson),
+      );
+    } on FunctionException {
+      return null;
+    }
+  }
+
+  Future<AiQuotaDetails?> fetchQuotaDetails() async {
+    try {
+      final response = await _invoker('ai-quota-details', {});
+      final quotaJson = response['quota'];
+      if (quotaJson is! Map) return null;
+      return AiQuotaDetails.fromJson(Map<String, dynamic>.from(response));
+    } on FunctionException {
+      return null;
+    }
+  }
+
+  Future<List<StarterPrompt>> fetchStarterPrompts() async {
+    try {
+      final response = await _invoker('ai-starter-prompts', {});
+      final promptsJson = response['prompts'];
+      if (promptsJson is! List) return const [];
+      return promptsJson
+          .whereType<Map>()
+          .map((map) => StarterPrompt.fromJson(Map<String, dynamic>.from(map)))
+          .toList();
+    } on FunctionException {
+      return const [];
+    }
+  }
 }

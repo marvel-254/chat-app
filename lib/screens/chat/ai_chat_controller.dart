@@ -12,35 +12,74 @@ class AiChatController extends ChangeNotifier {
   final AiChatService _service;
   final List<AiChatMessage> _messages = [];
   final List<AiSavedConversation> _savedConversations = [];
+  final List<StarterPrompt> _starterPrompts = [];
   String _conversationId = const Uuid().v4();
   String? _pendingText;
   String? _error;
   String? _historyError;
   AiQuotaSnapshot? _limits;
+  AiProviderDisclosure? _providerDisclosure;
+  DateTime? _quotaFetchedAt;
   bool _errorIsLimit = false;
   bool _saveHistory = false;
   bool _isSavedConversation = false;
   bool _isSending = false;
   bool _isLoadingHistory = false;
   bool _isLoadingSaved = false;
+  bool _isLoadingQuota = false;
+  bool _isLoadingProviderDisclosure = false;
+  bool _isLoadingPrompts = false;
+  bool _isRetryingHistory = false;
   bool _disposed = false;
 
   UnmodifiableListView<AiChatMessage> get messages =>
       UnmodifiableListView(_messages);
   UnmodifiableListView<AiSavedConversation> get savedConversations =>
       UnmodifiableListView(_savedConversations);
+  UnmodifiableListView<StarterPrompt> get starterPrompts =>
+      UnmodifiableListView(_starterPrompts);
   String get conversationId => _conversationId;
   String? get pendingText => _pendingText;
   String? get error => _error;
   String? get historyError => _historyError;
   bool get errorIsLimit => _errorIsLimit;
   AiQuotaSnapshot? get limits => _limits;
+  AiProviderDisclosure? get providerDisclosure => _providerDisclosure;
+  DateTime? get quotaFetchedAt => _quotaFetchedAt;
   bool get saveHistory => _saveHistory;
   bool get isSavedConversation => _isSavedConversation;
   bool get canChangeSaveHistory => !_isSending && !_isSavedConversation;
   bool get isSending => _isSending;
   bool get isLoadingHistory => _isLoadingHistory;
   bool get isLoadingSaved => _isLoadingSaved;
+  bool get isLoadingQuota => _isLoadingQuota;
+  bool get isLoadingProviderDisclosure => _isLoadingProviderDisclosure;
+  bool get isLoadingPrompts => _isLoadingPrompts;
+  bool get isRetryingHistory => _isRetryingHistory;
+
+  bool get isAtLimit =>
+      _limits != null &&
+      (_limits!.rateRemaining <= 0 ||
+          _limits!.conversationRemaining <= 0 ||
+          _limits!.dailyRemaining <= 0);
+
+  DateTime? get nextResetAt {
+    final limits = _limits;
+    if (limits == null) return null;
+    final now = DateTime.now();
+    final candidates = <DateTime>[];
+    if (limits.dailyRemaining <= 0 && limits.dailyResetAt != null) {
+      candidates.add(limits.dailyResetAt!);
+    }
+    if (limits.rateRemaining <= 0 && limits.rateResetAt != null) {
+      candidates.add(limits.rateResetAt!);
+    }
+    if (candidates.isEmpty) return null;
+    candidates.removeWhere((date) => date.isBefore(now));
+    if (candidates.isEmpty) return null;
+    candidates.sort();
+    return candidates.first;
+  }
 
   Future<bool> sendTurn(String text) async {
     final prompt = text.trim();
@@ -74,11 +113,13 @@ class AiChatController extends ChangeNotifier {
           ),
         );
       _limits = response.limits;
+      _quotaFetchedAt = DateTime.now();
       if (response.saved) _isSavedConversation = true;
       return true;
     } on AiChatFailure catch (failure) {
       _error = failure.message;
       _limits = failure.limits ?? _limits;
+      if (failure.limits != null) _quotaFetchedAt = DateTime.now();
       _errorIsLimit = const {
         'rate_limit',
         'conversation_limit',
@@ -119,6 +160,54 @@ class AiChatController extends ChangeNotifier {
     _notify();
   }
 
+  Future<void> loadStarterPrompts() async {
+    if (_isLoadingPrompts) return;
+    _isLoadingPrompts = true;
+    _notify();
+    try {
+      final prompts = await _service.fetchStarterPrompts();
+      _starterPrompts
+        ..clear()
+        ..addAll(prompts);
+    } catch (_) {
+      _starterPrompts.clear();
+    } finally {
+      _isLoadingPrompts = false;
+      _notify();
+    }
+  }
+
+  Future<void> loadQuota() async {
+    if (_isLoadingQuota) return;
+    _isLoadingQuota = true;
+    _notify();
+    try {
+      final details = await _service.fetchQuotaDetails();
+      if (details != null) {
+        _limits = details.quota;
+        _quotaFetchedAt = details.fetchedAt ?? DateTime.now();
+      }
+    } catch (_) {
+    } finally {
+      _isLoadingQuota = false;
+      _notify();
+    }
+  }
+
+  Future<void> loadProviderDisclosure() async {
+    if (_isLoadingProviderDisclosure) return;
+    _isLoadingProviderDisclosure = true;
+    _notify();
+    try {
+      _providerDisclosure = await _service.fetchProviderDisclosure();
+    } catch (_) {
+      _providerDisclosure = null;
+    } finally {
+      _isLoadingProviderDisclosure = false;
+      _notify();
+    }
+  }
+
   Future<void> loadSavedConversations() async {
     _isLoadingSaved = true;
     _historyError = null;
@@ -134,6 +223,14 @@ class AiChatController extends ChangeNotifier {
       _isLoadingSaved = false;
       _notify();
     }
+  }
+
+  Future<void> retryLoadSavedConversations() async {
+    if (_isLoadingSaved || _isRetryingHistory) return;
+    _isRetryingHistory = true;
+    await loadSavedConversations();
+    _isRetryingHistory = false;
+    _notify();
   }
 
   Future<void> openSavedConversation(String conversationId) async {

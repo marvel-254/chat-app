@@ -1,7 +1,8 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/ai_chat.dart';
 import '../../services/ai_chat_service.dart';
@@ -31,6 +32,15 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _controller = AiChatController(
       service: widget.service ?? AiChatService(),
     );
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    await Future.wait([
+      _controller.loadStarterPrompts(),
+      _controller.loadProviderDisclosure(),
+      _controller.loadQuota(),
+    ]);
   }
 
   @override
@@ -89,9 +99,108 @@ class _AiChatScreenState extends State<AiChatScreen> {
     );
   }
 
+  void _insertStarterPrompt(String prompt) {
+    _messageController.text = prompt;
+    _messageController.selection = TextSelection.collapsed(offset: prompt.length);
+    _messageFocus.requestFocus();
+  }
+
+  void _showProviderDisclosure() {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _ProviderDisclosureSheet(
+        disclosure: _controller.providerDisclosure,
+      ),
+    );
+  }
+
+  Future<void> _copyMessage(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Copied to clipboard')),
+      );
+    }
+  }
+
+  Future<void> _shareMessage(String text) async {
+    const subject = 'Bestie message';
+    final uri = Uri.parse(
+      'mailto:?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(text)}',
+    );
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No app available to share')),
+      );
+    }
+  }
+
+  void _showMessageActions(BuildContext context, String text) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: const BoxDecoration(
+          color: app_colors.P.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: app_colors.P.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Message actions', style: AppText.heroTitleCompact),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.copy_outlined, color: app_colors.P.primary),
+              title: const Text('Copy message'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _copyMessage(text);
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.share_outlined, color: app_colors.P.primary),
+              title: const Text('Share message'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _shareMessage(text);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final actions = [
+      IconButton(
+        key: const Key('bestie-disclosure-button'),
+        tooltip: 'AI provider disclosure',
+        onPressed: _controller.isSending ? null : _showProviderDisclosure,
+        icon: const Icon(Icons.info_outline),
+      ),
       IconButton(
         tooltip: 'Saved conversations',
         onPressed: _controller.isSending ? null : _openHistory,
@@ -106,7 +215,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
     return ResponsiveAppShell(
       title: 'Bestie',
-      subtitle: 'BRO’s AI companion',
+      subtitle: 'BRO\u2019s AI companion',
       navIndex: 0,
       actions: actions,
       body: AnimatedBuilder(
@@ -115,11 +224,19 @@ class _AiChatScreenState extends State<AiChatScreen> {
           children: [
             _SaveHistoryChoice(controller: _controller),
             if (_controller.limits case final limits?)
-              _QuotaSummary(limits: limits),
+              _QuotaSummary(
+                limits: limits,
+                quotaFetchedAt: _controller.quotaFetchedAt,
+                nextResetAt: _controller.nextResetAt,
+                isAtLimit: _controller.isAtLimit,
+                onRefresh: _controller.loadQuota,
+                isLoading: _controller.isLoadingQuota,
+              ),
             if (_controller.error case final error?)
               _ChatErrorBanner(
                 message: error,
                 isLimit: _controller.errorIsLimit,
+                resetAt: _controller.nextResetAt,
               ),
             Expanded(child: _buildMessages()),
             _Composer(
@@ -140,7 +257,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
     }
     final messages = _controller.messages;
     if (messages.isEmpty && _controller.pendingText == null) {
-      return const _WelcomePanel();
+      return _WelcomePanel(
+        prompts: _controller.starterPrompts,
+        isLoadingPrompts: _controller.isLoadingPrompts,
+        onPromptTap: _insertStarterPrompt,
+      );
     }
 
     final itemCount =
@@ -154,7 +275,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
         if (index >= messages.length) {
           return _PendingBubble(text: _controller.pendingText!);
         }
-        return _MessageBubble(message: messages[index]);
+        return _MessageBubble(
+          message: messages[index],
+          onShowActions: messages[index].role == AiChatRole.assistant
+              ? () => _showMessageActions(context, messages[index].content)
+              : null,
+        );
       },
     );
   }
@@ -221,22 +347,85 @@ class _SaveHistoryChoice extends StatelessWidget {
 }
 
 class _QuotaSummary extends StatelessWidget {
-  const _QuotaSummary({required this.limits});
+  const _QuotaSummary({
+    required this.limits,
+    required this.quotaFetchedAt,
+    required this.nextResetAt,
+    required this.isAtLimit,
+    required this.onRefresh,
+    required this.isLoading,
+  });
 
   final AiQuotaSnapshot limits;
+  final DateTime? quotaFetchedAt;
+  final DateTime? nextResetAt;
+  final bool isAtLimit;
+  final VoidCallback onRefresh;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
-    final text = '${limits.rateRemaining} this minute  ·  '
-        '${limits.conversationRemaining} this chat  ·  '
-        '${limits.dailyRemaining} today';
+    final parts = <String>[
+      '${limits.rateRemaining} this minute',
+      '${limits.conversationRemaining} this chat',
+      '${limits.dailyRemaining} today',
+    ];
+    final text = parts.join('  ·  ');
+
+    final bool isStale = quotaFetchedAt == null ||
+        DateTime.now().difference(quotaFetchedAt!).inMinutes > 5;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Semantics(
           label: 'Remaining chat turns: $text',
-          child: Text(text, style: AppText.caption),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(text, style: AppText.caption),
+              if (isStale)
+                Tooltip(
+                  message: 'Quota data may be stale. Tap to refresh.',
+                  child: TextButton.icon(
+                    onPressed: isLoading ? null : onRefresh,
+                    icon: isLoading
+                        ? const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(strokeWidth: 1.5),
+                          )
+                        : const Icon(Icons.refresh, size: 14),
+                    label: const Text('Refresh', style: TextStyle(fontSize: 11)),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+              if (isAtLimit && nextResetAt != null)
+                Tooltip(
+                  message: 'Access resets at ${DateFormat('HH:mm').format(nextResetAt!.toLocal())}',
+                  child: Chip(
+                    label: Text(
+                      'Resets ${DateFormat('HH:mm').format(nextResetAt!.toLocal())}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    backgroundColor: const Color(0xFFFFC857).withValues(alpha: 0.15),
+                    side: BorderSide(color: const Color(0xFFFFC857).withValues(alpha: 0.5)),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -244,10 +433,15 @@ class _QuotaSummary extends StatelessWidget {
 }
 
 class _ChatErrorBanner extends StatelessWidget {
-  const _ChatErrorBanner({required this.message, required this.isLimit});
+  const _ChatErrorBanner({
+    required this.message,
+    required this.isLimit,
+    this.resetAt,
+  });
 
   final String message;
   final bool isLimit;
+  final DateTime? resetAt;
 
   @override
   Widget build(BuildContext context) {
@@ -263,24 +457,46 @@ class _ChatErrorBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
-        child: Text(message, style: TextStyle(color: color)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, style: TextStyle(color: color)),
+            if (isLimit && resetAt != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Access resets at ${DateFormat('HH:mm').format(resetAt!.toLocal())}.',
+                style: TextStyle(color: color, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _WelcomePanel extends StatelessWidget {
-  const _WelcomePanel();
+  const _WelcomePanel({
+    required this.prompts,
+    required this.isLoadingPrompts,
+    required this.onPromptTap,
+  });
+
+  final List<StarterPrompt> prompts;
+  final bool isLoadingPrompts;
+  final void Function(String) onPromptTap;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
                 width: 62,
@@ -303,6 +519,38 @@ class _WelcomePanel extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AppText.body,
               ),
+              if (prompts.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                Text(
+                  'Starter ideas',
+                  style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: prompts.map((prompt) {
+                    return ActionChip(
+                      key: Key('starter-prompt-${prompt.id}'),
+                      label: Text(prompt.label),
+                      onPressed: () => onPromptTap(prompt.prompt),
+                      tooltip: 'Use this prompt',
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                    );
+                  }).toList(),
+                ),
+              ] else if (isLoadingPrompts) ...[
+                const SizedBox(height: 24),
+                const Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -312,9 +560,13 @@ class _WelcomePanel extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({
+    required this.message,
+    this.onShowActions,
+  });
 
   final AiChatMessage message;
+  final VoidCallback? onShowActions;
 
   @override
   Widget build(BuildContext context) {
@@ -338,13 +590,38 @@ class _MessageBubble extends StatelessWidget {
             ),
             border: isUser ? null : Border.all(color: app_colors.P.border),
           ),
-          child: SelectableText(
-            message.content,
-            style: TextStyle(
-              color: isUser ? app_colors.P.darkOnAccent : app_colors.P.text,
-              height: 1.45,
-              fontSize: 14,
-            ),
+          child: Stack(
+            children: [
+              SelectableText(
+                message.content,
+                style: TextStyle(
+                  color: isUser ? app_colors.P.darkOnAccent : app_colors.P.text,
+                  height: 1.45,
+                  fontSize: 14,
+                ),
+              ),
+              if (!isUser && onShowActions != null)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Semantics(
+                    label: 'Message actions',
+                    button: true,
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.more_vert,
+                        size: 16,
+                        color: Colors.grey,
+                      ),
+                      onPressed: onShowActions,
+                      tooltip: 'Message actions',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -449,7 +726,7 @@ class _Composer extends StatelessWidget {
   }
 }
 
-class _SavedConversationsSheet extends StatelessWidget {
+class _SavedConversationsSheet extends StatefulWidget {
   const _SavedConversationsSheet({
     required this.controller,
     required this.onOpen,
@@ -459,7 +736,23 @@ class _SavedConversationsSheet extends StatelessWidget {
   final ValueChanged<AiSavedConversation> onOpen;
 
   @override
+  State<_SavedConversationsSheet> createState() =>
+      _SavedConversationsSheetState();
+}
+
+class _SavedConversationsSheetState extends State<_SavedConversationsSheet> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.controller.historyError != null) {
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.76,
       decoration: const BoxDecoration(
@@ -504,10 +797,41 @@ class _SavedConversationsSheet extends StatelessWidget {
               ),
               if (controller.historyError case final error?) ...[
                 const SizedBox(height: 12),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(error,
-                      style: const TextStyle(color: Color(0xFFFF8D8D))),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF8D8D).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFFFF8D8D).withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          error,
+                          style: const TextStyle(color: Color(0xFFFF8D8D)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.tonal(
+                        onPressed: controller.isRetryingHistory ||
+                                controller.isLoadingSaved
+                            ? null
+                            : controller.retryLoadSavedConversations,
+                        child: controller.isRetryingHistory
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               ],
               const SizedBox(height: 12),
@@ -515,7 +839,8 @@ class _SavedConversationsSheet extends StatelessWidget {
                 child: AnimatedBuilder(
                   animation: controller,
                   builder: (context, _) {
-                    if (controller.isLoadingSaved) {
+                    if (controller.isLoadingSaved &&
+                        !controller.isRetryingHistory) {
                       return const Center(child: CircularProgressIndicator());
                     }
                     if (controller.savedConversations.isEmpty) {
@@ -549,7 +874,7 @@ class _SavedConversationsSheet extends StatelessWidget {
                               DateFormat('MMM d, yyyy · HH:mm')
                                   .format(conversation.updatedAt.toLocal()),
                             ),
-                            onTap: () => onOpen(conversation),
+                            onTap: () => widget.onOpen(conversation),
                             trailing: IconButton(
                               tooltip: 'Delete saved conversation',
                               onPressed: () =>
@@ -592,7 +917,173 @@ class _SavedConversationsSheet extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
-      await controller.deleteSavedConversation(conversation.id);
+      await widget.controller.deleteSavedConversation(conversation.id);
     }
+  }
+}
+
+class _ProviderDisclosureSheet extends StatelessWidget {
+  const _ProviderDisclosureSheet({required this.disclosure});
+
+  final AiProviderDisclosure? disclosure;
+
+  @override
+  Widget build(BuildContext context) {
+    final disclosureData = disclosure;
+    return Container(
+      decoration: const BoxDecoration(
+        color: app_colors.P.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: app_colors.P.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text('How your data is handled', style: AppText.heroTitleCompact),
+            const SizedBox(height: 12),
+            const Text(
+              'Bestie has two separate data paths:',
+              style: AppText.body,
+            ),
+            const SizedBox(height: 16),
+            _DisclosureCard(
+              title: 'BRO conversation history',
+              icon: Icons.bookmark_outline,
+              children: [
+                const Text(
+                  'When "Save this conversation" is enabled, your messages are stored in your BRO account. Only you can view or delete this history. It is never shared with other BRO users.',
+                  style: AppText.body,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'This setting is off by default. You can change it before sending a message.',
+                  style: AppText.caption,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _DisclosureCard(
+              title: 'External AI provider processing',
+              icon: Icons.cloud_outlined,
+              children: [
+                Text(
+                  disclosureData != null
+                      ? 'Your messages are sent to ${disclosureData.providerName} to generate responses.'
+                      : 'Your messages are sent to the configured external AI provider to generate responses.',
+                  style: AppText.body,
+                ),
+                const SizedBox(height: 8),
+                if (disclosureData?.dataProcessingDescription != null)
+                  Text(
+                    disclosureData!.dataProcessingDescription!,
+                    style: AppText.caption,
+                  ),
+                if (disclosureData?.retentionDescription != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Retention: ${disclosureData!.retentionDescription}',
+                    style: AppText.caption.copyWith(fontWeight: FontWeight.w500),
+                  ),
+                ],
+                if (disclosureData?.providerPrivacyUrl != null) ...[
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () => launchUrl(
+                      Uri.parse(disclosureData!.providerPrivacyUrl),
+                    ),
+                    child: const Text('View provider privacy policy'),
+                  ),
+                ],
+                if (disclosureData?.retentionUrl != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => launchUrl(
+                      Uri.parse(disclosureData!.retentionUrl!),
+                    ),
+                    child: const Text('View provider data retention details'),
+                  ),
+                ],
+                if (disclosureData == null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Provider details are unavailable. The configured AI provider may retain or process your messages according to its own policies.',
+                    style: AppText.caption,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Enabling BRO history does not change how the external provider processes your messages.',
+              style: AppText.caption,
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Got it'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DisclosureCard extends StatelessWidget {
+  const _DisclosureCard({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: app_colors.P.surfaceHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: app_colors.P.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: app_colors.P.primary, size: 20),
+              const SizedBox(width: 10),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: app_colors.P.text,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
+    );
   }
 }

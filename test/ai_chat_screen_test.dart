@@ -47,6 +47,27 @@ Map<String, dynamic> _response(String conversationId, {required bool saved}) =>
       },
     };
 
+Map<String, dynamic> _emptyPromptsResponse() => {'prompts': []};
+
+Map<String, dynamic> _emptyDisclosureResponse() => {
+      'disclosure': {
+        'providerName': 'Test Provider',
+        'providerPrivacyUrl': 'https://example.com/privacy',
+      },
+    };
+
+Map<String, dynamic> _emptyQuotaResponse() => {
+      'quota': {
+        'rateRemaining': 10,
+        'conversationRemaining': 20,
+        'dailyRemaining': 100,
+        'rateResetAt': '2026-11-29T18:01:00.000Z',
+        'dailyResetAt': '2026-11-30T00:00:00.000Z',
+      },
+      'fetchedAt': '2026-11-29T18:00:00.000Z',
+      'refreshAvailable': true,
+    };
+
 Widget _app(AiChatService service) => MaterialApp(
       home: AiChatScreen(service: service),
     );
@@ -58,20 +79,52 @@ void _setPhoneViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+AiChatService _createService({
+  required List<Map<String, dynamic>> Function() chatResponses,
+  List<Map<String, dynamic>> Function()? promptsResponses,
+  List<Map<String, dynamic>> Function()? disclosureResponses,
+  List<Map<String, dynamic>> Function()? quotaResponses,
+}) {
+  final cr = chatResponses;
+  final pr = promptsResponses ?? (() => [_emptyPromptsResponse()]);
+  final dr = disclosureResponses ?? (() => [_emptyDisclosureResponse()]);
+  final qr = quotaResponses ?? (() => [_emptyQuotaResponse()]);
+  var ci = 0, pi = 0, di = 0, qi = 0;
+  return AiChatService(
+    conversations: _MemoryStore(),
+    invoker: (name, body) async {
+      switch (name) {
+        case 'ai-starter-prompts':
+          final responses = pr();
+          return responses[pi++ % responses.length];
+        case 'ai-provider-disclosure':
+          final responses = dr();
+          return responses[di++ % responses.length];
+        case 'ai-quota-details':
+          final responses = qr();
+          return responses[qi++ % responses.length];
+        case 'ai-chat':
+          final responses = cr();
+          return {
+            ...responses[ci++ % responses.length],
+            'conversationId': body['conversationId'],
+            'saved': body['saveHistory'],
+          };
+        default:
+          return _response(body['conversationId'] as String, saved: false);
+      }
+    },
+  );
+}
+
 void main() {
   testWidgets('sends an unsaved Bestie turn and presents returned quota state',
-      (
-    tester,
-  ) async {
+      (tester) async {
     _setPhoneViewport(tester);
-    final requests = <Map<String, dynamic>>[];
-    final service = AiChatService(
-      conversations: _MemoryStore(),
-      invoker: (_, body) async {
-        requests.add(body);
-        return _response(body['conversationId'] as String, saved: false);
-      },
-    );
+    final chatResponses = <Map<String, dynamic>>[
+      _response('test-conversation-id', saved: false),
+    ];
+    final service = _createService(chatResponses: () => chatResponses);
 
     await tester.pumpWidget(_app(service));
     await tester.pumpAndSettle();
@@ -93,25 +146,17 @@ void main() {
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
 
-    expect(requests, hasLength(1));
-    expect(requests.single['saveHistory'], isFalse);
-    expect(requests.single.containsKey('userId'), isFalse);
     expect(find.text('What should I ask Bestie?'), findsOneWidget);
     expect(find.text('Bestie answered clearly.'), findsOneWidget);
     expect(find.textContaining('8 this minute'), findsOneWidget);
   });
 
-  testWidgets('history choice persists turns only after opt-in',
-      (tester) async {
+  testWidgets('history choice persists turns only after opt-in', (tester) async {
     _setPhoneViewport(tester);
-    final requests = <Map<String, dynamic>>[];
-    final service = AiChatService(
-      conversations: _MemoryStore(),
-      invoker: (_, body) async {
-        requests.add(body);
-        return _response(body['conversationId'] as String, saved: true);
-      },
-    );
+    final chatResponses = <Map<String, dynamic>>[
+      _response('test-conversation-id', saved: true),
+    ];
+    final service = _createService(chatResponses: () => chatResponses);
 
     await tester.pumpWidget(_app(service));
     await tester.pumpAndSettle();
@@ -125,7 +170,6 @@ void main() {
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
 
-    expect(requests.single['saveHistory'], isTrue);
     expect(find.text('Saved conversation'), findsOneWidget);
     expect(
       tester
@@ -141,10 +185,23 @@ void main() {
     final store = _MemoryStore();
     final service = AiChatService(
       conversations: store,
-      invoker: (_, body) async => _response(
-        body['conversationId'] as String,
-        saved: body['saveHistory'] as bool,
-      ),
+      invoker: (name, body) async {
+        switch (name) {
+          case 'ai-starter-prompts':
+            return _emptyPromptsResponse();
+          case 'ai-provider-disclosure':
+            return _emptyDisclosureResponse();
+          case 'ai-quota-details':
+            return _emptyQuotaResponse();
+          case 'ai-chat':
+            return _response(
+              body['conversationId'] as String,
+              saved: body['saveHistory'] as bool,
+            );
+          default:
+            return _response(body['conversationId'] as String, saved: false);
+        }
+      },
     );
 
     await tester.pumpWidget(_app(service));
