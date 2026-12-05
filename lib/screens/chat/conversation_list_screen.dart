@@ -137,11 +137,8 @@ class ConversationListScreen extends StatelessWidget {
           listTitle: 'Chats',
           listActions: actions,
           detailTitle: 'No conversation selected',
-          detailSubtitle: 'Pick a chat from the list to start talking',
-          detailPane: const Center(
-            child: Icon(Icons.chat_bubble_outline_rounded,
-                color: _P.muted, size: 56),
-          ),
+          detailSubtitle: 'Pick a chat from the list, or start a new one below',
+          detailPane: const _DetailEmptyState(),
           listPane: ConversationListPane(
             key: paneKey,
             embedded: true,
@@ -1416,6 +1413,79 @@ class ConversationListPaneState extends State<ConversationListPane> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The desktop detail pane empty state: explains the workspace and offers
+/// the same discovery actions used elsewhere (find people / invite circle).
+class _DetailEmptyState extends StatelessWidget {
+  const _DetailEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: _P.surfaceHigh,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _P.border),
+                ),
+                child: const Center(
+                  child: Icon(Icons.forum_outlined,
+                      color: _P.primary, size: 44),
+                ),
+              ),
+              const SizedBox(height: 22),
+              const Text(
+                'Your conversations start here',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: _P.text,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Pick a chat from the list, or find someone new to talk to.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: _P.muted,
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: () => context.go('/conversations'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _P.primary,
+                    foregroundColor: _P.darkOnAccent,
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.person_search_outlined, size: 20),
+                  label: const Text('Find people',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
