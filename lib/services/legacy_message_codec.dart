@@ -9,6 +9,7 @@ class LegacyMessageCodec {
   static const plaintext = 'legacy_plaintext';
   static const unversioned = 'legacy_unversioned';
   static const signal = 'signal_v1';
+  static const poll = 'poll_v1';
 
   static Uint8List historicalKey(String first, String second) {
     final ordered = [first, second]..sort();

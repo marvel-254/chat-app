@@ -24,6 +24,7 @@ import '../../services/voice_note.dart';
 import '../../services/voice_note_codec.dart';
 import '../../services/voice_note_send.dart';
 import '../../services/scheduled_messages.dart' as scheduled;
+import '../../services/legacy_message_codec.dart';
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
 import '../../models/pending_message.dart';
@@ -1464,6 +1465,15 @@ class _ChatScreenState extends State<ChatScreen> {
                       _showStickerPicker();
                     },
                   ),
+                  _AttachActionItem(
+                    icon: Icons.poll_rounded,
+                    label: 'Poll',
+                    color: const Color(0xFF10B981),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showPollComposer();
+                    },
+                  ),
                 ],
               ),
             ],
@@ -1597,6 +1607,25 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {
       _unsupported("We couldn't open that file. Please try again.");
     }
+  }
+
+  /// Show the poll creation bottom sheet.
+  Future<void> _showPollComposer() async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _P.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _PollComposerSheet(
+        conversationId: widget.conversationId,
+        onCreated: () {
+          if (mounted) _rollToBottom();
+        },
+      ),
+    );
   }
 
   @override
@@ -3063,6 +3092,224 @@ class _VoiceMessageState extends State<_VoiceMessage> {
   }
 }
 
+/// Poll message content widget.
+class _PollContent extends StatefulWidget {
+  const _PollContent({
+    required this.poll,
+    required this.mine,
+  });
+  final Poll poll;
+  final bool mine;
+
+  @override
+  State<_PollContent> createState() => _PollContentState();
+}
+
+class _PollContentState extends State<_PollContent> {
+  late Poll _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = widget.poll;
+  }
+
+  void _handleVote(String optionId, {bool add = true}) async {
+    try {
+      await Supa.votePoll(pollId: _poll.id, optionId: optionId, add: add);
+      if (mounted) {
+        final updated = await Supa.getPollResults(_poll.id);
+        setState(() => _poll = updated);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Vote failed: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final barColor = widget.mine ? _P.darkOnAccent : _P.text;
+    final mutedColor =
+        widget.mine ? _P.darkOnAccent.withValues(alpha: 0.5) : _P.muted;
+    final accentColor = widget.mine ? _P.primary : _P.volt;
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: widget.mine
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_P.primary, Color(0xFFC7EF00)],
+              )
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF292B32), Color(0xFF202127)],
+              ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: widget.mine
+              ? Colors.white.withValues(alpha: 0.2)
+              : Colors.white.withValues(alpha: 0.07),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Question
+          Text(
+            _poll.question,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: barColor,
+            ),
+          ),
+          if (_poll.expiresAt != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  _poll.hasExpired
+                      ? Icons.lock_clock
+                      : Icons.schedule,
+                  size: 14,
+                  color: mutedColor,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _poll.hasExpired
+                      ? 'Poll ended'
+                      : 'Ends ${_formatDateTime(_poll.expiresAt!)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: mutedColor,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          // Options
+          ..._poll.options.map((option) {
+            final voted = option.votedByMe;
+            final percentage = _poll.totalVotes > 0
+                ? option.voteCount / _poll.totalVotes
+                : 0.0;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InkWell(
+                onTap: _poll.hasExpired
+                    ? null
+                    : () => _handleVote(option.id, add: !voted),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: voted
+                        ? accentColor.withValues(alpha: 0.2)
+                        : Colors.white.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: voted
+                          ? accentColor
+                          : Colors.white.withValues(alpha: 0.1),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              option.text,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight:
+                                    voted ? FontWeight.w600 : FontWeight.w400,
+                                color: voted ? accentColor : barColor,
+                              ),
+                            ),
+                          ),
+                          if (_poll.totalVotes > 0) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              '${option.voteCount}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: voted ? accentColor : mutedColor,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (_poll.totalVotes > 0) ...[
+                        const SizedBox(height: 6),
+                        Stack(
+                          children: [
+                            Container(
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                            FractionallySizedBox(
+                              widthFactor: percentage.clamp(0.0, 1.0),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOut,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: voted ? accentColor : barColor,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+          if (_poll.totalVotes > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Total: $_poll.totalVotes vote${_poll.totalVotes == 1 ? '' : 's'}',
+              style: TextStyle(
+                fontSize: 11,
+                color: mutedColor,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _formatDateTime(DateTime dt) {
+    final now = DateTime.now();
+    final diff = dt.difference(now);
+    if (diff.inDays > 0) return '${diff.inDays}d';
+    if (diff.inHours > 0) return '${diff.inHours}h';
+    if (diff.inMinutes > 0) return '${diff.inMinutes}m';
+    return 'now';
+  }
+}
+
 class _VoiceNoteDialog extends StatefulWidget {
   const _VoiceNoteDialog({required this.conversationId});
   final String conversationId;
@@ -3315,7 +3562,12 @@ class _Bubble extends StatelessWidget {
             children: [
               if (replyTarget != null)
                 _ReplyPreviewInline(msg: replyTarget!, mine: mine),
-              if (msg.content.startsWith('voice:'))
+              if (msg.contentFormat == LegacyMessageCodec.poll)
+                _PollContent(
+                  poll: Poll.fromJson(jsonDecode(msg.content) as Map<String, dynamic>),
+                  mine: mine,
+                )
+              else if (msg.content.startsWith('voice:'))
                 _VoiceMessage(content: msg.content, mine: mine)
               else if (attachment != null)
                 _AttachmentContent(attachment: attachment, mine: mine)
@@ -3856,6 +4108,279 @@ class _AttachActionItem extends StatelessWidget {
               color: _P.text,
               fontSize: 12,
               fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Poll creation bottom sheet.
+class _PollComposerSheet extends StatefulWidget {
+  const _PollComposerSheet({
+    required this.conversationId,
+    this.onCreated,
+  });
+  final String conversationId;
+  final VoidCallback? onCreated;
+
+  @override
+  State<_PollComposerSheet> createState() => _PollComposerSheetState();
+}
+
+class _PollComposerSheetState extends State<_PollComposerSheet> {
+  final _questionCtrl = TextEditingController();
+  final List<TextEditingController> _optionCtrls = [
+    TextEditingController(),
+    TextEditingController(),
+  ];
+  bool _allowsMultiple = false;
+  String _duration = '1d'; // 1d, 1w, 30d, or never
+  bool _sending = false;
+
+  static const _durations = {
+    '1d': '1 day',
+    '1w': '1 week',
+    '30d': '30 days',
+    'never': 'Never',
+  };
+
+  @override
+  void dispose() {
+    _questionCtrl.dispose();
+    for (final c in _optionCtrls) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<String> get _options =>
+      _optionCtrls.map((c) => c.text.trim()).where((t) => t.isNotEmpty).toList();
+
+  bool get _canCreate =>
+      _questionCtrl.text.trim().isNotEmpty && _options.length >= 2;
+
+  void _addOption() {
+    if (_optionCtrls.length >= 10) return;
+    setState(() => _optionCtrls.add(TextEditingController()));
+  }
+
+  void _removeOption(int index) {
+    if (_optionCtrls.length <= 2) return;
+    setState(() {
+      _optionCtrls[index].dispose();
+      _optionCtrls.removeAt(index);
+    });
+  }
+
+  DateTime? get _expiresAt {
+    switch (_duration) {
+      case '1d':
+        return DateTime.now().add(const Duration(days: 1));
+      case '1w':
+        return DateTime.now().add(const Duration(days: 7));
+      case '30d':
+        return DateTime.now().add(const Duration(days: 30));
+      default:
+        return null;
+    }
+  }
+
+  Future<void> _create() async {
+    final question = _questionCtrl.text.trim();
+    final options = _options;
+    if (question.isEmpty || options.length < 2) return;
+    setState(() => _sending = true);
+    try {
+      await Supa.createPoll(
+        conversationId: widget.conversationId,
+        question: question,
+        options: options,
+        allowsMultiple: _allowsMultiple,
+        expiresAt: _expiresAt,
+      );
+      if (mounted) {
+        Navigator.of(context).pop();
+        widget.onCreated?.call();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not create poll: $e')),
+        );
+        setState(() => _sending = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 12,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: _P.muted.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Icon(Icons.poll_rounded, color: _P.primary),
+              const SizedBox(width: 8),
+              const Text(
+                'Create a poll',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: _P.text,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                color: _P.muted,
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _questionCtrl,
+            onChanged: (_) => setState(() {}),
+            maxLength: 160,
+            decoration: InputDecoration(
+              labelText: 'Question',
+              hintText: 'Where should we eat?',
+              filled: true,
+              fillColor: _P.surfaceHigh,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ..._optionCtrls.asMap().entries.map((entry) {
+            final index = entry.key;
+            final ctrl = entry.value;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: ctrl,
+                      onChanged: (_) => setState(() {}),
+                      maxLength: 80,
+                      decoration: InputDecoration(
+                        labelText: 'Option ${index + 1}',
+                        filled: true,
+                        fillColor: _P.surfaceHigh,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                  if (_optionCtrls.length > 2)
+                    IconButton(
+                      tooltip: 'Remove option',
+                      icon: const Icon(Icons.close),
+                      color: _P.muted,
+                      onPressed: () => _removeOption(index),
+                    ),
+                ],
+              ),
+            );
+          }),
+          if (_optionCtrls.length < 10)
+            TextButton.icon(
+              onPressed: _addOption,
+              icon: const Icon(Icons.add),
+              label: const Text('Add option'),
+              style: TextButton.styleFrom(foregroundColor: _P.primary),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Checkbox(
+                value: _allowsMultiple,
+                onChanged: (v) => setState(() => _allowsMultiple = v ?? false),
+                checkColor: _P.darkOnAccent,
+                activeColor: _P.primary,
+              ),
+              const SizedBox(width: 4),
+              const Expanded(
+                child: Text(
+                  'Allow multiple answers',
+                  style: TextStyle(color: _P.text, fontSize: 14),
+                ),
+              ),
+              PopupMenuButton<String>(
+                initialValue: _duration,
+                onSelected: (v) => setState(() => _duration = v),
+                itemBuilder: (_) => _durations.entries
+                    .map((e) =>
+                        PopupMenuItem<String>(value: e.key, child: Text(e.value)))
+                    .toList(),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _P.surfaceHigh,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _P.border),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.schedule, size: 16, color: _P.muted),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Ends: ${_durations[_duration]}',
+                        style: const TextStyle(color: _P.text, fontSize: 13),
+                      ),
+                      const Icon(Icons.arrow_drop_down,
+                          size: 18, color: _P.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _canCreate && !_sending ? _create : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: _P.primary,
+                foregroundColor: _P.darkOnAccent,
+                disabledBackgroundColor: Colors.white24,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: _sending
+                  ? const BroSpinner(size: 16, color: _P.darkOnAccent)
+                  : const Icon(Icons.send),
+              label: const Text('Create poll',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
         ],

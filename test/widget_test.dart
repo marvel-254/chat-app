@@ -126,4 +126,78 @@ void main() {
       'last seen 8m ago',
     );
   });
+
+  test('Poll parses from JSON with options and vote counts', () {
+    final poll = Poll.fromJson({
+      'id': 'poll-1',
+      'message_id': 'msg-1',
+      'conversation_id': 'conv-1',
+      'creator_id': 'user-1',
+      'question': 'Favorite color?',
+      'allows_multiple': false,
+      'expires_at': '2026-12-25T12:00:00.000Z',
+      'created_at': '2026-12-20T10:00:00.000Z',
+      'options': [
+        {'id': 'opt-1', 'text': 'Red', 'position': 1, 'vote_count': 3, 'voted_by_me': true},
+        {'id': 'opt-2', 'text': 'Blue', 'position': 2, 'vote_count': 2, 'voted_by_me': false},
+      ],
+      'total_votes': 5,
+    });
+
+    expect(poll.id, 'poll-1');
+    expect(poll.messageId, 'msg-1');
+    expect(poll.question, 'Favorite color?');
+    expect(poll.allowsMultiple, false);
+    expect(poll.expiresAt, DateTime.parse('2026-12-25T12:00:00.000Z'));
+    expect(poll.createdAt, DateTime.parse('2026-12-20T10:00:00.000Z'));
+    expect(poll.options.length, 2);
+    expect(poll.options[0].text, 'Red');
+    expect(poll.options[0].voteCount, 3);
+    expect(poll.options[0].votedByMe, true);
+    expect(poll.options[1].text, 'Blue');
+    expect(poll.options[1].voteCount, 2);
+    expect(poll.options[1].votedByMe, false);
+    expect(poll.totalVotes, 5);
+  });
+
+  test('PollOption parses from JSON with defaults', () {
+    final opt = PollOption.fromJson({'id': 'opt-1', 'text': 'Yes', 'position': 1});
+    expect(opt.id, 'opt-1');
+    expect(opt.text, 'Yes');
+    expect(opt.position, 1);
+    expect(opt.voteCount, 0);
+    expect(opt.votedByMe, false);
+  });
+
+  test('Poll hasExpired returns true for past expiration', () {
+    final poll = Poll.fromJson({
+      'id': 'poll-1',
+      'message_id': 'msg-1',
+      'conversation_id': 'conv-1',
+      'creator_id': 'user-1',
+      'question': 'Test?',
+      'allows_multiple': false,
+      'expires_at': '2020-01-01T00:00:00.000Z',
+      'created_at': '2019-01-01T00:00:00.000Z',
+      'options': [],
+      'total_votes': 0,
+    });
+    expect(poll.hasExpired, true);
+  });
+
+  test('Poll hasExpired returns false for future expiration', () {
+    final poll = Poll.fromJson({
+      'id': 'poll-1',
+      'message_id': 'msg-1',
+      'conversation_id': 'conv-1',
+      'creator_id': 'user-1',
+      'question': 'Test?',
+      'allows_multiple': false,
+      'expires_at': '2099-01-01T00:00:00.000Z',
+      'created_at': '2026-01-01T00:00:00.000Z',
+      'options': [],
+      'total_votes': 0,
+    });
+    expect(poll.hasExpired, false);
+  });
 }

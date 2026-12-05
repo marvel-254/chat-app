@@ -1297,6 +1297,7 @@ class Supa {
         LegacyMessageCodec.unversioned => content,
         LegacyMessageCodec.signal =>
           '[Encrypted message from before encryption was disabled]',
+        LegacyMessageCodec.poll => '📊 Poll',
         _ => 'Unsupported message format',
       };
 
@@ -2145,6 +2146,54 @@ class Supa {
 
   static String? validateMessageContent(String content) =>
       message_safety.MessageSafety.validateContent(content);
+
+  // ===== Polls =====
+
+  /// Create a poll message. Returns the created message id.
+  static Future<String> createPoll({
+    required String conversationId,
+    required String question,
+    required List<String> options,
+    bool allowsMultiple = false,
+    DateTime? expiresAt,
+    String? replyToId,
+  }) async {
+    final result = await client.rpc('create_poll', params: {
+      'p_conversation_id': conversationId,
+      'p_question': question,
+      'p_options': options,
+      'p_allows_multiple': allowsMultiple,
+      'p_expires_at': expiresAt?.toIso8601String(),
+      if (replyToId != null) 'p_reply_to_id': replyToId,
+    });
+    final messageId = result is String ? result : null;
+    if (messageId == null || messageId.isEmpty) {
+      throw StateError('Poll creation failed: no message id returned.');
+    }
+    return messageId;
+  }
+
+  /// Cast (+p_add=true) or remove (-p_add=false) a vote on an option.
+  static Future<void> votePoll({
+    required String pollId,
+    required String optionId,
+    bool add = true,
+  }) async {
+    await client.rpc('vote_poll', params: {
+      'p_poll_id': pollId,
+      'p_option_id': optionId,
+      'p_add': add,
+    });
+  }
+
+  /// Fetch a poll with option counts for display in the bubble.
+  static Future<Poll> getPollResults(String pollId) async {
+    final raw =
+        await client.rpc('get_poll_results', params: {'p_poll_id': pollId});
+    if (raw is! String) throw StateError('Unexpected poll result shape.');
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    return Poll.fromJson(decoded);
+  }
 
   static Future<Message> sendMessageWithReply({
     required String conversationId,

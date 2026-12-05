@@ -514,3 +514,79 @@ class StatusPost {
     return text != null && text.isNotEmpty;
   }
 }
+
+/// Poll attached to a conversation message.
+class Poll {
+  final String id;
+  final String messageId;
+  final String conversationId;
+  final String creatorId;
+  final String question;
+  final bool allowsMultiple;
+  final DateTime? expiresAt;
+  final DateTime createdAt;
+  final List<PollOption> options;
+  final int totalVotes;
+  final String? myVoteText;
+
+  Poll({
+    required this.id,
+    required this.messageId,
+    required this.conversationId,
+    required this.creatorId,
+    required this.question,
+    required this.allowsMultiple,
+    required this.createdAt,
+    this.expiresAt,
+    this.options = const [],
+    this.totalVotes = 0,
+    this.myVoteText,
+  });
+
+  factory Poll.fromJson(Map<String, dynamic> json) => Poll(
+        id: json['id'] as String,
+        messageId: json['message_id'] as String,
+        conversationId: json['conversation_id'] as String,
+        creatorId: json['creator_id'] as String,
+        question: json['question'] as String,
+        allowsMultiple: json['allows_multiple'] as bool? ?? false,
+        expiresAt: json['expires_at'] == null
+            ? null
+            : DateTime.parse(json['expires_at'] as String),
+        createdAt: json['created_at'] == null
+            ? DateTime.now()
+            : DateTime.parse(json['created_at'] as String),
+        options: (json['options'] as List?)
+                ?.map((e) => PollOption.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
+        totalVotes: (json['total_votes'] as num?)?.toInt() ?? 0,
+      );
+
+  bool get hasExpired =>
+      expiresAt != null && expiresAt!.isBefore(DateTime.now());
+}
+
+class PollOption {
+  final String id;
+  final String text;
+  final int position;
+  final int voteCount;
+  final bool votedByMe;
+
+  PollOption({
+    required this.id,
+    required this.text,
+    required this.position,
+    this.voteCount = 0,
+    this.votedByMe = false,
+  });
+
+  factory PollOption.fromJson(Map<String, dynamic> json) => PollOption(
+        id: json['id'] as String,
+        text: json['text'] as String,
+        position: (json['position'] as num?)?.toInt() ?? 0,
+        voteCount: (json['vote_count'] as num?)?.toInt() ?? 0,
+        votedByMe: json['voted_by_me'] as bool? ?? false,
+      );
+}
