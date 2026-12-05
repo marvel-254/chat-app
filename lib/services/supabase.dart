@@ -2216,6 +2216,24 @@ class Supa {
     return List<Map<String, dynamic>>.from(result);
   }
 
+  // ===== Forward messages =====
+
+  /// Forward a message to another conversation. Returns the new message id.
+  static Future<String> forwardMessage({
+    required String messageId,
+    required String targetConversationId,
+  }) async {
+    final result = await client.rpc('forward_message', params: {
+      'p_message_id': messageId,
+      'p_target_conversation_id': targetConversationId,
+    });
+    final messageIdResult = result is String ? result : null;
+    if (messageIdResult == null || messageIdResult.isEmpty) {
+      throw StateError('Forward failed: no message id returned.');
+    }
+    return messageIdResult;
+  }
+
   static Future<Message> sendMessageWithReply({
     required String conversationId,
     required String content,

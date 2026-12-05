@@ -220,6 +220,7 @@ class Message {
   final String? originalContent;
   final bool readByPeer;
   final String? replyToId;
+  final String? forwardFromId;
   final List<Map<String, dynamic>> reactions;
 
   Message({
@@ -236,6 +237,7 @@ class Message {
     this.originalContent,
     this.readByPeer = false,
     this.replyToId,
+    this.forwardFromId,
     this.reactions = const [],
   });
 
@@ -262,6 +264,7 @@ class Message {
         originalContent: json['original_content'] as String?,
         readByPeer: (json['message_reads'] as List?)?.isNotEmpty ?? false,
         replyToId: json['reply_to_id'] as String?,
+        forwardFromId: json['forward_from_id'] as String?,
         reactions: (json['message_reactions'] as List?)
                 ?.map((e) => e as Map<String, dynamic>)
                 .toList() ??

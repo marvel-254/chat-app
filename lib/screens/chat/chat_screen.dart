@@ -1321,6 +1321,10 @@ class _ChatScreenState extends State<ChatScreen> {
             title: const Text('Reply'),
             onTap: () => Navigator.pop(sheetContext, 'reply')),
         ListTile(
+            leading: const Icon(Icons.forward_rounded),
+            title: const Text('Forward'),
+            onTap: () => Navigator.pop(sheetContext, 'forward')),
+        ListTile(
             leading: const Icon(Icons.copy),
             title: const Text('Copy'),
             onTap: () => Navigator.pop(sheetContext, 'copy')),
@@ -1386,6 +1390,9 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       if (action == 'reply' && mounted) {
         setState(() => _replyTo = message);
+      }
+      if (action == 'forward' && mounted) {
+        await _showForwardSheet(message);
       }
     } catch (e) {
       if (mounted) {
@@ -1624,6 +1631,29 @@ class _ChatScreenState extends State<ChatScreen> {
         conversationId: widget.conversationId,
         onCreated: () {
           if (mounted) _rollToBottom();
+        },
+      ),
+    );
+  }
+
+  /// Show the forward-to conversation picker.
+  Future<void> _showForwardSheet(Message message) async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _P.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _ForwardSheet(
+        sourceMessage: message,
+        onForwarded: () {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Message forwarded')),
+            );
+          }
         },
       ),
     );
@@ -3593,6 +3623,31 @@ class _Bubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (msg.forwardFromId != null) ...[
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.forward_rounded,
+                        size: 14,
+                        color: mine
+                            ? _P.darkOnAccent.withValues(alpha: 0.7)
+                            : _P.muted),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Forwarded',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w600,
+                        color: mine
+                            ? _P.darkOnAccent.withValues(alpha: 0.8)
+                            : _P.muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+              ],
               if (replyTarget != null)
                 _ReplyPreviewInline(msg: replyTarget!, mine: mine),
               if (msg.contentFormat == LegacyMessageCodec.poll)
@@ -4627,6 +4682,218 @@ class _SearchSheetState extends State<_SearchSheet> {
     final d = dt.day.toString().padLeft(2, '0');
     final mo = (dt.month + 1).toString().padLeft(2, '0');
     return '$d/$mo/${dt.year}';
+  }
+}
+
+/// Forward message conversation picker sheet.
+class _ForwardSheet extends StatefulWidget {
+  const _ForwardSheet({
+    required this.sourceMessage,
+    this.onForwarded,
+  });
+  final Message sourceMessage;
+  final VoidCallback? onForwarded;
+
+  @override
+  State<_ForwardSheet> createState() => _ForwardSheetState();
+}
+
+class _ForwardSheetState extends State<_ForwardSheet> {
+  final _searchCtrl = TextEditingController();
+  Timer? _debounce;
+  bool _loading = true;
+  List<Conversation> _conversations = const [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadConversations();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadConversations({String query = ''}) async {
+    setState(() => _loading = true);
+    try {
+      final raw = await Supa.fetchConversationsWithCircles();
+      var conversations = raw
+          .whereType<Map<String, dynamic>>()
+          .map(Conversation.fromJson)
+          .where((c) => c.id != widget.sourceMessage.conversationId)
+          .toList();
+      if (query.isNotEmpty) {
+        conversations = conversations
+            .where((c) => (c.peerDisplayName ?? c.peerUsername ?? '')
+                .toLowerCase()
+                .contains(query.toLowerCase()))
+            .toList();
+      }
+      if (!mounted) return;
+      setState(() {
+        _conversations = conversations;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Could not load conversations.';
+      });
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      _loadConversations(query: value.trim());
+    });
+  }
+
+  Future<void> _forwardTo(Conversation conversation) async {
+    try {
+      await Supa.forwardMessage(
+        messageId: widget.sourceMessage.id,
+        targetConversationId: conversation.id,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      widget.onForwarded?.call();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Forward failed: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 12,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _P.muted.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(Icons.forward_rounded, color: _P.primary),
+                const SizedBox(width: 8),
+                const Text(
+                  'Forward message',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: _P.text,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close),
+                  color: _P.muted,
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _searchCtrl,
+              onChanged: _onSearchChanged,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Search conversations',
+                prefixIcon: const Icon(Icons.search_rounded, color: _P.muted),
+                filled: true,
+                fillColor: _P.surfaceHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_error!,
+                    style: const TextStyle(color: Colors.redAccent)),
+              )
+            else if (_loading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: BroSpinner(size: 24),
+                ),
+              )
+            else if (_conversations.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: Text('No conversations available.',
+                      style: TextStyle(color: _P.muted)),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  controller: ScrollController(),
+                  itemCount: _conversations.length,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: 1,
+                    color: _P.border,
+                  ),
+                  itemBuilder: (context, index) {
+                    final conv = _conversations[index];
+                    return ListTile(
+                      dense: true,
+                      leading: Avatar(
+                        name: conv.peerInitial,
+                        url: conv.peerAvatarUrl,
+                        size: 40,
+                      ),
+                      title: Text(
+                        conv.peerLabel,
+                        style: const TextStyle(
+                            fontSize: 16, color: _P.text, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: conv.peerUsername != null
+                          ? Text('@${conv.peerUsername}',
+                              style: const TextStyle(fontSize: 12, color: _P.muted))
+                          : null,
+                      onTap: () => _forwardTo(conv),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
