@@ -778,6 +778,7 @@ class Supa {
     String? mediaPath,
     String? mood,
     String privacy = 'contacts',
+    String? imageDescription,
   }) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
@@ -787,6 +788,8 @@ class Supa {
         'content': content.trim(),
       if (mediaPath != null) 'media_path': mediaPath,
       if (mood != null && mood.trim().isNotEmpty) 'mood': mood.trim(),
+      if (imageDescription != null && imageDescription.trim().isNotEmpty)
+        'image_description': imageDescription.trim(),
       'privacy': privacy,
     });
   }
@@ -1822,7 +1825,7 @@ class Supa {
         .single();
     final senderId = message['sender_id'] as String;
     final conversationId = message['conversation_id'] as String;
-    
+
     // Verify the current user is the sender AND is a participant in the conversation
     // This prevents admin impersonation via conversation type confusion
     final isParticipant = await client
@@ -1831,23 +1834,23 @@ class Supa {
         .eq('conversation_id', conversationId)
         .eq('user_id', me.id)
         .maybeSingle();
-    
+
     if (isParticipant == null) {
       throw StateError('Not a participant in this conversation');
     }
-    
+
     // Only the original sender can delete for everyone
     if (senderId != me.id) {
       throw StateError('Only the message sender can delete for everyone');
     }
-    
+
     final createdAt = DateTime.parse(message['created_at'] as String);
     final now = DateTime.now().toUtc();
     final diff = now.difference(createdAt);
 
     // Get message content before deletion to clean up any attachment
     final content = message['content'] as String;
-    
+
     if (diff > const Duration(hours: 1)) {
       // Soft delete - replace content with "This message was deleted"
       await client
@@ -2469,9 +2472,87 @@ class Supa {
           )
         ''')
         .eq('playlist_id', playlistId)
-        .order('added_at', ascending: true)
+        .order('position', ascending: true)
         .limit(limit);
     return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Get user's playlists with track counts
+  static Future<List<Map<String, dynamic>>> getPlaylistsWithCounts({
+    required String userId,
+    int limit = 50,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final rows = await client
+        .from('music_playlists')
+        .select(''',
+        music_playlist_tracks(count)
+        ''')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Rename a playlist
+  static Future<void> renamePlaylist({
+    required String userId,
+    required String playlistId,
+    required String name,
+    required String description,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client
+        .from('music_playlists')
+        .update({'name': name, 'description': description})
+        .eq('id', playlistId)
+        .eq('user_id', userId);
+  }
+
+  /// Delete a playlist
+  static Future<void> deletePlaylist({
+    required String userId,
+    required String playlistId,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    await client
+        .from('music_playlist_tracks')
+        .delete()
+        .eq('playlist_id', playlistId);
+    await client
+        .from('music_playlists')
+        .delete()
+        .eq('id', playlistId)
+        .eq('user_id', userId);
+  }
+
+  /// Reorder playlist tracks
+  static Future<void> reorderPlaylistTracks({
+    required String userId,
+    required String playlistId,
+    required List<String> trackIdsInOrder,
+  }) async {
+    final me = currentUser;
+    if (me == null || me.id != userId) throw StateError('Not authenticated');
+    final playlist = await client
+        .from('music_playlists')
+        .select('id')
+        .eq('id', playlistId)
+        .eq('user_id', userId)
+        .maybeSingle();
+    if (playlist == null) {
+      throw StateError('Playlist not found or access denied');
+    }
+    for (int i = 0; i < trackIdsInOrder.length; i++) {
+      await client
+          .from('music_playlist_tracks')
+          .update({'position': i})
+          .eq('playlist_id', playlistId)
+          .eq('track_id', trackIdsInOrder[i]);
+    }
   }
 
   /// Search for tracks on Audius
