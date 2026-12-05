@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../services/push_notifications.dart';
 import '../../services/supabase.dart';
+import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
@@ -22,6 +23,8 @@ class _NotificationSettingsScreenState
   late final String _owner;
   Map<String, dynamic>? _preferences;
   bool _busy = false;
+  bool _loading = true;
+  Object? _loadError;
   bool get _current => mounted && Supa.currentUser?.id == _owner;
 
   @override
@@ -38,9 +41,20 @@ class _NotificationSettingsScreenState
           .select()
           .eq('user_id', _owner)
           .maybeSingle();
-      if (_current) setState(() => _preferences = row ?? {});
-    } catch (_) {
-      _notice('Could not load notification preferences.');
+      if (_current) {
+        setState(() {
+          _preferences = row ?? {};
+          _loading = false;
+          _loadError = null;
+        });
+      }
+    } catch (e) {
+      if (_current) {
+        setState(() {
+          _loading = false;
+          _loadError = e;
+        });
+      }
     }
   }
 
@@ -129,20 +143,60 @@ class _NotificationSettingsScreenState
                     child: const Text('Try again'),
                   ),
                 const SizedBox(height: 12),
-                if (_preferences == null)
-                  TextButton(
-                      onPressed: _load, child: const Text('Reload preferences')),
-                for (final preference in {
-                  'messages': 'Messages and reminders',
-                  'calls': 'Incoming and missed calls',
-                }.entries)
-                  SwitchListTile(
-                    title: Text(preference.value),
-                    value: _preferences?[preference.key] as bool? ?? true,
-                    onChanged: _busy || _preferences == null
-                        ? null
-                        : (enabled) => _update(preference.key, enabled),
-                  ),
+                if (_loading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else if (_loadError != null)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.error_outline,
+                              size: 48,
+                              color: Theme.of(context).colorScheme.error),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Could not load preferences',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 15),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            friendlyErrorMessage(_loadError!),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                fontSize: 13),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  for (final preference in {
+                    'messages': 'Messages and reminders',
+                    'calls': 'Incoming and missed calls',
+                  }.entries)
+                    SwitchListTile(
+                      title: Text(preference.value),
+                      value: _preferences?[preference.key] as bool? ?? true,
+                      onChanged: _busy || _preferences == null
+                          ? null
+                          : (enabled) => _update(preference.key, enabled),
+                    ),
               ],
             ),
           ),

@@ -20,6 +20,69 @@ import 'read_receipts.dart' as read_receipts;
 import 'block_report.dart' as block_report;
 import 'legacy_message_codec.dart';
 
+/// Represents the result of an operation that can succeed with a value or fail with an error.
+sealed class Result<T> {
+  const Result();
+
+  /// Returns the value if successful, throws the wrapped error if failed.
+  T get value => switch (this) {
+        Ok(value: final v) => v,
+        Err(error: final e) => throw e,
+      };
+
+  /// Returns the error if failed, or null if successful.
+  Object? get error => switch (this) {
+        Ok() => null,
+        Err(error: final e) => e,
+      };
+
+  /// Returns the value if successful, or null if failed.
+  T? get valueOrNull => switch (this) {
+        Ok(value: final v) => v,
+        Err() => null,
+      };
+
+  /// Whether this result succeeded with a value.
+  bool get isOk => this is Ok<T>;
+
+  /// Whether this result failed with an error.
+  bool get isErr => this is Err<T>;
+}
+
+/// A successful result wrapping a value.
+class Ok<T> extends Result<T> {
+  const Ok(this.value);
+  @override
+  final T value;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is Ok<T> && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+
+  @override
+  String toString() => 'Ok($value)';
+}
+
+/// A failed result wrapping an error.
+class Err<T> extends Result<T> {
+  const Err(this.error);
+  @override
+  final Object error;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is Err<T> && other.error == error;
+
+  @override
+  int get hashCode => error.hashCode;
+
+  @override
+  String toString() => 'Err($error)';
+}
+
 class Supa {
   static SupabaseClient get client => Supabase.instance.client;
   static const _cloudStorageUrl = String.fromEnvironment(
@@ -631,26 +694,27 @@ class Supa {
     debugPrint('Supa.$where failed: $error');
   }
 
-  static Future<int> _connectionCount(String userId, String direction) async {
+  static Future<Result<int>> _connectionCount(
+      String userId, String direction) async {
     try {
       final result = await client.rpc('count_user_connections', params: {
         'p_user_id': userId,
         'p_direction': direction,
       });
-      return (result as num?)?.toInt() ?? 0;
+      return Ok((result as num?)?.toInt() ?? 0);
     } catch (e) {
       _logUnexpected('_connectionCount', e);
-      return 0;
+      return Err(e);
     }
   }
 
-  static Future<int> getFollowersCount(String userId) =>
+  static Future<Result<int>> getFollowersCount(String userId) =>
       _connectionCount(userId, 'followers');
 
-  static Future<int> getFollowingCount(String userId) =>
+  static Future<Result<int>> getFollowingCount(String userId) =>
       _connectionCount(userId, 'following');
 
-  static Future<List<Profile>> _connections(String userId, String direction,
+  static Future<Result<List<Profile>>> _connections(String userId, String direction,
       {int? limit, int? offset, String? search}) async {
     try {
       final rows = await client.rpc('search_user_connections', params: {
@@ -660,24 +724,26 @@ class Supa {
         'p_limit': (limit ?? 30).clamp(1, 100).toInt(),
         'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
       });
-      return (rows as List)
+      return Ok((rows as List)
           .map((row) => Profile.fromJson(row as Map<String, dynamic>))
-          .toList();
+          .toList());
     } catch (e) {
       _logUnexpected('_connections', e);
-      return [];
+      return Err(e);
     }
   }
 
-  static Future<List<Profile>> getFollowers(String userId,
-          {int? limit, int? offset, String? search}) =>
-      _connections(userId, 'followers',
-          limit: limit, offset: offset, search: search);
+  static Future<Result<List<Profile>>> getFollowers(String userId,
+          {int? limit, int? offset, String? search}) async {
+    return _connections(userId, 'followers',
+        limit: limit, offset: offset, search: search);
+  }
 
-  static Future<List<Profile>> getFollowing(String userId,
-          {int? limit, int? offset, String? search}) =>
-      _connections(userId, 'following',
-          limit: limit, offset: offset, search: search);
+  static Future<Result<List<Profile>>> getFollowing(String userId,
+          {int? limit, int? offset, String? search}) async {
+    return _connections(userId, 'following',
+        limit: limit, offset: offset, search: search);
+  }
 
   static Future<List<String>> getCloseFriendIds() async {
     final me = currentUser;

@@ -1579,6 +1579,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Profile? _profile;
   AvatarConfig? _digitalAvatar;
   bool _loading = true;
+  bool _profileNotFound = false;
   bool _isFollowing = false;
   int _followersCount = 0;
   int _followingCount = 0;
@@ -1610,22 +1611,31 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _profileNotFound = false;
     });
     try {
+      final profile = await Supa.getProfile(widget.userId);
+      if (!mounted) return;
+      if (profile == null) {
+        setState(() {
+          _profileNotFound = true;
+          _loading = false;
+        });
+        return;
+      }
+      final followersResult = await Supa.getFollowersCount(widget.userId);
+      final followingResult = await Supa.getFollowingCount(widget.userId);
       final results = await Future.wait([
-        Supa.getProfile(widget.userId),
         if (!_isSelf) Supa.isFollowing(widget.userId),
-        Supa.getFollowersCount(widget.userId),
-        Supa.getFollowingCount(widget.userId),
         _safeDigitalAvatar(widget.userId),
       ]);
       if (!mounted) return;
       setState(() {
-        _profile = results[0] as Profile?;
-        if (!_isSelf) _isFollowing = results[1] as bool;
-        _followersCount = results[_isSelf ? 1 : 2] as int;
-        _followingCount = results[_isSelf ? 2 : 3] as int;
-        _digitalAvatar = results[_isSelf ? 3 : 4] as AvatarConfig?;
+        _profile = profile;
+        if (!_isSelf) _isFollowing = results[0] as bool;
+        _followersCount = followersResult.isOk ? followersResult.value : -1;
+        _followingCount = followingResult.isOk ? followingResult.value : -1;
+        _digitalAvatar = results[_isSelf ? 0 : 1] as AvatarConfig?;
         _loading = false;
       });
     } catch (e) {
@@ -1728,7 +1738,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         backgroundColor: _P.bg,
         elevation: 0,
         leading: const BackButton(color: _P.text),
-        title: _profile == null
+        title: (_profileNotFound || _error != null || _profile == null)
             ? null
             : Text(
                 _profile!.label,
@@ -1738,7 +1748,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       ),
       body: _loading
           ? const FormSkeleton(label: 'Loading profile')
-          : _error != null
+          : _profileNotFound
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1746,8 +1756,26 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       Icon(Icons.person_off_outlined,
                           size: 48, color: _P.muted),
                       const SizedBox(height: 12),
+                      const Text('Profile not found',
+                          style: TextStyle(color: _P.text, fontSize: 15)),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                          onPressed: _load, child: const Text('Try again')),
+                    ],
+                  ),
+                )
+          : _error != null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.error_outline,
+                          size: 48, color: Theme.of(context).colorScheme.error),
+                      const SizedBox(height: 12),
                       Text(_error!,
-                          style: TextStyle(color: _P.muted, fontSize: 15)),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontSize: 15)),
                       const SizedBox(height: 16),
                       FilledButton(
                           onPressed: _load, child: const Text('Try again')),
@@ -2119,15 +2147,21 @@ class _ProfileStatChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isError = count < 0;
     return GestureDetector(
       onTap: onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            _fmt(count),
-            style: const TextStyle(
-                color: _P.text, fontSize: 20, fontWeight: FontWeight.w800),
+            isError ? '—' : _fmt(count),
+            style: TextStyle(
+              color: isError
+                  ? Theme.of(context).colorScheme.error
+                  : _P.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 2),
           Text(label,
@@ -2231,6 +2265,8 @@ class _FollowersFollowingSheetState extends State<_FollowersFollowingSheet>
   List<Profile>? _following;
   bool _loadingFollowers = true;
   bool _loadingFollowing = true;
+  Object? _followersError;
+  Object? _followingError;
 
   @override
   void initState() {
@@ -2247,41 +2283,47 @@ class _FollowersFollowingSheetState extends State<_FollowersFollowingSheet>
   }
 
   Future<void> _loadFollowers() async {
-    try {
-      final list = await Supa.getFollowers(widget.userId);
-      if (mounted) {
-        setState(() {
-          _followers = list;
-          _loadingFollowers = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _followers = [];
-          _loadingFollowers = false;
-        });
-      }
+    if (mounted) {
+      setState(() {
+        _loadingFollowers = true;
+        _followersError = null;
+      });
     }
+    final result = await Supa.getFollowers(widget.userId);
+    if (!mounted) return;
+    setState(() {
+      _loadingFollowers = false;
+      switch (result) {
+        case Ok(value: final list):
+          _followers = list;
+          _followersError = null;
+        case Err(error: final e):
+          _followers = null;
+          _followersError = e;
+      }
+    });
   }
 
   Future<void> _loadFollowing() async {
-    try {
-      final list = await Supa.getFollowing(widget.userId);
-      if (mounted) {
-        setState(() {
-          _following = list;
-          _loadingFollowing = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _following = [];
-          _loadingFollowing = false;
-        });
-      }
+    if (mounted) {
+      setState(() {
+        _loadingFollowing = true;
+        _followingError = null;
+      });
     }
+    final result = await Supa.getFollowing(widget.userId);
+    if (!mounted) return;
+    setState(() {
+      _loadingFollowing = false;
+      switch (result) {
+        case Ok(value: final list):
+          _following = list;
+          _followingError = null;
+        case Err(error: final e):
+          _following = null;
+          _followingError = e;
+      }
+    });
   }
 
   @override
@@ -2330,8 +2372,12 @@ class _FollowersFollowingSheetState extends State<_FollowersFollowingSheet>
             child: TabBarView(
               controller: _tabs,
               children: [
-                _buildList(_followers, _loadingFollowers, scrollCtrl),
-                _buildList(_following, _loadingFollowing, scrollCtrl),
+                _buildList(
+                    _followers, _loadingFollowers, _followersError, scrollCtrl,
+                    retry: _loadFollowers),
+                _buildList(
+                    _following, _loadingFollowing, _followingError, scrollCtrl,
+                    retry: _loadFollowing),
               ],
             ),
           ),
@@ -2341,9 +2387,43 @@ class _FollowersFollowingSheetState extends State<_FollowersFollowingSheet>
   }
 
   Widget _buildList(
-      List<Profile>? profiles, bool loading, ScrollController scrollCtrl) {
+      List<Profile>? profiles,
+      bool loading,
+      Object? error,
+      ScrollController scrollCtrl,
+      {required Future<void> Function() retry}) {
     if (loading) {
       return const ListSkeleton(label: 'Loading people');
+    }
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline, size: 44, color: Theme.of(context).colorScheme.error),
+              const SizedBox(height: 12),
+              Text('Could not load',
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontSize: 15)),
+              const SizedBox(height: 8),
+              Text(
+                friendlyErrorMessage(error),
+                style: TextStyle(color: _P.muted, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: retry,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
     }
     if (profiles == null || profiles.isEmpty) {
       return Center(

@@ -50,6 +50,8 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
   int _followingOffset = 0;
   int _followersCount = 0;
   int _followingCount = 0;
+  String? _followersError;
+  String? _followingError;
   String _followersSearchQuery = '';
   String _followingSearchQuery = '';
   Timer? _followersSearchDebounce;
@@ -123,8 +125,8 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
       ]);
       if (!mounted) return;
       setState(() {
-        _followersCount = counts[0];
-        _followingCount = counts[1];
+        if (counts[0].isOk) _followersCount = counts[0].value;
+        if (counts[1].isOk) _followingCount = counts[1].value;
       });
     } catch (_) {
       // Counts are cosmetic; the lists remain usable.
@@ -134,15 +136,33 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
   Future<void> _loadFollowers({bool reset = false}) async {
     if (_loadingFollowers) return;
     if (!_followersHasMore && !reset) return;
-    if (mounted) setState(() => _loadingFollowers = true);
+    if (mounted) {
+      setState(() {
+        _loadingFollowers = true;
+        _followersError = null;
+      });
+    }
     try {
-      final list = await Supa.getFollowers(
+      final result = await Supa.getFollowers(
         widget.userId,
         limit: _pageSize,
         offset: reset ? 0 : _followersOffset,
         search: _followersSearchQuery.isEmpty ? null : _followersSearchQuery,
       );
       if (!mounted) return;
+      final list = result.valueOrNull;
+      if (list == null) {
+        setState(() {
+          if (reset) {
+            _followers = <Profile>[];
+            _followersOffset = 0;
+          }
+          _followersHasMore = false;
+          _loadingFollowers = false;
+          _followersError = "We couldn't load followers right now.";
+        });
+        return;
+      }
       setState(() {
         if (reset) {
           _followers = list;
@@ -163,6 +183,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
         }
         _followersHasMore = false;
         _loadingFollowers = false;
+        _followersError = "We couldn't load followers right now.";
       });
     }
   }
@@ -170,15 +191,33 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
   Future<void> _loadFollowing({bool reset = false}) async {
     if (_loadingFollowing) return;
     if (!_followingHasMore && !reset) return;
-    if (mounted) setState(() => _loadingFollowing = true);
+    if (mounted) {
+      setState(() {
+        _loadingFollowing = true;
+        _followingError = null;
+      });
+    }
     try {
-      final list = await Supa.getFollowing(
+      final result = await Supa.getFollowing(
         widget.userId,
         limit: _pageSize,
         offset: reset ? 0 : _followingOffset,
         search: _followingSearchQuery.isEmpty ? null : _followingSearchQuery,
       );
       if (!mounted) return;
+      final list = result.valueOrNull;
+      if (list == null) {
+        setState(() {
+          if (reset) {
+            _following = <Profile>[];
+            _followingOffset = 0;
+          }
+          _followingHasMore = false;
+          _loadingFollowing = false;
+          _followingError = "We couldn't load following right now.";
+        });
+        return;
+      }
       setState(() {
         if (reset) {
           _following = list;
@@ -199,6 +238,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
         }
         _followingHasMore = false;
         _loadingFollowing = false;
+        _followingError = "We couldn't load following right now.";
       });
     }
   }
@@ -358,8 +398,9 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
     final query =
         isFollowers ? _followersSearchQuery : _followingSearchQuery;
     final count = isFollowers ? _followersCount : _followingCount;
+    final error = isFollowers ? _followersError : _followingError;
     final controller = _getScrollController(tabIndex);
-    final isEmpty = profiles.isEmpty && !loading;
+    final isEmpty = profiles.isEmpty && !loading && error == null;
     final showSkeleton = profiles.isEmpty && loading;
 
     return Focus(
@@ -422,6 +463,17 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                     const SliverFillRemaining(
                       hasScrollBody: false,
                       child: ListSkeleton(label: 'Loading people'),
+                    )
+                  else if (error != null && profiles.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: AppErrorState(
+                        title: isFollowers
+                            ? "We couldn't load followers"
+                            : "We couldn't load following",
+                        detail: error,
+                        onRetry: () => unawaited(_onRefresh(tabIndex)),
+                      ),
                     )
                   else if (isEmpty)
                     SliverFillRemaining(
