@@ -75,17 +75,21 @@ class FriendshipTimelineService {
     }
     final uploaded = await Supa.uploadAttachment(
         conversationId, bytes, filename, _imageMime(filename));
+    final photoId = await Supa.client.rpc(
+      'add_friendship_photo',
+      params: {
+        'p_conversation_id': conversationId,
+        'p_object_path': uploaded['path'] as String,
+        if (caption != null && caption.trim().isNotEmpty)
+          'p_caption': caption.trim(),
+        if (takenFromMessageId != null)
+          'p_taken_from_message_id': takenFromMessageId,
+      },
+    );
     final row = await Supa.client
         .from('friendship_photos')
-        .insert({
-          'conversation_id': conversationId,
-          'object_path': uploaded['path'] as String,
-          if (caption != null && caption.trim().isNotEmpty)
-            'caption': caption.trim(),
-          if (takenFromMessageId != null)
-            'taken_from_message_id': takenFromMessageId,
-        })
         .select()
+        .eq('id', photoId)
         .single();
     return FriendshipPhoto.fromJson(Map<String, dynamic>.from(row as Map));
   }
@@ -101,15 +105,19 @@ class FriendshipTimelineService {
     if (conversationId == null) {
       throw StateError('Open a chat with this friend first.');
     }
+    final dateId = await Supa.client.rpc(
+      'add_friendship_date',
+      params: {
+        'p_conversation_id': conversationId,
+        'p_title': title.trim(),
+        'p_occurs_on': _dateOnly(occursOn),
+        'p_remind_annually': remindAnnually,
+      },
+    );
     final row = await Supa.client
         .from('friendship_dates')
-        .insert({
-          'conversation_id': conversationId,
-          'title': title.trim(),
-          'occurs_on': _dateOnly(occursOn),
-          'remind_annually': remindAnnually,
-        })
         .select()
+        .eq('id', dateId)
         .single();
     return FriendshipDate.fromJson(Map<String, dynamic>.from(row as Map));
   }
