@@ -25,7 +25,7 @@ Voice and video calls use WebRTC with private signaling; configure TURN for netw
 
 ## Vercel production deployment
 
-The existing `bro-landing` Vercel project is linked to this repository's `main` branch and builds the landing page and Flutter web app together, with the app mounted under `/app/`. `vercel.json` configures Vercel's native Git build, and `scripts/vercel-build.sh` installs the pinned Flutter SDK into Vercel's build cache before running `scripts/build.sh web`. The landing page's relative `app/` link therefore stays on the same hostname (`bro.omixsystems.store`). Vercel's production environment needs the public `SUPABASE_URL` and `SUPABASE_ANON_KEY` variables; do not configure a service-role key in the browser build. GitHub Pages remains configured as a legacy/fallback deployment for now.
+The existing `bro-landing` Vercel project is linked to this repository's `main` branch and builds the landing page and Flutter web app together, with the app mounted under `/app/`. `vercel.json` configures Vercel's native Git build, and `scripts/vercel-build.sh` installs the pinned Flutter SDK into Vercel's build cache before running `scripts/build.sh web`. The landing page's relative `app/` link therefore stays on the same hostname (`bro.omixsystems.store`). Vercel's production environment needs the public `SUPABASE_URL` and `SUPABASE_ANON_KEY` variables; do not configure a service-role key in the browser build. **For web push notifications, also set `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_APP_ID`, `FIREBASE_WEB_SENDER_ID`, `FIREBASE_WEB_PROJECT_ID`, and `FIREBASE_WEB_VAPID_KEY` as Vercel project environment variables.** GitHub Pages remains configured as a legacy/fallback deployment for now.
 
 ## Cloudflare file storage
 
