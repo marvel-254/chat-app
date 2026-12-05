@@ -161,6 +161,41 @@ class _CallScreenState extends State<CallScreen> {
           await _finish(error: 'This call is no longer available.');
           return;
         }
+        // Callee must be fully ready (peer connection + media + Realtime subscribed)
+        // before accepting, so the caller's offer isn't missed.
+        await _preparePeer();
+        if (_finished) return;
+        // Now subscribe to the signaling channel.
+        final channel = _client.channel(
+          'bro-call:${widget.callId}',
+          opts: const RealtimeChannelConfig(private: true),
+        );
+        _channel = channel;
+        final subscribed = Completer<void>();
+        channel
+            .onBroadcast(
+          event: 'signal',
+          callback: (payload) {
+            _signals = _signals.then((_) => _onSignal(payload)).catchError((
+              Object _,
+            ) {
+              if (!_finished) {
+                unawaited(
+                  _finish(action: 'fail', error: 'Call signaling failed.'),
+                );
+              }
+            });
+          },
+        )
+            .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.subscribed &&
+              !subscribed.isCompleted) {
+            subscribed.complete();
+          }
+        });
+        await subscribed.future.timeout(Calls.timeout);
+        if (_finished) return;
+        // Only now accept the call on the server.
         final claimed = await Calls.advance(widget.callId, 'accept');
         _transition(CallPhase.accepted);
         _sessionCreated = claimed.status == CallStatus.accepted;
@@ -170,9 +205,8 @@ class _CallScreenState extends State<CallScreen> {
         }
         _applyRecord(claimed);
         if (_finished) return;
+        setState(() => _signalingReady = true);
       }
-      await _preparePeer();
-      if (_finished) return;
       if (widget.outgoing) {
         final record = await Calls.start(
           widget.callId,
@@ -186,6 +220,11 @@ class _CallScreenState extends State<CallScreen> {
           return;
         }
         _applyRecord(record);
+        if (_finished) return;
+        await _preparePeer();
+        if (_finished) return;
+      } else {
+        await _preparePeer();
         if (_finished) return;
       }
       final channel = _client.channel(
@@ -217,7 +256,9 @@ class _CallScreenState extends State<CallScreen> {
       });
       await subscribed.future.timeout(Calls.timeout);
       if (_finished) return;
-      setState(() => _signalingReady = true);
+      if (widget.outgoing) {
+        setState(() => _signalingReady = true);
+      }
       _poll = Timer.periodic(
         const Duration(seconds: 2),
         (_) => unawaited(_refresh()),
