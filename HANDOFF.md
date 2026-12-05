@@ -379,3 +379,40 @@ Several items previously listed as outstanding are already resolved in the curre
 ### Polished: pin-message guard (2026-11-19)
 
 The previously reported pin issues were already resolved server-side and in the UI: `_showMessageActions` only offers Pin on the author's messages, and `public.pin_message(msg_id, do_pin)` verifies authentication, conversation membership, author ownership, and the five-pin limit using the conversation derived from the message row. Removed the unused `conversationId` parameter from `Supa.setMessagePinned` and its call site so callers no longer assume a client-side guard exists. Analyzer clean of errors, 82 tests pass.
+
+## Current work status (2026-12-05)
+
+### Wave 1 (2026-12-05) — 11 issues closed
+- **#218–221** Onboarding & landing: explicit account actions, desktop width constraint, desktop empty pane discovery actions, web-app-first landing page (4 files).
+- **#184–185, #192** Crash-safety: missing profile renders not-found state; follow lists show error/retry; notification settings show loading state (profile/followers/notification screens).
+- **#216, #209, #217, #214, #206** Bestie UX: starter prompts, history retry, provider disclosure, quota display, copy/share actions (ai_chat files).
+
+### Wave 2 (2026-12-05) — 8 issues closed
+- **#222–224** Navigation: Android system Back returns to conversations; deep links preserved through sign-in; landing page APK links updated to v1.6.5.
+- **#178, #177, #174** Status: accessible/motion-aware viewer (pause/resume, reduced-motion, image description), creator insights screen, lightweight reactions (6 emojis, upsert/remove, insights breakdown). Added migration `20261216000000_status_reactions.sql` for `status_reactions` table + `image_description` column on `statuses`.
+- **#187–188** Music: playlist rename/delete/reorder (owner-scoped DB ops), library client-side search/filter/sort/pagination (no backend RPC needed). New tests for both.
+
+### Critical fixes & safeguards
+- **`createStatus` resilience**: fallback retry without `image_description` if column absent (prevents status posting breakage before migration deploys).
+- **`followers_following_screen.dart`**: error/retry states instead of false empty lists (addresses #185).
+- **Analyzer clean**: removed inline comments, fixed `deprecated_member_use` → `initialValue`, eliminated trailing whitespace.
+- **Supabase migration** `20261216000000_status_reactions.sql` adds `status_reactions` table with RLS and realtime publication; `image_description` column on `statuses`.
+
+### Verification
+- `flutter analyze`: **No issues found**
+- `flutter test`: **257 tests passed** (includes new tests for status viewer, insights, music pagination, playlist ops)
+- `./scripts/build.sh web`: **Success**
+- CI Checks (analyze, test, web, android), CodeQL, Pages, Supabase CI/CD: **All green**
+
+### Open issues (52 remaining)
+Priority areas:
+- **Calls P1/P2**: #179 (callee missing initial WebRTC offer), #180 (incoming call outside foreground), #186 (TURN/ICE failures).
+- **Bestie remaining**: #198 (protect unsaved), #199 (retry/regenerate), #200 (streaming), #201 (Markdown), #202–#215 (memory, model selection, multimodal, search/pagination, renaming, feedback, web search, edit resend).
+- **Friendship/timeline**: #181 (owner-stamped RPCs), #182 (date visibility), #183 (follow privacy).
+- **Circles/communities**: #154–167 (staged roadmap, ownership atomicity, safe joining, channels, moderation, events, threads, roles, search).
+
+### Handoff mechanics (unchanged)
+- Local SDK: `/home/marvel/flutter_sdk/bin/flutter`; run analyze/test from repo root.
+- Supabase project: **nyx** (`dbfgyehzgrmsajpwydps`). Production DB deploy gated by `SUPABASE_PRODUCTION_DEPLOY_ENABLED` (currently unset → migration in repo but not applied).
+- Cloudflare Worker `bro-chat-storage` at `twistedoliver211fs.workers.dev`.
+- Flutter 3.47.7 pinned at `/home/marvel/flutter_sdk`.
