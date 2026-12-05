@@ -664,12 +664,39 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         _closeIncoming();
       }
     });
-    PushNotifications.setOpenHandler((target) {
+    PushNotifications.setOpenHandler((target) async {
       if (!mounted) return;
       final uri = _router.routeInformationProvider.value.uri;
       if (_activeLocation.startsWith('/call/')) return;
       if (target.incoming) {
-        unawaited(_pollIncoming());
+        // Fetch call record to get caller ID, then navigate with peer profile as extra.
+        // This works for both background (push open) and cold start (getInitialMessage).
+        final callId = target.callId;
+        if (callId != null) {
+          try {
+            final record = await Calls.get(callId);
+            if (record != null) {
+              final peer = await Supa.getProfile(record.callerId);
+              if (peer != null && mounted) {
+                unawaited(
+                  _router.push(
+                    Calls.route(
+                      target.conversationId,
+                      callId,
+                      record.video,
+                      false,
+                    ),
+                    extra: peer,
+                  ),
+                );
+              }
+            }
+          } catch (_) {
+            // Fallback: if profile fetch fails, let the route redirect to recent-calls
+            // which will show the call in history.
+            _router.go('/recent-calls?id=$callId');
+          }
+        }
       } else if (target.missed) {
         if (uri.path != '/recent-calls' ||
             uri.queryParameters['id'] != target.callId) {
