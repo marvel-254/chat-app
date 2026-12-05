@@ -79,6 +79,7 @@ class _CallScreenState extends State<CallScreen> {
   bool _receivedOffer = false, _offeredInitially = false;
   bool _sessionCreated = false, _serverConnectedReported = false;
   bool _finishing = false;
+  bool _turnAvailable = false;
   DateTime? _lastHeartbeat;
   String _status = 'Preparing call…';
   late final String _myId;
@@ -485,7 +486,7 @@ class _CallScreenState extends State<CallScreen> {
     // capture alongside it so TURN setup does not add directly to call setup
     // time. Keep cleanup explicit if relay-only diagnostics fail meanwhile.
     final mediaFuture = _openLocalMedia();
-    late final Map<String, dynamic> config;
+    late final CallIceConfig config;
     try {
       config = await CallIce.configuration(_client);
     } catch (_) {
@@ -500,9 +501,11 @@ class _CallScreenState extends State<CallScreen> {
       } catch (_) {}
       return;
     }
+    // Surface TURN availability to the call state machine / UI.
+    _turnAvailable = config.turnAvailable;
     RTCPeerConnection pc;
     try {
-      pc = await createPeerConnection(config);
+      pc = await createPeerConnection(config.toMap());
     } catch (_) {
       try {
         await _releaseStream(await mediaFuture);
@@ -1120,6 +1123,45 @@ class _CallScreenState extends State<CallScreen> {
                 right: 0,
                 child: Center(child: _buildStatusPill()),
               ),
+              if (_status != 'Connected' && !_turnAvailable && !_finished)
+                Positioned(
+                  top: 64,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Semantics(
+                      label: 'Relay unavailable. Calls may fail on restricted networks.',
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0x66B45309),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0x66F59E0B)),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.warning_amber_rounded,
+                                size: 14, color: Color(0xFFFFB74D)),
+                            SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Relay unavailable · calls may fail on restricted networks',
+                                style: TextStyle(
+                                  color: Color(0xFFFFE0B2),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (_videoActive &&
                   _remoteRenderer.srcObject != null &&
                   !_remoteCameraOff)
