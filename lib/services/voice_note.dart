@@ -91,4 +91,25 @@ class VoiceNoteService {
       await _recorder.stop();
     } catch (_) {}
   }
+
+  /// Stops recording and returns the raw audio bytes + MIME for a
+  /// non-chat destination (e.g. status audio). Native returns m4a.
+  static Future<({Uint8List bytes, String mime})?> stopToBytes() async {
+    if (kIsWeb) return WebVoiceNoteService.stopToBytes();
+    final path = await _recorder.stop();
+    if (path == null) return null;
+    try {
+      final file = File(path);
+      if (!file.existsSync()) return null;
+      final bytes = await file.readAsBytes();
+      if (isVoiceNoteTooLarge(bytes.length)) return null;
+      return (bytes: bytes, mime: 'audio/m4a');
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        await File(path).delete();
+      } catch (_) {}
+    }
+  }
 }
