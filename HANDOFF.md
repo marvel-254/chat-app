@@ -413,6 +413,20 @@ Priority areas:
 
 ### Handoff mechanics (unchanged)
 - Local SDK: `/home/marvel/flutter_sdk/bin/flutter`; run analyze/test from repo root.
-- Supabase project: **nyx** (`dbfgyehzgrmsajpwydps`). Production DB deploy gated by `SUPABASE_PRODUCTION_DEPLOY_ENABLED` (currently unset → migration in repo but not applied).
+- Supabase project: **nyx** (`dbfgyehzgrmsajpwydps`). Production DB deploy gated by `SUPABASE_PRODUCTION_DEPLOY_ENABLED` (currently unset → migration in repo but not applied). **This means #174/#177/#178 are closed on the client side but their backend tables/columns are NOT live in production.** Reactions will show error snackbar; `createStatus` has a fallback so posting still works.
 - Cloudflare Worker `bro-chat-storage` at `twistedoliver211fs.workers.dev`.
 - Flutter 3.47.7 pinned at `/home/marvel/flutter_sdk`.
+
+### Operational risks & lessons (Dec 5 session)
+
+1. **Multi-agent single-tree is unsafe.** Three pi agents ran in the same checkout. One agent ran `git checkout` on "unintended files" to undo its own exploratory edits, which silently destroyed another agent's committed-to-tree work. Recovery required replaying `edit` tool calls from the pi session JSONL (`/home/marvel/.pi/agent/sessions/...`). Next time: use `herdr worktree` for isolated agent trees, or enforce `git checkout`/`stash`/`reset` bans in agent prompts and monitor.
+
+2. **Ownership labels didn't prevent cross-contamination.** Even with explicit file lists, Bestie agent patched `supabase.dart` to fix its own type errors; status agent added a route in `lib/main.dart`. Both were outside their declared ownership. The review step caught it, but it's a recurring pattern — agents don't self-enforce boundaries.
+
+3. **Issues closed ≠ features shipped.** #174/#177/#178 are closed on GitHub and the client code is in `main`, but the Supabase migration (`20261216000000_status_reactions.sql`) is NOT deployed to production (deploy gate disabled). The `status_reactions` table and `image_description` column do not exist in nyx. Client code has a fallback (`createStatus` retries without `image_description`) so status posting doesn't crash, but reactions will error and insights will show empty data until the migration is applied. **Do not close issues that depend on schema changes until the deploy gate passes.**
+
+4. **Recovery from pi session logs is a last resort, not a process.** The ability to replay `edit` calls from the JSONL saved the wave 1 work, but it's manual, fragile, and depends on the agent's internal logging format staying stable. Don't build a workflow around it.
+
+5. **Supabase deploy gate is silent when disabled.** The `supabase.yml` deploy job just skips with no error. Add a CI step that fails (or at minimum warns loudly) if a migration was added but `SUPABASE_PRODUCTION_DEPLOY_ENABLED` is false.
+
+Next session recommendation: use `herdr worktree` for parallel agents, enforce git-safety via tool restrictions, and add a pre-close check for DB deploy status.
