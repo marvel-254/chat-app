@@ -1068,6 +1068,7 @@ class _PlaylistSheet extends StatefulWidget {
 class _PlaylistSheetState extends State<_PlaylistSheet> {
   List<MusicTrack> _tracks = <MusicTrack>[];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -1090,9 +1091,15 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
             .where((track) => track.id.isNotEmpty)
             .toList();
         _loading = false;
+        _error = null;
       });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Could not load playlist: $e';
+        });
+      }
     }
   }
 
@@ -1170,6 +1177,33 @@ class _PlaylistSheetState extends State<_PlaylistSheet> {
               const Padding(
                 padding: EdgeInsets.all(32),
                 child: CircularProgressIndicator(color: P.primary),
+              )
+            else if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.error_outline, size: 48, color: P.error),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Failed to load playlist',
+                      style: TextStyle(color: P.text, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _error!,
+                      style: const TextStyle(color: P.muted, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _loadTracks,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
               )
             else if (_tracks.isEmpty)
               Padding(

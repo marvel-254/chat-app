@@ -90,6 +90,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   bool _deletingAccount = false;
   bool _signingOutOthers = false;
   bool _mfaBusy = false;
+  bool _profileLoaded = false;
   Factor? _totpFactor;
   String? _error;
   String _photoVisibility = 'everyone';
@@ -368,12 +369,14 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       }
       if (!mounted) return;
       setState(() => _loading = false);
+      _profileLoaded = true;
       unawaited(_loadMfaState());
     } catch (e) {
       if (mounted) {
         setState(() {
           _error = "We couldn't load your settings right now.";
           _loading = false;
+          _profileLoaded = false;
         });
       }
     }
@@ -526,7 +529,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   }
 
   Future<void> _save() async {
-    if (_uploadingAvatar) return;
+    if (_uploadingAvatar || !_profileLoaded) return;
     final username = _username.text.trim();
     final profileColor = _profileColor.text.trim().toUpperCase();
     if (username.length < 3 ||
@@ -682,7 +685,47 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
         body: _loading
             ? const FormSkeleton(label: 'Loading settings')
-            : Center(
+            : !_profileLoaded
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.error_outline,
+                              size: 48,
+                              color: Theme.of(context).colorScheme.error),
+                          const SizedBox(height: 16),
+                          Text(
+                            _error != null
+                                ? 'Failed to load settings'
+                                : 'Unable to load settings',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              _error!,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: Theme.of(context).colorScheme.error),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                          const SizedBox(height: 24),
+                          FilledButton.icon(
+                            onPressed: _loadProfile,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ))
+                : Center(
                 child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: ListView(padding: const EdgeInsets.all(24), children: [
