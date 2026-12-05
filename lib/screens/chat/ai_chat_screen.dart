@@ -11,6 +11,9 @@ import '../../theme/app_text.dart';
 import '../../widgets/responsive_app_shell.dart';
 import 'ai_chat_controller.dart';
 
+/// Minimum tap target size for accessibility (48dp per Material guidelines).
+const double _kMinTouchTarget = 48.0;
+
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key, this.service});
 
@@ -571,57 +574,69 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == AiChatRole.user;
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: isUser ? app_colors.P.primary : app_colors.P.surface,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
-              bottomLeft: Radius.circular(isUser ? 18 : 5),
-              bottomRight: Radius.circular(isUser ? 5 : 18),
-            ),
-            border: isUser ? null : Border.all(color: app_colors.P.border),
+    final textScaler = MediaQuery.textScalerOf(context);
+    final fontSize = (14.0 * textScaler.scale(1.0)).clamp(12.0, 24.0);
+
+    return Semantics(
+      label: isUser
+          ? 'Your message: ${message.content}'
+          : 'Bestie response: ${message.content}',
+      readOnly: true,
+      child: Align(
+        alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
           ),
-          child: Stack(
-            children: [
-              SelectableText(
-                message.content,
-                style: TextStyle(
-                  color: isUser ? app_colors.P.darkOnAccent : app_colors.P.text,
-                  height: 1.45,
-                  fontSize: 14,
-                ),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: isUser ? app_colors.P.primary : app_colors.P.surface,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(18),
+                topRight: const Radius.circular(18),
+                bottomLeft: Radius.circular(isUser ? 18 : 5),
+                bottomRight: Radius.circular(isUser ? 5 : 18),
               ),
-              if (!isUser && onShowActions != null)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Semantics(
-                    label: 'Message actions',
-                    button: true,
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.more_vert,
-                        size: 16,
-                        color: Colors.grey,
-                      ),
-                      onPressed: onShowActions,
-                      tooltip: 'Message actions',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      visualDensity: VisualDensity.compact,
-                    ),
+              border: isUser ? null : Border.all(color: app_colors.P.border),
+            ),
+            child: Stack(
+              children: [
+                SelectableText(
+                  message.content,
+                  style: TextStyle(
+                    color: isUser ? app_colors.P.darkOnAccent : app_colors.P.text,
+                    height: 1.45,
+                    fontSize: fontSize,
                   ),
                 ),
-            ],
+                if (!isUser && onShowActions != null)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Semantics(
+                      label: 'Message actions for Bestie response',
+                      button: true,
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.more_vert,
+                          size: 16,
+                          color: Colors.grey,
+                        ),
+                        onPressed: onShowActions,
+                        tooltip: 'Message actions',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: _kMinTouchTarget,
+                          minHeight: _kMinTouchTarget,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
