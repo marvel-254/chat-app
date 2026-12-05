@@ -9,6 +9,8 @@ import 'package:image_picker/image_picker.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../services/status_feed.dart';
 import '../services/supabase.dart';
+import '../services/voice_note.dart';
+import '../services/voice_note_codec.dart';
 import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../widgets/responsive_app_shell.dart';
@@ -32,18 +34,18 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   final _picker = ImagePicker();
   Uint8List? _photo;
   String? _photoName;
+  Uint8List? _video;
+  String? _videoName;
+  Uint8List? _voiceBytes;
+  String? _voiceName;
+  bool _recordingVoice = false;
   String? _mood;
   String _privacy = 'contacts';
   bool _posting = false;
   int _wash = 0;
   bool _picking = false;
 
-  bool get _canPost =>
-      !_posting &&
-      ((_text.text.trim().isNotEmpty) ||
-          _caption.text.trim().isNotEmpty ||
-          _photo != null ||
-          _mood != null);
+  bool get _canPost => !_posting && ((_text.text.trim().isNotEmpty) || _caption.text.trim().isNotEmpty || _photo != null || _video != null || _voiceBytes != null || _mood != null);
 
   @override
   void initState() {
@@ -84,6 +86,8 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       setState(() {
         _photo = bytes;
         _photoName = file.name;
+        _video = null;
+        _voiceBytes = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -94,27 +98,94 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
     }
   }
 
+  Future<void> _pickVideo() async {
+    if (_picking) return;
+    _picking = true;
+    try {
+      final file = await _picker.pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(seconds: 60),
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.length > 20 * 1024 * 1024) {
+        if (!mounted) return;
+        _toast('That video is too large. Try a shorter one (max 20 MB).');
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _video = bytes;
+        _videoName = file.name;
+        _photo = null;
+        _voiceBytes = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _toast(friendlyErrorMessage(e,
+          fallback: "We couldn't open that video."));
+    } finally {
+      _picking = false;
+    }
+  }
+
+  Future<void> _toggleVoiceRecord() async {
+    if (_recordingVoice) {
+      final result = await VoiceNoteService.stopToBytes();
+      if (!mounted) return;
+      setState(() {
+        _recordingVoice = false;
+        if (result != null) {
+          _voiceBytes = result.bytes;
+          _voiceName = 'status-$_voiceSeconds.webm';
+        }
+      });
+      return;
+    }
+    final failure = await VoiceNoteService.start();
+    if (!mounted) return;
+    if (failure != null) {
+      _toast(voiceNoteFailureMessage(failure));
+      return;
+    }
+    _voiceStart = DateTime.now();
+    setState(() => _recordingVoice = true);
+  }
+
+  int get _voiceSeconds =>
+      _voiceStart == null ? 0 : DateTime.now().difference(_voiceStart!).inSeconds;
+  DateTime? _voiceStart;
+
   Future<void> _post() async {
     if (!_canPost) return;
     setState(() => _posting = true);
     try {
       String? mediaPath;
+      String? mediaType;
       if (_photo != null) {
         mediaPath =
             await Supa.uploadStatusMedia(_photo!, _photoName ?? 'status.jpg');
+        mediaType = 'image';
+      } else if (_video != null) {
+        mediaPath = await Supa.uploadStatusMedia(
+            _video!, _videoName ?? 'status.mp4');
+        mediaType = 'video';
+      } else if (_voiceBytes != null) {
+        mediaPath = await Supa.uploadStatusMedia(
+            _voiceBytes!, _voiceName ?? 'status.webm');
+        mediaType = 'audio';
       }
       final body = _photo != null ? _caption.text.trim() : _text.text.trim();
       final desc = _photo != null ? _imageDescription.text.trim() : null;
       await Supa.createStatus(
         content: body.isEmpty ? null : body,
         mediaPath: mediaPath,
+        mediaType: mediaType,
         mood: _mood,
         privacy: _privacy,
         imageDescription: (desc != null && desc.isNotEmpty) ? desc : null,
       );
       if (!mounted) return;
-      // Confirm before navigating so the user knows the post landed even if
-      // the feed takes a moment to refresh.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Status posted')),
       );
@@ -299,21 +370,44 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Row(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.start,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     IconButton.filledTonal(
                       tooltip: 'Camera',
                       onPressed: () => _pick(ImageSource.camera),
                       icon: const Icon(Icons.photo_camera_outlined),
                     ),
-                    const SizedBox(width: 8),
                     IconButton.filledTonal(
                       tooltip: 'Gallery',
                       onPressed: () => _pick(ImageSource.gallery),
                       icon: const Icon(Icons.photo_outlined),
                     ),
-                    if (_photo == null) ...[
-                      const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: 'Video',
+                      onPressed: _pickVideo,
+                      icon: const Icon(Icons.videocam_outlined),
+                    ),
+                    if (_photo == null && _video == null) ...[
+                      IconButton.filledTonal(
+                        tooltip: _recordingVoice
+                            ? 'Stop recording'
+                            : 'Voice note',
+                        onPressed: _toggleVoiceRecord,
+                        icon: Icon(
+                          _recordingVoice
+                              ? Icons.stop_circle_outlined
+                              : Icons.mic_none,
+                          color: _recordingVoice
+                              ? const Color(0xFFFF7777)
+                              : null,
+                        ),
+                      ),
+                    ],
+                    if (_photo == null && _video == null) ...[
                       IconButton.filledTonal(
                         tooltip: 'Change colour',
                         onPressed: () => setState(
@@ -323,7 +417,6 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                         icon: const Icon(Icons.palette_outlined),
                       ),
                     ],
-                    const Spacer(),
                     FilledButton.icon(
                       onPressed: _canPost ? _post : null,
                       style: FilledButton.styleFrom(

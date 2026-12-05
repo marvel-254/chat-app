@@ -446,6 +446,7 @@ class StatusPost {
   final String userId;
   final String? content;
   final String? mediaPath;
+  final String? mediaType;
   final String? mood;
   final String privacy;
   final DateTime createdAt;
@@ -460,6 +461,7 @@ class StatusPost {
     required this.userId,
     this.content,
     this.mediaPath,
+    this.mediaType,
     this.mood,
     this.privacy = 'contacts',
     required this.createdAt,
@@ -477,6 +479,7 @@ class StatusPost {
       userId: json['user_id'] as String,
       content: json['content'] as String?,
       mediaPath: json['media_path'] as String?,
+      mediaType: json['media_type'] as String?,
       mood: json['mood'] as String?,
       privacy: json['privacy'] as String? ?? 'contacts',
       createdAt: DateTime.parse(json['created_at'] as String),

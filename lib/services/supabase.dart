@@ -776,6 +776,7 @@ class Supa {
   static Future<void> createStatus({
     String? content,
     String? mediaPath,
+    String? mediaType,
     String? mood,
     String privacy = 'contacts',
     String? imageDescription,
@@ -787,6 +788,7 @@ class Supa {
       if (content != null && content.trim().isNotEmpty)
         'content': content.trim(),
       if (mediaPath != null) 'media_path': mediaPath,
+      if (mediaType != null) 'media_type': mediaType,
       if (mood != null && mood.trim().isNotEmpty) 'mood': mood.trim(),
       'privacy': privacy,
     };
@@ -946,8 +948,17 @@ class Supa {
 
   static Future<String> uploadStatusMedia(
       Uint8List bytes, String filename) async {
-    if (bytes.length > 5 * 1024 * 1024) {
-      throw ArgumentError('Status photos must be 5 MB or smaller.');
+    // Photos: 5 MB; Video: 20 MB; Audio: 5 MB.
+    final maxBytes = filename.toLowerCase().endsWith('.mp4')
+        ? 20 * 1024 * 1024
+        : (filename.toLowerCase().endsWith('.webm')
+            ? 5 * 1024 * 1024
+            : 5 * 1024 * 1024);
+    if (bytes.length > maxBytes) {
+      throw ArgumentError(
+          filename.toLowerCase().endsWith('.mp4')
+              ? 'Status videos must be 20 MB or smaller.'
+              : 'Status audio must be 5 MB or smaller.');
     }
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
@@ -957,12 +968,16 @@ class Supa {
       '.png' => '.png',
       '.webp' => '.webp',
       '.gif' => '.gif',
+      '.mp4' => '.mp4',
+      '.webm' => '.webm',
       _ => '.jpg',
     };
     final contentType = switch (safeExt) {
       '.png' => 'image/png',
       '.webp' => 'image/webp',
       '.gif' => 'image/gif',
+      '.mp4' => 'video/mp4',
+      '.webm' => 'audio/webm',
       _ => 'image/jpeg',
     };
     // Status media lives in a private bucket (#169); access goes through
