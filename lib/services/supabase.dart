@@ -651,6 +651,8 @@ class Supa {
     } catch (_) {}
   }
 
+  /// Whether the current user has an approved follow edge to [userId].
+  /// For private accounts this is only true after the target approves.
   static Future<bool> isFollowing(String userId) async {
     final me = currentUser;
     if (me == null) return false;
@@ -661,6 +663,21 @@ class Supa {
         .eq('followed_id', userId)
         .maybeSingle();
     return row != null;
+  }
+
+  /// Whether the current user has a pending (unapproved) follow request to [userId].
+  static Future<bool> hasPendingFollowRequest(String userId) async {
+    final me = currentUser;
+    if (me == null) return false;
+    try {
+      final result = await client.rpc(
+        'check_follow_request',
+        params: {'p_target_id': userId},
+      );
+      return result == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<Set<String>> getFollowedUserIds(List<String> userIds) async {
@@ -674,19 +691,121 @@ class Supa {
     return rows.map((row) => row['followed_id'] as String).toSet();
   }
 
+  /// Follow/unfollow [userId], honoring the target's privacy setting.
+  ///
+  /// For public accounts: inserts/removes the follow edge directly.
+  /// For private accounts: requesting follow inserts into `follow_requests`
+  /// (pending); unfollowing cancels the request or removes the edge.
   static Future<void> setFollowing(String userId, bool follow) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
     if (follow) {
-      await client.from('user_follows').upsert(
-          {'follower_id': me.id, 'followed_id': userId},
-          onConflict: 'follower_id,followed_id', ignoreDuplicates: true);
+      final target = await _fetchProfile(userId);
+      final private = target?.isPrivate ?? false;
+      if (private) {
+        // Private account: create a pending follow request.
+        await client.from('follow_requests').upsert(
+            {'requester_id': me.id, 'target_id': userId},
+            onConflict: 'requester_id,target_id', ignoreDuplicates: true);
+      } else {
+        // Public account: direct follow.
+        await client.from('user_follows').upsert(
+            {'follower_id': me.id, 'followed_id': userId},
+            onConflict: 'follower_id,followed_id', ignoreDuplicates: true);
+      }
     } else {
+      // Unfollow: remove any pending request AND any approved edge.
+      await client
+          .from('follow_requests')
+          .delete()
+          .eq('requester_id', me.id)
+          .eq('target_id', userId);
       await client
           .from('user_follows')
           .delete()
           .eq('follower_id', me.id)
           .eq('followed_id', userId);
+    }
+  }
+
+  /// Approve a pending follow request from [requesterId] (target's action).
+  static Future<void> approveFollowRequest(String requesterId) async {
+    final me = currentUser;
+    if (me == null) throw StateError('Not authenticated');
+    await client.rpc('approve_follow_request', params: {
+      'p_target_id': me.id,
+      'p_requester_id': requesterId,
+    });
+  }
+
+  /// Deny a pending follow request from [requesterId] (target's action).
+  static Future<void> denyFollowRequest(String requesterId) async {
+    final me = currentUser;
+    if (me == null) throw StateError('Not authenticated');
+    await client.rpc('deny_follow_request', params: {
+      'p_target_id': me.id,
+      'p_requester_id': requesterId,
+    });
+  }
+
+  /// Cancel the current user's own pending follow request to [targetId].
+  static Future<void> cancelFollowRequest(String targetId) async {
+    await client.rpc('cancel_follow_request', params: {'p_target_id': targetId});
+  }
+
+  /// Remove [followerId] from the current user's followers.
+  static Future<void> removeFollower(String followerId) async {
+    final me = currentUser;
+    if (me == null) throw StateError('Not authenticated');
+    await client.rpc('remove_follower', params: {'p_follower_id': followerId});
+  }
+
+  /// Incoming follow requests for the current user (people who requested to follow).
+  static Future<Result<List<Map<String, dynamic>>>> getIncomingFollowRequests({
+    int? limit,
+    int? offset,
+  }) async {
+    try {
+      final rows = await client.rpc('get_incoming_follow_requests', params: {
+        'p_limit': (limit ?? 30).clamp(1, 100).toInt(),
+        'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
+      });
+      return Ok((rows as List).cast<Map<String, dynamic>>());
+    } catch (e) {
+      _logUnexpected('getIncomingFollowRequests', e);
+      return Err(e);
+    }
+  }
+
+  /// Outgoing follow requests (people the current user requested but who
+  /// haven't approved yet on private accounts).
+  static Future<Result<List<Map<String, dynamic>>>> getOutgoingFollowRequests({
+    int? limit,
+    int? offset,
+  }) async {
+    try {
+      final rows = await client.rpc('get_outgoing_follow_requests', params: {
+        'p_limit': (limit ?? 30).clamp(1, 100).toInt(),
+        'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
+      });
+      return Ok((rows as List).cast<Map<String, dynamic>>());
+    } catch (e) {
+      _logUnexpected('getOutgoingFollowRequests', e);
+      return Err(e);
+    }
+  }
+
+  static Future<Profile?> _fetchProfile(String userId) async {
+    try {
+      final row = await client
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
+      if (row == null) return null;
+      return Profile.fromJson(row);
+    } catch (_) {
+      return null;
     }
   }
 

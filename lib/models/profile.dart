@@ -14,6 +14,7 @@ class Profile {
   final String photoVisibility;
   final String statusVisibility;
   final String aboutVisibility;
+  final bool isPrivate;
   final DateTime? lastSeenAt;
   final bool readReceiptsEnabled;
   final Duration? defaultMessageExpiry;
@@ -43,6 +44,7 @@ class Profile {
     required this.photoVisibility,
     required this.statusVisibility,
     required this.aboutVisibility,
+    this.isPrivate = false,
     this.lastSeenAt,
     required this.readReceiptsEnabled,
     this.defaultMessageExpiry,
@@ -69,6 +71,7 @@ class Profile {
         photoVisibility: json['photo_visibility'] as String? ?? 'everyone',
         statusVisibility: json['status_visibility'] as String? ?? 'everyone',
         aboutVisibility: json['about_visibility'] as String? ?? 'everyone',
+        isPrivate: json['is_private'] as bool? ?? false,
         lastSeenAt: json['last_seen_at'] == null
             ? null
             : DateTime.parse(json['last_seen_at'] as String),
