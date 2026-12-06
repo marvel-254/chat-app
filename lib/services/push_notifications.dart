@@ -184,13 +184,14 @@ class PushNotifications {
     if (!_permitted(
       await messaging.getNotificationSettings().timeout(_timeout),
     )) {
+      debugPrint('[Push] Permission denied, deleting registration for $owner');
       await _deleteRegistration(owner);
       return;
     }
     if (_lastOwner != null && _lastOwner != owner) {
       // A new account must not inherit an existing account's push token.
-      // ignore: deprecated_member_use
-      await messaging.deleteToken().timeout(_timeout);
+      debugPrint('[Push] Account switched from $_lastOwner to $owner, deleting old token');
+      await messaging.unregister().timeout(_timeout);
     }
     if (_activeUserId != owner) return;
     final worker =
@@ -204,6 +205,7 @@ class PushNotifications {
         .timeout(_timeout);
     if (_activeUserId != owner) return;
     if (token == null || token.isEmpty) throw StateError('No push token');
+    debugPrint('[Push] Got FCM token for $owner (${token.length} chars)');
     // Ensure the device id is set before registration: initialise inline if it
     // has not yet been persisted (avoids the BRO-Q race where `_deviceId` is
     // null when the RPC is called, e.g. after a background re-attach).
@@ -216,6 +218,7 @@ class PushNotifications {
     // Persist before the RPC: a process kill after registration still rotates on account switch.
     await _storage.write(key: _ownerKey, value: owner);
     _lastOwner = owner;
+    debugPrint('[Push] Registering device $deviceId for $owner on ${kIsWeb ? 'web' : defaultTargetPlatform.name}');
     if (_activeUserId != owner) return;
     await Supa.client.rpc(
       'register_bro_push',
@@ -226,6 +229,7 @@ class PushNotifications {
         'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
       },
     ).timeout(_timeout);
+    debugPrint('[Push] Successfully registered device $deviceId for $owner');
   }
 
   static Future<void> _deleteRegistration(String owner) async {
@@ -248,8 +252,7 @@ class PushNotifications {
       await Future.wait([
         _deleteRegistration(owner).catchError((Object _) {}),
         FirebaseMessaging.instance
-            // ignore: deprecated_member_use
-            .deleteToken()
+            .unregister()
             .timeout(_timeout)
             .catchError((Object _) {}),
       ]);
