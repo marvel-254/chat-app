@@ -122,6 +122,13 @@ class FriendshipTimelineService {
     return FriendshipDate.fromJson(Map<String, dynamic>.from(row as Map));
   }
 
+  /// Remove an important date. Either friend in the conversation can delete
+  /// any date (not just the one who added it), matching the "delete for both"
+  /// contract. Uses the new `delete_friendship_date` RPC.
+  static Future<void> deleteDate(String dateId) async {
+    await Supa.client.rpc('delete_friendship_date', params: {'p_date_id': dateId});
+  }
+
   /// Remove a photo the caller added. The DB row is deleted first so a
   /// storage failure can never leave an orphaned row; the stored object is
   /// then removed on a best-effort basis.
@@ -130,7 +137,8 @@ class FriendshipTimelineService {
     await Supa.deleteAttachment(photo.objectPath);
   }
 
-  /// Remove an important date the caller added.
+  /// Legacy: remove a date the current user owns. Prefer [deleteDate] for
+  /// the "delete for both" behavior.
   static Future<void> removeDate(FriendshipDate date) async {
     await Supa.client.from('friendship_dates').delete().eq('id', date.id);
   }

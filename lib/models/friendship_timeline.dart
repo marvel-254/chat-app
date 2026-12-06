@@ -24,6 +24,7 @@ class FriendshipTimelineEntry {
     this.momentPreview,
     this.momentPinnedAt,
     this.momentSenderId,
+    this.ownerId,
   });
 
   /// Kinds returned by the RPC, in display order of precedence.
@@ -52,6 +53,7 @@ class FriendshipTimelineEntry {
   final String? momentPreview;
   final DateTime? momentPinnedAt;
   final String? momentSenderId;
+  final String? ownerId;
 
   bool get isDate => kind == kindDate;
   bool get isPhoto => kind == kindPhoto;
@@ -87,6 +89,7 @@ class FriendshipTimelineEntry {
           ? null
           : DateTime.parse(json['moment_pinned_at'] as String),
       momentSenderId: json['moment_sender_id'] as String?,
+      ownerId: json['owner_id'] as String?,
     );
   }
 
@@ -120,6 +123,7 @@ class FriendshipTimelineEntry {
         'moment_preview': momentPreview,
         'moment_pinned_at': momentPinnedAt?.toIso8601String(),
         'moment_sender_id': momentSenderId,
+        'owner_id': ownerId,
       };
 }
 
