@@ -3581,11 +3581,8 @@ class _Bubble extends StatelessWidget {
         right: mine ? 4 : 64,
       ),
       child: GestureDetector(
-        onLongPress: () {
-          if (attachment != null) return;
-          onLongPress();
-        },
-        child: Container(
+      onLongPress: onLongPress,
+      child: Container(
           constraints: BoxConstraints(
             maxWidth:
                 (MediaQuery.sizeOf(context).width * 0.68).clamp(180.0, 520.0),
