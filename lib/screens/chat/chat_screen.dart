@@ -94,6 +94,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _showJumpToBottom = false;
   String? _unreadDividerId;
   bool _unreadDividerResolved = false;
+  bool _hasInitialScrolled = false;
   // ignore: prefer_function_declarations_over_variables
   late final VoidCallback _chatBackgroundListener = () => _loadChatBackground();
   late final VoidCallback _outboxConnectivityListener = _onConnectivityChanged;
@@ -1858,6 +1859,15 @@ class _ChatScreenState extends State<ChatScreen> {
         final messages = snapshot.data ?? [];
         _cachedMessages = messages;
         _resolveUnreadDivider(messages);
+        // Scroll to bottom on initial load
+        if (!_hasInitialScrolled && messages.isNotEmpty && _scroll.hasClients) {
+          _hasInitialScrolled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_scroll.hasClients) {
+              _scroll.jumpTo(_scroll.position.maxScrollExtent);
+            }
+          });
+        }
         final display = _displayMessages(messages);
         final pinnedMessages = messages
             .where((m) => m.pinnedAt != null)
@@ -2060,6 +2070,15 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (context, snapshot) {
         final messages = snapshot.data ?? [];
         _resolveUnreadDivider(messages);
+        // Scroll to bottom on initial load
+        if (!_hasInitialScrolled && messages.isNotEmpty && _scroll.hasClients) {
+          _hasInitialScrolled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_scroll.hasClients) {
+              _scroll.jumpTo(_scroll.position.maxScrollExtent);
+            }
+          });
+        }
         final display = _displayMessages(messages);
         final pinnedMessages = messages
             .where((m) => m.pinnedAt != null)
@@ -3581,11 +3600,8 @@ class _Bubble extends StatelessWidget {
         right: mine ? 4 : 64,
       ),
       child: GestureDetector(
-        onLongPress: () {
-          if (attachment != null) return;
-          onLongPress();
-        },
-        child: Container(
+      onLongPress: onLongPress,
+      child: Container(
           constraints: BoxConstraints(
             maxWidth:
                 (MediaQuery.sizeOf(context).width * 0.68).clamp(180.0, 520.0),

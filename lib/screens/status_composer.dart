@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +38,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   String? _photoName;
   Uint8List? _video;
   String? _videoName;
+  VideoPlayerController? _videoPreviewController;
   Uint8List? _voiceBytes;
   String? _voiceName;
   bool _recordingVoice = false;
@@ -68,6 +71,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   void dispose() {
     _text.dispose();
     _caption.dispose();
+    _videoPreviewController?.dispose();
     super.dispose();
   }
 
@@ -114,6 +118,11 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         return;
       }
       if (!mounted) return;
+      _videoPreviewController?.dispose();
+      _videoPreviewController = VideoPlayerController.file(File(file.path))
+        ..initialize().then((_) {
+          if (mounted) setState(() {});
+        });
       setState(() {
         _video = bytes;
         _videoName = file.name;
@@ -239,7 +248,9 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
     final composer = Stack(
       fit: StackFit.expand,
       children: [
-        if (_photo != null)
+        if (_video != null && _videoPreviewController != null && _videoPreviewController!.value.isInitialized)
+          VideoPlayer(_videoPreviewController!)
+        else if (_photo != null)
           Image.memory(_photo!, fit: BoxFit.cover)
         else
           DecoratedBox(

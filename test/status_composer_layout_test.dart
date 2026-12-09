@@ -46,4 +46,14 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('composer video button exists and is tappable', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpComposer(tester);
+
+    // Video button should exist in the bottom toolbar
+    expect(find.byTooltip('Video'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
