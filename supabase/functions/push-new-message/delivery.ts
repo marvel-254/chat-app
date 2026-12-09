@@ -71,7 +71,8 @@ export function payload(job: Delivery, now = Date.now()) {
           notification: {
             tag: eventTag,
             visibility: "PRIVATE",
-            ...(call ? { channel_id: "bro_calls", sound: "default" } : {}),
+            channel_id: call ? "bro_calls" : "bro_messages",
+            ...(call ? { sound: "default" } : {}),
           },
         },
         apns: {

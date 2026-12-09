@@ -14,6 +14,7 @@ class Profile {
   final String photoVisibility;
   final String statusVisibility;
   final String aboutVisibility;
+  final bool isPrivate;
   final DateTime? lastSeenAt;
   final bool readReceiptsEnabled;
   final Duration? defaultMessageExpiry;
@@ -43,6 +44,7 @@ class Profile {
     required this.photoVisibility,
     required this.statusVisibility,
     required this.aboutVisibility,
+    this.isPrivate = false,
     this.lastSeenAt,
     required this.readReceiptsEnabled,
     this.defaultMessageExpiry,
@@ -69,6 +71,7 @@ class Profile {
         photoVisibility: json['photo_visibility'] as String? ?? 'everyone',
         statusVisibility: json['status_visibility'] as String? ?? 'everyone',
         aboutVisibility: json['about_visibility'] as String? ?? 'everyone',
+        isPrivate: json['is_private'] as bool? ?? false,
         lastSeenAt: json['last_seen_at'] == null
             ? null
             : DateTime.parse(json['last_seen_at'] as String),
@@ -220,6 +223,7 @@ class Message {
   final String? originalContent;
   final bool readByPeer;
   final String? replyToId;
+  final String? forwardFromId;
   final List<Map<String, dynamic>> reactions;
 
   Message({
@@ -236,6 +240,7 @@ class Message {
     this.originalContent,
     this.readByPeer = false,
     this.replyToId,
+    this.forwardFromId,
     this.reactions = const [],
   });
 
@@ -262,6 +267,7 @@ class Message {
         originalContent: json['original_content'] as String?,
         readByPeer: (json['message_reads'] as List?)?.isNotEmpty ?? false,
         replyToId: json['reply_to_id'] as String?,
+        forwardFromId: json['forward_from_id'] as String?,
         reactions: (json['message_reactions'] as List?)
                 ?.map((e) => e as Map<String, dynamic>)
                 .toList() ??
@@ -446,6 +452,7 @@ class StatusPost {
   final String userId;
   final String? content;
   final String? mediaPath;
+  final String? mediaType;
   final String? mood;
   final String privacy;
   final DateTime createdAt;
@@ -460,6 +467,7 @@ class StatusPost {
     required this.userId,
     this.content,
     this.mediaPath,
+    this.mediaType,
     this.mood,
     this.privacy = 'contacts',
     required this.createdAt,
@@ -477,6 +485,7 @@ class StatusPost {
       userId: json['user_id'] as String,
       content: json['content'] as String?,
       mediaPath: json['media_path'] as String?,
+      mediaType: json['media_type'] as String?,
       mood: json['mood'] as String?,
       privacy: json['privacy'] as String? ?? 'contacts',
       createdAt: DateTime.parse(json['created_at'] as String),
@@ -510,4 +519,80 @@ class StatusPost {
     final text = content?.trim();
     return text != null && text.isNotEmpty;
   }
+}
+
+/// Poll attached to a conversation message.
+class Poll {
+  final String id;
+  final String messageId;
+  final String conversationId;
+  final String creatorId;
+  final String question;
+  final bool allowsMultiple;
+  final DateTime? expiresAt;
+  final DateTime createdAt;
+  final List<PollOption> options;
+  final int totalVotes;
+  final String? myVoteText;
+
+  Poll({
+    required this.id,
+    required this.messageId,
+    required this.conversationId,
+    required this.creatorId,
+    required this.question,
+    required this.allowsMultiple,
+    required this.createdAt,
+    this.expiresAt,
+    this.options = const [],
+    this.totalVotes = 0,
+    this.myVoteText,
+  });
+
+  factory Poll.fromJson(Map<String, dynamic> json) => Poll(
+        id: json['id'] as String,
+        messageId: json['message_id'] as String,
+        conversationId: json['conversation_id'] as String,
+        creatorId: json['creator_id'] as String,
+        question: json['question'] as String,
+        allowsMultiple: json['allows_multiple'] as bool? ?? false,
+        expiresAt: json['expires_at'] == null
+            ? null
+            : DateTime.parse(json['expires_at'] as String),
+        createdAt: json['created_at'] == null
+            ? DateTime.now()
+            : DateTime.parse(json['created_at'] as String),
+        options: (json['options'] as List?)
+                ?.map((e) => PollOption.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
+        totalVotes: (json['total_votes'] as num?)?.toInt() ?? 0,
+      );
+
+  bool get hasExpired =>
+      expiresAt != null && expiresAt!.isBefore(DateTime.now());
+}
+
+class PollOption {
+  final String id;
+  final String text;
+  final int position;
+  final int voteCount;
+  final bool votedByMe;
+
+  PollOption({
+    required this.id,
+    required this.text,
+    required this.position,
+    this.voteCount = 0,
+    this.votedByMe = false,
+  });
+
+  factory PollOption.fromJson(Map<String, dynamic> json) => PollOption(
+        id: json['id'] as String,
+        text: json['text'] as String,
+        position: (json['position'] as num?)?.toInt() ?? 0,
+        voteCount: (json['vote_count'] as num?)?.toInt() ?? 0,
+        votedByMe: json['voted_by_me'] as bool? ?? false,
+      );
 }

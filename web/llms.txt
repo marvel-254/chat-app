@@ -8,6 +8,15 @@ BRO's public website is https://bro.omixsystems.store/. The landing page is the 
 
 - [BRO landing page](https://bro.omixsystems.store/): Product overview, download links, and entry to the web app.
 - [Web app](https://bro.omixsystems.store/app/): BRO messaging experience for web browsers.
+- [Beta waitlist & download funnel](https://bro.omixsystems.store/beta.html): Join the beta, scan QR, download APK.
+- [FAQ](https://bro.omixsystems.store/faq.html): Common questions about features, privacy, and getting started.
+- [Contact](https://bro.omixsystems.store/contact.html): Reach the team, report issues, press inquiries.
+- [Blog index](https://bro.omixsystems.store/blog/): Articles on product philosophy, features, and design.
+- [Why Private Messaging Matters](https://bro.omixsystems.store/blog/why-private-messaging-matters/): The case against feeds and algorithmic noise.
+- [Voice Notes: Why Talking Beats Typing](https://bro.omixsystems.store/blog/voice-notes-better-than-typing/): How voice restores tone, pace, and presence.
+- [Group Spaces for Your Circle](https://bro.omixsystems.store/blog/groups-for-your-circle/): Private group rooms without algorithmic clutter.
+- [Dark Mode, With Intention](https://bro.omixsystems.store/blog/dark-mode-design/): Designing a dark-first system for night owls.
+- [Signal vs. Noise](https://bro.omixsystems.store/blog/signal-vs-noise/): Building a calmer chat app by subtraction.
 - [Privacy policy](https://bro.omixsystems.store/legal/privacy.html)
 - [Terms of service](https://bro.omixsystems.store/legal/terms.html)
 - [Cookie policy](https://bro.omixsystems.store/legal/cookie.html)

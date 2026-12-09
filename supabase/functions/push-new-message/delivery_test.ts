@@ -43,3 +43,26 @@ Deno.test("generic native alert and data-only browser alert have no content or s
     "You missed a call.",
   );
 });
+Deno.test("message and call pushes route to the correct Android channel", () => {
+  const base = {
+    id: "1",
+    attempts: 1,
+    token: "opaque",
+    platform: "android" as const,
+    device_id: "device",
+    recipient_id: "owner",
+    conversation_id: "dm",
+    source_id: "m1",
+    expires_at: "2030-01-01T00:00:10.000Z",
+  };
+  const time = Date.parse("2030-01-01T00:00:00.000Z");
+  const message = payload({ ...base, kind: "message" as const }, time);
+  const call = payload({ ...base, source_id: "c1", kind: "incoming_call" as const }, time);
+  type AndroidEnvelope = { android?: { notification?: { channel_id?: string; sound?: string } } };
+  const android = (message as unknown as AndroidEnvelope).android;
+  const callAndroid = (call as unknown as AndroidEnvelope).android;
+  strictEqual(android?.notification?.channel_id, "bro_messages");
+  strictEqual(callAndroid?.notification?.channel_id, "bro_calls");
+  strictEqual(callAndroid?.notification?.sound, "default");
+  strictEqual("sound" in (android?.notification ?? {}), false);
+});

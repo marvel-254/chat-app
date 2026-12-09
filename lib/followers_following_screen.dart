@@ -42,31 +42,49 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
 
   List<Profile> _followers = <Profile>[];
   List<Profile> _following = <Profile>[];
+  List<Map<String, dynamic>> _incomingRequests = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _outgoingRequests = <Map<String, dynamic>>[];
   bool _loadingFollowers = false;
   bool _loadingFollowing = false;
+  bool _loadingIncoming = false;
+  bool _loadingOutgoing = false;
   bool _followersHasMore = true;
   bool _followingHasMore = true;
+  bool _incomingHasMore = true;
+  bool _outgoingHasMore = true;
   int _followersOffset = 0;
   int _followingOffset = 0;
+  int _incomingOffset = 0;
+  int _outgoingOffset = 0;
   int _followersCount = 0;
   int _followingCount = 0;
+  int _incomingCount = 0;
+  int _outgoingCount = 0;
   String? _followersError;
   String? _followingError;
+  String? _incomingError;
+  String? _outgoingError;
   String _followersSearchQuery = '';
   String _followingSearchQuery = '';
+  String _incomingSearchQuery = '';
+  String _outgoingSearchQuery = '';
   Timer? _followersSearchDebounce;
   Timer? _followingSearchDebounce;
+  Timer? _incomingSearchDebounce;
+  Timer? _outgoingSearchDebounce;
   String? _currentUserId;
   int _keyboardIndex = 0;
   int _activePane = 0;
+  bool _isOwnProfile = false;
 
   @override
   void initState() {
     super.initState();
+    _isOwnProfile = Supa.currentUser?.id == widget.userId;
     _tabs = TabController(
-      length: 2,
+      length: _isOwnProfile ? 4 : 2,
       vsync: this,
-      initialIndex: widget.initialTab,
+      initialIndex: widget.initialTab.clamp(0, _isOwnProfile ? 3 : 1),
     );
     _activePane = widget.initialTab;
     _currentUserId = Supa.currentUser?.id;
@@ -114,6 +132,8 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
       _loadFollowers(reset: true),
       _loadFollowing(reset: true),
       _loadCounts(),
+      if (_isOwnProfile) _loadIncomingRequests(reset: true),
+      if (_isOwnProfile) _loadOutgoingRequests(reset: true),
     ]);
   }
 
@@ -243,11 +263,174 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
     }
   }
 
+  Future<void> _loadIncomingRequests({bool reset = false}) async {
+    if (!_isOwnProfile) return;
+    if (_loadingIncoming) return;
+    if (!_incomingHasMore && !reset) return;
+    if (mounted) {
+      setState(() {
+        _loadingIncoming = true;
+        _incomingError = null;
+      });
+    }
+    try {
+      final result = await Supa.getIncomingFollowRequests(
+        limit: _pageSize,
+        offset: reset ? 0 : _incomingOffset,
+      );
+      if (!mounted) return;
+      final list = result.valueOrNull;
+      if (list == null) {
+        setState(() {
+          if (reset) {
+            _incomingRequests = <Map<String, dynamic>>[];
+            _incomingOffset = 0;
+          }
+          _incomingHasMore = false;
+          _loadingIncoming = false;
+          _incomingError = "We couldn't load follow requests right now.";
+        });
+        return;
+      }
+      setState(() {
+        if (reset) {
+          _incomingRequests = list;
+          _incomingOffset = list.length;
+        } else {
+          _incomingRequests.addAll(list);
+          _incomingOffset += list.length;
+        }
+        _incomingHasMore = list.length >= _pageSize;
+        _loadingIncoming = false;
+        _incomingCount = _incomingRequests.length;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (reset) {
+          _incomingRequests = <Map<String, dynamic>>[];
+          _incomingOffset = 0;
+        }
+        _incomingHasMore = false;
+        _loadingIncoming = false;
+        _incomingError = "We couldn't load follow requests right now.";
+      });
+    }
+  }
+
+  Future<void> _loadOutgoingRequests({bool reset = false}) async {
+    if (!_isOwnProfile) return;
+    if (_loadingOutgoing) return;
+    if (!_outgoingHasMore && !reset) return;
+    if (mounted) {
+      setState(() {
+        _loadingOutgoing = true;
+        _outgoingError = null;
+      });
+    }
+    try {
+      final result = await Supa.getOutgoingFollowRequests(
+        limit: _pageSize,
+        offset: reset ? 0 : _outgoingOffset,
+      );
+      if (!mounted) return;
+      final list = result.valueOrNull;
+      if (list == null) {
+        setState(() {
+          if (reset) {
+            _outgoingRequests = <Map<String, dynamic>>[];
+            _outgoingOffset = 0;
+          }
+          _outgoingHasMore = false;
+          _loadingOutgoing = false;
+          _outgoingError = "We couldn't load follow requests right now.";
+        });
+        return;
+      }
+      setState(() {
+        if (reset) {
+          _outgoingRequests = list;
+          _outgoingOffset = list.length;
+        } else {
+          _outgoingRequests.addAll(list);
+          _outgoingOffset += list.length;
+        }
+        _outgoingHasMore = list.length >= _pageSize;
+        _loadingOutgoing = false;
+        _outgoingCount = _outgoingRequests.length;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (reset) {
+          _outgoingRequests = <Map<String, dynamic>>[];
+          _outgoingOffset = 0;
+        }
+        _outgoingHasMore = false;
+        _loadingOutgoing = false;
+        _outgoingError = "We couldn't load follow requests right now.";
+      });
+    }
+  }
+
+  Future<void> _approveRequest(String requesterId) async {
+    try {
+      await Supa.approveFollowRequest(requesterId);
+      if (!mounted) return;
+      unawaited(_loadIncomingRequests(reset: true));
+      unawaited(_loadFollowers(reset: true));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Follow request approved'), behavior: SnackBarBehavior.floating),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't approve request. Please try again."), behavior: SnackBarBehavior.floating),
+      );
+    }
+  }
+
+  Future<void> _denyRequest(String requesterId) async {
+    try {
+      await Supa.denyFollowRequest(requesterId);
+      if (!mounted) return;
+      unawaited(_loadIncomingRequests(reset: true));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Follow request denied'), behavior: SnackBarBehavior.floating),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't deny request. Please try again."), behavior: SnackBarBehavior.floating),
+      );
+    }
+  }
+
+  Future<void> _cancelRequest(String targetId) async {
+    try {
+      await Supa.cancelFollowRequest(targetId);
+      if (!mounted) return;
+      unawaited(_loadOutgoingRequests(reset: true));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Follow request cancelled'), behavior: SnackBarBehavior.floating),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't cancel request. Please try again."), behavior: SnackBarBehavior.floating),
+      );
+    }
+  }
+
   void _maybeLoadMore(int tabIndex) {
     if (tabIndex == 0) {
       unawaited(_loadFollowers());
-    } else {
+    } else if (tabIndex == 1) {
       unawaited(_loadFollowing());
+    } else if (tabIndex == 2 && _isOwnProfile) {
+      unawaited(_loadIncomingRequests());
+    } else if (tabIndex == 3 && _isOwnProfile) {
+      unawaited(_loadOutgoingRequests());
     }
   }
 
@@ -260,12 +443,26 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
         setState(() => _followersSearchQuery = query);
         unawaited(_loadFollowers(reset: true));
       });
-    } else {
+    } else if (tabIndex == 1) {
       _followingSearchDebounce?.cancel();
       _followingSearchDebounce = Timer(const Duration(milliseconds: 300), () {
         if (!mounted) return;
         setState(() => _followingSearchQuery = query);
         unawaited(_loadFollowing(reset: true));
+      });
+    } else if (tabIndex == 2 && _isOwnProfile) {
+      _incomingSearchDebounce?.cancel();
+      _incomingSearchDebounce = Timer(const Duration(milliseconds: 300), () {
+        if (!mounted) return;
+        setState(() => _incomingSearchQuery = query);
+        unawaited(_loadIncomingRequests(reset: true));
+      });
+    } else if (tabIndex == 3 && _isOwnProfile) {
+      _outgoingSearchDebounce?.cancel();
+      _outgoingSearchDebounce = Timer(const Duration(milliseconds: 300), () {
+        if (!mounted) return;
+        setState(() => _outgoingSearchQuery = query);
+        unawaited(_loadOutgoingRequests(reset: true));
       });
     }
   }
@@ -273,8 +470,12 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
   Future<void> _onRefresh(int tabIndex) async {
     if (tabIndex == 0) {
       await _loadFollowers(reset: true);
-    } else {
+    } else if (tabIndex == 1) {
       await _loadFollowing(reset: true);
+    } else if (tabIndex == 2 && _isOwnProfile) {
+      await _loadIncomingRequests(reset: true);
+    } else if (tabIndex == 3 && _isOwnProfile) {
+      await _loadOutgoingRequests(reset: true);
     }
   }
 
@@ -332,6 +533,29 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
         onKeyEvent: _onKeyEvent,
         child: LayoutBuilder(builder: (context, constraints) {
           if (constraints.maxWidth >= app_colors.desktopBreakpoint) {
+            if (_isOwnProfile) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _buildPane(0, showHeader: true)),
+                  VerticalDivider(
+                    width: 1,
+                    color: app_colors.border.withValues(alpha: 0.4),
+                  ),
+                  Expanded(child: _buildPane(1, showHeader: true)),
+                  VerticalDivider(
+                    width: 1,
+                    color: app_colors.border.withValues(alpha: 0.4),
+                  ),
+                  Expanded(child: _buildPane(2, showHeader: true)),
+                  VerticalDivider(
+                    width: 1,
+                    color: app_colors.border.withValues(alpha: 0.4),
+                  ),
+                  Expanded(child: _buildPane(3, showHeader: true)),
+                ],
+              );
+            }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -354,6 +578,8 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                   children: [
                     _buildPane(0, showHeader: false),
                     _buildPane(1, showHeader: false),
+                    if (_isOwnProfile) _buildPane(2, showHeader: false),
+                    if (_isOwnProfile) _buildPane(3, showHeader: false),
                   ],
                 ),
               ),
@@ -365,6 +591,14 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
   }
 
   Widget _buildTabBar() {
+    final tabs = <Tab>[
+      Tab(text: 'Followers   ${_fmtCount(_followersCount)}'),
+      Tab(text: 'Following   ${_fmtCount(_followingCount)}'),
+    ];
+    if (_isOwnProfile) {
+      tabs.add(Tab(text: 'Requests   ${_fmtCount(_incomingCount)}'));
+      tabs.add(Tab(text: 'Sent   ${_fmtCount(_outgoingCount)}'));
+    }
     return Container(
       decoration: BoxDecoration(
         border: Border(
@@ -382,26 +616,43 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
         labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         unselectedLabelStyle:
             const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-        tabs: [
-          Tab(text: 'Followers   ${_fmtCount(_followersCount)}'),
-          Tab(text: 'Following   ${_fmtCount(_followingCount)}'),
-        ],
+        tabs: tabs,
       ),
     );
   }
 
   Widget _buildPane(int tabIndex, {required bool showHeader}) {
     final isFollowers = tabIndex == 0;
-    final profiles = isFollowers ? _followers : _following;
-    final loading = isFollowers ? _loadingFollowers : _loadingFollowing;
-    final hasMore = isFollowers ? _followersHasMore : _followingHasMore;
-    final query =
-        isFollowers ? _followersSearchQuery : _followingSearchQuery;
-    final count = isFollowers ? _followersCount : _followingCount;
-    final error = isFollowers ? _followersError : _followingError;
+    final isFollowing = tabIndex == 1;
+    final isIncoming = tabIndex == 2 && _isOwnProfile;
+    final isOutgoing = tabIndex == 3 && _isOwnProfile;
+
+    final profiles = isFollowers ? _followers : (isFollowing ? _following : <Profile>[]);
+    final incoming = isIncoming ? _incomingRequests : <Map<String, dynamic>>[];
+    final outgoing = isOutgoing ? _outgoingRequests : <Map<String, dynamic>>[];
+
+    final loading = isFollowers
+        ? _loadingFollowers
+        : (isFollowing ? _loadingFollowing : (isIncoming ? _loadingIncoming : _loadingOutgoing));
+    final hasMore = isFollowers
+        ? _followersHasMore
+        : (isFollowing ? _followingHasMore : (isIncoming ? _incomingHasMore : _outgoingHasMore));
+    final query = isFollowers
+        ? _followersSearchQuery
+        : (isFollowing ? _followingSearchQuery : (isIncoming ? _incomingSearchQuery : _outgoingSearchQuery));
+    final count = isFollowers
+        ? _followersCount
+        : (isFollowing ? _followingCount : (isIncoming ? _incomingCount : _outgoingCount));
+    final error = isFollowers
+        ? _followersError
+        : (isFollowing ? _followingError : (isIncoming ? _incomingError : _outgoingError));
     final controller = _getScrollController(tabIndex);
-    final isEmpty = profiles.isEmpty && !loading && error == null;
-    final showSkeleton = profiles.isEmpty && loading;
+    final isEmpty = (isFollowers || isFollowing)
+        ? profiles.isEmpty && !loading && error == null
+        : (isIncoming ? incoming.isEmpty : outgoing.isEmpty) && !loading && error == null;
+    final showSkeleton = (isFollowers || isFollowing)
+        ? profiles.isEmpty && loading
+        : (isIncoming ? incoming.isEmpty : outgoing.isEmpty) && loading;
 
     return Focus(
       onFocusChange: (hasFocus) {
@@ -418,13 +669,21 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                   Icon(
                     isFollowers
                         ? Icons.people_outline_rounded
-                        : Icons.how_to_reg_outlined,
+                        : (isFollowing
+                            ? Icons.how_to_reg_outlined
+                            : (isIncoming
+                                ? Icons.person_add_alt_1_outlined
+                                : Icons.send_outlined)),
                     size: 18,
                     color: app_colors.volt,
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    isFollowers ? 'Followers' : 'Following',
+                    isFollowers
+                        ? 'Followers'
+                        : (isFollowing
+                            ? 'Following'
+                            : (isIncoming ? 'Requests' : 'Sent')),
                     style: const TextStyle(
                       color: app_colors.text,
                       fontSize: 15,
@@ -448,7 +707,9 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
               query: query,
               hintText: isFollowers
                   ? 'Search followers'
-                  : 'Search following',
+                  : (isFollowing
+                      ? 'Search following'
+                      : (isIncoming ? 'Search requests' : 'Search sent')),
               onChanged: (value) => _onSearchChanged(tabIndex, value),
             ),
           ),
@@ -464,13 +725,17 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                       hasScrollBody: false,
                       child: ListSkeleton(label: 'Loading people'),
                     )
-                  else if (error != null && profiles.isEmpty)
+                  else if (error != null && (isFollowers || isFollowing ? profiles.isEmpty : (isIncoming ? incoming.isEmpty : outgoing.isEmpty)))
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: AppErrorState(
                         title: isFollowers
                             ? "We couldn't load followers"
-                            : "We couldn't load following",
+                            : (isFollowing
+                                ? "We couldn't load following"
+                                : (isIncoming
+                                    ? "We couldn't load requests"
+                                    : "We couldn't load sent requests")),
                         detail: error,
                         onRetry: () => unawaited(_onRefresh(tabIndex)),
                       ),
@@ -489,25 +754,53 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                   else
                     SliverList.separated(
                       key: ValueKey('people-list-$tabIndex'),
-                      itemCount: profiles.length + (hasMore ? 1 : 0),
+                      itemCount: (isFollowers || isFollowing ? profiles.length : (isIncoming ? incoming.length : outgoing.length)) + (hasMore ? 1 : 0),
                       separatorBuilder: (_, __) => Divider(
                         height: 1,
                         color: app_colors.border.withValues(alpha: 0.35),
                         indent: 72,
                       ),
                       itemBuilder: (context, index) {
-                        if (index >= profiles.length) {
-                          return _LoadingMoreIndicator(loading: loading);
+                        if (isFollowers || isFollowing) {
+                          if (index >= profiles.length) {
+                            return _LoadingMoreIndicator(loading: loading);
+                          }
+                          final profile = profiles[index];
+                          return _FollowListTile(
+                            key: ValueKey(profile.id),
+                            profile: profile,
+                            isCurrentUser: profile.id == _currentUserId,
+                            highlighted: index == _keyboardIndex && _activePane == tabIndex,
+                            onTap: () => widget.onOpenProfile(profile.id),
+                          );
+                        } else if (isIncoming) {
+                          if (index >= incoming.length) {
+                            return _LoadingMoreIndicator(loading: loading);
+                          }
+                          final req = incoming[index];
+                          return _IncomingRequestTile(
+                            key: ValueKey(req['requester_id']),
+                            requesterId: req['requester_id'] as String,
+                            username: req['username'] as String,
+                            displayName: req['display_name'] as String?,
+                            avatarUrl: req['avatar_url'] as String?,
+                            onApprove: () => _approveRequest(req['requester_id'] as String),
+                            onDeny: () => _denyRequest(req['requester_id'] as String),
+                          );
+                        } else {
+                          if (index >= outgoing.length) {
+                            return _LoadingMoreIndicator(loading: loading);
+                          }
+                          final req = outgoing[index];
+                          return _OutgoingRequestTile(
+                            key: ValueKey(req['target_id']),
+                            targetId: req['target_id'] as String,
+                            username: req['username'] as String,
+                            displayName: req['display_name'] as String?,
+                            avatarUrl: req['avatar_url'] as String?,
+                            onCancel: () => _cancelRequest(req['target_id'] as String),
+                          );
                         }
-                        final profile = profiles[index];
-                        return _FollowListTile(
-                          key: ValueKey(profile.id),
-                          profile: profile,
-                          isCurrentUser: profile.id == _currentUserId,
-                          highlighted: index == _keyboardIndex &&
-                              _activePane == tabIndex,
-                          onTap: () => widget.onOpenProfile(profile.id),
-                        );
                       },
                     ),
                   if (!isEmpty && !showSkeleton && hasMore)
@@ -515,12 +808,11 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Center(
-                          child:
-                              loading ? const BroSpinner(size: 22) : const SizedBox.shrink(),
+                          child: loading ? const BroSpinner(size: 22) : const SizedBox.shrink(),
                         ),
                       ),
                     )
-                  else if (!isEmpty && !showSkeleton && profiles.isNotEmpty)
+                  else if (!isEmpty && !showSkeleton && (isFollowers || isFollowing ? profiles.isNotEmpty : (isIncoming ? incoming.isNotEmpty : outgoing.isNotEmpty)))
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -617,7 +909,9 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = tabIndex == 0 ? 'followers' : 'following';
+    final label = tabIndex == 0
+        ? 'followers'
+        : (tabIndex == 1 ? 'following' : (tabIndex == 2 ? 'requests' : 'sent requests'));
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -627,7 +921,11 @@ class _EmptyState extends StatelessWidget {
             Icon(
               tabIndex == 0
                   ? Icons.people_outline_rounded
-                  : Icons.person_add_outlined,
+                  : (tabIndex == 1
+                      ? Icons.person_add_outlined
+                      : (tabIndex == 2
+                          ? Icons.person_add_alt_1_outlined
+                          : Icons.send_outlined)),
               size: 56,
               color: app_colors.muted.withValues(alpha: 0.5),
             ),
@@ -770,6 +1068,229 @@ class _FollowListTile extends StatelessWidget {
                 _FollowToggleButton(userId: profile.id),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _IncomingRequestTile extends StatelessWidget {
+  const _IncomingRequestTile({
+    super.key,
+    required this.requesterId,
+    required this.username,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.onApprove,
+    required this.onDeny,
+  });
+
+  final String requesterId;
+  final String username;
+  final String? displayName;
+  final String? avatarUrl;
+  final VoidCallback onApprove;
+  final VoidCallback onDeny;
+
+  String get label {
+    final name = displayName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final user = username.trim();
+    return user.isNotEmpty ? user : 'User';
+  }
+
+  String get peerInitial {
+    final name = label;
+    return name.isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: app_colors.volt.withValues(alpha: 0.05),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Avatar(
+              name: peerInitial,
+              url: avatarUrl,
+              size: 44,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: app_colors.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '@$username wants to follow you',
+                    style: const TextStyle(
+                      color: app_colors.muted,
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton(
+                  onPressed: onDeny,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.error,
+                      width: 1.2,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    minimumSize: const Size(80, 32),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text('Deny'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: onApprove,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: app_colors.volt,
+                    foregroundColor: app_colors.P.darkOnAccent,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    minimumSize: const Size(80, 32),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text('Approve'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OutgoingRequestTile extends StatelessWidget {
+  const _OutgoingRequestTile({
+    super.key,
+    required this.targetId,
+    required this.username,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.onCancel,
+  });
+
+  final String targetId;
+  final String username;
+  final String? displayName;
+  final String? avatarUrl;
+  final VoidCallback onCancel;
+
+  String get label {
+    final name = displayName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final user = username.trim();
+    return user.isNotEmpty ? user : 'User';
+  }
+
+  String get peerInitial {
+    final name = label;
+    return name.isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: app_colors.surface.withValues(alpha: 0.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Avatar(
+              name: peerInitial,
+              url: avatarUrl,
+              size: 44,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: app_colors.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Requested to follow @$username',
+                    style: const TextStyle(
+                      color: app_colors.muted,
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: onCancel,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: app_colors.muted,
+                side: const BorderSide(color: app_colors.muted, width: 1.2),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                minimumSize: const Size(80, 32),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text('Cancel'),
+            ),
+          ],
         ),
       ),
     );

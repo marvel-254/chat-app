@@ -257,7 +257,7 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: _P.primary),
-            child: const Text('Remove'),
+            child: const Text('Remove for both'),
           ),
         ],
       ),
@@ -272,14 +272,8 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
           createdAt: entry.createdAt,
         ));
       } else if (entry.isDate) {
-        await FriendshipTimelineService.removeDate(FriendshipDate(
-          id: entry.id,
-          conversationId: entry.conversationId,
-          title: entry.dateTitle ?? '',
-          occursOn: entry.occursOn ?? entry.createdAt,
-          remindAnnually: entry.remindAnnually ?? true,
-          createdAt: entry.createdAt,
-        ));
+        // Use the new deleteDate RPC that allows either friend to delete
+        await FriendshipTimelineService.deleteDate(entry.id);
       }
       _reload();
     } catch (e) {
@@ -486,6 +480,15 @@ class _TimelineTile extends StatelessWidget {
               entry.momentSenderId == myId ? 'From you' : 'From your friend',
               style: const TextStyle(
                   color: _P.muted, fontSize: 11.5, fontStyle: FontStyle.italic),
+            ),
+          ),
+        // Owner badge for dates/photos: shows who added this entry
+        if (entry.ownerId != null && entry.ownerId!.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: _OwnerBadge(
+              ownerId: entry.ownerId!,
+              myId: myId,
             ),
           ),
       ],
@@ -715,4 +718,49 @@ class _FriendshipDateLabel {
 
   static String formatDate(DateTime value) =>
       '${_months[value.month - 1]} ${value.day}, ${value.year}';
+}
+
+/// Badge showing who added a timeline entry (you or your friend).
+class _OwnerBadge extends StatelessWidget {
+  const _OwnerBadge({
+    required this.ownerId,
+    required this.myId,
+  });
+
+  final String ownerId;
+  final String myId;
+
+  @override
+  Widget build(BuildContext context) {
+    final isMe = ownerId == myId;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: isMe ? _P.primary.withValues(alpha: 0.15) : _P.surfaceHigh,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: isMe ? _P.primary.withValues(alpha: 0.3) : _P.border,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isMe ? Icons.person_outline : Icons.person_add_outlined,
+            size: 12,
+            color: isMe ? _P.primary : _P.muted,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            isMe ? 'Added by you' : 'Added by your friend',
+            style: TextStyle(
+              color: isMe ? _P.primary : _P.muted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

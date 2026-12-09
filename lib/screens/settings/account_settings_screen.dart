@@ -1581,6 +1581,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   bool _loading = true;
   bool _profileNotFound = false;
   bool _isFollowing = false;
+  bool _followPending = false; // pending request to a private account
   int _followersCount = 0;
   int _followingCount = 0;
   bool _followLoading = false;
@@ -1627,15 +1628,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       final followingResult = await Supa.getFollowingCount(widget.userId);
       final results = await Future.wait([
         if (!_isSelf) Supa.isFollowing(widget.userId),
+        if (!_isSelf) Supa.hasPendingFollowRequest(widget.userId),
         _safeDigitalAvatar(widget.userId),
       ]);
       if (!mounted) return;
       setState(() {
         _profile = profile;
-        if (!_isSelf) _isFollowing = results[0] as bool;
+        if (!_isSelf) {
+          _isFollowing = results[0] as bool;
+          _followPending = results[1] as bool;
+        }
         _followersCount = followersResult.isOk ? followersResult.value : -1;
         _followingCount = followingResult.isOk ? followingResult.value : -1;
-        _digitalAvatar = results[_isSelf ? 0 : 1] as AvatarConfig?;
+        _digitalAvatar = results[_isSelf ? 0 : 2] as AvatarConfig?;
         _loading = false;
       });
     } catch (e) {
@@ -1685,12 +1690,24 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<void> _toggleFollow() async {
     setState(() => _followLoading = true);
     try {
-      final newFollow = !_isFollowing;
+      final newFollow = !_isFollowing && !_followPending;
+      final targetPrivate = _profile?.isPrivate ?? false;
       await Supa.setFollowing(widget.userId, newFollow);
       if (!mounted) return;
       setState(() {
-        _isFollowing = newFollow;
-        _followersCount += newFollow ? 1 : -1;
+        if (newFollow) {
+          if (targetPrivate) {
+            _followPending = true;
+          } else {
+            _isFollowing = true;
+            _followersCount += 1;
+          }
+        } else {
+          _followPending = false;
+          _isFollowing = false;
+          // Only decrement if we were actually following (not just pending).
+          _followersCount = _followersCount > 0 ? _followersCount - 1 : 0;
+        }
       });
     } catch (_) {
       if (mounted) {
@@ -1933,10 +1950,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor:
-                            _isFollowing ? _P.surfaceHigh : _P.primary,
-                        foregroundColor:
-                            _isFollowing ? _P.text : _P.darkOnAccent,
+                        backgroundColor: _followPending
+                            ? _P.surfaceHigh
+                            : (_isFollowing ? _P.surfaceHigh : _P.primary),
+                        foregroundColor: _followPending || _isFollowing
+                            ? _P.text
+                            : _P.darkOnAccent,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
@@ -1945,16 +1964,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       icon: _followLoading
                           ? BroSpinner(
                               size: 16,
-                              color: _isFollowing ? _P.text : _P.darkOnAccent,
+                              color: _isFollowing || _followPending
+                                  ? _P.text
+                                  : _P.darkOnAccent,
                             )
                           : Icon(
-                              _isFollowing
-                                  ? Icons.person_remove_outlined
-                                  : Icons.person_add_outlined,
+                              _followPending
+                                  ? Icons.hourglass_top_outlined
+                                  : (_isFollowing
+                                      ? Icons.person_remove_outlined
+                                      : Icons.person_add_outlined),
                               size: 18,
                             ),
                       label: Text(
-                        _isFollowing ? 'Unfollow' : 'Follow',
+                        _followPending
+                            ? 'Requested'
+                            : (_isFollowing ? 'Unfollow' : 'Follow'),
                         style: const TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w700),
                       ),

@@ -24,6 +24,7 @@ import '../../services/voice_note.dart';
 import '../../services/voice_note_codec.dart';
 import '../../services/voice_note_send.dart';
 import '../../services/scheduled_messages.dart' as scheduled;
+import '../../services/legacy_message_codec.dart';
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
 import '../../models/pending_message.dart';
@@ -89,6 +90,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Timer? _draftSaveTimer;
   int _lastMarkedMessageCount = 0;
   String? _lastMarkedMessageId;
+  List<Message> _cachedMessages = const [];
   bool _showJumpToBottom = false;
   String? _unreadDividerId;
   bool _unreadDividerResolved = false;
@@ -1319,6 +1321,10 @@ class _ChatScreenState extends State<ChatScreen> {
             title: const Text('Reply'),
             onTap: () => Navigator.pop(sheetContext, 'reply')),
         ListTile(
+            leading: const Icon(Icons.forward_rounded),
+            title: const Text('Forward'),
+            onTap: () => Navigator.pop(sheetContext, 'forward')),
+        ListTile(
             leading: const Icon(Icons.copy),
             title: const Text('Copy'),
             onTap: () => Navigator.pop(sheetContext, 'copy')),
@@ -1384,6 +1390,9 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       if (action == 'reply' && mounted) {
         setState(() => _replyTo = message);
+      }
+      if (action == 'forward' && mounted) {
+        await _showForwardSheet(message);
       }
     } catch (e) {
       if (mounted) {
@@ -1462,6 +1471,15 @@ class _ChatScreenState extends State<ChatScreen> {
                     onTap: () {
                       Navigator.pop(context);
                       _showStickerPicker();
+                    },
+                  ),
+                  _AttachActionItem(
+                    icon: Icons.poll_rounded,
+                    label: 'Poll',
+                    color: const Color(0xFF10B981),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showPollComposer();
                     },
                   ),
                 ],
@@ -1597,6 +1615,48 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {
       _unsupported("We couldn't open that file. Please try again.");
     }
+  }
+
+  /// Show the poll creation bottom sheet.
+  Future<void> _showPollComposer() async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _P.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _PollComposerSheet(
+        conversationId: widget.conversationId,
+        onCreated: () {
+          if (mounted) _rollToBottom();
+        },
+      ),
+    );
+  }
+
+  /// Show the forward-to conversation picker.
+  Future<void> _showForwardSheet(Message message) async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _P.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _ForwardSheet(
+        sourceMessage: message,
+        onForwarded: () {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Message forwarded')),
+            );
+          }
+        },
+      ),
+    );
   }
 
   @override
@@ -1737,11 +1797,42 @@ class _ChatScreenState extends State<ChatScreen> {
           _ActionBtn(Icons.phone_rounded,
               tooltip: 'Voice call', onTap: () => _startCall(video: false)),
         ],
+        _ActionBtn(Icons.search_rounded,
+            tooltip: 'Search messages', onTap: () => _showSearchSheet(context)),
         _ActionBtn(Icons.more_vert,
             tooltip: 'More options', onTap: () => _showChatMenu(context)),
         const SizedBox(width: 6),
       ],
     );
+  }
+
+  /// Full-text search within this conversation.
+  Future<void> _showSearchSheet(BuildContext context) async {
+    if (!mounted) return;
+    final results = await showModalBottomSheet<List<Map<String, dynamic>>>(
+      context: context,
+      backgroundColor: _P.surface,
+      isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _SearchSheet(conversationId: widget.conversationId),
+    );
+    if (results == null || results.isEmpty || !mounted) return;
+    final messageId = results.first['id'] as String?;
+    if (messageId == null) return;
+    final messages = _loadedMessages;
+    final index = messages.indexWhere((m) => m.id == messageId);
+    if (index >= 0) {
+      _scrollToMessage(index, messages.length);
+    }
+  }
+
+  List<Message> get _loadedMessages {
+    // The current in-memory messages list used by the thread builders.
+    return _cachedMessages;
   }
 
   Widget _buildChatBody({required bool embedded}) {
@@ -1765,6 +1856,7 @@ class _ChatScreenState extends State<ChatScreen> {
       stream: Supa.watchMessages(widget.conversationId),
       builder: (context, snapshot) {
         final messages = snapshot.data ?? [];
+        _cachedMessages = messages;
         _resolveUnreadDivider(messages);
         final display = _displayMessages(messages);
         final pinnedMessages = messages
@@ -3063,6 +3155,224 @@ class _VoiceMessageState extends State<_VoiceMessage> {
   }
 }
 
+/// Poll message content widget.
+class _PollContent extends StatefulWidget {
+  const _PollContent({
+    required this.poll,
+    required this.mine,
+  });
+  final Poll poll;
+  final bool mine;
+
+  @override
+  State<_PollContent> createState() => _PollContentState();
+}
+
+class _PollContentState extends State<_PollContent> {
+  late Poll _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = widget.poll;
+  }
+
+  void _handleVote(String optionId, {bool add = true}) async {
+    try {
+      await Supa.votePoll(pollId: _poll.id, optionId: optionId, add: add);
+      if (mounted) {
+        final updated = await Supa.getPollResults(_poll.id);
+        setState(() => _poll = updated);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Vote failed: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final barColor = widget.mine ? _P.darkOnAccent : _P.text;
+    final mutedColor =
+        widget.mine ? _P.darkOnAccent.withValues(alpha: 0.5) : _P.muted;
+    final accentColor = widget.mine ? _P.primary : _P.volt;
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: widget.mine
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_P.primary, Color(0xFFC7EF00)],
+              )
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF292B32), Color(0xFF202127)],
+              ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: widget.mine
+              ? Colors.white.withValues(alpha: 0.2)
+              : Colors.white.withValues(alpha: 0.07),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Question
+          Text(
+            _poll.question,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: barColor,
+            ),
+          ),
+          if (_poll.expiresAt != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  _poll.hasExpired
+                      ? Icons.lock_clock
+                      : Icons.schedule,
+                  size: 14,
+                  color: mutedColor,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _poll.hasExpired
+                      ? 'Poll ended'
+                      : 'Ends ${_formatDateTime(_poll.expiresAt!)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: mutedColor,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          // Options
+          ..._poll.options.map((option) {
+            final voted = option.votedByMe;
+            final percentage = _poll.totalVotes > 0
+                ? option.voteCount / _poll.totalVotes
+                : 0.0;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InkWell(
+                onTap: _poll.hasExpired
+                    ? null
+                    : () => _handleVote(option.id, add: !voted),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: voted
+                        ? accentColor.withValues(alpha: 0.2)
+                        : Colors.white.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: voted
+                          ? accentColor
+                          : Colors.white.withValues(alpha: 0.1),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              option.text,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight:
+                                    voted ? FontWeight.w600 : FontWeight.w400,
+                                color: voted ? accentColor : barColor,
+                              ),
+                            ),
+                          ),
+                          if (_poll.totalVotes > 0) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              '${option.voteCount}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: voted ? accentColor : mutedColor,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (_poll.totalVotes > 0) ...[
+                        const SizedBox(height: 6),
+                        Stack(
+                          children: [
+                            Container(
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                            FractionallySizedBox(
+                              widthFactor: percentage.clamp(0.0, 1.0),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOut,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: voted ? accentColor : barColor,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+          if (_poll.totalVotes > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Total: $_poll.totalVotes vote${_poll.totalVotes == 1 ? '' : 's'}',
+              style: TextStyle(
+                fontSize: 11,
+                color: mutedColor,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _formatDateTime(DateTime dt) {
+    final now = DateTime.now();
+    final diff = dt.difference(now);
+    if (diff.inDays > 0) return '${diff.inDays}d';
+    if (diff.inHours > 0) return '${diff.inHours}h';
+    if (diff.inMinutes > 0) return '${diff.inMinutes}m';
+    return 'now';
+  }
+}
+
 class _VoiceNoteDialog extends StatefulWidget {
   const _VoiceNoteDialog({required this.conversationId});
   final String conversationId;
@@ -3313,9 +3623,39 @@ class _Bubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (msg.forwardFromId != null) ...[
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.forward_rounded,
+                        size: 14,
+                        color: mine
+                            ? _P.darkOnAccent.withValues(alpha: 0.7)
+                            : _P.muted),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Forwarded',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w600,
+                        color: mine
+                            ? _P.darkOnAccent.withValues(alpha: 0.8)
+                            : _P.muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+              ],
               if (replyTarget != null)
                 _ReplyPreviewInline(msg: replyTarget!, mine: mine),
-              if (msg.content.startsWith('voice:'))
+              if (msg.contentFormat == LegacyMessageCodec.poll)
+                _PollContent(
+                  poll: Poll.fromJson(jsonDecode(msg.content) as Map<String, dynamic>),
+                  mine: mine,
+                )
+              else if (msg.content.startsWith('voice:'))
                 _VoiceMessage(content: msg.content, mine: mine)
               else if (attachment != null)
                 _AttachmentContent(attachment: attachment, mine: mine)
@@ -3717,32 +4057,30 @@ class _ComposerState extends State<_Composer> {
                                   ),
                                 ),
                               )
-                            : kIsWeb
-                                ? const SizedBox(width: 36)
-                                : PressScale(
-                                    key: const ValueKey('mic-btn'),
-                                    scaleFactor: 0.88,
-                                    onTap: widget.onVoice,
-                                    child: Container(
-                                      width: 36,
-                                      height: 36,
-                                      decoration: BoxDecoration(
-                                        color: _P.surfaceHigh,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color:
-                                              _P.border.withValues(alpha: 0.35),
-                                        ),
-                                      ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.mic_none_rounded,
-                                          color: _P.primary,
-                                          size: 20,
-                                        ),
-                                      ),
+                            : PressScale(
+                                key: const ValueKey('mic-btn'),
+                                scaleFactor: 0.88,
+                                onTap: widget.onVoice,
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: _P.surfaceHigh,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color:
+                                          _P.border.withValues(alpha: 0.35),
                                     ),
                                   ),
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.mic_none_rounded,
+                                      color: _P.primary,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ),
                       ),
                     );
                   },
@@ -3861,6 +4199,699 @@ class _AttachActionItem extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Poll creation bottom sheet.
+class _PollComposerSheet extends StatefulWidget {
+  const _PollComposerSheet({
+    required this.conversationId,
+    this.onCreated,
+  });
+  final String conversationId;
+  final VoidCallback? onCreated;
+
+  @override
+  State<_PollComposerSheet> createState() => _PollComposerSheetState();
+}
+
+class _PollComposerSheetState extends State<_PollComposerSheet> {
+  final _questionCtrl = TextEditingController();
+  final List<TextEditingController> _optionCtrls = [
+    TextEditingController(),
+    TextEditingController(),
+  ];
+  bool _allowsMultiple = false;
+  String _duration = '1d'; // 1d, 1w, 30d, or never
+  bool _sending = false;
+
+  static const _durations = {
+    '1d': '1 day',
+    '1w': '1 week',
+    '30d': '30 days',
+    'never': 'Never',
+  };
+
+  @override
+  void dispose() {
+    _questionCtrl.dispose();
+    for (final c in _optionCtrls) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<String> get _options =>
+      _optionCtrls.map((c) => c.text.trim()).where((t) => t.isNotEmpty).toList();
+
+  bool get _canCreate =>
+      _questionCtrl.text.trim().isNotEmpty && _options.length >= 2;
+
+  void _addOption() {
+    if (_optionCtrls.length >= 10) return;
+    setState(() => _optionCtrls.add(TextEditingController()));
+  }
+
+  void _removeOption(int index) {
+    if (_optionCtrls.length <= 2) return;
+    setState(() {
+      _optionCtrls[index].dispose();
+      _optionCtrls.removeAt(index);
+    });
+  }
+
+  DateTime? get _expiresAt {
+    switch (_duration) {
+      case '1d':
+        return DateTime.now().add(const Duration(days: 1));
+      case '1w':
+        return DateTime.now().add(const Duration(days: 7));
+      case '30d':
+        return DateTime.now().add(const Duration(days: 30));
+      default:
+        return null;
+    }
+  }
+
+  Future<void> _create() async {
+    final question = _questionCtrl.text.trim();
+    final options = _options;
+    if (question.isEmpty || options.length < 2) return;
+    setState(() => _sending = true);
+    try {
+      await Supa.createPoll(
+        conversationId: widget.conversationId,
+        question: question,
+        options: options,
+        allowsMultiple: _allowsMultiple,
+        expiresAt: _expiresAt,
+      );
+      if (mounted) {
+        Navigator.of(context).pop();
+        widget.onCreated?.call();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not create poll: $e')),
+        );
+        setState(() => _sending = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 12,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: _P.muted.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Icon(Icons.poll_rounded, color: _P.primary),
+              const SizedBox(width: 8),
+              const Text(
+                'Create a poll',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: _P.text,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                color: _P.muted,
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _questionCtrl,
+            onChanged: (_) => setState(() {}),
+            maxLength: 160,
+            decoration: InputDecoration(
+              labelText: 'Question',
+              hintText: 'Where should we eat?',
+              filled: true,
+              fillColor: _P.surfaceHigh,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ..._optionCtrls.asMap().entries.map((entry) {
+            final index = entry.key;
+            final ctrl = entry.value;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: ctrl,
+                      onChanged: (_) => setState(() {}),
+                      maxLength: 80,
+                      decoration: InputDecoration(
+                        labelText: 'Option ${index + 1}',
+                        filled: true,
+                        fillColor: _P.surfaceHigh,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                  if (_optionCtrls.length > 2)
+                    IconButton(
+                      tooltip: 'Remove option',
+                      icon: const Icon(Icons.close),
+                      color: _P.muted,
+                      onPressed: () => _removeOption(index),
+                    ),
+                ],
+              ),
+            );
+          }),
+          if (_optionCtrls.length < 10)
+            TextButton.icon(
+              onPressed: _addOption,
+              icon: const Icon(Icons.add),
+              label: const Text('Add option'),
+              style: TextButton.styleFrom(foregroundColor: _P.primary),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Checkbox(
+                value: _allowsMultiple,
+                onChanged: (v) => setState(() => _allowsMultiple = v ?? false),
+                checkColor: _P.darkOnAccent,
+                activeColor: _P.primary,
+              ),
+              const SizedBox(width: 4),
+              const Expanded(
+                child: Text(
+                  'Allow multiple answers',
+                  style: TextStyle(color: _P.text, fontSize: 14),
+                ),
+              ),
+              PopupMenuButton<String>(
+                initialValue: _duration,
+                onSelected: (v) => setState(() => _duration = v),
+                itemBuilder: (_) => _durations.entries
+                    .map((e) =>
+                        PopupMenuItem<String>(value: e.key, child: Text(e.value)))
+                    .toList(),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _P.surfaceHigh,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _P.border),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.schedule, size: 16, color: _P.muted),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Ends: ${_durations[_duration]}',
+                        style: const TextStyle(color: _P.text, fontSize: 13),
+                      ),
+                      const Icon(Icons.arrow_drop_down,
+                          size: 18, color: _P.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _canCreate && !_sending ? _create : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: _P.primary,
+                foregroundColor: _P.darkOnAccent,
+                disabledBackgroundColor: Colors.white24,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: _sending
+                  ? const BroSpinner(size: 16, color: _P.darkOnAccent)
+                  : const Icon(Icons.send),
+              label: const Text('Create poll',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// In-chat full-text search bottom sheet. Returns the selected message row
+/// (so the caller can scroll to it) via `Navigator.pop`.
+class _SearchSheet extends StatefulWidget {
+  const _SearchSheet({required this.conversationId});
+  final String conversationId;
+
+  @override
+  State<_SearchSheet> createState() => _SearchSheetState();
+}
+
+class _SearchSheetState extends State<_SearchSheet> {
+  final _searchCtrl = TextEditingController();
+  Timer? _debounce;
+  bool _searching = false;
+  List<Map<String, dynamic>> _results = const [];
+  String? _error;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String query) {
+    _debounce?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _results = const [];
+        _searching = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _debounce = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final results = await Supa.searchMessages(
+          conversationId: widget.conversationId,
+          query: trimmed,
+        );
+        if (!mounted) return;
+        setState(() {
+          _results = results;
+          _searching = false;
+          _error = null;
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _searching = false;
+          _error = 'Search failed. Try again.';
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 12,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _P.muted.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _searchCtrl,
+              onChanged: _onChanged,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search in this chat',
+                prefixIcon: const Icon(Icons.search_rounded, color: _P.muted),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: BroSpinner(size: 18),
+                      )
+                    : _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: _P.muted),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              _onChanged('');
+                            },
+                          )
+                        : null,
+                filled: true,
+                fillColor: _P.surfaceHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_error!,
+                    style: const TextStyle(color: Colors.redAccent)),
+              )
+            else if (_results.isEmpty && !_searching && _searchCtrl.text.trim().isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No messages found.',
+                    style: TextStyle(color: _P.muted)),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  controller: ScrollController(),
+                  itemCount: _results.length,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: 1,
+                    color: _P.border,
+                  ),
+                  itemBuilder: (context, index) {
+                    final row = _results[index];
+                    final snippet = row['snippet'] as String? ?? '';
+                    final content =
+                        (row['content'] as String? ?? '').replaceAll('\n', ' ');
+                    final contentFormat = row['content_format'] as String?;
+                    final createdAt =
+                        DateTime.tryParse(row['created_at'] as String? ?? '');
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.chat_bubble_outline,
+                          size: 20, color: _P.muted),
+                      title: Text(
+                        _cleanSnippet(snippet, content, contentFormat),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, color: _P.text),
+                      ),
+                      subtitle: createdAt == null
+                          ? null
+                          : Text(
+                              _formatSearchTime(createdAt),
+                              style: const TextStyle(
+                                  fontSize: 11, color: _P.muted),
+                            ),
+                      onTap: () => Navigator.pop(context, row),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Use the DB snippet when available (has <mark> highlights); otherwise
+  /// fall back to the raw content. Strip any markup if present.
+  String _cleanSnippet(
+      String snippet, String content, String? contentFormat) {
+    final finalSnippet = snippet.isNotEmpty ? snippet : content;
+    if (contentFormat == LegacyMessageCodec.poll) {
+      return _pollSnippetText(content.isNotEmpty
+          ? (jsonDecode(content) as Map)['question']?.toString() ?? ''
+          : 'Poll');
+    }
+    return finalSnippet
+        .replaceAll('<mark>', '')
+        .replaceAll('</mark>', '')
+        .trim();
+  }
+
+  String _pollSnippetText(String question) =>
+      question.isEmpty ? '📊 Poll' : '📊 Poll: $question';
+
+  String _formatSearchTime(DateTime dt) {
+    final now = DateTime.now();
+    final diff = now.difference(dt);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+    if (diff.inDays < 1) {
+      final h = dt.hour.toString().padLeft(2, '0');
+      final m = dt.minute.toString().padLeft(2, '0');
+      return 'today at $h:$m';
+    }
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    final d = dt.day.toString().padLeft(2, '0');
+    final mo = (dt.month + 1).toString().padLeft(2, '0');
+    return '$d/$mo/${dt.year}';
+  }
+}
+
+/// Forward message conversation picker sheet.
+class _ForwardSheet extends StatefulWidget {
+  const _ForwardSheet({
+    required this.sourceMessage,
+    this.onForwarded,
+  });
+  final Message sourceMessage;
+  final VoidCallback? onForwarded;
+
+  @override
+  State<_ForwardSheet> createState() => _ForwardSheetState();
+}
+
+class _ForwardSheetState extends State<_ForwardSheet> {
+  final _searchCtrl = TextEditingController();
+  Timer? _debounce;
+  bool _loading = true;
+  List<Conversation> _conversations = const [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadConversations();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadConversations({String query = ''}) async {
+    setState(() => _loading = true);
+    try {
+      final raw = await Supa.fetchConversationsWithCircles();
+      var conversations = raw
+          .whereType<Map<String, dynamic>>()
+          .map(Conversation.fromJson)
+          .where((c) => c.id != widget.sourceMessage.conversationId)
+          .toList();
+      if (query.isNotEmpty) {
+        conversations = conversations
+            .where((c) => (c.peerDisplayName ?? c.peerUsername ?? '')
+                .toLowerCase()
+                .contains(query.toLowerCase()))
+            .toList();
+      }
+      if (!mounted) return;
+      setState(() {
+        _conversations = conversations;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Could not load conversations.';
+      });
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      _loadConversations(query: value.trim());
+    });
+  }
+
+  Future<void> _forwardTo(Conversation conversation) async {
+    try {
+      await Supa.forwardMessage(
+        messageId: widget.sourceMessage.id,
+        targetConversationId: conversation.id,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      widget.onForwarded?.call();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Forward failed: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 12,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _P.muted.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(Icons.forward_rounded, color: _P.primary),
+                const SizedBox(width: 8),
+                const Text(
+                  'Forward message',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: _P.text,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close),
+                  color: _P.muted,
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _searchCtrl,
+              onChanged: _onSearchChanged,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Search conversations',
+                prefixIcon: const Icon(Icons.search_rounded, color: _P.muted),
+                filled: true,
+                fillColor: _P.surfaceHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_error!,
+                    style: const TextStyle(color: Colors.redAccent)),
+              )
+            else if (_loading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: BroSpinner(size: 24),
+                ),
+              )
+            else if (_conversations.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: Text('No conversations available.',
+                      style: TextStyle(color: _P.muted)),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  controller: ScrollController(),
+                  itemCount: _conversations.length,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: 1,
+                    color: _P.border,
+                  ),
+                  itemBuilder: (context, index) {
+                    final conv = _conversations[index];
+                    return ListTile(
+                      dense: true,
+                      leading: Avatar(
+                        name: conv.peerInitial,
+                        url: conv.peerAvatarUrl,
+                        size: 40,
+                      ),
+                      title: Text(
+                        conv.peerLabel,
+                        style: const TextStyle(
+                            fontSize: 16, color: _P.text, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: conv.peerUsername != null
+                          ? Text('@${conv.peerUsername}',
+                              style: const TextStyle(fontSize: 12, color: _P.muted))
+                          : null,
+                      onTap: () => _forwardTo(conv),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

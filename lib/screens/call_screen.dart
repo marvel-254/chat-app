@@ -79,6 +79,7 @@ class _CallScreenState extends State<CallScreen> {
   bool _receivedOffer = false, _offeredInitially = false;
   bool _sessionCreated = false, _serverConnectedReported = false;
   bool _finishing = false;
+  bool _turnAvailable = false;
   DateTime? _lastHeartbeat;
   String _status = 'Preparing call…';
   late final String _myId;
@@ -161,6 +162,41 @@ class _CallScreenState extends State<CallScreen> {
           await _finish(error: 'This call is no longer available.');
           return;
         }
+        // Callee must be fully ready (peer connection + media + Realtime subscribed)
+        // before accepting, so the caller's offer isn't missed.
+        await _preparePeer();
+        if (_finished) return;
+        // Now subscribe to the signaling channel.
+        final channel = _client.channel(
+          'bro-call:${widget.callId}',
+          opts: const RealtimeChannelConfig(private: true),
+        );
+        _channel = channel;
+        final subscribed = Completer<void>();
+        channel
+            .onBroadcast(
+          event: 'signal',
+          callback: (payload) {
+            _signals = _signals.then((_) => _onSignal(payload)).catchError((
+              Object _,
+            ) {
+              if (!_finished) {
+                unawaited(
+                  _finish(action: 'fail', error: 'Call signaling failed.'),
+                );
+              }
+            });
+          },
+        )
+            .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.subscribed &&
+              !subscribed.isCompleted) {
+            subscribed.complete();
+          }
+        });
+        await subscribed.future.timeout(Calls.timeout);
+        if (_finished) return;
+        // Only now accept the call on the server.
         final claimed = await Calls.advance(widget.callId, 'accept');
         _transition(CallPhase.accepted);
         _sessionCreated = claimed.status == CallStatus.accepted;
@@ -170,9 +206,8 @@ class _CallScreenState extends State<CallScreen> {
         }
         _applyRecord(claimed);
         if (_finished) return;
+        setState(() => _signalingReady = true);
       }
-      await _preparePeer();
-      if (_finished) return;
       if (widget.outgoing) {
         final record = await Calls.start(
           widget.callId,
@@ -186,6 +221,11 @@ class _CallScreenState extends State<CallScreen> {
           return;
         }
         _applyRecord(record);
+        if (_finished) return;
+        await _preparePeer();
+        if (_finished) return;
+      } else {
+        await _preparePeer();
         if (_finished) return;
       }
       final channel = _client.channel(
@@ -217,7 +257,9 @@ class _CallScreenState extends State<CallScreen> {
       });
       await subscribed.future.timeout(Calls.timeout);
       if (_finished) return;
-      setState(() => _signalingReady = true);
+      if (widget.outgoing) {
+        setState(() => _signalingReady = true);
+      }
       _poll = Timer.periodic(
         const Duration(seconds: 2),
         (_) => unawaited(_refresh()),
@@ -444,7 +486,7 @@ class _CallScreenState extends State<CallScreen> {
     // capture alongside it so TURN setup does not add directly to call setup
     // time. Keep cleanup explicit if relay-only diagnostics fail meanwhile.
     final mediaFuture = _openLocalMedia();
-    late final Map<String, dynamic> config;
+    late final CallIceConfig config;
     try {
       config = await CallIce.configuration(_client);
     } catch (_) {
@@ -459,9 +501,11 @@ class _CallScreenState extends State<CallScreen> {
       } catch (_) {}
       return;
     }
+    // Surface TURN availability to the call state machine / UI.
+    _turnAvailable = config.turnAvailable;
     RTCPeerConnection pc;
     try {
-      pc = await createPeerConnection(config);
+      pc = await createPeerConnection(config.toMap());
     } catch (_) {
       try {
         await _releaseStream(await mediaFuture);
@@ -1079,6 +1123,45 @@ class _CallScreenState extends State<CallScreen> {
                 right: 0,
                 child: Center(child: _buildStatusPill()),
               ),
+              if (_status != 'Connected' && !_turnAvailable && !_finished)
+                Positioned(
+                  top: 64,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Semantics(
+                      label: 'Relay unavailable. Calls may fail on restricted networks.',
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0x66B45309),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0x66F59E0B)),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.warning_amber_rounded,
+                                size: 14, color: Color(0xFFFFB74D)),
+                            SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Relay unavailable · calls may fail on restricted networks',
+                                style: TextStyle(
+                                  color: Color(0xFFFFE0B2),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (_videoActive &&
                   _remoteRenderer.srcObject != null &&
                   !_remoteCameraOff)

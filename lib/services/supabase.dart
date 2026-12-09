@@ -651,6 +651,8 @@ class Supa {
     } catch (_) {}
   }
 
+  /// Whether the current user has an approved follow edge to [userId].
+  /// For private accounts this is only true after the target approves.
   static Future<bool> isFollowing(String userId) async {
     final me = currentUser;
     if (me == null) return false;
@@ -661,6 +663,21 @@ class Supa {
         .eq('followed_id', userId)
         .maybeSingle();
     return row != null;
+  }
+
+  /// Whether the current user has a pending (unapproved) follow request to [userId].
+  static Future<bool> hasPendingFollowRequest(String userId) async {
+    final me = currentUser;
+    if (me == null) return false;
+    try {
+      final result = await client.rpc(
+        'check_follow_request',
+        params: {'p_target_id': userId},
+      );
+      return result == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<Set<String>> getFollowedUserIds(List<String> userIds) async {
@@ -674,19 +691,121 @@ class Supa {
     return rows.map((row) => row['followed_id'] as String).toSet();
   }
 
+  /// Follow/unfollow [userId], honoring the target's privacy setting.
+  ///
+  /// For public accounts: inserts/removes the follow edge directly.
+  /// For private accounts: requesting follow inserts into `follow_requests`
+  /// (pending); unfollowing cancels the request or removes the edge.
   static Future<void> setFollowing(String userId, bool follow) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
     if (follow) {
-      await client.from('user_follows').upsert(
-          {'follower_id': me.id, 'followed_id': userId},
-          onConflict: 'follower_id,followed_id', ignoreDuplicates: true);
+      final target = await _fetchProfile(userId);
+      final private = target?.isPrivate ?? false;
+      if (private) {
+        // Private account: create a pending follow request.
+        await client.from('follow_requests').upsert(
+            {'requester_id': me.id, 'target_id': userId},
+            onConflict: 'requester_id,target_id', ignoreDuplicates: true);
+      } else {
+        // Public account: direct follow.
+        await client.from('user_follows').upsert(
+            {'follower_id': me.id, 'followed_id': userId},
+            onConflict: 'follower_id,followed_id', ignoreDuplicates: true);
+      }
     } else {
+      // Unfollow: remove any pending request AND any approved edge.
+      await client
+          .from('follow_requests')
+          .delete()
+          .eq('requester_id', me.id)
+          .eq('target_id', userId);
       await client
           .from('user_follows')
           .delete()
           .eq('follower_id', me.id)
           .eq('followed_id', userId);
+    }
+  }
+
+  /// Approve a pending follow request from [requesterId] (target's action).
+  static Future<void> approveFollowRequest(String requesterId) async {
+    final me = currentUser;
+    if (me == null) throw StateError('Not authenticated');
+    await client.rpc('approve_follow_request', params: {
+      'p_target_id': me.id,
+      'p_requester_id': requesterId,
+    });
+  }
+
+  /// Deny a pending follow request from [requesterId] (target's action).
+  static Future<void> denyFollowRequest(String requesterId) async {
+    final me = currentUser;
+    if (me == null) throw StateError('Not authenticated');
+    await client.rpc('deny_follow_request', params: {
+      'p_target_id': me.id,
+      'p_requester_id': requesterId,
+    });
+  }
+
+  /// Cancel the current user's own pending follow request to [targetId].
+  static Future<void> cancelFollowRequest(String targetId) async {
+    await client.rpc('cancel_follow_request', params: {'p_target_id': targetId});
+  }
+
+  /// Remove [followerId] from the current user's followers.
+  static Future<void> removeFollower(String followerId) async {
+    final me = currentUser;
+    if (me == null) throw StateError('Not authenticated');
+    await client.rpc('remove_follower', params: {'p_follower_id': followerId});
+  }
+
+  /// Incoming follow requests for the current user (people who requested to follow).
+  static Future<Result<List<Map<String, dynamic>>>> getIncomingFollowRequests({
+    int? limit,
+    int? offset,
+  }) async {
+    try {
+      final rows = await client.rpc('get_incoming_follow_requests', params: {
+        'p_limit': (limit ?? 30).clamp(1, 100).toInt(),
+        'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
+      });
+      return Ok((rows as List).cast<Map<String, dynamic>>());
+    } catch (e) {
+      _logUnexpected('getIncomingFollowRequests', e);
+      return Err(e);
+    }
+  }
+
+  /// Outgoing follow requests (people the current user requested but who
+  /// haven't approved yet on private accounts).
+  static Future<Result<List<Map<String, dynamic>>>> getOutgoingFollowRequests({
+    int? limit,
+    int? offset,
+  }) async {
+    try {
+      final rows = await client.rpc('get_outgoing_follow_requests', params: {
+        'p_limit': (limit ?? 30).clamp(1, 100).toInt(),
+        'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
+      });
+      return Ok((rows as List).cast<Map<String, dynamic>>());
+    } catch (e) {
+      _logUnexpected('getOutgoingFollowRequests', e);
+      return Err(e);
+    }
+  }
+
+  static Future<Profile?> _fetchProfile(String userId) async {
+    try {
+      final row = await client
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
+      if (row == null) return null;
+      return Profile.fromJson(row);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -776,6 +895,7 @@ class Supa {
   static Future<void> createStatus({
     String? content,
     String? mediaPath,
+    String? mediaType,
     String? mood,
     String privacy = 'contacts',
     String? imageDescription,
@@ -787,6 +907,7 @@ class Supa {
       if (content != null && content.trim().isNotEmpty)
         'content': content.trim(),
       if (mediaPath != null) 'media_path': mediaPath,
+      if (mediaType != null) 'media_type': mediaType,
       if (mood != null && mood.trim().isNotEmpty) 'mood': mood.trim(),
       'privacy': privacy,
     };
@@ -946,8 +1067,17 @@ class Supa {
 
   static Future<String> uploadStatusMedia(
       Uint8List bytes, String filename) async {
-    if (bytes.length > 5 * 1024 * 1024) {
-      throw ArgumentError('Status photos must be 5 MB or smaller.');
+    // Photos: 5 MB; Video: 20 MB; Audio: 5 MB.
+    final maxBytes = filename.toLowerCase().endsWith('.mp4')
+        ? 20 * 1024 * 1024
+        : (filename.toLowerCase().endsWith('.webm')
+            ? 5 * 1024 * 1024
+            : 5 * 1024 * 1024);
+    if (bytes.length > maxBytes) {
+      throw ArgumentError(
+          filename.toLowerCase().endsWith('.mp4')
+              ? 'Status videos must be 20 MB or smaller.'
+              : 'Status audio must be 5 MB or smaller.');
     }
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
@@ -957,12 +1087,16 @@ class Supa {
       '.png' => '.png',
       '.webp' => '.webp',
       '.gif' => '.gif',
+      '.mp4' => '.mp4',
+      '.webm' => '.webm',
       _ => '.jpg',
     };
     final contentType = switch (safeExt) {
       '.png' => 'image/png',
       '.webp' => 'image/webp',
       '.gif' => 'image/gif',
+      '.mp4' => 'video/mp4',
+      '.webm' => 'audio/webm',
       _ => 'image/jpeg',
     };
     // Status media lives in a private bucket (#169); access goes through
@@ -1282,6 +1416,7 @@ class Supa {
         LegacyMessageCodec.unversioned => content,
         LegacyMessageCodec.signal =>
           '[Encrypted message from before encryption was disabled]',
+        LegacyMessageCodec.poll => '📊 Poll',
         _ => 'Unsupported message format',
       };
 
@@ -2130,6 +2265,93 @@ class Supa {
 
   static String? validateMessageContent(String content) =>
       message_safety.MessageSafety.validateContent(content);
+
+  // ===== Polls =====
+
+  /// Create a poll message. Returns the created message id.
+  static Future<String> createPoll({
+    required String conversationId,
+    required String question,
+    required List<String> options,
+    bool allowsMultiple = false,
+    DateTime? expiresAt,
+    String? replyToId,
+  }) async {
+    final result = await client.rpc('create_poll', params: {
+      'p_conversation_id': conversationId,
+      'p_question': question,
+      'p_options': options,
+      'p_allows_multiple': allowsMultiple,
+      'p_expires_at': expiresAt?.toIso8601String(),
+      if (replyToId != null) 'p_reply_to_id': replyToId,
+    });
+    final messageId = result is String ? result : null;
+    if (messageId == null || messageId.isEmpty) {
+      throw StateError('Poll creation failed: no message id returned.');
+    }
+    return messageId;
+  }
+
+  /// Cast (+p_add=true) or remove (-p_add=false) a vote on an option.
+  static Future<void> votePoll({
+    required String pollId,
+    required String optionId,
+    bool add = true,
+  }) async {
+    await client.rpc('vote_poll', params: {
+      'p_poll_id': pollId,
+      'p_option_id': optionId,
+      'p_add': add,
+    });
+  }
+
+  /// Fetch a poll with option counts for display in the bubble.
+  static Future<Poll> getPollResults(String pollId) async {
+    final raw =
+        await client.rpc('get_poll_results', params: {'p_poll_id': pollId});
+    if (raw is! String) throw StateError('Unexpected poll result shape.');
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    return Poll.fromJson(decoded);
+  }
+
+  // ===== In-chat message search =====
+
+  /// Full-text search within a conversation. Returns messages with a
+  /// highlighted snippet. The result rows use the same shape as [Message]
+  /// plus a `snippet` field.
+  static Future<List<Map<String, dynamic>>> searchMessages({
+    required String conversationId,
+    required String query,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final result = await client.rpc('search_messages', params: {
+      'p_conversation_id': conversationId,
+      'p_query': query,
+      'p_limit': limit,
+      'p_offset': offset,
+    });
+    if (result is! List) return [];
+    return List<Map<String, dynamic>>.from(result);
+  }
+
+  // ===== Forward messages =====
+
+  /// Forward a message to another conversation. Returns the new message id.
+  static Future<String> forwardMessage({
+    required String messageId,
+    required String targetConversationId,
+  }) async {
+    final result = await client.rpc('forward_message', params: {
+      'p_message_id': messageId,
+      'p_target_conversation_id': targetConversationId,
+    });
+    final messageIdResult = result is String ? result : null;
+    if (messageIdResult == null || messageIdResult.isEmpty) {
+      throw StateError('Forward failed: no message id returned.');
+    }
+    return messageIdResult;
+  }
 
   static Future<Message> sendMessageWithReply({
     required String conversationId,

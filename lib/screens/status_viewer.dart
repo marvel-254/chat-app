@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:video_player/video_player.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 import '../theme/app_colors.dart' as app_colors;
 import '../models/profile.dart';
@@ -781,11 +783,7 @@ class _BackdropState extends State<_Backdrop> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (media != null)
-            Image.network(media, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _wash(colors))
-          else
-            _wash(colors),
+          _buildMedia(post, media, colors),
           Container(color: Colors.black.withValues(alpha: 0.22)),
           if (post.mood != null)
             Positioned(
@@ -821,6 +819,20 @@ class _BackdropState extends State<_Backdrop> {
     );
   }
 
+  Widget _buildMedia(StatusPost post, String? media, List<Color> colors) {
+    final type = post.mediaType ?? 'image';
+    if (media == null) return _wash(colors);
+    switch (type) {
+      case 'video':
+        return _VideoPlayerWidget(url: media, fallback: _wash(colors));
+      case 'audio':
+        return _AudioPlayerWidget(url: media, fallback: _wash(colors));
+      default:
+        return Image.network(media, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _wash(colors));
+    }
+  }
+
   Widget _wash(List<Color> colors) => DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -830,4 +842,120 @@ class _BackdropState extends State<_Backdrop> {
           ),
         ),
       );
+}
+
+/// Full-screen video player for status video. Loops silently.
+class _VideoPlayerWidget extends StatefulWidget {
+  const _VideoPlayerWidget({required this.url, required this.fallback});
+  final String url;
+  final Widget fallback;
+
+  @override
+  State<_VideoPlayerWidget> createState() => _VideoPlayerWidgetState();
+}
+
+class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
+  VideoPlayerController? _controller;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) {
+        if (mounted) setState(() => _ready = true);
+      }).catchError((_) {
+        if (mounted) setState(() => _ready = false);
+      });
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready || _controller == null) return widget.fallback;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        VideoPlayer(_controller!),
+        Positioned.fill(
+          child: IconButton(
+            icon: const Icon(Icons.replay, color: Colors.white, size: 48),
+            onPressed: () {
+              _controller?.seekTo(Duration.zero);
+              _controller?.play();
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Full-screen audio player for status voice note. Loops silently.
+class _AudioPlayerWidget extends StatefulWidget {
+  const _AudioPlayerWidget({required this.url, required this.fallback});
+  final String url;
+  final Widget fallback;
+
+  @override
+  State<_AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
+}
+
+class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
+  AudioPlayer? _player;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _player = AudioPlayer();
+    _player!.setSourceUrl(widget.url).then((_) {
+      _player!.setReleaseMode(ReleaseMode.loop);
+      if (mounted) setState(() => _ready = true);
+    }).catchError((_) {
+      if (mounted) setState(() => _ready = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return widget.fallback;
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(32),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.replay, color: Colors.white, size: 32),
+              onPressed: () {
+                _player?.seek(Duration.zero);
+                _player?.play(UrlSource(widget.url));
+              },
+            ),
+            const SizedBox(width: 16),
+            const Text(
+              'Voice status · tap to replay',
+              style: TextStyle(color: Colors.white, fontSize: 16),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

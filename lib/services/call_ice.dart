@@ -1,5 +1,26 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Result of ICE configuration with TURN availability info.
+class CallIceConfig {
+  const CallIceConfig({
+    required this.iceServers,
+    required this.iceTransportPolicy,
+    required this.sdpSemantics,
+    required this.turnAvailable,
+  });
+
+  final List<Map<String, dynamic>> iceServers;
+  final String iceTransportPolicy;
+  final String sdpSemantics;
+  final bool turnAvailable;
+
+  Map<String, dynamic> toMap() => {
+        'iceServers': iceServers,
+        'iceTransportPolicy': iceTransportPolicy,
+        'sdpSemantics': sdpSemantics,
+      };
+}
+
 class CallIce {
   static const _relayOnly = bool.fromEnvironment('CALL_RELAY_ONLY');
 
@@ -10,10 +31,11 @@ class CallIce {
     'urls': 'stun:stun.l.google.com:19302',
   };
 
-  static Future<Map<String, dynamic>> configuration(
+  static Future<CallIceConfig> configuration(
     SupabaseClient client,
   ) async {
     final servers = <Map<String, dynamic>>[_stun];
+    bool turnAvailable = false;
     try {
       final response = await client.functions.invoke('call-turn',
           body: const {}).timeout(turnTimeout);
@@ -32,16 +54,18 @@ class CallIce {
             'username': data['username'],
             'credential': data['credential'],
           });
+          turnAvailable = true;
         }
       }
     } catch (_) {
       // An unconfigured relay must not prevent same-network calls.
     }
     if (_relayOnly && servers.length == 1) throw StateError('TURN unavailable');
-    return {
-      'iceServers': _relayOnly ? servers.skip(1).toList() : servers,
-      'iceTransportPolicy': _relayOnly ? 'relay' : 'all',
-      'sdpSemantics': 'unified-plan',
-    };
+    return CallIceConfig(
+      iceServers: _relayOnly ? servers.skip(1).toList() : servers,
+      iceTransportPolicy: _relayOnly ? 'relay' : 'all',
+      sdpSemantics: 'unified-plan',
+      turnAvailable: turnAvailable,
+    );
   }
 }
