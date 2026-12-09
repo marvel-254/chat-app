@@ -32,9 +32,51 @@ jobs:
       - run: deno check supabase/functions/*/index.ts
       - run: deno test supabase/functions
 
+  migration-gate:
+    name: Migration deploy gate check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_PROJECT_REF: dbfgyehzgrmsajpwydps
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PRODUCTION_DEPLOY_ENABLED: ${{ vars.SUPABASE_PRODUCTION_DEPLOY_ENABLED }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Check pending migrations vs deploy gate
+        run: |
+          # Install Supabase CLI
+          npm install --prefix "/tmp/supabase-cli" --no-save --ignore-scripts supabase@3.2.0 2>/dev/null
+          export PATH="/tmp/supabase-cli/node_modules/.bin:$PATH"
+          # Get migration diff
+          MIGRATION_DIFF=$(supabase migration list --project-ref "$SUPABASE_PROJECT_REF" --format json 2>/dev/null | \
+            jq -r '.migrations[] | select(.remote == "") | .local' | head -20)
+          if [[ -n "$MIGRATION_DIFF" ]]; then
+            PENDING_COUNT=$(echo "$MIGRATION_DIFF" | wc -l)
+            echo "::notice::Found $PENDING_COUNT pending migration(s) not deployed to production:"
+            echo "$MIGRATION_DIFF" | sed 's/^/  - /'
+            # Check deploy gate variable
+            DEPLOY_ENABLED="${SUPABASE_PRODUCTION_DEPLOY_ENABLED:-false}"
+            if [[ "$DEPLOY_ENABLED" != "true" ]]; then
+              echo "::error::Production deploy gate is DISABLED/UNSET (SUPABASE_PRODUCTION_DEPLOY_ENABLED='$DEPLOY_ENABLED')"
+              echo "::error::Pending migrations will NOT be deployed. This means client code depending on these schema changes will fail in production."
+              echo "::error::To resolve: either enable the gate (set SUPABASE_PRODUCTION_DEPLOY_ENABLED=true in repo variables) or remove the pending migrations."
+              echo "::error::See migration rollout docs: https://github.com/marvel-254/chat-app/wiki/Migration-Rollout"
+              exit 1
+            else
+              echo "::notice::Deploy gate is ENABLED - migrations will be deployed on merge to main"
+            fi
+          else
+            echo "No pending migrations. Schema is in sync with production."
+          fi
+
   deploy:
     name: Deploy to nyx (production)
-    needs: calls-push
+    needs: [calls-push, migration-gate]
     if: >-
       github.repository == 'marvel-254/chat-app' &&
       github.ref == 'refs/heads/main' &&
