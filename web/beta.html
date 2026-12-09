@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <title>Try BRO free — BRO</title>
+  <meta name="description" content="Download BRO for Android or open the web app. Join the beta waitlist for early access to new features. Private messaging, voice notes, group spaces.">
+  <link rel="canonical" href="https://bro.omixsystems.store/beta.html">
+  <link rel="icon" type="image/svg+xml" href="assets/branding/bro/logo.svg">
+  <link rel="alternate icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta property="og:site_name" content="BRO">
+  <meta property="og:title" content="Try BRO free — BRO">
+  <meta property="og:description" content="Download BRO for Android or open the web app. Join the beta waitlist for early access.">
+  <meta property="og:url" content="https://bro.omixsystems.store/beta.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image" content="https://bro.omixsystems.store/assets/og/bro-social-preview.png">
+  <meta property="og:image:secure_url" content="https://bro.omixsystems.store/assets/og/bro-social-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="BRO — Less noise. More you. A calmer place for private conversations.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Try BRO free — BRO">
+  <meta name="twitter:description" content="Download BRO for Android or open the web app. Join the beta waitlist for early access.">
+  <meta name="twitter:image" content="https://bro.omixsystems.store/assets/og/bro-social-preview.png">
+  <meta name="twitter:image:alt" content="BRO — Less noise. More you. A calmer place for private conversations.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,800;1,400&family=Ranchers&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/landing.css">
+  <style>
+    /* ===== DISRUPTOR NEO-BRUTALIST OVERRIDES FOR beta.html ===== */
+    :root {
+      --dis-black: #000000;
+      --dis-dark: #121212;
+      --dis-white: #FFFFFF;
+      --dis-volt: #CCFF00;
+      --dis-muted: #475569;
+      --dis-grey: #E5E5E5;
+
+      --font-hero: 'Ranchers', cursive;
+      --font-tech: 'Space Mono', monospace;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-timer: 'Archivo', sans-serif;
+
+      --border-heavy: 8px solid var(--dis-black);
+      --border-med: 4px solid var(--dis-black);
+      --neo-shadow: 8px 8px 0 0 var(--dis-black);
+      --neo-shadow-white: 8px 8px 0 0 var(--dis-white);
+      --neo-shadow-volt: 8px 8px 0 0 var(--dis-volt);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --dis-bg: var(--dis-dark);
+        --dis-card-bg: var(--dis-white);
+        --dis-text: var(--dis-black);
+        --dis-text-on-white: var(--dis-black);
+        --dis-text-on-black: var(--dis-white);
+        --dis-text-on-volt: var(--dis-black);
+      }
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --dis-bg: var(--dis-white);
+        --dis-card-bg: var(--dis-white);
+        --dis-text: var(--dis-black);
+        --dis-text-on-white: var(--dis-black);
+        --dis-text-on-black: var(--dis-white);
+        --dis-text-on-volt: var(--dis-black);
+      }
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--dis-bg);
+      color: var(--dis-text);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---- Layout ---- */
+    .dis-page { min-height: 100vh; display: grid; grid-template-columns: 1fr 200px; grid-template-rows: auto 1fr auto; }
+    @media (max-width: 1024px) { .dis-page { grid-template-columns: 1fr; } }
+
+    .dis-main { grid-column: 1; padding: 0 24px 80px; }
+    @media (max-width: 1024px) { .dis-main { padding: 0 16px 60px; } }
+
+    /* ---- Header ---- */
+    .dis-header {
+      position: sticky; top: 0; z-index: 100;
+      background: var(--dis-white);
+      border-bottom: 4px solid var(--dis-black);
+      padding: 16px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 24px;
+    }
+    @media (max-width: 1024px) { .dis-header { padding: 12px 16px; } }
+
+    .dis-header__brand {
+      display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit;
+    }
+    .dis-header__logo {
+      width: 48px; height: 48px; background: var(--dis-black);
+      transform: rotate(-3deg); border: 4px solid var(--dis-black);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .dis-header__logo svg { width: 28px; height: 28px; transform: rotate(3deg); }
+    .dis-header__text { font-family: var(--font-body); font-weight: 800; font-size: 22px; letter-spacing: -0.02em; color: var(--dis-black); }
+    @media (max-width: 1024px) { .dis-header__text { font-size: 18px; } }
+
+    .dis-header__actions { display: flex; align-items: center; gap: 16px; }
+    .dis-badge {
+      font-family: var(--font-tech); font-weight: 700; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-white);
+      background: var(--dis-black); padding: 8px 14px;
+      box-shadow: var(--neo-shadow); border: 4px solid var(--dis-black);
+    }
+    .dis-btn {
+      font-family: var(--font-tech); font-weight: 700; font-size: 13px;
+      text-transform: uppercase; letter-spacing: 0.08em; text-decoration: none;
+      padding: 14px 24px; border: 4px solid var(--dis-black); border-radius: 8px;
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: transform 0.1s ease;
+    }
+    .dis-btn--black { background: var(--dis-black); color: var(--dis-white); }
+    .dis-btn--white { background: var(--dis-white); color: var(--dis-black); }
+    .dis-btn--volt { background: var(--dis-volt); color: var(--dis-black); }
+    .dis-btn:hover { transform: translate(-4px, -4px); }
+    .dis-btn:active { transform: translate(0, 0); }
+
+    /* ---- Hero ---- */
+    .dis-hero {
+      padding: 80px 0 60px; text-align: center; position: relative;
+    }
+    @media (max-width: 1024px) { .dis-hero { padding: 60px 0 40px; } }
+
+    .dis-sticker {
+      display: inline-block; background: var(--dis-white); border: 4px solid var(--dis-black);
+      padding: 8px 20px; font-family: var(--font-tech); font-weight: 700; font-size: 14px;
+      text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-black);
+      transform: rotate(-2deg); margin-bottom: 24px; box-shadow: var(--neo-shadow);
+    }
+
+    .dis-hero__title {
+      font-family: var(--font-hero); font-weight: 400; font-size: clamp(80px, 12vw, 180px);
+      line-height: 0.85; color: var(--dis-black);
+      text-shadow: 6px 6px 0 var(--dis-black);
+      margin: 0 0 24px; letter-spacing: -0.03em;
+    }
+    @media (max-width: 1024px) { .dis-hero__title { text-shadow: 4px 4px 0 var(--dis-black); } }
+
+    .dis-hero__sub {
+      font-family: var(--font-body); font-weight: 400; font-style: italic; font-size: clamp(20px, 3vw, 28px);
+      line-height: 1.4; color: var(--dis-muted); max-width: 720px; margin: 0 auto 48px;
+    }
+
+    /* ---- Brutalist Fused Form ---- */
+    .dis-form-fused {
+      display: inline-flex; max-width: 560px; width: 100%;
+      border: 4px solid var(--dis-black); box-shadow: var(--neo-shadow);
+      background: var(--dis-white); overflow: hidden;
+    }
+    .dis-form-fused input {
+      flex: 1; border: none; outline: none; background: transparent;
+      font-family: var(--font-tech); font-size: 16px; color: var(--dis-black);
+      padding: 20px 24px; min-height: 68px;
+    }
+    .dis-form-fused input::placeholder { color: var(--dis-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .dis-form-fused__divider { width: 4px; background: var(--dis-black); }
+    .dis-form-fused button {
+      font-family: var(--font-hero); font-size: 18px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: -0.01em; color: var(--dis-white);
+      background: var(--dis-black); border: none; outline: none; cursor: pointer;
+      padding: 0 36px; min-height: 68px; display: flex; align-items: center; gap: 10px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .dis-form-fused button:hover { background: var(--dis-white); color: var(--dis-black); }
+    .dis-form-fused button:focus-visible { outline: 4px solid var(--dis-volt); outline-offset: -4px; }
+
+    /* ---- Section Divider ---- */
+    .dis-divider { height: 8px; background: var(--dis-black); margin: 60px 0; }
+    @media (max-width: 1024px) { .dis-divider { height: 4px; margin: 40px 0; } }
+
+    /* ---- Social Proof Sticker Bar ---- */
+    .dis-social {
+      background: var(--dis-white); border: 4px solid var(--dis-black);
+      padding: 32px 24px; margin: 40px 0;
+    }
+    .dis-social__grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+    .dis-sticker-card {
+      background: var(--dis-white); border: 4px solid var(--dis-black);
+      padding: 20px 24px; min-width: 200px; max-width: 280px;
+      box-shadow: var(--neo-shadow);
+      transform: rotate(calc(-2deg + var(--r, 0) * 4deg));
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .dis-sticker-card:hover { transform: rotate(calc(-2deg + var(--r, 0) * 4deg)) scale(1.02); box-shadow: 12px 12px 0 0 var(--dis-black); }
+    .dis-sticker-card__avatar { width: 48px; height: 48px; background: var(--dis-volt); border: 4px solid var(--dis-black); margin-bottom: 12px; }
+    .dis-sticker-card__text { font-family: var(--font-tech); font-size: 12px; font-weight: 700; line-height: 1.5; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dis-black); }
+    .dis-sticker-card__author { font-family: var(--font-body); font-size: 11px; font-weight: 600; margin-top: 8px; color: var(--dis-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    /* ---- High-Impact Comparison ---- */
+    .dis-compare { padding: 20px 0 60px; }
+    .dis-compare__label { font-family: var(--font-tech); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--dis-muted); margin-bottom: 8px; display: block; }
+    .dis-compare__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 8px; }
+    @media (max-width: 768px) { .dis-compare__row { grid-template-columns: 1fr; } }
+    .dis-compare__cell { padding: 40px 32px; position: relative; }
+    @media (max-width: 768px) { .dis-compare__cell { padding: 28px 20px; } }
+    .dis-compare__cell--old { background: var(--dis-black); color: var(--dis-muted); border-right: 4px solid var(--dis-black); }
+    .dis-compare__cell--new { background: var(--dis-volt); color: var(--dis-black); }
+    .dis-compare__title { font-family: var(--font-hero); font-weight: 400; font-size: clamp(48px, 6vw, 80px); line-height: 0.9; margin: 0 0 16px; letter-spacing: -0.02em; }
+    .dis-compare__desc { font-family: var(--font-body); font-size: 15px; line-height: 1.6; max-width: 380px; }
+    .dis-compare__cell--old .dis-compare__desc { color: #8b97a6; }
+
+    /* ---- Process Blueprint ---- */
+    .dis-process { background: var(--dis-dark); padding: 60px 0; position: relative; }
+    .dis-process__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    @media (max-width: 1024px) { .dis-process__grid { grid-template-columns: 1fr; } }
+    .dis-process__card {
+      position: relative; background: var(--dis-white); border: 8px solid var(--dis-black); box-shadow: var(--neo-shadow-white);
+      padding: 40px 32px 32px; min-height: 360px; display: flex; flex-direction: column;
+    }
+    .dis-process__watermark {
+      position: absolute; top: -20px; right: -20px; font-family: var(--font-hero); font-size: 280px; font-weight: 400;
+      color: var(--dis-black); opacity: 0.03; line-height: 1; pointer-events: none; z-index: 0;
+    }
+    .dis-process__tag {
+      position: relative; z-index: 1; display: inline-block; width: fit-content;
+      background: var(--dis-volt); border: 4px solid var(--dis-black); padding: 6px 16px;
+      font-family: var(--font-tech); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-black);
+      transform: rotate(-3deg); margin-bottom: 24px; box-shadow: var(--neo-shadow);
+    }
+    .dis-process__title { position: relative; z-index: 1; font-family: var(--font-hero); font-size: clamp(32px, 4vw, 48px); line-height: 1.1; margin: 0 0 16px; color: var(--dis-black); }
+    .dis-process__text { position: relative; z-index: 1; font-family: var(--font-body); font-size: 15px; line-height: 1.7; color: var(--dis-muted); flex: 1; }
+
+    /* ---- Brutalist Countdown Timer ---- */
+    .dis-countdown { padding: 60px 0; text-align: center; }
+    .dis-countdown__label { font-family: var(--font-tech); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--dis-muted); margin-bottom: 24px; display: block; }
+    .dis-countdown__timer { display: inline-flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+    .dis-countdown__unit { background: var(--dis-white); border: 4px solid var(--dis-black); box-shadow: var(--neo-shadow); padding: 20px 28px; min-width: 90px; }
+    .dis-countdown__unit--alt { background: var(--dis-dark); }
+    .dis-countdown__num { font-family: var(--font-timer); font-weight: 900; font-size: 48px; line-height: 1; color: var(--dis-black); display: block; }
+    .dis-countdown__unit--alt .dis-countdown__num { color: var(--dis-white); }
+    .dis-countdown__unit-label { font-family: var(--font-tech); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-muted); margin-top: 8px; display: block; }
+    .dis-countdown__unit--alt .dis-countdown__unit-label { color: #8b97a6; }
+
+    /* ---- Integrated Waitlist Form ---- */
+    .dis-waitlist { padding: 60px 0 80px; text-align: center; }
+    .dis-waitlist__title { font-family: var(--font-hero); font-size: clamp(48px, 6vw, 72px); line-height: 0.95; margin: 0 0 12px; color: var(--dis-black); }
+    .dis-waitlist__desc { font-family: var(--font-body); font-size: 18px; line-height: 1.5; color: var(--dis-muted); max-width: 520px; margin: 0 auto 32px; }
+    .dis-waitlist__form { display: inline-flex; max-width: 560px; width: 100%; }
+    .dis-waitlist__form input {
+      flex: 1; border: none; outline: none; background: var(--dis-white);
+      font-family: var(--font-tech); font-size: 16px; color: var(--dis-black);
+      padding: 22px 24px; min-height: 72px; border: 4px solid var(--dis-black); border-right: none;
+    }
+    .dis-waitlist__form input::placeholder { color: var(--dis-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .dis-waitlist__form button {
+      font-family: var(--font-hero); font-size: 18px; font-weight: 400; text-transform: uppercase; letter-spacing: -0.01em; color: var(--dis-white);
+      background: var(--dis-black); border: 4px solid var(--dis-black); border-left: none; outline: none; cursor: pointer;
+      padding: 0 36px; min-height: 72px; display: flex; align-items: center; gap: 10px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .dis-waitlist__form button:hover { background: var(--dis-white); color: var(--dis-black); }
+    .dis-waitlist__form button:focus-visible { outline: 4px solid var(--dis-volt); outline-offset: -4px; }
+    .dis-waitlist__note { font-family: var(--font-tech); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-muted); margin-top: 16px; display: block; }
+
+    /* ---- QR Section ---- */
+    .dis-qr { background: var(--dis-white); border: 4px solid var(--dis-black); box-shadow: var(--neo-shadow); padding: 40px 32px; text-align: center; margin-top: 60px; }
+    .dis-qr__img { width: 200px; height: 200px; image-rendering: pixelated; border: 4px solid var(--dis-black); margin-bottom: 16px; }
+    .dis-qr__caption { font-family: var(--font-tech); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-black); margin: 0 0 4px; }
+    .dis-qr__sub { font-family: var(--font-body); font-size: 14px; color: var(--dis-muted); margin: 0; }
+
+    /* ---- Structural Sidebar ---- */
+    .dis-sidebar {
+      grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 0; height: 100vh;
+      display: none; flex-direction: column; background: var(--dis-dark);
+      border-left: 4px solid var(--dis-black);
+      padding: 24px 0; overflow: hidden;
+    }
+    @media (min-width: 1025px) { .dis-sidebar { display: flex; } }
+    .dis-sidebar__strip { width: 64px; background: var(--dis-white); border: 4px solid var(--dis-black); margin: 0 12px; writing-mode: vertical-rl; text-orientation: mixed; display: flex; align-items: center; justify-content: center; font-family: var(--font-tech); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dis-black); flex-shrink: 0; flex-grow: 1; min-height: 120px; box-shadow: var(--neo-shadow); }
+    .dis-sidebar__strip:first-child { margin-top: 24px; }
+    .dis-sidebar__strip:last-child { margin-bottom: 24px; }
+
+    /* ---- Footer minimal ---- */
+    .dis-footer { background: var(--dis-black); color: var(--dis-white); padding: 32px 24px; text-align: center; border-top: 4px solid var(--dis-white); }
+    .dis-footer__text { font-family: var(--font-tech); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.6; margin: 0; }
+
+    /* ---- Toast for forms (overrides forms.js inline) ---- */
+    .form-toast { font-family: var(--font-tech) !important; font-weight: 700 !important; text-transform: uppercase !important; letter-spacing: 0.08em !important; border-radius: 0 !important; border: 4px solid var(--dis-black) !important; box-shadow: var(--neo-shadow) !important; padding: 16px 20px !important; font-size: 12px !important; }
+    .form-toast.success { background: var(--dis-volt) !important; color: var(--dis-black) !important; border-color: var(--dis-black) !important; box-shadow: var(--neo-shadow) !important; }
+    .form-toast.error { background: var(--dis-black) !important; color: var(--dis-volt) !important; border-color: var(--dis-volt) !important; box-shadow: 8px 8px 0 0 var(--dis-volt) !important; }
+
+    /* ---- Reduced motion ---- */
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+    /* ---- Focus visible ---- */
+    :focus-visible { outline: 4px solid var(--dis-volt); outline-offset: 2px; }
+
+    /* ---- Form error state ---- */
+    .dis-form-fused input:invalid:not(:placeholder-shown),
+    .dis-waitlist__form input:invalid:not(:placeholder-shown) { color: #ff3c3c; }
+    .dis-form-fused input:invalid:not(:placeholder-shown)::placeholder,
+    .dis-waitlist__form input:invalid:not(:placeholder-shown)::placeholder { color: #ff3c3c; opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <div class="dis-page">
+    <!-- Structural Sidebar -->
+    <aside class="dis-sidebar" aria-hidden="true">
+      <div class="dis-sidebar__strip">DESIGN</div>
+      <div class="dis-sidebar__strip">BUILD</div>
+      <div class="dis-sidebar__strip">SHIP</div>
+      <div class="dis-sidebar__strip">ITERATE</div>
+      <div class="dis-sidebar__strip">SCALE</div>
+    </aside>
+
+    <main class="dis-main">
+      <!-- Header Navigation -->
+      <header class="dis-header" role="banner">
+        <a href="/" class="dis-header__brand" aria-label="BRO home">
+          <div class="dis-header__logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect width="24" height="24" rx="4" fill="currentColor"/>
+              <path d="M7 12h10M12 7v10" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="dis-header__text">BRO</span>
+        </a>
+        <div class="dis-header__actions">
+          <span class="dis-badge">BETA v1.7</span>
+          <a href="#waitlist" class="dis-btn dis-btn--black">Join Beta</a>
+        </div>
+      </header>
+
+      <!-- Hero Section -->
+      <section class="dis-hero" aria-labelledby="hero-title">
+        <span class="dis-sticker" style="--r: 0">Early Access</span>
+        <h1 id="hero-title" class="dis-hero__title">TRY BRO FREE</h1>
+        <p class="dis-hero__sub">Private messaging for your circle. No feeds, no noise — just conversations that matter.</p>
+        <form class="dis-form-fused" action="https://formspree.io/f/mpprzljr" method="POST" data-formspree data-success="You're on the list! Check your inbox." data-error="Couldn't sign up. Try again.">
+          <input type="hidden" name="_subject" value="BRO Beta Waitlist — Hero Form">
+          <input type="email" name="email" placeholder="Enter your email" required autocomplete="email" aria-label="Email address for beta waitlist">
+          <span class="dis-form-fused__divider" aria-hidden="true"></span>
+          <button type="submit"><span>JOIN</span></button>
+          <input type="hidden" name="_gotcha" class="form-honeypot" tabindex="-1" autocomplete="off">
+        </form>
+      </section>
+
+      <hr class="dis-divider" aria-hidden="true">
+
+      <!-- Social Proof Sticker Bar -->
+      <section class="dis-social" aria-labelledby="social-title">
+        <h2 id="social-title" class="dis-compare__label" style="text-align:center;margin-bottom:24px;">Trusted by the circle</h2>
+        <div class="dis-social__grid">
+          <article class="dis-sticker-card" style="--r: 0" aria-label="Testimonial">
+            <div class="dis-sticker-card__avatar" aria-hidden="true"></div>
+            <p class="dis-sticker-card__text">FINALLY A CHAT APP THAT RESPECTS MY PRIVACY</p>
+            <p class="dis-sticker-card__author">— Alex, Android Beta</p>
+          </article>
+          <article class="dis-sticker-card" style="--r: 1" aria-label="Testimonial">
+            <div class="dis-sticker-card__avatar" aria-hidden="true"></div>
+            <p class="dis-sticker-card__text">VOICE NOTES ACTUALLY WORK HERE. NO GLITCHES.</p>
+            <p class="dis-sticker-card__author">— Sam, Web App User</p>
+          </article>
+          <article class="dis-sticker-card" style="--r: -1" aria-label="Testimonial">
+            <div class="dis-sticker-card__avatar" aria-hidden="true"></div>
+            <p class="dis-sticker-card__text">GROUP SPACES WITHOUT THE ALGORITHM BLOAT</p>
+            <p class="dis-sticker-card__author">— Jordan, Early Tester</p>
+          </article>
+          <article class="dis-sticker-card" style="--r: 0" aria-label="Testimonial">
+            <div class="dis-sticker-card__avatar" aria-hidden="true"></div>
+            <p class="dis-sticker-card__text">DARK MODE THAT DOESN'T BURN MY EYES</p>
+            <p class="dis-sticker-card__author">— Casey, Night Owl</p>
+          </article>
+        </div>
+      </section>
+
+      <hr class="dis-divider" aria-hidden="true">
+
+      <!-- High-Impact Comparison -->
+      <section class="dis-compare" aria-labelledby="compare-title">
+        <h2 id="compare-title" class="dis-compare__label" style="text-align:center;margin-bottom:32px;">The Old Way vs The Better Way</h2>
+        <div class="dis-compare__row">
+          <div class="dis-compare__cell dis-compare__cell--old">
+            <span class="dis-compare__label" style="color:var(--dis-volt);">THE OLD WAY</span>
+            <h3 class="dis-compare__title">FEEDS</h3>
+            <p class="dis-compare__desc">Algorithmic timelines designed to maximize scroll time, not connection quality.</p>
+          </div>
+          <div class="dis-compare__cell dis-compare__cell--new">
+            <span class="dis-compare__label">THE BETTER WAY</span>
+            <h3 class="dis-compare__title">DIRECT</h3>
+            <p class="dis-compare__desc">Conversations appear in chronological order. You decide what matters.</p>
+          </div>
+        </div>
+        <div class="dis-compare__row">
+          <div class="dis-compare__cell dis-compare__cell--old">
+            <span class="dis-compare__label" style="color:var(--dis-volt);">THE OLD WAY</span>
+            <h3 class="dis-compare__title">DATA MINING</h3>
+            <p class="dis-compare__desc">Contact uploads, behavior tracking, and ad profiles built on private chats.</p>
+          </div>
+          <div class="dis-compare__cell dis-compare__cell--new">
+            <span class="dis-compare__label">THE BETTER WAY</span>
+            <h3 class="dis-compare__title">PRIVATE</h3>
+            <p class="dis-compare__desc">No phone book upload. No tracking. End-to-end encryption by default.</p>
+          </div>
+        </div>
+        <div class="dis-compare__row">
+          <div class="dis-compare__cell dis-compare__cell--old">
+            <span class="dis-compare__label" style="color:var(--dis-volt);">THE OLD WAY</span>
+            <h3 class="dis-compare__title">BLOAT</h3>
+            <p class="dis-compare__desc">Stories, reels, shops, games — everything except the chat you opened for.</p>
+          </div>
+          <div class="dis-compare__cell dis-compare__cell--new">
+            <span class="dis-compare__label">THE BETTER WAY</span>
+            <h3 class="dis-compare__title">FOCUSED</h3>
+            <p class="dis-compare__desc">DMs, voice notes, group spaces. That's it. Zero feature creep.</p>
+          </div>
+        </div>
+        <div class="dis-compare__row">
+          <div class="dis-compare__cell dis-compare__cell--old">
+            <span class="dis-compare__label" style="color:var(--dis-volt);">THE OLD WAY</span>
+            <h3 class="dis-compare__title">LOCK-IN</h3>
+            <p class="dis-compare__desc">One ecosystem. Export is an afterthought. Your data, their rules.</p>
+          </div>
+          <div class="dis-compare__cell dis-compare__cell--new">
+            <span class="dis-compare__label">THE BETTER WAY</span>
+            <h3 class="dis-compare__title">PORTABLE</h3>
+            <p class="dis-compare__desc">Android + Web. Open protocols. Your conversations, your terms.</p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="dis-divider" aria-hidden="true">
+
+      <!-- Process Blueprint -->
+      <section class="dis-process" aria-labelledby="process-title">
+        <h2 id="process-title" class="dis-compare__label" style="text-align:center;color:var(--dis-volt);margin-bottom:40px;">HOW WE BUILD</h2>
+        <div class="dis-process__grid">
+          <article class="dis-process__card">
+            <span class="dis-process__watermark" aria-hidden="true">01</span>
+            <span class="dis-process__tag" style="--r:0">STEP 01</span>
+            <h3 class="dis-process__title">SHIP FAST</h3>
+            <p class="dis-process__text">Weekly releases. Real user feedback drives the roadmap. No quarterly planning theater.</p>
+          </article>
+          <article class="dis-process__card">
+            <span class="dis-process__watermark" aria-hidden="true">02</span>
+            <span class="dis-process__tag" style="--r:1">STEP 02</span>
+            <h3 class="dis-process__title">LISTEN HARD</h3>
+            <p class="dis-process__text">Every crash report, every feature request, every beta tester email gets read by the team.</p>
+          </article>
+          <article class="dis-process__card">
+            <span class="dis-process__watermark" aria-hidden="true">03</span>
+            <span class="dis-process__tag" style="--r:-1">STEP 03</span>
+            <h3 class="dis-process__title">ITERATE</h3>
+            <p class="dis-process__text">Kill what doesn't work. Double down on what does. The best version is the next one.</p>
+          </article>
+        </div>
+      </section>
+
+      <hr class="dis-divider" aria-hidden="true">
+
+      <!-- Brutalist Countdown Timer -->
+      <section class="dis-countdown" aria-labelledby="countdown-title">
+        <span id="countdown-title" class="dis-countdown__label">NEXT RELEASE IN</span>
+        <div class="dis-countdown__timer" id="countdown-timer" aria-live="polite">
+          <div class="dis-countdown__unit">
+            <span class="dis-countdown__num" data-unit="days">00</span>
+            <span class="dis-countdown__unit-label">DAYS</span>
+          </div>
+          <div class="dis-countdown__unit dis-countdown__unit--alt">
+            <span class="dis-countdown__num" data-unit="hours">00</span>
+            <span class="dis-countdown__unit-label">HOURS</span>
+          </div>
+          <div class="dis-countdown__unit">
+            <span class="dis-countdown__num" data-unit="minutes">00</span>
+            <span class="dis-countdown__unit-label">MINS</span>
+          </div>
+          <div class="dis-countdown__unit dis-countdown__unit--alt">
+            <span class="dis-countdown__num" data-unit="seconds">00</span>
+            <span class="dis-countdown__unit-label">SECS</span>
+          </div>
+        </div>
+      </section>
+
+      <hr class="dis-divider" aria-hidden="true">
+
+      <!-- Integrated Waitlist Form -->
+      <section class="dis-waitlist" id="waitlist" aria-labelledby="waitlist-title">
+        <h2 id="waitlist-title" class="dis-waitlist__title">JOIN THE WAITLIST</h2>
+        <p class="dis-waitlist__desc">Early access to voice notes 2.0, iOS beta, sync improvements, and group space upgrades.</p>
+        <form class="dis-waitlist__form" action="https://formspree.io/f/mpprzljr" method="POST" data-formspree data-success="You're on the beta list! We'll email you when spots open." data-error="Couldn't sign up. Try again or email us.">
+          <input type="hidden" name="_subject" value="BRO Beta Waitlist — Footer Form">
+          <input type="email" name="email" placeholder="your@email.com" required autocomplete="email" aria-label="Email address for beta waitlist">
+          <button type="submit"><span>JOIN</span></button>
+          <input type="hidden" name="_gotcha" class="form-honeypot" tabindex="-1" autocomplete="off">
+        </form>
+        <span class="dis-waitlist__note">By joining you agree to our <a href="legal/privacy.html" style="color:inherit;text-decoration:underline;">Privacy Policy</a>. We'll only email about beta access.</span>
+      </section>
+
+      <!-- QR Code Section -->
+      <section class="dis-qr" aria-labelledby="qr-title">
+        <h3 id="qr-title" class="dis-qr__caption">SCAN TO OPEN ON MOBILE</h3>
+        <img class="dis-qr__img" src="assets/branding/bro/qr-beta.png" alt="QR code linking to https://bro.omixsystems.store/beta.html" width="200" height="200" loading="lazy">
+        <p class="dis-qr__sub">Opens this page on your phone for quick APK download</p>
+      </section>
+
+    </main>
+
+    <footer class="dis-footer" role="contentinfo">
+      <p class="dis-footer__text">© 2026 BRO PROJECT · BUILT BY OMIX DIGITAL SOLUTIONS</p>
+    </footer>
+  </div>
+
+  <script src="js/landing.js"></script>
+  <script src="js/forms.js"></script>
+  <script>
+    // Brutalist Countdown Timer — counts down to next Friday 18:00 UTC (weekly release cadence)
+    (function() {
+      'use strict';
+      function getNextFriday18UTC() {
+        const now = new Date();
+        const day = now.getUTCDay(); // 0=Sun, 5=Fri
+        const diff = (day <= 5) ? (5 - day) : (12 - day); // days until next Friday
+        const target = new Date(now);
+        target.setUTCDate(now.getUTCDate() + diff);
+        target.setUTCHours(18, 0, 0, 0);
+        if (target <= now) target.setUTCDate(target.getUTCDate() + 7);
+        return target;
+      }
+      const target = getNextFriday18UTC();
+      const els = {
+        days: document.querySelector('[data-unit="days"]'),
+        hours: document.querySelector('[data-unit="hours"]'),
+        minutes: document.querySelector('[data-unit="minutes"]'),
+        seconds: document.querySelector('[data-unit="seconds"]')
+      };
+      function update() {
+        const now = new Date();
+        const diff = target - now;
+        if (diff <= 0) { Object.values(els).forEach(el => el.textContent = '00'); return; }
+        const d = Math.floor(diff / 86400000);
+        const h = Math.floor((diff % 86400000) / 3600000);
+        const m = Math.floor((diff % 3600000) / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        const pad = n => String(n).padStart(2, '0');
+        if (els.days) els.days.textContent = pad(d);
+        if (els.hours) els.hours.textContent = pad(h);
+        if (els.minutes) els.minutes.textContent = pad(m);
+        if (els.seconds) els.seconds.textContent = pad(s);
+      }
+      update();
+      setInterval(update, 1000);
+    })();
+  </script>
+</body>
+</html>

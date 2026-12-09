@@ -23,13 +23,16 @@ if [[ "${VERCEL_ENV:-}" == production ]]; then
 fi
 
 # ── Always ensure the landing page and assets are in the output ──────────
-mkdir -p build/web/assets build/web/css build/web/icons build/web/legal
+mkdir -p build/web/assets build/web/css build/web/icons build/web/legal build/web/js build/web/blog
 cp web/index-landing.html build/web/index.html
 cp -r web/assets/. build/web/assets/ 2>/dev/null || true
 cp -r web/css/. build/web/css/ 2>/dev/null || true
 cp -r web/icons/. build/web/icons/ 2>/dev/null || true
 cp -r web/legal/. build/web/legal/ 2>/dev/null || true
+cp -r web/js/. build/web/js/ 2>/dev/null || true
+cp -r web/blog/. build/web/blog/ 2>/dev/null || true
 cp web/manifest.json web/robots.txt web/sitemap.xml web/llms.txt web/favicon.png build/web/ 2>/dev/null || true
+cp web/faq.html web/contact.html web/beta.html web/404.html build/web/ 2>/dev/null || true
 
 echo "✅ Landing page + assets copied"
 

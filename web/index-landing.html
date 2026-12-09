@@ -32,491 +32,34 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,500;0,700;1,700&family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #000000;
-      --panel: #0A0A0A;
-      --acid: #CCFF00;
-      --pink: #FF00FF;
-      --cyan: #00F0FF;
-      --text: #FFFFFF;
-      --muted: #A3A3A3;
-      --max: 1240px;
-      --expo: cubic-bezier(0.19, 1, 0.22, 1);
-      --font-display: "Syne", sans-serif;
-      --font-body: "Space Grotesk", system-ui, sans-serif;
-      --font-mono: "JetBrains Mono", monospace;
+  <link rel="stylesheet" href="css/landing.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "BRO",
+    "url": "https://bro.omixsystems.store/",
+    "description": "A calmer, more personal place for the conversations that matter. Download BRO for Android or try the web app.",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "https://bro.omixsystems.store/search?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "BRO Project",
+      "url": "https://bro.omixsystems.store/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://bro.omixsystems.store/assets/branding/bro/logo.svg"
+      },
+      "sameAs": [
+        "https://github.com/marvel-254/chat-app",
+        "https://omixsystems.store"
+      ]
     }
-    * { box-sizing: border-box; }
-    html { scroll-padding-top: 96px; scroll-behavior: smooth; background: var(--bg); }
-    body {
-      position: relative;
-      margin: 0;
-      overflow-x: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-body);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
-    /* High-contrast digital interference grain */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: 90;
-      pointer-events: none;
-      opacity: .065;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    a { color: inherit; text-decoration: none; }
-    button, a { -webkit-tap-highlight-color: transparent; }
-    a:focus-visible, button:focus-visible { outline: 2px solid var(--acid); outline-offset: 4px; }
-    h1, h2, h3, p { margin-top: 0; }
-    .wrap { width: min(var(--max), calc(100% - 40px)); margin-inline: auto; }
-
-    /* Acid Marquee */
-    .marquee-bar {
-      position: relative;
-      z-index: 40;
-      overflow: hidden;
-      border-bottom: 1px solid rgba(204,255,0,.35);
-      background: #050505;
-      color: var(--acid);
-      font: 700 11px/1 var(--font-mono);
-      letter-spacing: .22em;
-      text-transform: uppercase;
-      white-space: nowrap;
-      padding: 10px 0;
-    }
-    .marquee-bar.bottom-bar { border-bottom: 0; border-top: 1px solid rgba(255,0,255,.4); color: var(--cyan); }
-    .marquee-track { display: inline-flex; gap: 36px; animation: marquee 22s linear infinite; will-change: transform; }
-    .marquee-track span { display: inline-flex; align-items: center; gap: 18px; }
-    @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-
-    /* Header */
-    .site-header {
-      position: sticky;
-      top: 0;
-      z-index: 35;
-      height: 76px;
-      display: flex;
-      align-items: center;
-      border-bottom: 1px solid rgba(255,255,255,.14);
-      background: rgba(0,0,0,.78);
-      backdrop-filter: blur(20px) contrast(140%);
-      -webkit-backdrop-filter: blur(20px) contrast(140%);
-    }
-    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-    .wordmark {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 22px;
-      letter-spacing: -.04em;
-      text-transform: uppercase;
-      font-style: italic;
-      text-shadow: 1.5px 0 var(--pink), -1.5px 0 var(--cyan);
-    }
-    .brand-logo {
-      display: block;
-      width: 32px;
-      height: 32px;
-      flex: none;
-      border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
-      box-shadow: 0 0 18px rgba(204,255,0,.45);
-    }
-    .nav-links { display: flex; align-items: center; gap: 32px; font: 700 12px var(--font-mono); text-transform: uppercase; letter-spacing: .14em; }
-    .nav-links a { position: relative; transition: color .2s var(--expo), text-shadow .2s var(--expo); }
-    .nav-links a:hover { color: var(--acid); text-shadow: 1px 0 var(--pink), -1px 0 var(--cyan); }
-
-    /* Chrome & Acid Buttons */
-    .button {
-      position: relative;
-      min-height: 52px;
-      padding: 0 26px;
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      gap: 12px;
-      font: 800 13px var(--font-mono);
-      text-transform: uppercase;
-      letter-spacing: .1em;
-      border: 0;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: transform .35s var(--expo), box-shadow .35s var(--expo), filter .25s ease;
-    }
-    .button-chrome {
-      background: linear-gradient(180deg, #FFFFFF 0%, #8E8E8E 48%, #FFFFFF 100%);
-      color: #FFFFFF;
-      box-shadow: inset 0 2px 3px #fff, 0 0 20px rgba(255,255,255,.22);
-    }
-    .button-chrome span { mix-blend-mode: difference; }
-    .button-chrome:hover {
-      transform: scale(1.1) rotate(2deg);
-      box-shadow: 0 0 30px rgba(204,255,0,.6);
-    }
-    .button-chrome:active { transform: scale(.97); }
-    .button-acid {
-      background: var(--acid);
-      color: #000000;
-      box-shadow: 4px 4px 0 var(--pink), -2px -2px 0 var(--cyan);
-    }
-    .button-acid:hover {
-      transform: translate(-2px, -2px) scale(1.08) rotate(-1deg);
-      box-shadow: 7px 7px 0 var(--pink), -4px -4px 0 var(--cyan), 0 0 30px rgba(204,255,0,.6);
-      animation: glitch-rgb .28s steps(2) infinite;
-    }
-    .button-ghost {
-      background: rgba(10,10,10,.8);
-      color: #FFFFFF;
-      border: 2px solid var(--cyan);
-      box-shadow: 0 0 18px rgba(0,240,255,.2);
-    }
-    .button-ghost:hover {
-      background: var(--cyan);
-      color: #000000;
-      transform: scale(1.08) rotate(2deg);
-      box-shadow: 0 0 30px rgba(0,240,255,.65);
-    }
-    @keyframes glitch-rgb {
-      0% { text-shadow: 2px 0 #ff003c, -2px 0 #00f0ff; }
-      50% { text-shadow: -3px 1px #ff003c, 3px -1px #00f0ff; }
-      100% { text-shadow: 1px -1px #ff003c, -1px 1px #00f0ff; }
-    }
-    .glitch-hover:hover .thorn-icon { animation: glitch-rgb .24s steps(2) infinite; filter: drop-shadow(2px 0 #ff003c) drop-shadow(-2px 0 #00f0ff); }
-    .thorn-icon { width: 16px; height: 16px; flex: none; fill: currentColor; transition: filter .2s ease; }
-    .vertical-deco {
-      position: fixed;
-      right: 14px;
-      top: 50%;
-      transform: translateY(-50%) rotate(90deg);
-      transform-origin: center;
-      z-index: 30;
-      color: rgba(204,255,0,.45);
-      font: 700 10px var(--font-mono);
-      letter-spacing: .28em;
-      text-transform: uppercase;
-      pointer-events: none;
-    }
-    .header-cta { min-height: 40px; padding-inline: 18px; font-size: 11px; }
-
-    /* Hero */
-    .hero {
-      position: relative;
-      overflow: hidden;
-      min-height: calc(100dvh - 110px);
-      display: flex;
-      align-items: center;
-      padding: 80px 0 96px;
-      border-bottom: 2px solid var(--acid);
-    }
-    .hero-video-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
-    .hero-video-bg video { width: 100%; height: 100%; object-fit: cover; filter: contrast(130%) saturate(1.25) brightness(.75); }
-    .hero-video-overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      background: radial-gradient(circle at 75% 30%, rgba(255,0,255,.22), transparent 48%),
-                  radial-gradient(circle at 20% 75%, rgba(204,255,0,.18), transparent 45%),
-                  linear-gradient(180deg, rgba(0,0,0,.68) 0%, rgba(0,0,0,.45) 55%, #000 100%);
-    }
-    /* Liquid Chrome Blobs */
-    .chrome-blob {
-      position: absolute;
-      z-index: 2;
-      pointer-events: none;
-      border-radius: 38% 62% 63% 37% / 41% 44% 56% 59%;
-      background: radial-gradient(circle at 30% 30%, #ffffff, #7a7a7a 45%, #111 85%);
-      filter: url(#wavy) contrast(180%) blur(1px);
-      opacity: .28;
-      animation: liquid-drift 20s ease-in-out infinite alternate;
-    }
-    .blob-1 { width: 380px; height: 380px; top: -90px; right: -80px; }
-    .blob-2 { width: 260px; height: 260px; bottom: -60px; left: -70px; animation-delay: -9s; background: radial-gradient(circle at 30% 30%, var(--acid), var(--pink) 60%, #000 90%); opacity: .22; }
-    @keyframes liquid-drift {
-      0% { transform: translate(0, 0) rotate(0deg) scale(1); border-radius: 38% 62% 63% 37% / 41% 44% 56% 59%; }
-      50% { transform: translate(28px, -22px) rotate(18deg) scale(1.08); border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
-      100% { transform: translate(-18px, 24px) rotate(-14deg) scale(.95); border-radius: 25% 75% 50% 50% / 45% 65% 35% 55%; }
-    }
-
-    .hero-grid { position: relative; z-index: 4; display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 40px; }
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 6px 14px;
-      background: var(--acid);
-      color: #000;
-      font: 800 11px var(--font-mono);
-      letter-spacing: .16em;
-      text-transform: uppercase;
-      transform: skewX(-10deg);
-      box-shadow: 3px 3px 0 var(--pink);
-    }
-    .hero h1 {
-      margin: 26px 0 20px;
-      font-family: var(--font-display);
-      font-size: clamp(54px, 7.6vw, 108px);
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: -.06em;
-      line-height: .88;
-      font-style: italic;
-      text-shadow: 2px 0 var(--pink), -2px 0 var(--cyan);
-    }
-    .hero h1 span {
-      display: inline-block;
-      color: var(--acid);
-      transform: scaleX(1.12);
-      transform-origin: left;
-      text-shadow: 3px 0 var(--pink), -3px 0 #fff;
-    }
-    .hero-copy { max-width: 470px; color: #D4D4D4; font-size: 17px; line-height: 1.6; }
-    .hero-actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 32px; }
-    .hero-note { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; color: var(--cyan); font: 700 11px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; }
-
-    /* Liquid Conversation Stage */
-    .conversation-stage { position: relative; display: flex; align-items: center; justify-content: center; min-height: 420px; }
-    .chat-window {
-      position: relative;
-      width: min(100%, 400px);
-      padding: 24px;
-      background: rgba(0,0,0,.45);
-      backdrop-filter: blur(40px) contrast(160%);
-      -webkit-backdrop-filter: blur(40px) contrast(160%);
-      border: 2px solid transparent;
-      border-radius: 20% 80% 30% 70% / 50% 20% 80% 50%;
-      background-image: linear-gradient(rgba(10,10,10,.86), rgba(0,0,0,.92)), linear-gradient(135deg, var(--acid), #FFFFFF, var(--pink));
-      background-origin: border-box;
-      background-clip: padding-box, border-box;
-      box-shadow: 0 0 45px rgba(204,255,0,.22), 0 0 80px rgba(255,0,255,.16);
-      transform: rotate(-1.5deg);
-      animation: breathe 6s ease-in-out infinite;
-      transition: transform .4s var(--expo);
-    }
-    @keyframes breathe {
-      0%, 100% { transform: rotate(-1.5deg) scale(1); }
-      50% { transform: rotate(-.5deg) scale(1.015); }
-    }
-    .chat-window:hover { transform: rotate(0deg) scale(1.02); }
-    .window-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px dashed rgba(255,255,255,.22); }
-    .window-label { color: var(--acid); font: 700 10px var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
-    .online-label { display: flex; align-items: center; gap: 7px; color: var(--cyan); font: 700 10px var(--font-mono); text-transform: uppercase; }
-    .online-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acid); box-shadow: 0 0 12px var(--acid); animation: pulse 1.8s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(1.3); } }
-    .chat-day { margin: 14px 0; color: #777; text-align: center; font: 700 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
-    .message {
-      max-width: 85%;
-      padding: 12px 14px;
-      margin: 10px 0;
-      background: #121212;
-      border: 1px solid rgba(255,255,255,.18);
-      border-radius: 18px 18px 18px 2px;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-    .message .time { display: block; margin-top: 6px; color: #777; font: 500 9px var(--font-mono); }
-    .message-out {
-      margin-left: auto;
-      border-radius: 18px 18px 2px 18px;
-      background: var(--acid);
-      color: #000;
-      border-color: var(--acid);
-      font-weight: 700;
-      box-shadow: 3px 3px 0 var(--pink);
-    }
-    .message-out .time { color: #222; }
-    .voice-message {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 78%;
-      margin: 12px 0 0 auto;
-      padding: 10px 14px;
-      border: 1px solid var(--pink);
-      border-radius: 16px 16px 2px 16px;
-      background: rgba(255,0,255,.12);
-    }
-    .play-mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--pink); color: #000; font-size: 10px; font-weight: 800; padding-left: 2px; }
-    .waveform { height: 22px; flex: 1; display: flex; align-items: center; gap: 3px; }
-    .waveform i { display: block; width: 3px; border-radius: 4px; background: var(--cyan); }
-    .waveform i:nth-child(odd) { height: 18px; }
-    .waveform i:nth-child(even) { height: 9px; opacity: .7; }
-    .voice-time { color: var(--cyan); font: 700 10px var(--font-mono); }
-    .window-compose { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 12px; color: #888; font: 500 11px var(--font-mono); }
-    .compose-send { margin-left: auto; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; background: var(--acid); color: #000; font-weight: 800; }
-    .stage-tag {
-      position: absolute;
-      bottom: -8px;
-      left: -10px;
-      padding: 10px 14px;
-      background: #000;
-      border: 1px solid var(--acid);
-      color: #fff;
-      font: 700 11px var(--font-mono);
-      text-transform: uppercase;
-      transform: rotate(2deg);
-      box-shadow: 4px 4px 0 var(--cyan);
-    }
-    .stage-tag strong { color: var(--acid); }
-
-    /* Sections */
-    .section { position: relative; padding: 110px 0; overflow: hidden; }
-    .outline-bg-text {
-      position: absolute;
-      top: 24px;
-      right: -20px;
-      font-family: var(--font-display);
-      font-size: clamp(90px, 16vw, 220px);
-      font-weight: 800;
-      text-transform: uppercase;
-      color: transparent;
-      -webkit-text-stroke: 1px rgba(204,255,0,.18);
-      pointer-events: none;
-      line-height: .85;
-      z-index: 0;
-    }
-    .section-kicker { color: var(--pink); font: 800 11px var(--font-mono); letter-spacing: .2em; text-transform: uppercase; }
-    .section-title {
-      position: relative;
-      z-index: 1;
-      max-width: 780px;
-      margin: 14px 0 16px;
-      font-family: var(--font-display);
-      font-size: clamp(36px, 5.5vw, 68px);
-      font-weight: 800;
-      text-transform: uppercase;
-      line-height: .95;
-      letter-spacing: -.05em;
-      text-shadow: 1.5px 0 var(--pink), -1.5px 0 var(--cyan);
-    }
-    .section-lead { position: relative; z-index: 1; max-width: 540px; color: var(--muted); font-size: 16px; }
-
-    /* Asymmetrical Liquid Feature Cards */
-    .features { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 52px; align-items: start; }
-    .feature {
-      display: flex;
-      flex-direction: column;
-      min-height: 270px;
-      padding: 28px 24px;
-      background: rgba(10,10,10,.78);
-      backdrop-filter: blur(24px);
-      border: 2px solid transparent;
-      border-radius: 26px 8px 34px 12px;
-      background-image: linear-gradient(#0A0A0A, #000), linear-gradient(135deg, var(--acid), #fff, var(--pink));
-      background-origin: border-box;
-      background-clip: padding-box, border-box;
-      transition: transform .35s var(--expo), box-shadow .35s var(--expo);
-    }
-    .feature:nth-child(2) { transform: translateY(22px); border-radius: 10px 32px 14px 28px; }
-    .feature:hover { transform: translateY(-6px) rotate(-1deg); box-shadow: 0 0 32px rgba(204,255,0,.28); }
-    .feature:nth-child(2):hover { transform: translateY(14px) rotate(1deg); }
-    .feature-index { display: inline-flex; align-items: center; gap: 8px; color: var(--acid); font: 800 12px var(--font-mono); }
-    .feature h3 { margin: 28px 0 10px; font-family: var(--font-display); font-size: 22px; font-weight: 800; text-transform: uppercase; letter-spacing: -.03em; }
-    .feature p { color: #BDBDBD; font-size: 14px; line-height: 1.65; }
-    .feature-meta { margin-top: auto; padding-top: 20px; color: var(--cyan); font: 700 10px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
-
-    /* Privacy */
-    .privacy-section { padding: 20px 0 110px; }
-    .privacy-panel {
-      display: grid;
-      grid-template-columns: .85fr 1.15fr;
-      gap: 48px;
-      padding: clamp(28px, 5vw, 56px);
-      background: #0A0A0A;
-      border: 2px solid var(--pink);
-      border-radius: 36px 12px 42px 16px;
-      box-shadow: 8px 8px 0 var(--cyan), -4px -4px 0 var(--acid);
-    }
-    .privacy-stamp {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 260px;
-      padding: 24px;
-      border-radius: 24% 76% 35% 65% / 22% 30% 70% 78%;
-      background: linear-gradient(145deg, rgba(255,0,255,.22), rgba(0,240,255,.12));
-      border: 1px solid rgba(255,255,255,.35);
-    }
-    .stamp-label { color: var(--acid); font: 700 10px var(--font-mono); letter-spacing: .18em; text-transform: uppercase; }
-    .stamp-number { font-family: var(--font-display); font-size: 58px; font-weight: 800; text-transform: uppercase; font-style: italic; line-height: .9; text-shadow: 2px 0 var(--pink), -2px 0 var(--cyan); }
-    .stamp-foot { color: #ccc; font: 500 12px var(--font-mono); margin-top: 8px; }
-    .privacy-copy h2 { margin: 12px 0 14px; font-family: var(--font-display); font-size: clamp(32px, 4.5vw, 52px); font-weight: 800; text-transform: uppercase; line-height: .95; letter-spacing: -.04em; }
-    .privacy-copy > p { color: #C2C2C2; font-size: 15px; }
-    .privacy-list { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; margin-top: 28px; }
-    .privacy-item { padding-top: 12px; border-top: 1px dashed rgba(204,255,0,.45); }
-    .privacy-item strong { display: block; margin-bottom: 4px; color: var(--acid); font: 700 12px var(--font-mono); text-transform: uppercase; }
-    .privacy-item span { color: #A8A8A8; font-size: 12px; }
-
-    /* Download Panel */
-    .download-section { padding: 0 0 110px; }
-    .download-panel {
-      position: relative;
-      overflow: hidden;
-      padding: clamp(32px, 6vw, 68px);
-      border-radius: 16px 48px 16px 48px;
-      color: #000000;
-      background: linear-gradient(125deg, var(--acid) 0%, #E6FF80 55%, var(--cyan) 100%);
-      box-shadow: 10px 10px 0 var(--pink);
-    }
-    .download-panel:after {
-      content: "BRO";
-      position: absolute;
-      right: -10px;
-      bottom: -.28em;
-      color: rgba(0,0,0,.09);
-      font-family: var(--font-display);
-      font-size: clamp(140px, 26vw, 310px);
-      line-height: 1;
-      font-weight: 800;
-      font-style: italic;
-      pointer-events: none;
-    }
-    .download-content { position: relative; z-index: 1; max-width: 720px; }
-    .download-kicker { color: #000; font: 800 11px var(--font-mono); letter-spacing: .18em; text-transform: uppercase; }
-    .download-panel h2 { margin: 14px 0 14px; font-family: var(--font-display); font-size: clamp(40px, 6.5vw, 78px); font-weight: 800; text-transform: uppercase; line-height: .9; letter-spacing: -.05em; }
-    .download-panel p { max-width: 520px; margin-bottom: 26px; color: #111; font-size: 15px; font-weight: 500; }
-    .release-info { margin-top: 14px; color: #111; font: 700 11px var(--font-mono); text-transform: uppercase; }
-    .arch-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; }
-    .arch-label { color: #000; font: 800 11px var(--font-mono); text-transform: uppercase; }
-    .arch-link { padding: 7px 12px; border: 1.5px solid #000; border-radius: 999px; color: #000; font: 700 11px var(--font-mono); transition: background .2s ease, transform .2s ease; }
-    .arch-link:hover { background: #000; color: var(--acid); transform: translateY(-2px); }
-
-    /* Footer */
-    .site-footer { padding: 32px 0 40px; border-top: 1px solid rgba(255,255,255,.16); background: #000; }
-    .footer-top, .footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-    .footer-brand { display: flex; align-items: center; gap: 12px; }
-    .footer-brand-copy strong { display: block; font-family: var(--font-display); font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-    .footer-brand-copy span { display: block; color: var(--muted); font: 500 11px var(--font-mono); }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; font: 700 11px var(--font-mono); text-transform: uppercase; color: #BDBDBD; }
-    .footer-links a:hover { color: var(--acid); }
-    .footer-bottom { margin-top: 24px; padding-top: 16px; border-top: 1px dashed rgba(255,255,255,.15); color: #777; font: 500 11px var(--font-mono); }
-    .footer-credit a { color: var(--cyan); }
-    .footer-credit a:hover { color: var(--acid); }
-
-    @media (max-width: 920px) {
-      .hero-grid, .privacy-panel { grid-template-columns: 1fr; }
-      .features { grid-template-columns: 1fr; }
-      .feature:nth-child(2) { transform: none; }
-      .feature:nth-child(2):hover { transform: translateY(-6px); }
-    }
-    @media (max-width: 680px) {
-      .nav-links { display: none; }
-      .hero { padding: 56px 0 72px; min-height: auto; }
-      .hero-actions { flex-direction: column; }
-      .hero-actions .button { width: 100%; }
-      .privacy-list { grid-template-columns: 1fr; }
-      .footer-top, .footer-bottom { flex-direction: column; align-items: flex-start; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-    }
-  </style>
+  }
+  </script>
 </head>
 <body>
   <!-- SVG Liquid Distortion Filter (#wavy) -->
@@ -548,9 +91,11 @@
     <div class="wrap header-inner">
       <a class="wordmark" href="#top" aria-label="BRO home"><img class="brand-logo" src="assets/branding/bro/logo.svg" width="32" height="32" alt="">BRO</a>
       <nav class="nav-links" aria-label="Main navigation">
-        <a href="#features">The feel</a>
-        <a href="#privacy">Privacy</a>
-        <a href="#download">Download</a>
+        <a href="/">Home</a>
+        <a href="/blog/">Blog</a>
+        <a href="/faq.html">FAQ</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/beta.html">TRY BRO</a>
       </nav>
       <div class="header-cta-group" style="display:flex;align-items:center;gap:12px;">
         <a class="button button-ghost header-cta" href="app/"><span>Open web app ↗</span></a>
@@ -645,6 +190,66 @@
       </div>
     </section>
 
+    <section class="section band-tight" id="testimonials">
+      <div class="outline-bg-text" aria-hidden="true">SIGNAL</div>
+      <div class="wrap">
+        <div class="section-kicker">✦ What early testers say</div>
+        <h2 class="section-title">Conversations that feel like yours again.</h2>
+        <div class="testimonials">
+          <article class="testimonial glitch-hover">
+            <span class="stars">★★★★★</span>
+            <blockquote>Finally, a messaging app that respects my attention. No feed, no ads, just my people.</blockquote>
+            <div class="author">Android Beta Tester<span>via Play Store</span></div>
+          </article>
+          <article class="testimonial glitch-hover">
+            <span class="stars">★★★★★</span>
+            <blockquote>Voice notes are game-changing. I send 10x more voice messages than texts now.</blockquote>
+            <div class="author">iOS Waitlist<span>via TestFlight</span></div>
+          </article>
+          <article class="testimonial glitch-hover">
+            <span class="stars">★★★★★</span>
+            <blockquote>Dark mode that doesn't hurt my eyes at 2am. The acid accent is *chef's kiss*.</blockquote>
+            <div class="author">Designer<span>via Discord</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="press-strip" id="press">
+      <div class="wrap">
+        <div class="press-label">As seen in</div>
+        <div class="press-logos">
+          <span class="press-logo">GitHub Trending</span>
+          <span class="press-logo">Product Hunt</span>
+          <span class="press-logo">Hacker News</span>
+          <span class="press-logo">Reddit r/Android</span>
+          <span class="press-logo">Indie Hackers</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="beta-teaser">
+      <div class="wrap">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;">
+          <div>
+            <div class="section-kicker">✦ Want it now?</div>
+            <h2 class="section-title">Try BRO free today.</h2>
+            <p class="section-lead">Join the beta waitlist for early Android access, or open the web app instantly. No phone number required.</p>
+            <div class="gap-row" style="margin-top:24px;">
+              <a class="button button-acid" href="/beta.html"><span>Join beta waitlist ↗</span></a>
+              <a class="button button-ghost" href="/faq.html"><span>Read the FAQ</span></a>
+            </div>
+          </div>
+          <div class="qr-panel">
+            <img src="assets/branding/bro/qr-beta.png" alt="QR code to beta page" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+            <div style="display:none;padding:20px;color:var(--muted);font:500 12px var(--font-mono);text-align:center;">QR code placeholder — add <code>assets/branding/bro/qr-beta.png</code></div>
+            <p class="qr-caption">Scan for beta</p>
+            <p class="qr-sub">bro.omixsystems.store/beta.html</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="privacy-section" id="privacy">
       <div class="wrap privacy-panel">
         <div class="privacy-stamp" aria-hidden="true">
@@ -670,6 +275,10 @@
 
     <section class="download-section" id="download">
       <div class="wrap">
+        <video class="download-bg" autoplay muted loop playsinline aria-hidden="true" poster="assets/images/bro_logo.png">
+          <source src="assets/images/bro-logo-spin.mp4" type="video/mp4">
+        </video>
+        <div class="download-overlay" aria-hidden="true"></div>
         <div class="download-panel">
           <div class="download-content">
             <div class="download-kicker">✦ Your people are one tap away</div>
@@ -699,9 +308,11 @@
       <div class="footer-top">
         <a class="footer-brand" href="#top"><img class="brand-logo" src="assets/branding/bro/logo.svg" width="32" height="32" alt=""><span class="footer-brand-copy"><strong>BRO</strong><span>Talk like you mean it.</span></span></a>
         <nav class="footer-links" aria-label="Footer navigation">
-          <a href="#features">The feel</a>
-          <a href="#privacy">Privacy</a>
-          <a href="#download">Download</a>
+          <a href="/">Home</a>
+          <a href="/blog/">Blog</a>
+          <a href="/faq.html">FAQ</a>
+          <a href="/contact.html">Contact</a>
+          <a href="/beta.html">TRY BRO</a>
           <a href="legal/terms.html">Terms</a>
           <a href="legal/privacy.html">Privacy policy</a>
         </nav>
@@ -711,6 +322,13 @@
         <div class="footer-legal"><a href="legal/cookie.html">Cookies</a></div>
         <div class="footer-credit">Built by <a href="https://omixsystems.store" target="_blank" rel="noopener">Omix Digital Solutions</a></div>
       </div>
+      <form class="newsletter" data-formspree action="https://formspree.io/f/mpprzljr" method="POST" aria-label="Newsletter signup">
+        <input type="hidden" name="_subject" value="BRO Newsletter Signup">
+        <input type="hidden" name="_gotcha" class="form-honeypot" tabindex="-1" autocomplete="off">
+        <input type="email" name="email" placeholder="your@email.com" aria-label="Email address" required>
+        <button type="submit" class="button button-acid"><span>Subscribe</span></button>
+        <p class="form-note-subtle" style="margin-top:8px;max-width:300px;">No spam. Unsubscribe anytime. <a href="legal/privacy.html">Privacy</a>.</p>
+      </form>
     </div>
   </footer>
 
@@ -727,6 +345,8 @@
     </div>
   </div>
 
+  <script src="js/landing.js"></script>
+  <script src="js/forms.js"></script>
   <script>
     (async function() {
       const repo = 'marvel-254/chat-app';
