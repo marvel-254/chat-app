@@ -40,48 +40,72 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
+  static const int _pageCount = 4;
   bool _continuing = false;
   String? _persistenceError;
-  late final PageController _pageController;
+  PageController? _pageController;
+  bool? _lastIsDesktop;
   int _currentPage = 0;
   late final ValueNotifier<double> _pagePosition = ValueNotifier(0.0);
+  final Set<String> _surveySelections = <String>{};
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController();
-    _pageController.addListener(() {
-      if (_pageController.page != null) {
-        final page = _pageController.page!.round();
-        if (page != _currentPage) {
-          setState(() => _currentPage = page);
-        }
-        _pagePosition.value = _pageController.page!;
-      }
-    });
     _checkDeepLink();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isDesktop =
+        MediaQuery.sizeOf(context).width > app_colors.desktopBreakpoint;
+    if (_pageController == null || _lastIsDesktop != isDesktop) {
+      final oldController = _pageController;
+      final initialPage = _currentPage.clamp(0, _pageCount - 1);
+      final controller = PageController(
+        initialPage: initialPage,
+        viewportFraction: isDesktop ? 0.48 : 0.84,
+      );
+      controller.addListener(() {
+        if (controller.page != null) {
+          final page = controller.page!.round();
+          if (page != _currentPage) {
+            setState(() => _currentPage = page);
+          }
+          _pagePosition.value = controller.page!;
+        }
+      });
+      _pageController = controller;
+      _lastIsDesktop = isDesktop;
+      oldController?.dispose();
+    }
   }
 
   Future<void> _checkDeepLink() async {
     final deepLinkPage = await OnboardingFlags.getDeepLinkPage();
-    if (deepLinkPage != null && deepLinkPage >= 0 && deepLinkPage <= 2) {
+    if (deepLinkPage != null &&
+        deepLinkPage >= 0 &&
+        deepLinkPage < _pageCount) {
       // Small delay to let PageView settle, then jump
       await Future.delayed(const Duration(milliseconds: 100));
+      final controller = _pageController;
+      if (controller == null || !controller.hasClients) return;
       if (mounted && !reduceMotionOf(context)) {
-        await _pageController.animateToPage(
+        await controller.animateToPage(
           deepLinkPage,
           duration: const Duration(milliseconds: 350),
           curve: Curves.easeOutCubic,
         );
       } else if (mounted) {
-        _pageController.jumpToPage(deepLinkPage);
+        controller.jumpToPage(deepLinkPage);
       }
     }
   }
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _pageController?.dispose();
     _pagePosition.dispose();
     super.dispose();
   }
@@ -93,6 +117,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _persistenceError = null;
     });
     try {
+      if (_surveySelections.isNotEmpty) {
+        await OnboardingFlags.setSurveySelections(_surveySelections.toList());
+      }
       await markOnboardingComplete();
     } catch (e) {
       // Persistence failed - surface error and DON'T navigate to avoid redirect loops.
@@ -130,12 +157,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _nextPage() {
-    if (_currentPage < 2) {
+    final controller = _pageController;
+    if (_currentPage < _pageCount - 1 && controller != null) {
       if (reduceMotionOf(context)) {
-        _pageController.jumpToPage(_currentPage + 1);
+        controller.jumpToPage(_currentPage + 1);
         return;
       }
-      _pageController.nextPage(
+      controller.nextPage(
         duration: const Duration(milliseconds: 350),
         curve: Curves.easeOutCubic,
       );
@@ -146,6 +174,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       OnboardingAnalytics.eventNext,
       params: {'from_page': _currentPage},
     );
+  }
+
+  void _jumpOrAnimateTo(int page, bool reduceMotion) {
+    final controller = _pageController;
+    if (controller == null || !controller.hasClients) return;
+    if (reduceMotion) {
+      controller.jumpToPage(page);
+    } else {
+      controller.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _openDemo() {
@@ -205,41 +247,71 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     );
                   },
                   children: [
-                    _OnboardingPage(
-                      title: 'Private chat for your\ninner circle.',
-                      subtitle:
-                          'No ads. No algorithms. Just the people who feel like home.',
-                      artwork: _PropArtwork(
-                        asset: AuthArt.chat,
-                        aspectRatio: AuthArt.chatAspect,
-                        height: 214,
-                        pageIndex: 0,
-                        pagePosition: _pagePosition,
+                    _Carousel3DCard(
+                      pageIndex: 0,
+                      pagePosition: _pagePosition,
+                      onTap: () => _jumpOrAnimateTo(0, reduce),
+                      child: _OnboardingPage(
+                        title: 'Private chat for your\ninner circle.',
+                        subtitle:
+                            'No ads. No algorithms. Just the people who feel like home.',
+                        artwork: _PropArtwork(
+                          asset: AuthArt.chat,
+                          aspectRatio: AuthArt.chatAspect,
+                          height: 214,
+                          pageIndex: 0,
+                          pagePosition: _pagePosition,
+                        ),
                       ),
                     ),
-                    _OnboardingPage(
-                      title: 'Create circles for\nfamily, squad, work.',
-                      subtitle:
-                          'Each with its own vibe. Drag to reorder. Long-press for options.',
-                      artwork: _PropArtwork(
-                        asset: AuthArt.circle,
-                        aspectRatio: AuthArt.circleAspect,
-                        height: 232,
-                        pageIndex: 1,
-                        pagePosition: _pagePosition,
+                    _Carousel3DCard(
+                      pageIndex: 1,
+                      pagePosition: _pagePosition,
+                      onTap: () => _jumpOrAnimateTo(1, reduce),
+                      child: _OnboardingPage(
+                        title: 'Create circles for\nfamily, squad, work.',
+                        subtitle:
+                            'Each with its own vibe. Drag to reorder. Long-press for options.',
+                        artwork: _PropArtwork(
+                          asset: AuthArt.circle,
+                          aspectRatio: AuthArt.circleAspect,
+                          height: 232,
+                          pageIndex: 1,
+                          pagePosition: _pagePosition,
+                        ),
                       ),
                     ),
-                    _OnboardingPage(
-                      title: 'Share tracks, voice notes,\nreplies — instant.',
-                      subtitle:
-                          'Even offline. Music, messages, moments. All in one thread.',
-                      artwork: _PropArtwork(
-                        asset: AuthArt.bolt,
-                        aspectRatio: AuthArt.boltAspect,
-                        height: 244,
-                        shadow: false,
-                        pageIndex: 2,
-                        pagePosition: _pagePosition,
+                    _Carousel3DCard(
+                      pageIndex: 2,
+                      pagePosition: _pagePosition,
+                      onTap: () => _jumpOrAnimateTo(2, reduce),
+                      child: _OnboardingPage(
+                        title: 'Share tracks, voice notes,\nreplies — instant.',
+                        subtitle:
+                            'Even offline. Music, messages, moments. All in one thread.',
+                        artwork: _PropArtwork(
+                          asset: AuthArt.bolt,
+                          aspectRatio: AuthArt.boltAspect,
+                          height: 244,
+                          shadow: false,
+                          pageIndex: 2,
+                          pagePosition: _pagePosition,
+                        ),
+                      ),
+                    ),
+                    _Carousel3DCard(
+                      pageIndex: 3,
+                      pagePosition: _pagePosition,
+                      onTap: () => _jumpOrAnimateTo(3, reduce),
+                      child: _OnboardingSurveyPage(
+                        selections: _surveySelections,
+                        onToggle: (option) {
+                          setState(() {
+                            if (!_surveySelections.add(option)) {
+                              _surveySelections.remove(option);
+                            }
+                          });
+                        },
                       ),
                     ),
                   ],
@@ -259,28 +331,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         // Page indicators (accessible buttons, 44px targets)
                         Semantics(
                           container: true,
-                          label: 'Page ${_currentPage + 1} of 3',
+                          label: 'Page ${_currentPage + 1} of $_pageCount',
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: List.generate(
-                              3,
+                              _pageCount,
                               (i) => Semantics(
                                 button: true,
                                 selected: _currentPage == i,
-                                label: 'Go to page ${i + 1} of 3',
+                                label: 'Go to page ${i + 1} of $_pageCount',
                                 child: InkWell(
-                                  onTap: () {
-                                    if (reduce) {
-                                      _pageController.jumpToPage(i);
-                                    } else {
-                                      _pageController.animateToPage(
-                                        i,
-                                        duration:
-                                            const Duration(milliseconds: 350),
-                                        curve: Curves.easeOutCubic,
-                                      );
-                                    }
-                                  },
+                                  onTap: () => _jumpOrAnimateTo(i, reduce),
                                   borderRadius: BorderRadius.circular(20),
                                   hoverColor: app_colors.P.primary
                                       .withValues(alpha: 0.08),
@@ -354,6 +415,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                     switch (_currentPage) {
                                                       0 => 'Show me circles',
                                                       1 => 'Show me music',
+                                                      2 => 'Personalize',
                                                       _ => "Let's go",
                                                     },
                                                     style: AppText.button,
@@ -365,6 +427,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                           Icons.group_add_rounded,
                                                       1 =>
                                                           Icons.music_note_rounded,
+                                                      2 => Icons.tune_rounded,
                                                       _ =>
                                                           Icons.rocket_launch_rounded,
                                                     },
@@ -1738,6 +1801,270 @@ class _ShareSheetContent extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _Carousel3DCard extends StatelessWidget {
+  const _Carousel3DCard({
+    required this.pageIndex,
+    required this.pagePosition,
+    required this.onTap,
+    required this.child,
+  });
+
+  final int pageIndex;
+  final ValueNotifier<double> pagePosition;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = reduceMotionOf(context);
+    return ValueListenableBuilder<double>(
+      valueListenable: pagePosition,
+      builder: (context, position, _) {
+        final delta = (position - pageIndex).clamp(-1.5, 1.5);
+        final absDelta = delta.abs();
+        final isActive = absDelta < 0.35;
+
+        final matrix = Matrix4.identity();
+        if (!reduce) {
+          matrix
+            ..setEntry(3, 2, 0.0012)
+            ..rotateY(delta * 0.42);
+        }
+
+        final scale = reduce ? 1.0 : (1.0 - absDelta * 0.14).clamp(0.82, 1.0);
+        final opacity = reduce ? 1.0 : (1.0 - absDelta * 0.35).clamp(0.45, 1.0);
+        final translateY = reduce ? 0.0 : absDelta * 14.0;
+
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: isActive ? null : onTap,
+          child: Transform.translate(
+            offset: Offset(0, translateY),
+            child: Transform(
+              alignment: Alignment.center,
+              transform: matrix,
+              child: Transform.scale(
+                scale: scale,
+                child: Opacity(
+                  opacity: opacity,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: app_colors.P.surface.withValues(alpha: 0.78),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: app_colors.P.primary.withValues(
+                          alpha: isActive ? 0.28 : 0.08,
+                        ),
+                        width: isActive ? 1.5 : 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isActive ? 0.35 : 0.15,
+                          ),
+                          blurRadius: isActive ? 32 : 14,
+                          offset: Offset(0, isActive ? 16 : 8),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _OnboardingSurveyPage extends StatelessWidget {
+  const _OnboardingSurveyPage({
+    required this.selections,
+    required this.onToggle,
+  });
+
+  final Set<String> selections;
+  final ValueChanged<String> onToggle;
+
+  static const _options = [
+    (
+      id: 'family',
+      label: 'Family & Close Friends',
+      subtitle: 'Private group chats & daily check-ins',
+      icon: Icons.favorite_rounded,
+    ),
+    (
+      id: 'squad',
+      label: 'Squad & Gaming',
+      subtitle: 'Voice drops, clips, and late-night hangs',
+      icon: Icons.sports_esports_rounded,
+    ),
+    (
+      id: 'work',
+      label: 'Work & Projects',
+      subtitle: 'Focused circles without the noise',
+      icon: Icons.work_rounded,
+    ),
+    (
+      id: 'music',
+      label: 'Music & Hangouts',
+      subtitle: 'Share tracks and listen together',
+      icon: Icons.headphones_rounded,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 620;
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            compact ? 24 : 40,
+            20,
+            compact ? 120 : 148,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: app_colors.P.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'QUICK SETUP',
+                      style: AppText.caption.copyWith(
+                        color: app_colors.P.primary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Tailor your space.',
+                    textAlign: TextAlign.center,
+                    style: compact ? AppText.displayLG : AppText.displayXL,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Pick what matters most so we can set up your first circles.',
+                    textAlign: TextAlign.center,
+                    style: AppText.body.copyWith(
+                      color: app_colors.P.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  ..._options.map((opt) {
+                    final selected = selections.contains(opt.id);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: InkWell(
+                        onTap: () => onToggle(opt.id),
+                        borderRadius: BorderRadius.circular(16),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? app_colors.P.primary.withValues(alpha: 0.14)
+                                : app_colors.P.bg.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: selected
+                                  ? app_colors.P.primary
+                                  : app_colors.P.text.withValues(alpha: 0.16),
+                              width: selected ? 1.5 : 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? app_colors.P.primary
+                                      : app_colors.P.surface,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  opt.icon,
+                                  size: 20,
+                                  color: selected
+                                      ? app_colors.P.darkOnAccent
+                                      : app_colors.P.text,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      opt.label,
+                                      style: AppText.body.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: app_colors.P.text,
+                                      ),
+                                    ),
+                                    Text(
+                                      opt.subtitle,
+                                      style: AppText.caption.copyWith(
+                                        color: app_colors.P.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                selected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                color: selected
+                                    ? app_colors.P.primary
+                                    : app_colors.P.muted.withValues(alpha: 0.5),
+                                size: 22,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

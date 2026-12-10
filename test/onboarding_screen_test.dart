@@ -80,6 +80,13 @@ void main() {
     expect(find.text('Share tracks, voice notes,\nreplies — instant.'),
         findsOneWidget);
 
+    await tester.tap(find.text('Personalize'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tailor your space.'), findsOneWidget);
+
+    await tester.tap(find.text('Family & Close Friends'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text("Let's go"));
     await tester.pumpAndSettle();
 
@@ -102,10 +109,11 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Go to page 1 of 3'), findsOneWidget);
-    expect(find.bySemanticsLabel('Go to page 3 of 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 1 of 4'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 3 of 4'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 4 of 4'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Go to page 3 of 3'));
+    await tester.tap(find.bySemanticsLabel('Go to page 3 of 4'));
     await tester.pumpAndSettle();
 
     expect(find.text('Share tracks, voice notes,\nreplies — instant.'),
@@ -153,6 +161,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Show me music'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Personalize'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text("Let's go"));
       await tester.pumpAndSettle();
 
@@ -178,6 +188,8 @@ void main() {
       await tester.tap(find.text('Show me circles'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Show me music'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Personalize'));
       await tester.pumpAndSettle();
       await tester.tap(find.text("Let's go"));
       await tester.pumpAndSettle();

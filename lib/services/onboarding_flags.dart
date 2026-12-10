@@ -17,6 +17,9 @@ class OnboardingFlags {
   // Deep-link entry tracking
   static const _deepLinkPage = 'bro_onboarding_deep_link_page';
 
+  // Quick survey response
+  static const _surveySelections = 'bro_onboarding_survey_selections';
+
   static Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
   // Core
@@ -70,6 +73,13 @@ class OnboardingFlags {
   static Future<void> setDeepLinkPage(int page) async =>
       (await _prefs()).setInt(_deepLinkPage, page);
 
+  // Quick survey
+  static Future<List<String>> getSurveySelections() async =>
+      (await _prefs()).getStringList(_surveySelections) ?? const [];
+
+  static Future<void> setSurveySelections(List<String> selections) async =>
+      (await _prefs()).setStringList(_surveySelections, selections);
+
   // Convenience: check if any progressive nudge is pending
   static Future<bool> hasAnyPendingNudge() async {
     final prefs = await _prefs();
@@ -90,6 +100,7 @@ class OnboardingFlags {
     await prefs.remove(_callsSeen);
     await prefs.remove(_discoverSeen);
     await prefs.remove(_deepLinkPage);
+    await prefs.remove(_surveySelections);
   }
 }
 
