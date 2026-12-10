@@ -990,6 +990,16 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                         child: Icon(Icons.lock_outline_rounded,
                                             size: 15, color: _P.muted),
                                       ),
+                                    if (conv.missedCallCount > 0)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 4),
+                                        child: Icon(Icons.call_missed,
+                                            size: 16,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .error),
+                                      ),
                                     if (unread)
                                       PulseScale(
                                         child: Container(

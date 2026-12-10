@@ -1,8 +1,64 @@
 import 'package:bro_chat/models/profile.dart';
+import 'package:bro_chat/screens/settings/account_settings_screen.dart';
 import 'package:bro_chat/services/supabase.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('account deletion can be canceled before text confirmation', (
+    tester,
+  ) async {
+    bool? result;
+    await tester.pumpWidget(_deletionConfirmationHarness((context) async {
+      result = await confirmPermanentAccountDeletion(context);
+    }));
+
+    await tester.tap(find.text('Start deletion'));
+    await tester.pump();
+    expect(find.text('Permanently delete your account?'), findsOneWidget);
+
+    await tester.tap(find.text('Keep my account'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Confirm permanent deletion'), findsNothing);
+    expect(result, isFalse);
+  });
+
+  testWidgets('account deletion requires typing DELETE exactly', (
+    tester,
+  ) async {
+    bool? result;
+    await tester.pumpWidget(_deletionConfirmationHarness((context) async {
+      result = await confirmPermanentAccountDeletion(context);
+    }));
+
+    await tester.tap(find.text('Start deletion'));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final deleteButton = find.widgetWithText(
+      FilledButton,
+      'Delete permanently',
+    );
+    expect(tester.widget<FilledButton>(deleteButton).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), 'delete');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(deleteButton).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), 'DELETE');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(deleteButton).onPressed, isNotNull);
+    await tester.tap(deleteButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(result, isTrue);
+  });
+
   group('Result sealed class', () {
     test('Ok value returns the wrapped value', () {
       final result = Ok<int>(42);
@@ -65,3 +121,17 @@ void main() {
     });
   });
 }
+
+Widget _deletionConfirmationHarness(
+  Future<void> Function(BuildContext) onStart,
+) =>
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => onStart(context),
+            child: const Text('Start deletion'),
+          ),
+        ),
+      ),
+    );

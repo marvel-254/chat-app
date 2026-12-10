@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../models/linked_device.dart';
@@ -153,7 +152,7 @@ class _LinkedDevicesScreenState extends State<LinkedDevicesScreen> {
 
     return ResponsiveAppShell(
       title: 'Linked devices',
-      navIndex: AppNav.settings,
+      navIndex: 0, // Settings is no longer a primary nav destination
       showBottomNavigation: false,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),

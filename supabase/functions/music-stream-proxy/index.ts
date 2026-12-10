@@ -7,6 +7,45 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// Extract a stream URL from a provider response, handling the different
+// response shapes used by audius-search (track.streamUrl) and catalog-search
+// (results[].streamUrl). Returns null when no usable URL is present.
+function extractStreamUrl(payload: any): string | null {
+  if (!payload || typeof payload !== 'object') return null
+
+  // Direct top-level streamUrl / stream_url (legacy shape).
+  if (typeof payload.streamUrl === 'string' && payload.streamUrl) {
+    return payload.streamUrl
+  }
+  if (typeof payload.stream_url === 'string' && payload.stream_url) {
+    return payload.stream_url
+  }
+
+  // audius-search track shape: { success, track: { streamUrl } }
+  if (payload.track && typeof payload.track === 'object') {
+    const t = payload.track
+    if (typeof t.streamUrl === 'string' && t.streamUrl) return t.streamUrl
+    if (typeof t.stream_url === 'string' && t.stream_url) return t.stream_url
+  }
+
+  // catalog-search / audius-search list shape: { success, results: [ { streamUrl } ] }
+  if (Array.isArray(payload.results)) {
+    for (const item of payload.results) {
+      if (!item || typeof item !== 'object') continue
+      if (typeof item.streamUrl === 'string' && item.streamUrl) return item.streamUrl
+      if (typeof item.stream_url === 'string' && item.stream_url) return item.stream_url
+      if (typeof item.previewUrl === 'string' && item.previewUrl) return item.previewUrl
+      if (typeof item.preview === 'string' && item.preview) return item.preview
+    }
+  }
+
+  // Deezer/Apple raw preview shapes in responses
+  if (typeof payload.previewUrl === 'string' && payload.previewUrl) return payload.previewUrl
+  if (typeof payload.preview === 'string' && payload.preview) return payload.preview
+
+  return null
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -16,7 +55,7 @@ serve(async (req) => {
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { global: { headers: { Authorization: req.headers.get('Authorization')! } } }
+      { global: { headers: { Authorization: 'Bearer ' + (Deno.env.get('SUPABASE_ANON_KEY') ?? '') } } }
     )
 
     // Verify user is authenticated
@@ -46,10 +85,10 @@ serve(async (req) => {
       })
     }
 
-    // Call the provider-specific function to get signed URL
+    // Call the provider-specific function to get the track and stream URL.
     const functionName = provider === 'audius' ? 'audius-search' : 'catalog-search'
     const { data: trackData, error: trackError } = await supabaseClient.functions.invoke(functionName, {
-      body: { action: 'track', query: trackId }
+      body: { action: 'track', query: trackId, provider }
     })
 
     if (trackError || !trackData) {
@@ -59,9 +98,9 @@ serve(async (req) => {
       })
     }
 
-    // Extract stream URL from provider response
-    const streamUrl = trackData.streamUrl || trackData.stream_url
-    
+    // Extract the stream URL from whatever response shape the provider returned.
+    const streamUrl = extractStreamUrl(trackData)
+
     if (!streamUrl) {
       return new Response(JSON.stringify({ error: 'No stream URL available' }), {
         status: 404,

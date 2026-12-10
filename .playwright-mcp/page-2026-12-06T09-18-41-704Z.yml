@@ -1,0 +1,18 @@
+- main [ref=f4e2]:
+  - img "BRO" [ref=f4e3]
+  - heading "Try BRO free" [level=1] [ref=f4e4]
+  - paragraph [ref=f4e5]: For gay, bi & open-minded men
+  - generic [ref=f4e6]:
+    - link [ref=f4e7] [cursor=pointer]:
+      - /url: https://apps.apple.com/app/id1049979758
+      - img "Download on the App Store" [ref=f4e8]
+    - link [ref=f4e9] [cursor=pointer]:
+      - /url: https://play.google.com/store/apps/details?id=com.brotechllc.thebroapp&referrer=utm_source%3Dgo_broapp%26utm_medium%3Ddesktop
+      - img "Get it on Google Play" [ref=f4e10]
+  - generic [ref=f4e11]:
+    - heading "Or scan with your phone" [level=2] [ref=f4e12]
+    - img "QR code to get BRO" [ref=f4e14]
+    - paragraph [ref=f4e16]: Point your phone camera at the code.
+  - paragraph [ref=f4e17]:
+    - link "BroApp.com" [ref=f4e18] [cursor=pointer]:
+      - /url: https://broapp.com/

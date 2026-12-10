@@ -24,8 +24,8 @@ class NavSidebar extends StatelessWidget {
             ?.routerDelegate
             .currentConfiguration
             .uri
-            .path ??
-        '';
+            .path ?? ''
+        ;
     final email = _currentEmail();
     final initial = email.isNotEmpty ? email[0].toUpperCase() : '?';
 
@@ -63,7 +63,7 @@ class NavSidebar extends StatelessWidget {
       (
         icon: Icons.slow_motion_video_outlined,
         selectedIcon: Icons.slow_motion_video_rounded,
-        label: 'Status',
+        label: 'Updates',
         selected: location.startsWith('/status'),
         route: '/status',
       ),
@@ -75,11 +75,11 @@ class NavSidebar extends StatelessWidget {
         route: '/music',
       ),
       (
-        icon: Icons.settings_outlined,
-        selectedIcon: Icons.settings_rounded,
-        label: 'Settings',
-        selected: location.startsWith('/settings'),
-        route: '/settings',
+        icon: Icons.explore_outlined,
+        selectedIcon: Icons.explore_rounded,
+        label: 'Explore',
+        selected: location.startsWith('/explore'),
+        route: '/explore',
       ),
     ];
 

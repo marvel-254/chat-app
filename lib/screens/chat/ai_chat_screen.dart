@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/ai_chat.dart';
+import '../../navigation/app_destinations.dart';
 import '../../services/ai_chat_service.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
@@ -219,7 +220,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     return ResponsiveAppShell(
       title: 'Bestie',
       subtitle: 'BRO\u2019s AI companion',
-      navIndex: 0,
+      navIndex: AppNav.bestie,
       actions: actions,
       body: AnimatedBuilder(
         animation: _controller,

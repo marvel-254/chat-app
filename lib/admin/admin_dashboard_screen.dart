@@ -8,8 +8,9 @@ import 'services/admin_service.dart';
 import 'widgets/admin_sidebar.dart';
 import 'widgets/health_tab.dart';
 import 'widgets/providers_tab.dart';
-import 'widgets/users_tab.dart';
 import 'widgets/reports_tab.dart';
+import 'widgets/reviews_tab.dart';
+import 'widgets/users_tab.dart';
 import 'widgets/activity_logs_tab.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -219,6 +220,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return ProvidersTab(service: _service);
       case AdminTab.users:
         return UsersTab(service: _service);
+      case AdminTab.reviews:
+        return ReviewsTab(service: _service);
       case AdminTab.reports:
         return ReportsTab(service: _service);
       case AdminTab.activity:
@@ -231,6 +234,7 @@ enum AdminTab {
   health(Icons.monitor_heart, 'System Health'),
   providers(Icons.bolt, 'AI Providers'),
   users(Icons.people, 'Users'),
+  reviews(Icons.rate_review, 'App Reviews'),
   reports(Icons.flag, 'Reports'),
   activity(Icons.history, 'Activity Logs');
 

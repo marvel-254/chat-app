@@ -1,0 +1,119 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - generic [ref=f3e3]:
+      - link "home" [ref=f3e4] [cursor=pointer]:
+        - /url: /
+      - button "menu" [ref=f3e5] [cursor=pointer]:
+        - generic [ref=f3e6]: 
+  - main [ref=f3e8]:
+    - heading "The BRO Blog" [level=1] [ref=f3e9]
+    - list [ref=f3e11]:
+      - listitem [ref=f3e12]:
+        - link [ref=f3e13] [cursor=pointer]:
+          - /url: /posts/safe-travel-destinations-for-lgbtqia-individuals
+          - generic [ref=f3e14]:
+            - heading "Safe LGBTQIA+ Travel Destinations" [level=3] [ref=f3e15]
+            - paragraph [ref=f3e16]: There's nothing more exciting than a vacation!
+      - listitem [ref=f3e17]:
+        - link [ref=f3e18] [cursor=pointer]:
+          - /url: /posts/5-ways-to-make-your-bro-profile-photos-look-hot
+          - generic [ref=f3e19]:
+            - heading "5 Ways to Make Your BRO App Profile Photos Look Hot!" [level=3] [ref=f3e20]
+            - paragraph [ref=f3e21]: Photos can say a lot - but curate carefully!
+      - listitem [ref=f3e22]:
+        - link [ref=f3e23] [cursor=pointer]:
+          - /url: /posts/5giftideas
+          - generic [ref=f3e24]:
+            - heading "5 AWESOME Gift Ideas For Your Bro" [level=3] [ref=f3e25]
+            - paragraph [ref=f3e26]: Bro's TOP 5 gift ideas for this season - from water jugs to NES Flasks!
+      - listitem [ref=f3e27]:
+        - link [ref=f3e28] [cursor=pointer]:
+          - /url: /posts/the-best-places-to-travel-with-your-bro
+          - generic [ref=f3e29]:
+            - heading "The Best BRO Travel Spots" [level=3] [ref=f3e30]
+            - paragraph [ref=f3e31]: Traveling with your Bro can be one of the best trips you’ve ever taken!
+      - listitem [ref=f3e32]:
+        - link [ref=f3e33] [cursor=pointer]:
+          - /url: /posts/the-bud-sex-craze
+          - generic [ref=f3e34]:
+            - heading "The \"Bud Sex\" Craze" [level=3] [ref=f3e35]
+            - paragraph [ref=f3e36]: Is it 'Heteroflexible' or just Gay?
+      - listitem [ref=f3e37]:
+        - link [ref=f3e38] [cursor=pointer]:
+          - /url: /posts/the-more-a-bro-drinks-the-more-hes-into-other-dudes
+          - generic [ref=f3e39]:
+            - heading "The More A Bro Drinks, The More He’s Into Gay Hookups" [level=3] [ref=f3e40]
+            - paragraph [ref=f3e41]: A new study shows drinking makes 'straight' guys more interested in men.
+      - listitem [ref=f3e42]:
+        - link [ref=f3e43] [cursor=pointer]:
+          - /url: /posts/study-shows-social-apps-lead-to-serious-connections
+          - generic [ref=f3e44]:
+            - heading "Apps Can Lead to Serious Connections" [level=3] [ref=f3e45]
+            - paragraph [ref=f3e46]: Is it possible to find your one true Bro?
+      - listitem [ref=f3e47]:
+        - link [ref=f3e48] [cursor=pointer]:
+          - /url: /posts/the-5-best-bro-bonding-activities
+          - generic [ref=f3e49]:
+            - heading "Five Awesome Bro Activities" [level=3] [ref=f3e50]
+            - paragraph [ref=f3e51]: Need some ideas on activites to do with your Bros? Check 'em out here!
+      - listitem [ref=f3e52]:
+        - link [ref=f3e53] [cursor=pointer]:
+          - /url: /posts/50-shades-of-gay
+          - generic [ref=f3e54]:
+            - heading "Fifty Shades of... Gay?" [level=3] [ref=f3e55]
+            - paragraph [ref=f3e56]: It's like 'Fifty Shades of Grey', but with a Twist...
+      - listitem [ref=f3e57]:
+        - link [ref=f3e58] [cursor=pointer]:
+          - /url: /posts/5-reasons-why-bromance-is-good-for-your-ltr
+          - generic [ref=f3e59]:
+            - heading "5 Reasons Why ‘Bromance’ is Good For Your LTR" [level=3] [ref=f3e60]
+            - paragraph [ref=f3e61]: ‘Bromance’ is not a modern concept...
+      - listitem [ref=f3e62]:
+        - link [ref=f3e63] [cursor=pointer]:
+          - /url: /posts/the-bro-code
+          - generic [ref=f3e64]:
+            - heading "The BRO Code" [level=3] [ref=f3e65]
+            - paragraph [ref=f3e66]: A friendly itinerary to BRO
+      - listitem [ref=f3e67]:
+        - link [ref=f3e68] [cursor=pointer]:
+          - /url: /posts/brozac
+          - generic [ref=f3e69]:
+            - heading "Do you need BROZAC?" [level=3] [ref=f3e70]
+            - paragraph [ref=f3e71]: "\"Are you feeling lost? Alone? Hopeless? If so...BROZAC can help!\""
+      - listitem [ref=f3e72]:
+        - link [ref=f3e73] [cursor=pointer]:
+          - /url: /posts/the-9-types-of-bros-on-bro
+          - generic [ref=f3e74]:
+            - heading "The 9 Bro Types" [level=3] [ref=f3e75]
+            - paragraph [ref=f3e76]: Which 'Bro Type' are you?
+  - contentinfo [ref=f3e77]:
+    - generic [ref=f3e78]:
+      - generic [ref=f3e79]:
+        - img "BRO" [ref=f3e81]
+        - navigation "Footer" [ref=f3e83]:
+          - link "HOME" [ref=f3e84] [cursor=pointer]:
+            - /url: /
+          - link "TRY BRO" [ref=f3e86] [cursor=pointer]:
+            - /url: https://go.broapp.com
+          - link "BLOG" [ref=f3e88] [cursor=pointer]:
+            - /url: /blog
+          - link "FAQ" [ref=f3e90] [cursor=pointer]:
+            - /url: /faq
+          - link "CONTACT" [ref=f3e92] [cursor=pointer]:
+            - /url: /contact
+      - paragraph [ref=f3e96]:
+        - text: © 2026 BroTech LLC. All rights reserved.
+        - link "Terms" [ref=f3e97] [cursor=pointer]:
+          - /url: /terms
+        - text: ·
+        - link "Privacy" [ref=f3e98] [cursor=pointer]:
+          - /url: /privacy
+        - text: ·
+        - link "Child Safety" [ref=f3e99] [cursor=pointer]:
+          - /url: /child-safety
+        - text: ·
+        - link "FAQ" [ref=f3e100] [cursor=pointer]:
+          - /url: /faq
+        - text: ·
+        - link "Contact" [ref=f3e101] [cursor=pointer]:
+          - /url: /contact

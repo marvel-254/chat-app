@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
@@ -111,7 +110,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
   Widget build(BuildContext context) {
     return ResponsiveAppShell(
       title: '3D avatar',
-      navIndex: AppNav.settings,
+      navIndex: 0, // Settings is no longer a primary nav destination
       showBottomNavigation: false,
       leading: IconButton(
           icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),

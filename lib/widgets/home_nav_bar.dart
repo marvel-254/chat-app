@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../navigation/app_destinations.dart';
 
-/// Chats / Discover / Circles / Status / Calls / Settings bar shared by the app.
+/// Chats / Bestie / Circles / Calls / Status / Music / Explore bar shared by the app.
 class HomeNavBar extends StatelessWidget {
   const HomeNavBar({super.key, required this.index});
 
@@ -60,14 +60,14 @@ class HomeNavBar extends StatelessWidget {
               label: 'Chats',
             ),
             NavigationDestination(
+              icon: Icon(Icons.auto_awesome_outlined),
+              selectedIcon: Icon(Icons.auto_awesome_rounded),
+              label: 'Bestie',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.groups_outlined),
               selectedIcon: Icon(Icons.groups_rounded),
               label: 'Circles',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.slow_motion_video_outlined),
-              selectedIcon: Icon(Icons.slow_motion_video_rounded),
-              label: 'Status',
             ),
             NavigationDestination(
               icon: Icon(Icons.call_outlined),
@@ -75,9 +75,19 @@ class HomeNavBar extends StatelessWidget {
               label: 'Calls',
             ),
             NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: 'Settings',
+              icon: Icon(Icons.slow_motion_video_outlined),
+              selectedIcon: Icon(Icons.slow_motion_video_rounded),
+              label: 'Updates',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.music_note_outlined),
+              selectedIcon: Icon(Icons.music_note),
+              label: 'Music',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore_rounded),
+              label: 'Explore',
             ),
           ],
         ),

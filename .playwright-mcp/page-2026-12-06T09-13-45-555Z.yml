@@ -1,0 +1,125 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]:
+        - link "home" [ref=e5] [cursor=pointer]:
+          - /url: /
+        - navigation [ref=e6]:
+          - link "Home" [ref=e7] [cursor=pointer]:
+            - /url: /
+          - link "TRY BRO" [ref=e8] [cursor=pointer]:
+            - /url: https://go.broapp.com
+          - link "BLOG" [ref=e9] [cursor=pointer]:
+            - /url: /blog
+          - link "FAQ" [ref=e10] [cursor=pointer]:
+            - /url: /faq
+          - link "CONTACT US" [ref=e11] [cursor=pointer]:
+            - /url: /contact
+        - text: 
+  - main [ref=e13]:
+    - generic [ref=e19]:
+      - heading [level=1] [ref=e20]:
+        - strong [ref=e21]:
+          - text: The Bro App for Men
+          - emphasis [ref=e22]: Find dates, fwb, & more!
+      - link [ref=e23] [cursor=pointer]:
+        - /url: https://apps.apple.com/us/app/bro-dates-friends-fun/id1049979758
+        - img "Download BRO on the App Store" [ref=e24]
+      - link [ref=e25] [cursor=pointer]:
+        - /url: https://play.google.com/store/apps/details?id=com.brotechllc.thebroapp
+        - img "Get BRO on Google Play" [ref=e26]
+    - generic [ref=e28]:
+      - heading "What do people think of The Bro App?" [level=2] [ref=e29]: What do people thinkof The Bro App?
+      - article [ref=e30]:
+        - generic [ref=e31]: The Bro App (BRO) is amazing. So much better than those lame hook-up apps. This app is clean and organised and has great features. Great app. Five Stars.
+        - generic [ref=e32]: Dylan T.
+      - article [ref=e33]:
+        - generic [ref=e34]: "More connections: I talk to more guys on this app than any other."
+      - article [ref=e35]:
+        - generic [ref=e36]: Pat
+    - generic [ref=e38]:
+      - heading [level=2] [ref=e39]:
+        - strong [ref=e40]:
+          - emphasis [ref=e41]: The Bro App for Men
+      - generic [ref=e42]:
+        - generic [ref=e43]:
+          - generic [ref=e45]:
+            - generic [ref=e46]: Whatever, Bro!
+            - generic [ref=e47]: "Choose exactly what you’re looking for: Friends, Dates, FWB, or More! No judgements here!"
+          - img "Local Bros Screen" [ref=e49]
+        - generic [ref=e50]:
+          - generic [ref=e52]:
+            - generic [ref=e53]: Chat WORLDWIDE!
+            - generic [ref=e54]: Find Local Bros or use TRAVEL MODE to find guys to chat with in other cities. Use filters to narrow your search. You can chat with a BRO right away or just "Fistbump" them if you're shy.
+          - img "User Profile Screen" [ref=e56]
+        - generic [ref=e57]:
+          - generic [ref=e59]:
+            - generic [ref=e60]: Swipe Bros Daily!
+            - generic [ref=e61]: Check out new guys daily! BRO will show you guys you'd be a good match with based on your interests and Bro Type! Gay, Bi, or Open-Minded? It's all here!
+          - img "Match Screen" [ref=e63]
+    - generic [ref=e64]:
+      - heading "BRO in the News" [level=2] [ref=e65]
+      - link "DatingNews Logo \"The Bro App Fosters a Judgment-Free Space Where Men Can Meet New Friends & Hot Dates\"" [ref=e66] [cursor=pointer]:
+        - /url: https://www.datingnews.com/apps-and-sites/the-bro-app-helps-men-meet-new-friends-and-dates/
+        - img "DatingNews Logo" [ref=e67]
+        - generic [ref=e68]: "\"The Bro App Fosters a Judgment-Free Space Where Men Can Meet New Friends & Hot Dates\""
+      - link "HuffPost Logo \"BRO gives them permission to explore who they really are.\"" [ref=e69] [cursor=pointer]:
+        - /url: https://www.huffpost.com/entry/the-bro-phenom-and-the-de_b_9072324
+        - img "HuffPost Logo" [ref=e70]
+        - generic [ref=e71]: "\"BRO gives them permission to explore who they really are.\""
+      - link "DatingAdvice Logo \"This gay-friendly app gives men the freedom to define relationships however they please\"" [ref=e72] [cursor=pointer]:
+        - /url: https://www.datingadvice.com/online-dating/bro-app-helps-single-men-find-like-minded-guys
+        - img "DatingAdvice Logo" [ref=e73]
+        - generic [ref=e74]: "\"This gay-friendly app gives men the freedom to define relationships however they please\""
+      - img "Bro Features Sites" [ref=e75]
+    - generic [ref=e78]:
+      - img "Local Broso Footer" [ref=e80]
+      - generic [ref=e82]:
+        - heading "What're you waiting for? Download BRO now!" [level=2] [ref=e83]: What're you waiting for?Download BRO now!
+        - link [ref=e84] [cursor=pointer]:
+          - /url: https://apps.apple.com/us/app/bro-dates-friends-fun/id1049979758
+          - img "Download BRO on the App Store" [ref=e85]
+        - link [ref=e86] [cursor=pointer]:
+          - /url: https://play.google.com/store/apps/details?id=com.brotechllc.thebroapp
+          - img "Get BRO on Google Play" [ref=e87]
+  - contentinfo [ref=e88]:
+    - generic [ref=e89]:
+      - generic [ref=e90]:
+        - img "BRO" [ref=e92]
+        - navigation "Footer" [ref=e94]:
+          - link "HOME" [ref=e95] [cursor=pointer]:
+            - /url: /
+          - link "TRY BRO" [ref=e97] [cursor=pointer]:
+            - /url: https://go.broapp.com
+          - link "BLOG" [ref=e99] [cursor=pointer]:
+            - /url: /blog
+          - link "FAQ" [ref=e101] [cursor=pointer]:
+            - /url: /faq
+          - link "CONTACT" [ref=e103] [cursor=pointer]:
+            - /url: /contact
+        - generic [ref=e106]:
+          - link [ref=e107] [cursor=pointer]:
+            - /url: https://www.instagram.com/thebroapp/
+            - img "BRO on Instagram" [ref=e108]
+          - link [ref=e109] [cursor=pointer]:
+            - /url: http://www.twitter.com/thebroapp
+            - img "BRO on X" [ref=e110]
+          - link [ref=e111] [cursor=pointer]:
+            - /url: https://www.facebook.com/TheBroApp/
+            - img "BRO on Facebook" [ref=e112]
+      - paragraph [ref=e114]:
+        - text: © 2026 BroTech LLC. All rights reserved.
+        - link "Terms" [ref=e115] [cursor=pointer]:
+          - /url: /terms
+        - text: ·
+        - link "Privacy" [ref=e116] [cursor=pointer]:
+          - /url: /privacy
+        - text: ·
+        - link "Child Safety" [ref=e117] [cursor=pointer]:
+          - /url: /child-safety
+        - text: ·
+        - link "FAQ" [ref=e118] [cursor=pointer]:
+          - /url: /faq
+        - text: ·
+        - link "Contact" [ref=e119] [cursor=pointer]:
+          - /url: /contact

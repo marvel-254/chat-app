@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
@@ -47,6 +49,9 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   bool _posting = false;
   int _wash = 0;
   bool _picking = false;
+  String _backgroundStyle = 'solid';
+  String _textAlign = 'center';
+  bool _editingPhoto = false;
 
   bool get _canPost => !_posting && ((_text.text.trim().isNotEmpty) || _caption.text.trim().isNotEmpty || _photo != null || _video != null || _voiceBytes != null || _mood != null);
 
@@ -87,18 +92,51 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
-      setState(() {
-        _photo = bytes;
-        _photoName = file.name;
-        _video = null;
-        _voiceBytes = null;
-      });
+      _picking = false;
+      await _openPhotoEditor(bytes, file.name);
     } catch (e) {
+      _picking = false;
       if (!mounted) return;
       _toast(friendlyErrorMessage(e,
           fallback: "We couldn't open the camera. Try the gallery instead."));
+    }
+  }
+
+  Future<void> _openPhotoEditor(Uint8List bytes, String fileName) async {
+    if (!mounted) return;
+    setState(() => _editingPhoto = true);
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File('${tempDir.path}/$fileName');
+      await tempFile.writeAsBytes(bytes, flush: true);
+      
+      final editedBytes = await Navigator.push<Uint8List>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProImageEditor.file(
+            tempFile,
+            callbacks: ProImageEditorCallbacks(
+              onImageEditingComplete: (Uint8List editedBytes) async {
+                Navigator.pop(context, editedBytes);
+              },
+              onCloseEditor: (EditorMode editorMode) {
+                Navigator.pop(context);
+              },
+            ),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (editedBytes != null) {
+        setState(() {
+          _photo = editedBytes;
+          _photoName = fileName;
+          _video = null;
+          _voiceBytes = null;
+        });
+      }
     } finally {
-      _picking = false;
+      if (mounted) setState(() => _editingPhoto = false);
     }
   }
 
@@ -193,6 +231,8 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         mood: _mood,
         privacy: _privacy,
         imageDescription: (desc != null && desc.isNotEmpty) ? desc : null,
+        backgroundStyle: _backgroundStyle == 'none' ? null : _backgroundStyle,
+        textAlign: _textAlign == 'center' ? null : _textAlign,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -251,8 +291,28 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         if (_video != null && _videoPreviewController != null && _videoPreviewController!.value.isInitialized)
           VideoPlayer(_videoPreviewController!)
         else if (_photo != null)
-          Image.memory(_photo!, fit: BoxFit.cover)
-        else
+          Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.memory(_photo!, fit: BoxFit.cover),
+              if (!_editingPhoto)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: SafeArea(
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black54,
+                      radius: 18,
+                      child: IconButton(
+                        icon: const Icon(Icons.edit, color: Colors.white, size: 20),
+                        onPressed: () => _openPhotoEditor(_photo!, _photoName ?? 'status.jpg'),
+                        tooltip: 'Edit photo',
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -276,7 +336,11 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                     controller: _text,
                     maxLength: 280,
                     maxLines: 6,
-                    textAlign: TextAlign.center,
+                    textAlign: _textAlign == 'center'
+                        ? TextAlign.center
+                        : _textAlign == 'left'
+                            ? TextAlign.left
+                            : TextAlign.right,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 28,
@@ -298,6 +362,56 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                 runSpacing: 8,
                 alignment: WrapAlignment.center,
                 children: [
+                  Tooltip(
+                    message: 'Background style',
+                    child: PopupMenuButton<String>(
+                      initialValue: _backgroundStyle,
+                      onSelected: (v) => setState(() => _backgroundStyle = v),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'solid', child: Text('Solid')),
+                        PopupMenuItem(value: 'gradient', child: Text('Gradient')),
+                        PopupMenuItem(value: 'none', child: Text('None')),
+                      ],
+                      child: CircleAvatar(
+                        radius: 18,
+                        backgroundColor: Colors.black38,
+                        child: Icon(
+                          _backgroundStyle == 'solid'
+                              ? Icons.format_color_fill
+                              : _backgroundStyle == 'gradient'
+                                  ? Icons.gradient
+                                  : Icons.format_color_reset,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Tooltip(
+                    message: 'Text alignment',
+                    child: PopupMenuButton<String>(
+                      initialValue: _textAlign,
+                      onSelected: (v) => setState(() => _textAlign = v),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'center', child: Text('Center')),
+                        PopupMenuItem(value: 'left', child: Text('Left')),
+                        PopupMenuItem(value: 'right', child: Text('Right')),
+                      ],
+                      child: CircleAvatar(
+                        radius: 18,
+                        backgroundColor: Colors.black38,
+                        child: Icon(
+                          _textAlign == 'center'
+                              ? Icons.format_align_center
+                              : _textAlign == 'left'
+                                  ? Icons.format_align_left
+                                  : Icons.format_align_right,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
                   for (final mood in _moods)
                     Tooltip(
                       message: 'Add mood',

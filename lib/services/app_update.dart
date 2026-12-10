@@ -107,23 +107,13 @@ class AppUpdate {
       if (json is! Map<String, dynamic>) return null;
       final tag = (json['tag_name'] as String? ?? '').trim();
       if (!isNewer(tag, currentVersion)) return null;
-      final assets = json['assets'];
+      final deviceAbi = await resolveDeviceAbi();
+      final selected = selectApkAsset(json['assets'], deviceAbi);
       String? apk;
       String? digest;
-      if (assets is List) {
-        for (final asset in assets) {
-          if (asset is! Map) continue;
-          final name = asset['name'] as String? ?? '';
-          final url = asset['browser_download_url'] as String?;
-          if (url == null || !name.endsWith('.apk')) continue;
-          if (name.contains('arm64-v8a')) {
-            apk = url;
-            digest = asset['digest'] as String?;
-            break;
-          }
-          apk ??= url;
-          digest ??= asset['digest'] as String?;
-        }
+      if (selected != null) {
+        apk = selected.$1;
+        digest = selected.$2;
       }
       return AppUpdateInfo(
         tag: tag.startsWith('v') ? tag : 'v$tag',
@@ -137,6 +127,71 @@ class AppUpdate {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Select the APK asset that matches the running device's ABI.
+  ///
+  /// Returns a `(url, digest)` pair for the best match, or `null` when there
+  /// is no usable APK. Prefers the exact ABI, falls back to a matching
+  /// universal APK when the name contains no ABI marker, and only then to
+  /// any APK so the upgrade prompt still functions.
+  static (String, String?)? selectApkAsset(Object? rawAssets, String? deviceAbi) {
+    if (rawAssets is! List) return null;
+    String? abiFallbackUrl;
+    String? abiFallbackDigest;
+    String? anyUrl;
+    String? anyDigest;
+    for (final asset in rawAssets) {
+      if (asset is! Map) continue;
+      final name = asset['name'] as String? ?? '';
+      final url = asset['browser_download_url'] as String?;
+      if (url == null || !name.toLowerCase().endsWith('.apk')) continue;
+      final digest = asset['digest'] as String?;
+      anyUrl ??= url;
+      anyDigest ??= digest;
+      // A universal APK has no ABI marker and is valid on every device.
+      if (!name.contains('arm64-v8a') &&
+          !name.contains('armeabi-v7a') &&
+          !name.contains('x86_64') &&
+          !name.contains('-arm64') &&
+          !name.contains('-x86')) {
+        abiFallbackUrl ??= url;
+        abiFallbackDigest ??= digest;
+      }
+      final device = deviceAbi?.trim().toLowerCase();
+      if (device != null && name.contains(device)) {
+        return (url, digest);
+      }
+    }
+    if (abiFallbackUrl != null) return (abiFallbackUrl, abiFallbackDigest);
+    if (anyUrl != null) return (anyUrl, anyDigest);
+    return null;
+  }
+
+  /// Resolve the Android device ABI (e.g. `arm64-v8a`).
+  ///
+  /// Web and desktop return null (no APK install path). On Android this asks
+  /// the platform side for `Build.SUPPORTED_ABIS`; failures fall back to the
+  /// native bits from `Platform.version` and finally to `arm64-v8a`.
+  static Future<String?> resolveDeviceAbi() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final abis = await _channel
+          .invokeMethod<List<dynamic>?>('supportedAbis');
+      if (abis != null && abis.isNotEmpty && abis.first is String) {
+        return abis.first as String;
+      }
+    } catch (_) {
+      // Fall through to the heuristics below.
+    }
+    // Fall back to a native-bits hint when the platform channel is unavailable.
+    final bits = Platform.version.toLowerCase();
+    if (bits.contains('aarch64') || bits.contains('arm64')) return 'arm64-v8a';
+    if (bits.contains('armv7') || bits.contains('armeabi')) return 'armeabi-v7a';
+    if (bits.contains('x86_64') || bits.contains('amd64')) return 'x86_64';
+    if (bits.contains('x86')) return 'x86';
+    // Most current devices are 64-bit ARM; still better than a wrong match.
+    return 'arm64-v8a';
   }
 
   static Future<void> _markChecked() async {

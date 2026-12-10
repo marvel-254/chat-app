@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart' as app_colors;
 import 'home_nav_bar.dart';
 import '../screens/navigation/nav_sidebar.dart';
+import 'music_mini_player.dart';
 
 /// Shared responsive frame for authenticated BRO surfaces.
 ///
@@ -48,7 +49,12 @@ class ResponsiveAppShell extends StatelessWidget {
               title: Text(title),
               actions: actions,
             ),
-            body: body,
+            body: Column(
+              children: [
+                Expanded(child: body),
+                const MusicMiniPlayer(),
+              ],
+            ),
             floatingActionButton: floatingActionButton,
             bottomNavigationBar:
                 showBottomNavigation ? HomeNavBar(index: navIndex) : null,
@@ -89,6 +95,8 @@ class ResponsiveAppShell extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // MusicMiniPlayer for tablet/desktop
+                    const MusicMiniPlayer(),
                   ],
                 ),
               ),

@@ -803,7 +803,11 @@ class _BackdropState extends State<_Backdrop> {
                 padding: const EdgeInsets.all(28),
                 child: Text(
                   post.content!.trim(),
-                  textAlign: TextAlign.center,
+                  textAlign: post.textAlign == 'left'
+                      ? TextAlign.left
+                      : post.textAlign == 'right'
+                          ? TextAlign.right
+                          : TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
@@ -821,19 +825,24 @@ class _BackdropState extends State<_Backdrop> {
 
   Widget _buildMedia(StatusPost post, String? media, List<Color> colors) {
     final type = post.mediaType ?? 'image';
-    if (media == null) return _wash(colors);
+    if (media == null) return _wash(post, colors);
     switch (type) {
       case 'video':
-        return _VideoPlayerWidget(url: media, fallback: _wash(colors));
+        return _VideoPlayerWidget(url: media, fallback: _wash(post, colors));
       case 'audio':
-        return _AudioPlayerWidget(url: media, fallback: _wash(colors));
+        return _AudioPlayerWidget(url: media, fallback: _wash(post, colors));
       default:
         return Image.network(media, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => _wash(colors));
+            errorBuilder: (_, __, ___) => _wash(post, colors));
     }
   }
 
-  Widget _wash(List<Color> colors) => DecoratedBox(
+  Widget _wash(StatusPost post, List<Color> colors) {
+    final bgStyle = post.backgroundStyle ?? 'solid';
+    final bgColor = post.backgroundColor;
+
+    if (bgStyle == 'none' || (bgStyle == 'solid' && bgColor == null)) {
+      return DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -842,6 +851,42 @@ class _BackdropState extends State<_Backdrop> {
           ),
         ),
       );
+    }
+
+    if (bgStyle == 'gradient') {
+      final base = bgColor != null
+          ? Color(int.parse('FF${bgColor.substring(1)}', radix: 16))
+          : colors.first;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [base, base.withValues(alpha: 0.6)],
+          ),
+        ),
+      );
+    }
+
+    // solid color background
+    if (bgStyle == 'solid' && bgColor != null) {
+      final color = Color(int.parse('FF${bgColor.substring(1)}', radix: 16));
+      return DecoratedBox(
+        decoration: BoxDecoration(color: color),
+      );
+    }
+
+    // fallback
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+      ),
+    );
+  }
 }
 
 /// Full-screen video player for status video. Loops silently.

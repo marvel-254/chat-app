@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import '../models/profile.dart';
+import '../models/profile_details_update.dart';
 import '../models/music_track.dart';
 import '../models/profile_theme.dart';
 import 'avatar_upload.dart';
@@ -437,58 +438,37 @@ class Supa {
         .updateUser(UserAttributes(data: {'username': username.trim()}));
   }
 
-  static String _intervalLiteral(Duration? value) {
-    if (value == null || value == Duration.zero) return '0 seconds';
-    return '${value.inSeconds} seconds';
-  }
-
-  static Future<void> updateProfileDetails(
-      {required String about,
-      required String photoVisibility,
-      required String statusVisibility,
-      required String aboutVisibility,
-      bool readReceiptsEnabled = true,
-      Duration? defaultMessageExpiry,
-      Duration? autoLockTimer,
-      String? gamePlatform,
-      String? gameUsername,
-      String? gameStatus,
-      String? gameVisibility,
-      bool clearDefaultMessageExpiry = false,
-      bool clearAutoLockTimer = false}) async {
-    final updates = <String, dynamic>{
-      'about': about.trim().isEmpty ? null : about.trim(),
-      'photo_visibility': photoVisibility,
-      'status_visibility': statusVisibility,
-      'about_visibility': aboutVisibility,
-      'read_receipts_enabled': readReceiptsEnabled,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    };
-    // Handle explicit clear (Off) vs not provided
-    if (clearDefaultMessageExpiry) {
-      updates['default_message_expiry'] = null;
-    } else if (defaultMessageExpiry != null) {
-      updates['default_message_expiry'] =
-          _intervalLiteral(defaultMessageExpiry);
-    }
-    if (clearAutoLockTimer) {
-      updates['auto_lock_timer'] = null;
-    } else if (autoLockTimer != null) {
-      updates['auto_lock_timer'] = _intervalLiteral(autoLockTimer);
-    }
-    // Gaming fields
-    if (gamePlatform != null) {
-      updates['game_platform'] = gamePlatform;
-    }
-    if (gameUsername != null) {
-      updates['game_username'] = gameUsername;
-    }
-    if (gameStatus != null) {
-      updates['game_status'] = gameStatus;
-    }
-    if (gameVisibility != null) {
-      updates['game_visibility'] = gameVisibility;
-    }
+  static Future<void> updateProfileDetails({
+    String? about,
+    String? photoVisibility,
+    String? statusVisibility,
+    String? aboutVisibility,
+    bool? readReceiptsEnabled,
+    Duration? defaultMessageExpiry,
+    Duration? autoLockTimer,
+    String? gamePlatform,
+    String? gameUsername,
+    String? gameStatus,
+    String? gameVisibility,
+    bool clearDefaultMessageExpiry = false,
+    bool clearAutoLockTimer = false,
+  }) async {
+    final updates = profileDetailsUpdatePayload(
+      updatedAt: DateTime.now(),
+      about: about,
+      photoVisibility: photoVisibility,
+      statusVisibility: statusVisibility,
+      aboutVisibility: aboutVisibility,
+      readReceiptsEnabled: readReceiptsEnabled,
+      defaultMessageExpiry: defaultMessageExpiry,
+      autoLockTimer: autoLockTimer,
+      gamePlatform: gamePlatform,
+      gameUsername: gameUsername,
+      gameStatus: gameStatus,
+      gameVisibility: gameVisibility,
+      clearDefaultMessageExpiry: clearDefaultMessageExpiry,
+      clearAutoLockTimer: clearAutoLockTimer,
+    );
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
     try {
@@ -899,6 +879,9 @@ class Supa {
     String? mood,
     String privacy = 'contacts',
     String? imageDescription,
+    String? backgroundStyle,
+    String? backgroundColor,
+    String? textAlign,
   }) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
@@ -909,6 +892,12 @@ class Supa {
       if (mediaPath != null) 'media_path': mediaPath,
       if (mediaType != null) 'media_type': mediaType,
       if (mood != null && mood.trim().isNotEmpty) 'mood': mood.trim(),
+      if (backgroundStyle != null && backgroundStyle.trim().isNotEmpty)
+        'background_style': backgroundStyle.trim(),
+      if (backgroundColor != null && backgroundColor.trim().isNotEmpty)
+        'background_color': backgroundColor.trim(),
+      if (textAlign != null && textAlign.trim().isNotEmpty)
+        'text_align': textAlign.trim(),
       'privacy': privacy,
     };
     final description = imageDescription?.trim();
@@ -1564,6 +1553,7 @@ class Supa {
                   : DateTime.parse(r['last_message_at'] as String),
               unreadCount: (r['unread_count'] as num?)?.toInt() ?? 0,
               isLocked: (r['is_locked'] as bool?) ?? false,
+              missedCallCount: (r['missed_call_count'] as num?)?.toInt() ?? 0,
             ))
         .toList());
   }
@@ -1601,6 +1591,7 @@ class Supa {
                     : DateTime.parse(r['last_message_at'] as String),
                 unreadCount: (r['unread_count'] as num?)?.toInt() ?? 0,
                 isLocked: (r['is_locked'] as bool?) ?? false,
+                missedCallCount: (r['missed_call_count'] as num?)?.toInt() ?? 0,
               ))
           .toList());
     }

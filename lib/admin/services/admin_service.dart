@@ -287,6 +287,45 @@ class ProviderHealth {
   }
 }
 
+/// App review for moderation.
+class AppReview {
+  const AppReview({
+    required this.id,
+    required this.userId,
+    required this.userEmail,
+    required this.rating,
+    this.text,
+    required this.consentPublicTestimonial,
+    required this.moderationStatus,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String userId;
+  final String? userEmail;
+  final int rating;
+  final String? text;
+  final bool consentPublicTestimonial;
+  final String moderationStatus;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  factory AppReview.fromMap(Map<String, dynamic> map) {
+    return AppReview(
+      id: map['id'] as String,
+      userId: map['user_id'] as String,
+      userEmail: map['user_email'] as String?,
+      rating: map['rating'] as int,
+      text: map['text'] as String?,
+      consentPublicTestimonial: map['consent_public_testimonial'] as bool,
+      moderationStatus: map['moderation_status'] as String,
+      createdAt: DateTime.parse(map['created_at'] as String),
+      updatedAt: DateTime.parse(map['updated_at'] as String),
+    );
+  }
+}
+
 /// Activity log entry.
 class ActivityLog {
   const ActivityLog({
@@ -974,5 +1013,122 @@ class AdminService {
       return e.message;
     }
     return e.toString();
+  }
+
+  // ==================== App Reviews Moderation ====================
+
+  Future<({List<AppReview> reviews, int totalCount})> listAppReviews({
+    int page = 0,
+    int pageSize = 50,
+    String? status, // 'all', 'pending', 'approved', 'rejected'
+    DateTime? since,
+  }) async {
+    try {
+      dynamic query = Supa.client
+          .from('app_reviews')
+          .select('id, user_id, rating, text, consent_public_testimonial, moderation_status, created_at, updated_at');
+
+      if (status != null && status != 'all') {
+        query = query.eq('moderation_status', status);
+      }
+
+      if (since != null) {
+        query = query.gte('created_at', since.toIso8601String());
+      }
+
+      query = query
+          .order('created_at', ascending: false)
+          .range(page * pageSize, (page + 1) * pageSize - 1);
+
+      final response = await query;
+      final reviewsData = response as List;
+
+      // Get total count separately
+      dynamic countQuery = Supa.client.from('app_reviews').select('id').count(CountOption.exact);
+      if (status != null && status != 'all') {
+        countQuery = countQuery.eq('moderation_status', status);
+      }
+      final totalCountResponse = await countQuery;
+      final int totalCount = totalCountResponse.count;
+
+      // Get user emails
+      final userIds = reviewsData.map((r) => r['user_id'] as String).toSet();
+      final usersResponse = await Supa.client
+          .from('auth.users')
+          .select('id, email')
+          .inFilter('id', userIds.toList());
+
+      final userEmails = {for (var u in usersResponse) u['id'] as String: u['email'] as String};
+
+      final reviews = reviewsData.map((r) => AppReview.fromMap({
+        ...r,
+        'user_email': userEmails[r['user_id'] as String],
+      })).toList();
+
+      return (reviews: reviews, totalCount: totalCount);
+    } catch (e) {
+      return (reviews: <AppReview>[], totalCount: 0);
+    }
+  }
+
+  Future<UserActionResult> moderateAppReview(String reviewId, String action) async {
+    try {
+      final newStatus = action == 'approve' ? 'approved' : 'rejected';
+      final adminId = Supa.currentUser?.id;
+
+      await Supa.client
+          .from('app_reviews')
+          .update({
+            'moderation_status': newStatus,
+            'moderated_by': adminId,
+            'moderated_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', reviewId);
+
+      await _logActivity(
+        action: 'moderate_review',
+        targetType: 'review',
+        targetId: reviewId,
+        details: {'action': action},
+      );
+
+      return UserActionResult.successResult('Review ${action}d');
+    } catch (e) {
+      return UserActionResult.error(_extractError(e));
+    }
+  }
+
+  Future<UserActionResult> deleteAppReview(String reviewId) async {
+    try {
+      await Supa.client
+          .from('app_reviews')
+          .delete()
+          .eq('id', reviewId);
+
+      await _logActivity(
+        action: 'delete_review',
+        targetType: 'review',
+        targetId: reviewId,
+        details: {},
+      );
+
+      return UserActionResult.successResult('Review deleted');
+    } catch (e) {
+      return UserActionResult.error(_extractError(e));
+    }
+  }
+
+  Future<({List<AppReview> reviews, int totalCount})> getAppReviews(String filter) async {
+    switch (filter) {
+      case 'pending':
+        return listAppReviews(status: 'pending');
+      case 'approved':
+        return listAppReviews(status: 'approved');
+      case 'rejected':
+        return listAppReviews(status: 'rejected');
+      default:
+        return listAppReviews();
+    }
   }
 }

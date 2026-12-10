@@ -21,8 +21,10 @@ import 'screens/status_viewer.dart';
 import 'screens/status_insights.dart';
 import 'services/supabase.dart';
 import 'services/presence.dart';
+import 'services/theme_mode.dart';
 import 'services/push_notifications.dart';
 import 'services/connection_monitor.dart';
+import 'services/push_navigation.dart';
 import 'models/profile.dart';
 import 'ui/states.dart';
 import 'app_constants.dart';
@@ -40,12 +42,10 @@ import 'screens/chat/chat_screen.dart';
 import 'screens/chat/ai_chat_screen.dart';
 
 import 'screens/bro_music_screen.dart';
-import 'screens/settings/account_settings_screen.dart';
-import 'screens/settings/notification_settings_screen.dart';
-import 'screens/settings/close_friends_screen.dart';
-import 'screens/settings/digital_avatar_screen.dart';
+import 'screens/explore_screen.dart';
+import 'screens/profile/user_profile_screen.dart';
 import 'screens/settings/friendship_timeline_screen.dart';
-import 'screens/settings/linked_devices_screen.dart';
+import 'routes/settings_routes.dart';
 
 // Set the restart callback so auth_gate.dart can restart the app without importing BroApp
 void _restartApp() {
@@ -75,6 +75,7 @@ void main() async {
 
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
   await onboarding.loadOnboardingStatus();
+  await ThemeModeService.init();
   _setupAuthGateCallback();
   final launchUri = Uri.base;
   runApp(const BroApp());
@@ -261,6 +262,7 @@ final _router = GoRouter(
       builder: (_, __) => const SuggestFriendsScreen(),
     ),
     GoRoute(path: '/status', builder: (_, __) => const StatusScreen()),
+    GoRoute(path: '/explore', builder: (_, __) => const ExploreScreen()),
     GoRoute(
       path: '/status/new',
       builder: (_, state) => StatusComposerScreen(
@@ -284,26 +286,7 @@ final _router = GoRouter(
         ownerUserId: state.uri.queryParameters['owner'],
       ),
     ),
-    GoRoute(
-      path: '/settings/notifications',
-      builder: (_, __) => const NotificationSettingsScreen(),
-    ),
-    GoRoute(
-      path: '/settings',
-      builder: (_, __) => const AccountSettingsScreen(),
-    ),
-    GoRoute(
-      path: '/settings/close-friends',
-      builder: (_, __) => const CloseFriendsScreen(),
-    ),
-    GoRoute(
-      path: '/settings/linked-devices',
-      builder: (_, __) => const LinkedDevicesScreen(),
-    ),
-    GoRoute(
-      path: '/settings/digital-avatar',
-      builder: (_, __) => const DigitalAvatarScreen(),
-    ),
+    ...buildSettingsRoutes(),
     GoRoute(
       path: '/recent-calls',
       builder: (_, state) => RecentCallsScreen(
@@ -664,48 +647,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         _closeIncoming();
       }
     });
-    PushNotifications.setOpenHandler((target) async {
-      if (!mounted) return;
-      final uri = _router.routeInformationProvider.value.uri;
-      if (_activeLocation.startsWith('/call/')) return;
-      if (target.incoming) {
-        // Fetch call record to get caller ID, then navigate with peer profile as extra.
-        // This works for both background (push open) and cold start (getInitialMessage).
-        final callId = target.callId;
-        if (callId != null) {
-          try {
-            final record = await Calls.get(callId);
-            if (record != null) {
-              final peer = await Supa.getProfile(record.callerId);
-              if (peer != null && mounted) {
-                unawaited(
-                  _router.push(
-                    Calls.route(
-                      target.conversationId,
-                      callId,
-                      record.video,
-                      false,
-                    ),
-                    extra: peer,
-                  ),
-                );
-              }
-            }
-          } catch (_) {
-            // Fallback: if profile fetch fails, let the route redirect to recent-calls
-            // which will show the call in history.
-            _router.go('/recent-calls?id=$callId');
-          }
-        }
-      } else if (target.missed) {
-        if (uri.path != '/recent-calls' ||
-            uri.queryParameters['id'] != target.callId) {
-          _router.go('/recent-calls?id=${target.callId}');
-        }
-      } else if (uri.path != '/chat/${target.conversationId}') {
-        _router.go('/chat/${target.conversationId}');
-      }
-    });
+    PushNavigation.initialize(_router);
     AppLock.enabled.addListener(_onLockPref);
     unawaited(AppLock.bootstrap());
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpdate());
@@ -800,99 +742,179 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
       fit: StackFit.expand,
       alignment: Alignment.topLeft,
       children: [
-        MaterialApp.router(
-          title: 'BRO',
-          debugShowCheckedModeBanner: false,
-          scaffoldMessengerKey: appScaffoldMessengerKey,
-          routerConfig: _router,
-          builder: (context, child) {
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                if (child != null) child,
-                const Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: OfflineBanner(),
+        ValueListenableBuilder<AppThemeMode>(
+          valueListenable: ThemeModeService.mode,
+          builder: (context, mode, _) {
+            return MaterialApp.router(
+              title: 'BRO',
+              debugShowCheckedModeBanner: false,
+              scaffoldMessengerKey: appScaffoldMessengerKey,
+              routerConfig: _router,
+              themeMode: mode.toThemeMode,
+              theme: ThemeData(
+                useMaterial3: true,
+                brightness: Brightness.light,
+                fontFamily: 'Space Grotesk',
+                scaffoldBackgroundColor: app_colors.surface,
+                colorScheme: ColorScheme.light(
+                  primary: _P.primary,
+                  onPrimary: _P.darkOnAccent,
+                  surface: app_colors.surface,
+                  surfaceContainerHighest: app_colors.surfaceHigh,
+                  onSurface: app_colors.text,
+                  outline: app_colors.border,
                 ),
-              ],
+                appBarTheme: const AppBarTheme(
+                  backgroundColor: app_colors.surface,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  titleTextStyle: TextStyle(
+                    color: app_colors.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                cardTheme: CardThemeData(
+                  color: app_colors.surface,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: app_colors.border.withValues(alpha: 0.35)),
+                  ),
+                ),
+                dialogTheme: DialogThemeData(
+                  backgroundColor: app_colors.surface,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: app_colors.border.withValues(alpha: 0.4)),
+                  ),
+                  titleTextStyle: const TextStyle(
+                    color: app_colors.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                bottomSheetTheme: const BottomSheetThemeData(
+                  backgroundColor: app_colors.surface,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  ),
+                ),
+                snackBarTheme: SnackBarThemeData(
+                  backgroundColor: app_colors.surfaceHigh,
+                  contentTextStyle: const TextStyle(color: app_colors.text),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  behavior: SnackBarBehavior.floating,
+                ),
+                dividerTheme: DividerThemeData(
+                  color: app_colors.border.withValues(alpha: 0.4),
+                  space: 1,
+                  thickness: 1,
+                ),
+                floatingActionButtonTheme: FloatingActionButtonThemeData(
+                  backgroundColor: _P.primary,
+                  foregroundColor: _P.darkOnAccent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 4,
+                ),
+                textTheme: const TextTheme(bodyMedium: TextStyle(color: app_colors.text)),
+              ),
+              darkTheme: ThemeData(
+                useMaterial3: true,
+                brightness: Brightness.dark,
+                fontFamily: 'Space Grotesk',
+                scaffoldBackgroundColor: _P.bg,
+                colorScheme: ColorScheme.dark(
+                  primary: _P.primary,
+                  onPrimary: _P.darkOnAccent,
+                  surface: _P.surface,
+                  surfaceContainerHighest: _P.surfaceHigh,
+                  onSurface: _P.text,
+                  outline: _P.border,
+                ),
+                appBarTheme: const AppBarTheme(
+                  backgroundColor: _P.bg,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  titleTextStyle: TextStyle(
+                    color: _P.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                cardTheme: CardThemeData(
+                  color: _P.surface,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: _P.border.withValues(alpha: 0.35)),
+                  ),
+                ),
+                dialogTheme: DialogThemeData(
+                  backgroundColor: _P.surface,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: _P.border.withValues(alpha: 0.4)),
+                  ),
+                  titleTextStyle: const TextStyle(
+                    color: _P.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                bottomSheetTheme: const BottomSheetThemeData(
+                  backgroundColor: _P.surface,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  ),
+                ),
+                snackBarTheme: SnackBarThemeData(
+                  backgroundColor: _P.surfaceHigh,
+                  contentTextStyle: const TextStyle(color: _P.text),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  behavior: SnackBarBehavior.floating,
+                ),
+                dividerTheme: DividerThemeData(
+                  color: _P.border.withValues(alpha: 0.4),
+                  space: 1,
+                  thickness: 1,
+                ),
+                floatingActionButtonTheme: FloatingActionButtonThemeData(
+                  backgroundColor: _P.primary,
+                  foregroundColor: _P.darkOnAccent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 4,
+                ),
+                textTheme: const TextTheme(bodyMedium: TextStyle(color: _P.text)),
+              ),
+              builder: (context, child) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (child != null) child,
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: OfflineBanner(),
+                    ),
+                  ],
+                );
+              },
             );
           },
-          theme: ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            fontFamily: 'Space Grotesk',
-            scaffoldBackgroundColor: _P.bg,
-            colorScheme: ColorScheme.dark(
-              primary: _P.primary,
-              onPrimary: _P.darkOnAccent,
-              surface: _P.surface,
-              surfaceContainerHighest: _P.surfaceHigh,
-              onSurface: _P.text,
-              outline: _P.border,
-            ),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: _P.bg,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              titleTextStyle: TextStyle(
-                color: _P.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            cardTheme: CardThemeData(
-              color: _P.surface,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: _P.border.withValues(alpha: 0.35)),
-              ),
-            ),
-            dialogTheme: DialogThemeData(
-              backgroundColor: _P.surface,
-              surfaceTintColor: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: _P.border.withValues(alpha: 0.4)),
-              ),
-              titleTextStyle: const TextStyle(
-                color: _P.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            bottomSheetTheme: const BottomSheetThemeData(
-              backgroundColor: _P.surface,
-              surfaceTintColor: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-            ),
-            snackBarTheme: SnackBarThemeData(
-              backgroundColor: _P.surfaceHigh,
-              contentTextStyle: const TextStyle(color: _P.text),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-            dividerTheme: DividerThemeData(
-              color: _P.border.withValues(alpha: 0.4),
-              space: 1,
-              thickness: 1,
-            ),
-            floatingActionButtonTheme: FloatingActionButtonThemeData(
-              backgroundColor: _P.primary,
-              foregroundColor: _P.darkOnAccent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              elevation: 4,
-            ),
-            textTheme: const TextTheme(bodyMedium: TextStyle(color: _P.text)),
-          ),
         ),
         if (_appLocked)
           LockGate(

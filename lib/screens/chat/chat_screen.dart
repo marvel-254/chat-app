@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
+import '../../services/attachment_media.dart';
 import '../../services/presence.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/message_outbox.dart';
@@ -172,6 +173,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ..clear()
         ..addEntries(remaining.map((item) => MapEntry(item.localId, item)));
     });
+  }
+
+  void _setReplyTo(Message message) {
+    setState(() => _replyTo = message);
   }
 
   void _onScroll() {
@@ -2603,6 +2608,37 @@ class _MessageRow extends StatelessWidget {
             ],
           )
         : bubble;
+
+    // Swipe to reply: right-to-left for own messages, left-to-right for others
+    final onSwipeToReply = () {
+      // Find the ChatScreen state and set reply target
+      final chatState = context.findAncestorStateOfType<_ChatScreenState>();
+      chatState?._setReplyTo(msg);
+    };
+
+    final swipeChild = Dismissible(
+      key: ValueKey('swipe_reply_${msg.id}'),
+      direction: mine ? DismissDirection.startToEnd : DismissDirection.endToStart,
+      confirmDismiss: (_) async {
+        onSwipeToReply();
+        return false; // Don't actually dismiss, just trigger reply
+      },
+      background: Container(
+        alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: _P.primary.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Icon(
+          Icons.reply_rounded,
+          color: _P.primary,
+          size: 24,
+        ),
+      ),
+      child: bubbleChild,
+    );
+
     return Column(
       crossAxisAlignment:
           mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -2622,7 +2658,7 @@ class _MessageRow extends StatelessWidget {
               child: child,
             ),
           ),
-          child: bubbleChild,
+          child: swipeChild,
         ),
       ],
     );
@@ -3771,6 +3807,139 @@ class _Bubble extends StatelessWidget {
   }
 }
 
+Future<void> _showAttachmentActions(
+  BuildContext context,
+  String objectPath,
+  String name,
+  String? kind,
+) async {
+  final isImage = kind == 'image';
+  final isVideo = kind == 'video';
+  await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _P.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: _P.border.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _P.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: Icon(Icons.download_outlined, color: _P.primary),
+              title: const Text('Download'),
+              subtitle: Text(isImage || isVideo
+                  ? 'Save to gallery'
+                  : 'Save to files'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await _downloadAttachment(context, objectPath, name, isImage, isVideo);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.share_outlined, color: _P.primary),
+              title: const Text('Share'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await _shareAttachment(context, objectPath, name);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadAttachment(
+    BuildContext context,
+    String objectPath,
+    String name,
+    bool isImage,
+    bool isVideo,
+  ) async {
+    try {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Downloading…'), duration: Duration(seconds: 30)),
+      );
+      if (isImage || isVideo) {
+        final url = await Supa.attachmentUrl(objectPath);
+        Uint8List? bytes;
+        if (url.isNotEmpty) {
+          final response = await http.get(Uri.parse(url));
+          bytes = response.bodyBytes;
+        }
+        final error = await AttachmentMedia.saveToGallery(
+          bytes ?? Uint8List(0),
+          name,
+        );
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).clearSnackBars();
+        if (error != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error)),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(isVideo ? 'Video saved to gallery' : 'Image saved to gallery')),
+          );
+        }
+      } else {
+        final file = await AttachmentMedia.download(objectPath, name);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved to ${file.path}')),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Download failed'))),
+      );
+    }
+  }
+
+  Future<void> _shareAttachment(
+    BuildContext context,
+    String objectPath,
+    String name,
+  ) async {
+    try {
+      await AttachmentMedia.share(objectPath, name);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Share failed'))),
+      );
+    }
+  }
+
 class _AttachmentContent extends StatelessWidget {
   const _AttachmentContent({required this.attachment, required this.mine});
   final Map<String, dynamic> attachment;
@@ -3851,6 +4020,7 @@ class _AttachmentContent extends StatelessWidget {
                       ),
                     );
                   },
+                  onLongPress: () => _showAttachmentActions(context, objectPath, name, attachment['kind'] as String?),
                   child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Image.network(url.toString(),
@@ -3872,6 +4042,7 @@ class _AttachmentContent extends StatelessWidget {
         }
         return InkWell(
             onTap: () => launchUrl(url, mode: LaunchMode.externalApplication),
+            onLongPress: () => _showAttachmentActions(context, objectPath, name, attachment['kind'] as String?),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(
                   attachment['kind'] == 'video'

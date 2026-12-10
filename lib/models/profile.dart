@@ -128,6 +128,7 @@ class Conversation {
   final String? peerAvatarUrl;
   final int unreadCount;
   final bool isLocked;
+  final int missedCallCount;
 
   Conversation({
     required this.id,
@@ -142,6 +143,7 @@ class Conversation {
     this.peerAvatarUrl,
     this.unreadCount = 0,
     this.isLocked = false,
+    this.missedCallCount = 0,
   });
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
@@ -161,6 +163,7 @@ class Conversation {
         peerAvatarUrl: json['peer_avatar_url'] as String?,
         unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
         isLocked: (json['is_locked'] as bool?) ?? false,
+        missedCallCount: (json['missed_call_count'] as num?)?.toInt() ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -461,6 +464,9 @@ class StatusPost {
   final String? userDisplayName;
   final String? userAvatarUrl;
   final String? imageDescription;
+  final String? backgroundStyle;
+  final String? backgroundColor;
+  final String? textAlign;
 
   StatusPost({
     required this.id,
@@ -476,6 +482,9 @@ class StatusPost {
     this.userDisplayName,
     this.userAvatarUrl,
     this.imageDescription,
+    this.backgroundStyle,
+    this.backgroundColor,
+    this.textAlign,
   });
 
   factory StatusPost.fromJson(Map<String, dynamic> json) {
@@ -494,6 +503,9 @@ class StatusPost {
       userDisplayName: profile?['display_name'] as String?,
       userAvatarUrl: profile?['avatar_url'] as String?,
       imageDescription: json['image_description'] as String?,
+      backgroundStyle: json['background_style'] as String?,
+      backgroundColor: json['background_color'] as String?,
+      textAlign: json['text_align'] as String?,
     );
   }
 

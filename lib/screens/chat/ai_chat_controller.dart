@@ -126,7 +126,12 @@ class AiChatController extends ChangeNotifier {
         'daily_limit',
       }.contains(failure.code);
       return false;
-    } catch (_) {
+    } on FormatException catch (failure) {
+      _error = 'Invalid response from Bestie. Please try again.';
+      return false;
+    } catch (error) {
+      // Log the actual error for debugging
+      debugPrint('Bestie sendTurn error: $error');
       _error = 'Bestie is temporarily unavailable. Please try again later.';
       _errorIsLimit = false;
       return false;
