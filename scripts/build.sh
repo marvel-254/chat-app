@@ -89,12 +89,14 @@ case "$TARGET" in
     done
     shopt -u dotglob nullglob
     # Copy landing page and assets to build/web/ root
-    mkdir -p build/web/css build/web/icons build/web/assets build/web/legal
+    mkdir -p build/web/css build/web/icons build/web/assets build/web/legal build/web/blog
     cp web/index-landing.html build/web/index.html
+    cp web/faq.html web/contact.html web/beta.html web/404.html build/web/ 2>/dev/null || true
     # Keep public metadata at both scopes: the landing page uses the site
     # root, while the Flutter app's relative links resolve under /app/.
     cp web/manifest.json web/robots.txt web/sitemap.xml web/llms.txt web/favicon.png web/favicon-32.png web/favicon.ico web/apple-touch-icon.png build/web/ 2>/dev/null || true
     cp web/manifest.json web/favicon.png web/favicon-32.png web/favicon.ico web/apple-touch-icon.png build/web/app/ 2>/dev/null || true
+    cp web/release.json build/web/release.json 2>/dev/null || true
     cp web/service-worker.js build/web/app/service-worker.js
     # This generated config supplies the service worker's release-specific cache key.
     node scripts/web-push-config.mjs build/web/app/push-config.js "$APP_VERSION_FULL"
@@ -104,6 +106,7 @@ case "$TARGET" in
     cp -r web/icons/. build/web/app/icons/
     cp -r web/assets/. build/web/assets/
     cp -r web/legal/. build/web/legal/
+    cp -r web/blog/. build/web/blog/ 2>/dev/null || true
     # Fail the build if the PWA scope is missing metadata the service worker
     # precaches and the Flutter web template links to relatively.
     test -s build/web/app/index.html

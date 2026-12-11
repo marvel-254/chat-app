@@ -63,6 +63,10 @@ class _CallScreenState extends State<CallScreen> {
   CallSettings? _callSettings;
   bool _showingQuickReplies = false;
   bool _showingReactions = false;
+  bool _showingCallChat = false;
+  final List<CallChatMessage> _callChatMessages = [];
+  final TextEditingController _callChatController = TextEditingController();
+  final ScrollController _callChatScrollController = ScrollController();
 
   _PipCorner _pipCorner = _PipCorner.topRight;
   Offset? _pipDragOffset;
@@ -786,6 +790,9 @@ class _CallScreenState extends State<CallScreen> {
       }
     } else if (kind == 'restart' && widget.outgoing && _everConnected) {
       _beginRecovery();
+    } else if (kind == 'chat') {
+      // Handle in-call chat messages
+      _handleCallChatSignal(Map<String, dynamic>.from(raw));
     }
   }
 
@@ -1159,6 +1166,66 @@ class _CallScreenState extends State<CallScreen> {
       debugPrint('Send reaction failed: $e');
     }
     if (mounted) setState(() => _showingReactions = false);
+  }
+
+  /// Send a chat message during an active call.
+  Future<void> _sendCallChatMessage() async {
+    final text = _callChatController.text.trim();
+    if (text.isEmpty || !_everConnected || _finished || _channel == null) return;
+    _callChatController.clear();
+    try {
+      final payload = <String, dynamic>{
+        'type': 'chat',
+        'message': text,
+        'from': Supa.currentUser!.id,
+      };
+      try {
+        await _channel!.sendBroadcastMessage(event: 'signal', payload: payload);
+      } catch (_) {
+        await _channel!.httpSend(event: 'signal', payload: payload);
+      }
+    } catch (e) {
+      debugPrint('Send call chat failed: $e');
+    }
+  }
+
+  /// Toggle call chat panel during active calls.
+  void _toggleCallChat() {
+    if (!_everConnected || _finished) return;
+    setState(() {
+      _showingCallChat = !_showingCallChat;
+      if (_showingCallChat) {
+        // Focus the text field after a short delay
+        Future.delayed(const Duration(milliseconds: 100), () {
+          if (mounted && _callChatController.text.isEmpty) {
+            // Just to trigger focus
+          }
+        });
+      }
+    });
+  }
+
+  /// Handle incoming call chat signal.
+  void _handleCallChatSignal(Map<String, dynamic> data) {
+    if (data['type'] != 'chat') return;
+    final msg = CallChatMessage(
+      senderId: data['from'] as String,
+      content: data['message'] as String,
+      timestamp: DateTime.now(),
+    );
+    if (mounted) {
+      setState(() => _callChatMessages.add(msg));
+      // Scroll to bottom
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_callChatScrollController.hasClients) {
+          _callChatScrollController.animateTo(
+            _callChatScrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
   }
 
   /// Toggle quick replies panel for incoming calls.

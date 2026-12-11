@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -214,6 +215,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
         tooltip: 'Start a new chat',
         onPressed: _controller.isSending ? null : _startNewConversation,
         icon: const Icon(Icons.add_comment_outlined),
+      ),
+      IconButton(
+        tooltip: 'Settings',
+        onPressed: () => context.push('/settings'),
+        icon: const Icon(Icons.settings_outlined),
       ),
     ];
 

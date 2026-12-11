@@ -79,9 +79,9 @@ jobs:
       - name: Generate sitemap.xml with current deploy date
         run: |
           set -euo pipefail
-          TODAY="$(date -u +%Y-%m-%d)"
-          echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://bro.omixsystems.store/</loc><lastmod>'"${TODAY}"'</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url><url><loc>https://bro.omixsystems.store/app/</loc><lastmod>'"${TODAY}"'</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url><url><loc>https://bro.omixsystems.store/blog/</loc><lastmod>'"${TODAY}"'</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url></urlset>' > build/web/sitemap.xml
-          echo "Generated sitemap.xml with lastmod=${TODAY}"
+          python3 scripts/generate_sitemap.py
+          cp web/sitemap.xml build/web/sitemap.xml
+          echo "Generated sitemap.xml with lastmod=$(date -u +%Y-%m-%d)"
 
       - name: Verify structure
         run: |

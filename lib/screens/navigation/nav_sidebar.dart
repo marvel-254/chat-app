@@ -81,6 +81,13 @@ class NavSidebar extends StatelessWidget {
         selected: location.startsWith('/explore'),
         route: '/explore',
       ),
+      (
+        icon: Icons.settings_outlined,
+        selectedIcon: Icons.settings_rounded,
+        label: 'Settings',
+        selected: location.startsWith('/settings'),
+        route: '/settings',
+      ),
     ];
 
     return Container(

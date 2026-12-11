@@ -13,6 +13,13 @@ class ExploreScreen extends StatelessWidget {
         title: 'Explore',
         navIndex: AppNav.explore,
         showBottomNavigation: true,
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => context.push('/settings'),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
