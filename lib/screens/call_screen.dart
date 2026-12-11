@@ -12,6 +12,8 @@ import '../services/call_media_failure.dart';
 import '../services/call_feedback.dart';
 import '../services/call_audio.dart'
     if (dart.library.html) '../services/call_audio_web.dart';
+import '../call/call_settings.dart';
+import '../call/call_interactions.dart';
 import '../widgets/call_device_picker.dart';
 import '../services/calls.dart';
 import '../services/music_player_controller.dart';
@@ -58,6 +60,10 @@ class _CallScreenState extends State<CallScreen> {
   String? _networkSignature;
   bool _signalingReady = false, _muted = false, _cameraOff = false;
   bool _videoUnavailable = false, _remoteCameraOff = false;
+  CallSettings? _callSettings;
+  bool _showingQuickReplies = false;
+  bool _showingReactions = false;
+
   _PipCorner _pipCorner = _PipCorner.topRight;
   Offset? _pipDragOffset;
   final CallFeedback _feedback = CallFeedback();
@@ -448,10 +454,19 @@ class _CallScreenState extends State<CallScreen> {
   /// Opens capture with a typed failure. On desktop browsers without a camera
   /// we keep audio instead of dropping the entire call.
   Future<MediaStream> _openLocalMedia() async {
+    final settings = _callSettings ?? await CallSettings.load();
+    _callSettings = settings;
     try {
       return await navigator.mediaDevices.getUserMedia({
-        'audio': true,
-        'video': widget.video ? {'facingMode': 'user'} : false,
+        'audio': {
+          'noiseSuppression': settings.noiseSuppression,
+        },
+        'video': widget.video
+            ? {
+                'facingMode': 'user',
+                if (settings.backgroundBlur) 'backgroundBlur': true,
+              }
+            : false,
       });
     } catch (error) {
       final failure = describeMediaError(error, video: widget.video);
@@ -462,7 +477,9 @@ class _CallScreenState extends State<CallScreen> {
       }
       try {
         final audioOnly = await navigator.mediaDevices.getUserMedia({
-          'audio': true,
+          'audio': {
+            'noiseSuppression': settings.noiseSuppression,
+          },
           'video': false,
         });
         if (mounted && !_finished) {
@@ -1094,6 +1111,68 @@ class _CallScreenState extends State<CallScreen> {
     }
   }
 
+  /// Decline an incoming call with an optional quick reply message.
+  Future<void> _declineWithReply(QuickDeclineReply? reply) async {
+    if (_finished) return;
+    setState(() => _showingQuickReplies = false);
+    try {
+      await Calls.advance(widget.callId, 'reject');
+      if (reply != null && mounted && !_finished) {
+        // Send the quick reply as a message in the conversation
+        await _sendQuickReplyMessage(reply.template);
+      }
+    } catch (e) {
+      debugPrint('Decline failed: $e');
+    }
+    await _finish(action: 'end');
+  }
+
+  /// Send a quick reply message to the conversation.
+  Future<void> _sendQuickReplyMessage(String text) async {
+    try {
+      await Supa.client.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_id': Supa.currentUser!.id,
+        'content': text,
+        'type': 'text',
+      });
+    } catch (e) {
+      debugPrint('Quick reply send failed: $e');
+    }
+  }
+
+  /// Send a transient reaction during an active call.
+  Future<void> _sendReaction(CallReaction reaction) async {
+    if (!_everConnected || _finished || _channel == null) return;
+    try {
+      final payload = <String, dynamic>{
+        'type': 'reaction',
+        'reaction': reaction.emoji,
+        'from': Supa.currentUser!.id,
+      };
+      try {
+        await _channel!.sendBroadcastMessage(event: 'signal', payload: payload);
+      } catch (_) {
+        await _channel!.httpSend(event: 'signal', payload: payload);
+      }
+    } catch (e) {
+      debugPrint('Send reaction failed: $e');
+    }
+    if (mounted) setState(() => _showingReactions = false);
+  }
+
+  /// Toggle quick replies panel for incoming calls.
+  void _toggleQuickReplies() {
+    if (widget.outgoing || _everConnected || _finished) return;
+    setState(() => _showingQuickReplies = !_showingQuickReplies);
+  }
+
+  /// Toggle reactions panel during active calls.
+  void _toggleReactions() {
+    if (!_everConnected || _finished) return;
+    setState(() => _showingReactions = !_showingReactions);
+  }
+
   @override
   void dispose() {
     unawaited(_finish(action: 'end', navigate: false));
@@ -1366,6 +1445,14 @@ class _CallScreenState extends State<CallScreen> {
                             ),
                           ),
                           const SizedBox(width: 10),
+                          if (_everConnected)
+                            _CallControl(
+                              label: 'Reactions',
+                              caption: 'React',
+                              icon: Icons.emoji_emotions_outlined,
+                              onTap: _toggleReactions,
+                            ),
+                          const SizedBox(width: 10),
                           _CallControl(
                             label: 'End call',
                             caption: 'End',
@@ -1380,11 +1467,134 @@ class _CallScreenState extends State<CallScreen> {
                   ),
                 ),
               ),
+              _buildQuickRepliesOverlay(),
+              _buildReactionsOverlay(),
             ],
           ),
         ),
       );
     });
+  }
+
+  /// Build quick replies overlay for incoming calls.
+  Widget _buildQuickRepliesOverlay() {
+    if (!_showingQuickReplies) return const SizedBox.shrink();
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: 120,
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xF01C1E24),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Decline with message',
+                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: QuickDeclineReply.values.map((reply) {
+                  return InkWell(
+                    onTap: () => _declineWithReply(reply),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF292A2F),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Text(
+                        reply.template,
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => _declineWithReply(null),
+                child: const Text(
+                  'Decline without message',
+                  style: TextStyle(color: Colors.redAccent, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Build reactions overlay for active calls.
+  Widget _buildReactionsOverlay() {
+    if (!_showingReactions) return const SizedBox.shrink();
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: 120,
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xF01C1E24),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: CallReaction.values.map((reaction) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: InkWell(
+                  onTap: () => _sendReaction(reaction),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF292A2F),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Text(
+                      reaction.emoji,
+                      style: const TextStyle(fontSize: 24),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ),
+    );
   }
 
   Offset _pipBaseOffset(BoxConstraints box, Size size) {

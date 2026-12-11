@@ -18,6 +18,65 @@
   const linkV7a = document.getElementById('arch-v7a');
   const linkX86 = document.getElementById('arch-x86');
 
+  // 3D Carousel — About Section
+  const carouselTrack = document.getElementById('carouselTrack');
+  const carouselPrev = document.getElementById('carouselPrev');
+  const carouselNext = document.getElementById('carouselNext');
+  const currentLabel = document.getElementById('carouselCurrent');
+  const totalLabel = document.getElementById('carouselTotal');
+  const carouselSlides = document.querySelectorAll('.carousel-3d-slide');
+  const totalSlides = carouselSlides.length;
+  let currentSlide = 0;
+  let isAnimating = false;
+  let autoPlayInterval;
+  if (carouselTrack && totalSlides > 0) {
+    const anglePerSlide = 360 / totalSlides;
+    const radius = 340;
+    function layoutSlides() {
+      carouselSlides.forEach((slide, index) => {
+        const angle = index * anglePerSlide;
+        slide.style.transform = 'rotateY(' + angle + 'deg) translateZ(' + radius + 'px)';
+      });
+    }
+    function updateCarousel(animated) {
+      if (isAnimating) return;
+      isAnimating = true;
+      const rotation = -currentSlide * anglePerSlide;
+      carouselTrack.style.transform = 'rotateY(' + rotation + 'deg)';
+      carouselSlides.forEach((slide, index) => { slide.classList.toggle('active', index === currentSlide); });
+      document.querySelectorAll('.carousel-3d-indicator').forEach((ind, index) => { ind.classList.toggle('active', index === currentSlide); });
+      if (currentLabel) currentLabel.textContent = String(currentSlide + 1).padStart(2, '0');
+      if (totalLabel) totalLabel.textContent = String(totalSlides).padStart(2, '0');
+      setTimeout(() => { isAnimating = false; }, animated ? 800 : 0);
+    }
+    function goToSlide(index) { currentSlide = (index + totalSlides) % totalSlides; updateCarousel(true); restartAutoPlay(); }
+    function restartAutoPlay() { clearInterval(autoPlayInterval); autoPlayInterval = setInterval(() => { currentSlide = (currentSlide + 1) % totalSlides; updateCarousel(true); }, 5000); }
+    // Generate indicators
+    if (indicatorsContainer) {
+      indicatorsContainer.innerHTML = '';
+      for (let i = 0; i < totalSlides; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'carousel-3d-indicator' + (i === 0 ? ' active' : '');
+        btn.setAttribute('aria-label', 'Go to slide ' + (i + 1));
+        btn.addEventListener('click', () => goToSlide(i));
+        indicatorsContainer.appendChild(btn);
+      }
+    }
+    layoutSlides(); updateCarousel(false); restartAutoPlay();
+    if (carouselPrev) carouselPrev.addEventListener('click', () => goToSlide(currentSlide - 1));
+    if (carouselNext) carouselNext.addEventListener('click', () => goToSlide(currentSlide + 1));
+    const carouselContainer = document.querySelector('.carousel-3d');
+    if (carouselContainer) {
+      carouselContainer.addEventListener('mouseenter', () => clearInterval(autoPlayInterval));
+      carouselContainer.addEventListener('mouseleave', restartAutoPlay);
+      let touchStartX = 0;
+      let touchEndX = 0;
+      carouselContainer.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+      carouselContainer.addEventListener('touchend', e => { touchEndX = e.changedTouches[0].screenX; const diff = touchStartX - touchEndX; if (Math.abs(diff) > 50) { if (diff > 0) goToSlide(currentSlide + 1); else goToSlide(currentSlide - 1); } }, { passive: true });
+    }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearInterval(autoPlayInterval); else restartAutoPlay(); });
+  }
+
   if (!mainBtn && !heroBtn && !infoEl && !linkArm64 && !linkV7a && !linkX86) {
     return;
   }

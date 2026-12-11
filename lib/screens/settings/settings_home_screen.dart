@@ -54,6 +54,12 @@ class SettingsHomeScreen extends StatelessWidget {
           route: SettingsRoutePaths.notifications,
         ),
         _SettingsItem(
+          title: 'Calls',
+          description: 'Noise suppression and background blur',
+          icon: Icons.call_outlined,
+          route: SettingsRoutePaths.calls,
+        ),
+        _SettingsItem(
           title: 'Appearance',
           description: 'Light, dark, or system theme',
           icon: Icons.palette_outlined,

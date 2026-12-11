@@ -11,4 +11,5 @@ abstract final class SettingsRoutePaths {
   static const closeFriends = '/settings/close-friends';
   static const linkedDevices = '/settings/linked-devices';
   static const digitalAvatar = '/settings/digital-avatar';
+  static const calls = '/settings/calls';
 }

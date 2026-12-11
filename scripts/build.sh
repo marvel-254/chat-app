@@ -93,8 +93,8 @@ case "$TARGET" in
     cp web/index-landing.html build/web/index.html
     # Keep public metadata at both scopes: the landing page uses the site
     # root, while the Flutter app's relative links resolve under /app/.
-    cp web/manifest.json web/robots.txt web/sitemap.xml web/llms.txt web/favicon.png build/web/ 2>/dev/null || true
-    cp web/manifest.json web/favicon.png build/web/app/ 2>/dev/null || true
+    cp web/manifest.json web/robots.txt web/sitemap.xml web/llms.txt web/favicon.png web/favicon-32.png web/favicon.ico web/apple-touch-icon.png build/web/ 2>/dev/null || true
+    cp web/manifest.json web/favicon.png web/favicon-32.png web/favicon.ico web/apple-touch-icon.png build/web/app/ 2>/dev/null || true
     cp web/service-worker.js build/web/app/service-worker.js
     # This generated config supplies the service worker's release-specific cache key.
     node scripts/web-push-config.mjs build/web/app/push-config.js "$APP_VERSION_FULL"

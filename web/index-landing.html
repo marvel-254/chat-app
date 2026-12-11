@@ -13,6 +13,7 @@
 
   <!-- Favicon & Icons -->
   <link rel="icon" type="image/svg+xml" href="/assets/branding/bro/logo.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="alternate icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
@@ -74,13 +75,16 @@
 
   <!-- Hero image preload -->
   <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.jpg" fetchpriority="high">
+
+  <!-- Landing JS -->
+  <script defer src="/js/landing.js"></script>
 </head>
 <body>
   <!-- Navigation -->
   <header class="site-header" id="siteHeader" role="banner">
     <div class="header-inner">
       <a href="/" class="logo" aria-label="Bro — Home">
-        <span class="logo-mark" aria-hidden="true">B</span>
+        <img src="/assets/branding/bro/logo.svg" alt="Bro" width="36" height="36" class="logo-img">
         <span>Bro</span>
       </a>
 
@@ -146,18 +150,19 @@
         </p>
 
         <div class="hero-cta-group">
-          <a href="https://github.com/marvel-254/chat-app/releases/latest" class="btn btn-primary btn-lg hero-cta-primary">
+          <a id="hero-download-btn" href="https://github.com/marvel-254/chat-app/releases/latest" class="btn btn-primary btn-lg hero-cta-primary">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            Download for Android
+            <span id="hero-download-label">Download for Android</span>
           </a>
           <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg hero-cta-secondary" target="_blank" rel="noopener">
             Open Web App
           </a>
         </div>
+        <p id="release-info" class="hero-release-info" aria-live="polite"></p>
 
         <div class="hero-scroll-indicator" aria-hidden="true">
           <span>Scroll to explore</span>
@@ -166,103 +171,10 @@
           </svg>
         </div>
       </div>
-
-      <!-- Hero Product Preview -->
-      <div class="hero-preview" aria-hidden="true">
-        <div class="preview-frame">
-          <div class="preview-frame-header">
-            <div class="preview-dots">
-              <div class="preview-dot"></div>
-              <div class="preview-dot"></div>
-              <div class="preview-dot"></div>
-            </div>
-          </div>
-          <div class="preview-frame-content">
-            <div class="preview-phone">
-              <div class="preview-phone-screen">
-                <div class="phone-status-bar">
-                  <span>9:41</span>
-                  <span>📶 🔋</span>
-                </div>
-                <div class="phone-chat-list">
-                  <div class="chat-item">
-                    <div class="chat-avatar" aria-hidden="true"></div>
-                    <div class="chat-info">
-                      <div class="chat-name">Alex &amp; Sam</div>
-                      <div class="chat-preview">📸 Photo from tonight...</div>
-                    </div>
-                    <span class="chat-time">Now</span>
-                  </div>
-                  <div class="chat-item">
-                    <div class="chat-avatar" aria-hidden="true"></div>
-                    <div class="chat-info">
-                      <div class="chat-name">Weekend Crew 🎉</div>
-                      <div class="chat-preview">You: See you at 7!</div>
-                    </div>
-                    <span class="chat-time">2h</span>
-                  </div>
-                  <div class="chat-item">
-                    <div class="chat-avatar" aria-hidden="true"></div>
-                    <div class="chat-info">
-                      <div class="chat-name">Mom</div>
-                      <div class="chat-preview">Voice message • 0:24</div>
-                    </div>
-                    <span class="chat-time">Yesterday</span>
-                  </div>
-                </div>
-                <div class="chat-input">
-                  <input type="text" class="chat-input-field" placeholder="Message" aria-label="Type a message" readonly>
-                  <button class="chat-input-btn" aria-label="Send message">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                      <line x1="22" y1="2" x2="11" y2="13"></line>
-                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-            <div class="preview-info">
-              <h3 class="text-headline">Real conversations, beautifully designed</h3>
-              <p>Experience messaging that feels personal. Voice notes, reactions, media sharing — all in a calm, distraction-free space.</p>
-              <div class="preview-features">
-                <div class="preview-feature">
-                  <div class="feature-icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                    </svg>
-                  </div>
-                  <div class="feature-text"><strong>Private &amp; Group Chats</strong> — End-to-end encrypted conversations</div>
-                </div>
-                <div class="preview-feature">
-                  <div class="feature-icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <polygon points="10 8 16 12 10 16 10 8"></polygon>
-                    </svg>
-                  </div>
-                  <div class="feature-text"><strong>Voice &amp; Video Calls</strong> — HD quality, seamless switching</div>
-                </div>
-                <div class="preview-feature">
-                  <div class="feature-icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="18" cy="5" r="3"></circle>
-                      <circle cx="6" cy="12" r="3"></circle>
-                      <circle cx="18" cy="19" r="3"></circle>
-                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                    </svg>
-                  </div>
-                  <div class="feature-text"><strong>Circles</strong> — Your people, your space</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <!-- Messaging Showcase -->
-    <section id="features" class="section messaging" aria-labelledby="messaging-title">
+    <section id="features" class="section messaging" aria-labelledby="messaging-title" style="background-image: url('/assets/photography/messaging_showcase.jpg');">
       <div class="container">
         <div class="messaging-grid">
           <div class="messaging-visual">
@@ -347,7 +259,7 @@
     </section>
 
     <!-- Circles Showcase -->
-    <section id="circles" class="section circles" aria-labelledby="circles-title">
+    <section id="circles" class="section circles" aria-labelledby="circles-title" style="background-image: url('/assets/photography/circles_group.jpg');">
       <div class="container">
         <div class="section-header reveal">
           <span class="section-badge">Circles</span>
@@ -419,7 +331,7 @@
     </section>
 
     <!-- Voice & Video Showcase -->
-    <section id="calls" class="section calls" aria-labelledby="calls-title">
+    <section id="calls" class="section calls" aria-labelledby="calls-title" style="background-image: url('/assets/photography/calls_video.jpg');">
       <div class="container">
         <div class="calls-grid">
           <div class="calls-visual reveal">
@@ -497,7 +409,7 @@
     </section>
 
     <!-- Discover Showcase -->
-    <section id="discover" class="section discover" aria-labelledby="discover-title">
+    <section id="discover" class="section discover" aria-labelledby="discover-title" style="background-image: url('/assets/photography/discover_music.jpg');">
       <div class="container">
         <div class="discover-grid">
           <div class="discover-visual reveal">
@@ -582,7 +494,7 @@
     </section>
 
     <!-- Connected AI Section -->
-    <section id="ai" class="section connected-ai" aria-labelledby="ai-title">
+    <section id="ai" class="section connected-ai" aria-labelledby="ai-title" style="background-image: url('/assets/photography/ai_connected.jpg');">
       <div class="container">
         <div class="ai-grid">
           <div class="ai-visual reveal">
@@ -653,8 +565,145 @@
       </div>
     </section>
 
+    <!-- About Section -->
+    <section id="about" class="section about" aria-labelledby="about-title" style="background-image: url('/assets/photography/cinematic_portrait.jpg');">
+      <div class="container">
+        <div class="about-grid">
+          <div class="about-visual reveal">
+            <div class="carousel-3d" role="region" aria-label="Social media platforms carousel" aria-roledescription="carousel">
+              <div class="carousel-3d-track" id="carouselTrack">
+                <div class="carousel-3d-slide" data-platform="facebook" style="--slide-index: 0;">
+                  <div class="slide-inner">
+                    <div class="slide-media">
+                      <div class="platform-icon facebook" aria-hidden="true">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
+                      </div>
+                      <div class="platform-preview" style="background-image: url('/assets/photography/urban_friends_1.jpg');"></div>
+                    </div>
+                    <div class="slide-content">
+                      <h3>Facebook</h3>
+                      <p>Join our community for updates, behind-the-scenes, and conversations.</p>
+                      <a href="https://facebook.com/profile.php?id=100094450200931" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Follow on Facebook</a>
+                    </div>
+                  </div>
+                </div>
+                <div class="carousel-3d-slide" data-platform="instagram" style="--slide-index: 1;">
+                  <div class="slide-inner">
+                    <div class="slide-media">
+                      <div class="platform-icon instagram" aria-hidden="true">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="2" width="20" height="20" rx="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+                      </div>
+                      <div class="platform-preview" style="background-image: url('/assets/photography/urban_friends_2.jpg');"></div>
+                    </div>
+                    <div class="slide-content">
+                      <h3>Instagram</h3>
+                      <p>Visual stories, product shots, and moments from the Bro universe.</p>
+                      <a href="https://www.instagram.com/omix_systems" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Follow on Instagram</a>
+                    </div>
+                  </div>
+                </div>
+                <div class="carousel-3d-slide" data-platform="tiktok" style="--slide-index: 2;">
+                  <div class="slide-inner">
+                    <div class="slide-media">
+                      <div class="platform-icon tiktok" aria-hidden="true">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69A4.83 4.83 0 0 1 14.13 4.03V2h-3.07v12.26a2.53 2.53 0 1 1-2.53-2.53c.12 0 .25.01.37.03v-3.1a5.64 5.64 0 0 0-.37-.01 5.63 5.63 0 1 0 5.63 5.63V9.09a7.87 7.87 0 0 0 4.54 1.46v-3.07a4.83 4.83 0 0 1-.11-.79z"></path></svg>
+                      </div>
+                      <div class="platform-preview" style="background-image: url('/assets/photography/everyday_moments_1.jpg');"></div>
+                    </div>
+                    <div class="slide-content">
+                      <h3>TikTok</h3>
+                      <p>Short-form videos, tips, and creative moments with the community.</p>
+                      <a href="https://www.tiktok.com/@marvelmiscellany123" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Follow on TikTok</a>
+                    </div>
+                  </div>
+                </div>
+                <div class="carousel-3d-slide" data-platform="youtube" style="--slide-index: 3;">
+                  <div class="slide-inner">
+                    <div class="slide-media">
+                      <div class="platform-icon youtube" aria-hidden="true">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.54 12 3.54 12 3.54s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.54 15.56V8.44L15.82 12l-6.28 3.56z"></path></svg>
+                      </div>
+                      <div class="platform-preview" style="background-image: url('/assets/photography/messaging_showcase.jpg');"></div>
+                    </div>
+                    <div class="slide-content">
+                      <h3>YouTube</h3>
+                      <p>Deep dives, tutorials, and product walkthroughs.</p>
+                      <a href="https://youtu.be/TSehsK323Dg" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Subscribe on YouTube</a>
+                    </div>
+                  </div>
+                </div>
+                <div class="carousel-3d-slide" data-platform="linkedin" style="--slide-index: 4;">
+                  <div class="slide-inner">
+                    <div class="slide-media">
+                      <div class="platform-icon linkedin" aria-hidden="true">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05a3.74 3.74 0 0 1 3.37-1.85c3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .78 0 1.75v20.5C0 23.22.79 24 1.77 24h20.45c.98 0 1.78-.78 1.78-1.75V1.75C24 .78 23.2 0 22.22 0z"></path></svg>
+                      </div>
+                      <div class="platform-preview" style="background-image: url('/assets/photography/calls_video.jpg');"></div>
+                    </div>
+                    <div class="slide-content">
+                      <h3>LinkedIn</h3>
+                      <p>Professional updates, team stories, and career opportunities.</p>
+                      <a href="https://www.linkedin.com/in/gideon-langat-5b32b3301" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Connect on LinkedIn</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="carousel-3d-nav" aria-label="Carousel navigation">
+                <button class="carousel-3d-btn prev" id="carouselPrev" aria-label="Previous platform">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <span class="carousel-3d-counter" aria-label="Current slide"><span id="carouselCurrent">01</span> / <span id="carouselTotal">05</span></span>
+                <div class="carousel-3d-indicators" id="carouselIndicators" aria-label="Platform indicators"></div>
+                <button class="carousel-3d-btn next" id="carouselNext" aria-label="Next platform">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+              </div>
+              <p class="carousel-3d-label">Follow OMIX Systems</p>
+            </div>
+          </div>
+
+          <div class="about-content reveal">
+            <span class="section-badge">About Bro</span>
+            <h2 id="about-title" class="section-title text-display about-title">Built by people who love to connect</h2>
+            <p class="about-description text-body-lg">Bro is created by OMIX Digital Solutions — a team obsessed with making digital communication feel human again. No algorithms deciding what you see. No noise. Just the people and conversations that matter.</p>
+
+            <div class="about-values">
+              <div class="value-card reveal reveal-1">
+                <div class="value-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </div>
+                <h4>Privacy First</h4>
+                <p>End-to-end encryption by default. Your data belongs to you.</p>
+              </div>
+              <div class="value-card reveal reveal-2">
+                <div class="value-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+                </div>
+                <h4>No Algorithms</h4>
+                <p>Chronological feeds. You decide what matters.</p>
+              </div>
+              <div class="value-card reveal reveal-3">
+                <div class="value-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
+                </div>
+                <h4>Community Driven</h4>
+                <p>Built with feedback from real users, not focus groups.</p>
+              </div>
+              <div class="value-card reveal reveal-4">
+                <div class="value-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+                </div>
+                <h4>Open Platform</h4>
+                <p>Extensible architecture. Bring your own agents.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Download CTA Section -->
-    <section id="download" class="section download" aria-labelledby="download-title">
+    <section id="download" class="section download" aria-labelledby="download-title" style="background-image: url('/assets/photography/hero_lifestyle_2.jpg');">
       <div class="download-bg" aria-hidden="true"></div>
 
       <div class="download-content">
@@ -698,13 +747,13 @@
         </div>
 
         <div class="download-cta-group">
-          <a href="https://github.com/marvel-254/chat-app/releases/latest" class="btn btn-primary btn-lg download-cta-primary">
+          <a id="main-download-btn" href="https://github.com/marvel-254/chat-app/releases/latest" class="btn btn-primary btn-lg download-cta-primary">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            Download for Android
+            <span id="main-download-label">Download for Android</span>
           </a>
           <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg download-cta-secondary" target="_blank" rel="noopener">
             Open Web App
@@ -716,7 +765,12 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a10 10 0 0 0-10 10"></path></svg>
             View all releases on GitHub
           </a>
-          <a href="/help" class="download-link">Help Center</a>
+          <a href="https://help.omixsystems.store" class="download-link" target="_blank" rel="noopener noreferrer">Help Center</a>
+        </div>
+        <div class="download-arch" aria-label="Architecture-specific downloads">
+          <a id="arch-arm64" class="download-arch-link" href="#" hidden>arm64-v8a</a>
+          <a id="arch-v7a" class="download-arch-link" href="#" hidden>armeabi-v7a</a>
+          <a id="arch-x86" class="download-arch-link" href="#" hidden>x86_64</a>
         </div>
       </div>
     </section>
@@ -728,16 +782,23 @@
       <div class="footer-grid">
         <div class="footer-brand">
           <div class="footer-logo">
-            <span class="logo-mark" aria-hidden="true">B</span>
+            <img src="/assets/branding/bro/logo.svg" alt="Bro logo" width="40" height="40" class="footer-logo-img">
             <span>Bro</span>
           </div>
           <p class="footer-tagline">Connect Beyond Messaging. One place for conversations, communities and moments worth sharing.</p>
+          <p class="footer-social-label">Follow OMIX Systems</p>
           <div class="footer-social">
-            <a href="https://twitter.com/omixsystems" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on X">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path></svg>
+            <a href="https://www.facebook.com/profile.php?id=100094450200931" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on Facebook">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
             </a>
-            <a href="https://github.com/marvel-254" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on GitHub">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-10 10c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 12 6.84c.85.004 1.7.13 2.5.37 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"></path></svg>
+            <a href="https://www.tiktok.com/@marvelmiscellany123" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on TikTok">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69A4.83 4.83 0 0 1 14.13 4.03V2h-3.07v12.26a2.53 2.53 0 1 1-2.53-2.53c.12 0 .25.01.37.03v-3.1a5.64 5.64 0 0 0-.37-.01 5.63 5.63 0 1 0 5.63 5.63V9.09a7.87 7.87 0 0 0 4.54 1.46v-3.07a4.83 4.83 0 0 1-.11-.79z"></path></svg>
+            </a>
+            <a href="https://www.youtube.com/@omix" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on YouTube">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.54 12 3.54 12 3.54s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.54 15.56V8.44L15.82 12l-6.28 3.56z"></path></svg>
+            </a>
+            <a href="https://www.linkedin.com/in/gideon-langat-5b32b3301" class="social-link" target="_blank" rel="noopener" aria-label="Connect on LinkedIn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05a3.74 3.74 0 0 1 3.37-1.85c3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .78 0 1.75v20.5C0 23.22.79 24 1.77 24h20.45c.98 0 1.78-.78 1.78-1.75V1.75C24 .78 23.2 0 22.22 0z"></path></svg>
             </a>
             <a href="mailto:hello@omixsystems.store" class="social-link" aria-label="Email us">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
@@ -761,31 +822,25 @@
           <nav class="footer-links" aria-label="Company links">
             <a href="#about" class="footer-link">About</a>
             <a href="https://omixsystems.store" class="footer-link" target="_blank" rel="noopener">OMIX Digital Solutions</a>
-            <a href="/careers" class="footer-link">Careers</a>
-            <a href="/press" class="footer-link">Press</a>
-            <a href="/blog" class="footer-link">Blog</a>
+              <a href="https://blog.omixsystems.store" class="footer-link" target="_blank" rel="noopener">Blog</a>
           </nav>
         </div>
 
         <div class="footer-column">
           <h4>Support</h4>
           <nav class="footer-links" aria-label="Support links">
-            <a href="/help" class="footer-link">Help Center</a>
-            <a href="/contact" class="footer-link">Contact Us</a>
-            <a href="/faq" class="footer-link">FAQ</a>
-            <a href="/status" class="footer-link">System Status</a>
-            <a href="/feedback" class="footer-link">Send Feedback</a>
+            <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Help Center</a>
+            <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Help Center</a>
+            <a href="https://status.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">System Status</a>
+            <a href="/faq.html" class="footer-link">FAQ</a>
           </nav>
         </div>
 
         <div class="footer-column">
           <h4>Legal</h4>
           <nav class="footer-links" aria-label="Legal links">
-            <a href="/privacy" class="footer-link">Privacy Policy</a>
-            <a href="/terms" class="footer-link">Terms of Service</a>
-            <a href="/cookies" class="footer-link">Cookie Policy</a>
-            <a href="/security" class="footer-link">Security</a>
-            <a href="/guidelines" class="footer-link">Community Guidelines</a>
+            <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Privacy</a>
+            <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Terms</a>
           </nav>
         </div>
       </div>
@@ -793,9 +848,8 @@
       <div class="footer-bottom">
         <p class="footer-copyright">&copy; 2024 OMIX Digital Solutions. All rights reserved.</p>
         <nav class="footer-legal" aria-label="Legal links">
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-          <a href="/cookies">Cookies</a>
+          <a href="https://help.omixsystems.store" target="_blank" rel="noopener">Privacy</a>
+          <a href="https://help.omixsystems.store" target="_blank" rel="noopener">Terms</a>
           <a href="https://omixsystems.store" target="_blank" rel="noopener">OMIX Digital Solutions</a>
         </nav>
       </div>

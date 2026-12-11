@@ -4,6 +4,7 @@ import '../screens/settings/about_app_screen.dart';
 import '../screens/settings/account_settings_screen.dart';
 import '../screens/settings/appearance_settings_screen.dart';
 import '../screens/settings/chats_settings_screen.dart';
+import '../screens/settings/calls_settings_screen.dart';
 import '../screens/settings/close_friends_screen.dart';
 import '../screens/settings/digital_avatar_screen.dart';
 import '../screens/settings/linked_devices_screen.dart';
@@ -62,5 +63,9 @@ List<RouteBase> buildSettingsRoutes() => [
       GoRoute(
         path: SettingsRoutePaths.digitalAvatar,
         builder: (_, __) => const DigitalAvatarScreen(),
+      ),
+      GoRoute(
+        path: SettingsRoutePaths.calls,
+        builder: (_, __) => const CallsSettingsScreen(),
       ),
     ];

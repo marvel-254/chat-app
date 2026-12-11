@@ -76,12 +76,20 @@ jobs:
         # so a deep link or refresh loads the app.
         run: cp build/web/app/index.html build/web/app/404.html
 
+      - name: Generate sitemap.xml with current deploy date
+        run: |
+          set -euo pipefail
+          TODAY="$(date -u +%Y-%m-%d)"
+          echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://bro.omixsystems.store/</loc><lastmod>'"${TODAY}"'</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url><url><loc>https://bro.omixsystems.store/app/</loc><lastmod>'"${TODAY}"'</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url><url><loc>https://bro.omixsystems.store/blog/</loc><lastmod>'"${TODAY}"'</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url></urlset>' > build/web/sitemap.xml
+          echo "Generated sitemap.xml with lastmod=${TODAY}"
+
       - name: Verify structure
         run: |
           ls -la build/web/
           ls -la build/web/app/
           head -3 build/web/index.html
           head -3 build/web/app/index.html
+          cat build/web/sitemap.xml
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
