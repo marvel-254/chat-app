@@ -216,17 +216,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
         onPressed: _controller.isSending ? null : _startNewConversation,
         icon: const Icon(Icons.add_comment_outlined),
       ),
-      IconButton(
-        tooltip: 'Settings',
-        onPressed: () => context.push('/settings'),
-        icon: const Icon(Icons.settings_outlined),
-      ),
     ];
 
     return ResponsiveAppShell(
       title: 'Bestie',
       subtitle: 'BRO\u2019s AI companion',
-      navIndex: AppNav.bestie,
+      navIndex: AppNav.explore,
       actions: actions,
       body: AnimatedBuilder(
         animation: _controller,

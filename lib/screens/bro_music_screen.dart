@@ -1405,11 +1405,6 @@ class _BroMusicScreenState extends State<BroMusicScreen> {
             icon: const Icon(Icons.refresh),
             onPressed: _loading ? null : _load,
           ),
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: () => context.push('/settings'),
-            icon: const Icon(Icons.settings_outlined),
-          ),
         ],
       ),
       body: SafeArea(

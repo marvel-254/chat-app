@@ -40,13 +40,6 @@ class NavSidebar extends StatelessWidget {
         route: '/conversations',
       ),
       (
-        icon: Icons.auto_awesome_outlined,
-        selectedIcon: Icons.auto_awesome_rounded,
-        label: 'Bestie',
-        selected: location.startsWith('/bestie'),
-        route: '/bestie',
-      ),
-      (
         icon: Icons.groups_outlined,
         selectedIcon: Icons.groups_rounded,
         label: 'Circles',
@@ -68,17 +61,12 @@ class NavSidebar extends StatelessWidget {
         route: '/status',
       ),
       (
-        icon: Icons.music_note_outlined,
-        selectedIcon: Icons.music_note,
-        label: 'Music',
-        selected: location.startsWith('/music'),
-        route: '/music',
-      ),
-      (
         icon: Icons.explore_outlined,
         selectedIcon: Icons.explore_rounded,
         label: 'Explore',
-        selected: location.startsWith('/explore'),
+        selected: location.startsWith('/explore') ||
+            location.startsWith('/bestie') ||
+            location.startsWith('/music'),
         route: '/explore',
       ),
       (

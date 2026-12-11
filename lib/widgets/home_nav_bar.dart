@@ -60,11 +60,6 @@ class HomeNavBar extends StatelessWidget {
               label: 'Chats',
             ),
             NavigationDestination(
-              icon: Icon(Icons.auto_awesome_outlined),
-              selectedIcon: Icon(Icons.auto_awesome_rounded),
-              label: 'Bestie',
-            ),
-            NavigationDestination(
               icon: Icon(Icons.groups_outlined),
               selectedIcon: Icon(Icons.groups_rounded),
               label: 'Circles',
@@ -78,11 +73,6 @@ class HomeNavBar extends StatelessWidget {
               icon: Icon(Icons.slow_motion_video_outlined),
               selectedIcon: Icon(Icons.slow_motion_video_rounded),
               label: 'Updates',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.music_note_outlined),
-              selectedIcon: Icon(Icons.music_note),
-              label: 'Music',
             ),
             NavigationDestination(
               icon: Icon(Icons.explore_outlined),
