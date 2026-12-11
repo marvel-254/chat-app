@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -605,14 +606,66 @@ class _MessageBubble extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                SelectableText(
-                  message.content,
-                  style: TextStyle(
-                    color: isUser ? app_colors.P.darkOnAccent : app_colors.P.text,
-                    height: 1.45,
-                    fontSize: fontSize,
+                if (isUser)
+                  SelectableText(
+                    message.content,
+                    style: TextStyle(
+                      color: isUser ? app_colors.P.darkOnAccent : app_colors.P.text,
+                      height: 1.45,
+                      fontSize: fontSize,
+                    ),
+                  )
+                else
+                  MarkdownBody(
+                    data: message.content,
+                    selectable: true,
+                    styleSheet: MarkdownStyleSheet(
+                      p: TextStyle(
+                        color: app_colors.P.text,
+                        height: 1.45,
+                        fontSize: fontSize,
+                      ),
+                      code: TextStyle(
+                        color: app_colors.P.primary,
+                        fontFamily: 'monospace',
+                        fontSize: fontSize * 0.9,
+                        backgroundColor: app_colors.P.surfaceHigh,
+                      ),
+                      codeblockDecoration: BoxDecoration(
+                        color: app_colors.P.surfaceHigh,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      codeblockPadding: const EdgeInsets.all(12),
+                      blockquote: TextStyle(
+                        color: app_colors.P.muted,
+                        fontStyle: FontStyle.italic,
+                      ),
+                      a: TextStyle(
+                        color: app_colors.P.primary,
+                        decoration: TextDecoration.underline,
+                      ),
+                      h1: TextStyle(
+                        color: app_colors.P.text,
+                        fontSize: fontSize * 1.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      h2: TextStyle(
+                        color: app_colors.P.text,
+                        fontSize: fontSize * 1.3,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      h3: TextStyle(
+                        color: app_colors.P.text,
+                        fontSize: fontSize * 1.1,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onTapLink: (text, href, title) {
+                      if (href != null) {
+                        launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
+                      }
+                    },
                   ),
-                ),
                 if (!isUser && onShowActions != null)
                   Positioned(
                     top: 0,
