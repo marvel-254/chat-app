@@ -1,19 +1,26 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#000000">
-  <title>BRO — Talk like you mean it</title>
-  <meta name="description" content="A calmer, more personal place for the conversations that matter. Download BRO for Android or try the web app.">
-  <meta name="keywords" content="BRO, private messaging, Android chat, real-time messaging, dark mode">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+  <meta name="theme-color" content="#0C0D12">
+  <meta name="description" content="Bro — Connect Beyond Messaging. One place for conversations, communities and moments worth sharing.">
+  <meta name="keywords" content="messaging, chat, social, circles, voice calls, video calls, communities, Bro, OMIX Digital Solutions">
+
+  <!-- Canonical -->
   <link rel="canonical" href="https://bro.omixsystems.store/">
-  <link rel="icon" type="image/svg+xml" href="assets/branding/bro/logo.svg">
-  <link rel="alternate icon" type="image/png" href="favicon.png">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-  <meta property="og:site_name" content="BRO">
-  <meta property="og:title" content="BRO — Talk like you mean it">
-  <meta property="og:description" content="Less noise. More you. A calmer place for your conversations.">
+
+  <!-- Favicon & Icons -->
+  <link rel="icon" type="image/svg+xml" href="/assets/branding/bro/logo.svg">
+  <link rel="alternate icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+
+  <!-- Open Graph -->
+  <meta property="og:site_name" content="Bro">
+  <meta property="og:title" content="Bro — Connect Beyond Messaging">
+  <meta property="og:description" content="One place for conversations, communities and moments worth sharing.">
   <meta property="og:url" content="https://bro.omixsystems.store/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
@@ -22,367 +29,874 @@
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="BRO — Less noise. More you. A calmer place for private conversations.">
+  <meta property="og:image:alt" content="Bro — Connect Beyond Messaging">
+
+  <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="BRO — Talk like you mean it">
-  <meta name="twitter:description" content="Less noise. More you. A calmer place for your conversations.">
+  <meta name="twitter:title" content="Bro — Connect Beyond Messaging">
+  <meta name="twitter:description" content="One place for conversations, communities and moments worth sharing.">
   <meta name="twitter:image" content="https://bro.omixsystems.store/assets/og/bro-social-preview.png">
-  <meta name="twitter:image:alt" content="BRO — Less noise. More you. A calmer place for private conversations.">
-  <link rel="manifest" href="manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,500;0,700;1,700&family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/landing.css">
+  <meta name="twitter:image:alt" content="Bro — Connect Beyond Messaging">
+
+  <!-- Structured Data -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "BRO",
-    "url": "https://bro.omixsystems.store/",
-    "description": "A calmer, more personal place for the conversations that matter. Download BRO for Android or try the web app.",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": "https://bro.omixsystems.store/search?q={search_term_string}",
-      "query-input": "required name=search_term_string"
+    "@type": "SoftwareApplication",
+    "name": "Bro",
+    "applicationCategory": "SocialNetworkingApplication",
+    "operatingSystem": "Android, Web",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD",
+      "availability": "https://schema.org/InStock"
     },
+    "description": "Connect Beyond Messaging. One place for conversations, communities and moments worth sharing.",
+    "url": "https://bro.omixsystems.store/",
     "publisher": {
       "@type": "Organization",
-      "name": "BRO Project",
-      "url": "https://bro.omixsystems.store/",
-      "logo": {
-        "@type": "ImageObject",
-        "url": "https://bro.omixsystems.store/assets/branding/bro/logo.svg"
-      },
-      "sameAs": [
-        "https://github.com/marvel-254/chat-app",
-        "https://omixsystems.store"
-      ]
+      "name": "OMIX Digital Solutions",
+      "url": "https://omixsystems.store"
     }
   }
   </script>
+
+  <!-- Preconnect for fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" onload="this.rel='stylesheet'">
+
+  <title>Bro — Connect Beyond Messaging</title>
+
+  <!-- Design System -->
+  <link rel="stylesheet" href="/css/bro-brand.css">
+
+  <!-- Hero image preload -->
+  <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.jpg" fetchpriority="high">
 </head>
 <body>
-  <!-- SVG Liquid Distortion Filter (#wavy) -->
-  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
-    <defs>
-      <filter id="wavy">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" result="noise">
-          <animate attributeName="baseFrequency" dur="14s" values="0.012 0.018;0.018 0.012;0.012 0.018" repeatCount="indefinite" />
-        </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="12" />
-      </filter>
-    </defs>
-  </svg>
-  <div class="vertical-deco" aria-hidden="true">BRO // 2099 // LIQUID</div>
-  <div class="marquee-bar" aria-hidden="true">
-    <div class="marquee-track">
-      <span>✦ BRO // LIQUID MESSAGING</span>
-      <span>✦ ZERO ADS // ZERO FEED</span>
-      <span>✦ TALK LIKE YOU MEAN IT</span>
-      <span>✦ BUILT FOR YOUR CIRCLE</span>
-      <span>✦ BRO // LIQUID MESSAGING</span>
-      <span>✦ ZERO ADS // ZERO FEED</span>
-      <span>✦ TALK LIKE YOU MEAN IT</span>
-      <span>✦ BUILT FOR YOUR CIRCLE</span>
-    </div>
-  </div>
+  <!-- Navigation -->
+  <header class="site-header" id="siteHeader" role="banner">
+    <div class="header-inner">
+      <a href="/" class="logo" aria-label="Bro — Home">
+        <span class="logo-mark" aria-hidden="true">B</span>
+        <span>Bro</span>
+      </a>
 
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="wordmark" href="#top" aria-label="BRO home"><img class="brand-logo" src="assets/branding/bro/logo.svg" width="32" height="32" alt="">BRO</a>
-      <nav class="nav-links" aria-label="Main navigation">
-        <a href="/">Home</a>
-        <a href="/blog/">Blog</a>
-        <a href="/faq.html">FAQ</a>
-        <a href="/contact.html">Contact</a>
-        <a href="/beta.html">TRY BRO</a>
+      <nav class="nav-desktop" aria-label="Primary navigation">
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#circles" class="nav-link">Circles</a>
+        <a href="#discover" class="nav-link">Discover</a>
+        <a href="#about" class="nav-link">About</a>
+        <a href="#download" class="nav-link nav-cta btn btn-primary btn-sm">Download</a>
       </nav>
-      <div class="header-cta-group" style="display:flex;align-items:center;gap:12px;">
-        <a class="button button-ghost header-cta" href="app/"><span>Open web app ↗</span></a>
-        <a class="button button-chrome header-cta" href="#download"><span>Get BRO ↗</span></a>
-      </div>
+
+      <button class="nav-mobile-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navMobile">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
     </div>
+
+    <!-- Mobile Navigation -->
+    <div class="nav-overlay" id="navOverlay" aria-hidden="true"></div>
+    <nav class="nav-mobile" id="navMobile" role="navigation" aria-label="Mobile navigation">
+      <ul class="nav-mobile-list">
+        <li><a href="#features" class="nav-mobile-link">Features</a></li>
+        <li><a href="#circles" class="nav-mobile-link">Circles</a></li>
+        <li><a href="#discover" class="nav-mobile-link">Discover</a></li>
+        <li><a href="#about" class="nav-mobile-link">About</a></li>
+      </ul>
+      <div class="nav-mobile-cta">
+        <a href="#download" class="btn btn-primary btn-lg">Download for Android</a>
+        <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg" target="_blank" rel="noopener">Open Web App</a>
+      </div>
+    </nav>
   </header>
 
-  <main id="top">
-    <section class="hero">
-      <div class="hero-video-bg">
-        <video autoplay muted loop playsinline preload="metadata" poster="">
-          <source src="/assets/video/man_chatting_on_phone.mp4" type="video/mp4">
-        </video>
-        <div class="hero-video-overlay"></div>
+  <main id="main">
+    <!-- Hero Section -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg">
+        <img
+          class="hero-image"
+          src="/assets/photography/hero_lifestyle_1.jpg"
+          alt="Friends sharing a moment together in an urban setting, laughing and connecting"
+          fetchpriority="high"
+        >
+        <div class="hero-overlay"></div>
+        <div class="hero-vignette"></div>
       </div>
-      <div class="chrome-blob blob-1" aria-hidden="true"></div>
-      <div class="chrome-blob blob-2" aria-hidden="true"></div>
 
-      <div class="wrap hero-grid">
-        <div class="hero-content">
-          <div class="eyebrow">A little more human</div>
-          <h1>Less noise.<br>More <span>you.</span></h1>
-          <p class="hero-copy">A calmer corner of your phone for the people who make your day. No feed to keep up with. Just conversations worth having.</p>
-          <div class="hero-actions">
-            <a id="hero-download-btn" class="button button-acid" href="https://github.com/marvel-254/chat-app/releases/download/v1.6.5/app-arm64-v8a-release.apk">
-              <span id="hero-download-label">Get BRO for Android</span><span aria-hidden="true">↓</span>
-            </a>
-            <a class="button button-ghost" href="app/">Open web app ↗</a>
-          </div>
-          <div class="hero-note"><span>✦ Free to use</span><span>✦ No ads</span><span>✦ Made for your circle</span></div>
+      <div class="hero-content">
+        <div class="hero-badge" aria-hidden="true">
+          <span class="hero-badge-dot"></span>
+          <span>Now Available on Android</span>
         </div>
 
-        <div class="conversation-stage" aria-label="A sample BRO conversation, shown as a message layout">
-          <div class="chat-window">
-            <div class="window-top"><span class="window-label">The little things</span><span class="online-label"><i class="online-dot"></i>just now</span></div>
-            <div class="chat-day">Today · 8:42 PM</div>
-            <div class="message">Made it home. That was exactly the reset I needed.<span class="time">8:41 PM</span></div>
-            <div class="message message-out">Same here. Let’s do it again soon.<span class="time">8:42 PM · Read</span></div>
-            <div class="voice-message" aria-label="Voice message, twelve seconds"><span class="play-mark" aria-hidden="true">▶</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="voice-time">0:12</span></div>
-            <div class="window-compose"><span>+ A reply, whenever.</span><span class="compose-send" aria-hidden="true">↑</span></div>
-          </div>
-          <div class="stage-tag"><strong>Nothing to perform.</strong> Just be here.</div>
+        <h1 id="hero-title" class="hero-headline text-display">
+          More than messages.<br>More ways to connect.
+        </h1>
+
+        <p class="hero-subcopy text-body-lg">
+          One place for conversations, communities and moments worth sharing.
+        </p>
+
+        <div class="hero-cta-group">
+          <a href="https://github.com/marvel-254/chat-app/releases/latest" class="btn btn-primary btn-lg hero-cta-primary">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Download for Android
+          </a>
+          <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg hero-cta-secondary" target="_blank" rel="noopener">
+            Open Web App
+          </a>
+        </div>
+
+        <div class="hero-scroll-indicator" aria-hidden="true">
+          <span>Scroll to explore</span>
+          <svg class="scroll-arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M12 5v14M19 12l-7 7-7-7"/>
+          </svg>
         </div>
       </div>
-    </section>
 
-    <section class="section" id="features">
-      <div class="outline-bg-text" aria-hidden="true">SIGNAL</div>
-      <div class="wrap">
-        <div class="section-kicker">✦ Built around the conversation</div>
-        <h2 class="section-title">The good stuff, without the noise.</h2>
-        <p class="section-lead">BRO keeps the useful parts of messaging and leaves the rest outside the room.</p>
-        <div class="features">
-          <article class="feature glitch-hover">
-            <span class="feature-index"><svg class="thorn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14.5 9.5L24 12L14.5 14.5L12 24L9.5 14.5L0 12L9.5 9.5Z"/></svg> 01</span>
-            <h3>Room to talk</h3>
-            <p>Messages group naturally, so your words read like a conversation instead of a dashboard.</p>
-            <div class="feature-meta">Clean by default</div>
-          </article>
-          <article class="feature glitch-hover">
-            <span class="feature-index"><svg class="thorn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14.5 9.5L24 12L14.5 14.5L12 24L9.5 14.5L0 12L9.5 9.5Z"/></svg> 02</span>
-            <h3>Right there with you</h3>
-            <p>Quick delivery, live presence, voice notes and clear receipts keep your circle in sync.</p>
-            <div class="feature-meta">Real-time, not realtime noise</div>
-          </article>
-          <article class="feature glitch-hover">
-            <span class="feature-index"><svg class="thorn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14.5 9.5L24 12L14.5 14.5L12 24L9.5 14.5L0 12L9.5 9.5Z"/></svg> 03</span>
-            <h3>Easy on the eyes</h3>
-            <p>Deep night tones and considered contrast make space for long chats and late replies.</p>
-            <div class="feature-meta">Dark, with intention</div>
-          </article>
-          <article class="feature glitch-hover">
-            <span class="feature-index"><svg class="thorn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14.5 9.5L24 12L14.5 14.5L12 24L9.5 14.5L0 12L9.5 9.5Z"/></svg> 04</span>
-            <h3>Voice notes that breathe</h3>
-            <p>Drop a quick 12-second voice note when typing feels too slow. Built-in waveform playback, zero friction.</p>
-            <div class="feature-meta">Raw audio, instant send</div>
-          </article>
-          <article class="feature glitch-hover">
-            <span class="feature-index"><svg class="thorn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14.5 9.5L24 12L14.5 14.5L12 24L9.5 14.5L0 12L9.5 9.5Z"/></svg> 05</span>
-            <h3>Spaces for your crew</h3>
-            <p>Spin up dedicated group spaces for late-night plans, shared links, and inside jokes—without algorithmic clutter.</p>
-            <div class="feature-meta">Private group spaces</div>
-          </article>
-          <article class="feature glitch-hover">
-            <span class="feature-index"><svg class="thorn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0L14.5 9.5L24 12L14.5 14.5L12 24L9.5 14.5L0 12L9.5 9.5Z"/></svg> 06</span>
-            <h3>Android + Web sync</h3>
-            <p>Start a thread on your phone, pick it up on your laptop. Your circle stays synced across every screen.</p>
-            <div class="feature-meta">Cross-device continuity</div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section band-tight" id="testimonials">
-      <div class="outline-bg-text" aria-hidden="true">SIGNAL</div>
-      <div class="wrap">
-        <div class="section-kicker">✦ What early testers say</div>
-        <h2 class="section-title">Conversations that feel like yours again.</h2>
-        <div class="testimonials">
-          <article class="testimonial glitch-hover">
-            <span class="stars">★★★★★</span>
-            <blockquote>Finally, a messaging app that respects my attention. No feed, no ads, just my people.</blockquote>
-            <div class="author">Android Beta Tester<span>via Play Store</span></div>
-          </article>
-          <article class="testimonial glitch-hover">
-            <span class="stars">★★★★★</span>
-            <blockquote>Voice notes are game-changing. I send 10x more voice messages than texts now.</blockquote>
-            <div class="author">iOS Waitlist<span>via TestFlight</span></div>
-          </article>
-          <article class="testimonial glitch-hover">
-            <span class="stars">★★★★★</span>
-            <blockquote>Dark mode that doesn't hurt my eyes at 2am. The acid accent is *chef's kiss*.</blockquote>
-            <div class="author">Designer<span>via Discord</span></div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="press-strip" id="press">
-      <div class="wrap">
-        <div class="press-label">As seen in</div>
-        <div class="press-logos">
-          <span class="press-logo">GitHub Trending</span>
-          <span class="press-logo">Product Hunt</span>
-          <span class="press-logo">Hacker News</span>
-          <span class="press-logo">Reddit r/Android</span>
-          <span class="press-logo">Indie Hackers</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="band" id="beta-teaser">
-      <div class="wrap">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;">
-          <div>
-            <div class="section-kicker">✦ Want it now?</div>
-            <h2 class="section-title">Try BRO free today.</h2>
-            <p class="section-lead">Join the beta waitlist for early Android access, or open the web app instantly. No phone number required.</p>
-            <div class="gap-row" style="margin-top:24px;">
-              <a class="button button-acid" href="/beta.html"><span>Join beta waitlist ↗</span></a>
-              <a class="button button-ghost" href="/faq.html"><span>Read the FAQ</span></a>
+      <!-- Hero Product Preview -->
+      <div class="hero-preview" aria-hidden="true">
+        <div class="preview-frame">
+          <div class="preview-frame-header">
+            <div class="preview-dots">
+              <div class="preview-dot"></div>
+              <div class="preview-dot"></div>
+              <div class="preview-dot"></div>
             </div>
           </div>
-          <div class="qr-panel">
-            <img src="assets/branding/bro/qr-beta.png" alt="QR code to beta page" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
-            <div style="display:none;padding:20px;color:var(--muted);font:500 12px var(--font-mono);text-align:center;">QR code placeholder — add <code>assets/branding/bro/qr-beta.png</code></div>
-            <p class="qr-caption">Scan for beta</p>
-            <p class="qr-sub">bro.omixsystems.store/beta.html</p>
+          <div class="preview-frame-content">
+            <div class="preview-phone">
+              <div class="preview-phone-screen">
+                <div class="phone-status-bar">
+                  <span>9:41</span>
+                  <span>📶 🔋</span>
+                </div>
+                <div class="phone-chat-list">
+                  <div class="chat-item">
+                    <div class="chat-avatar" aria-hidden="true"></div>
+                    <div class="chat-info">
+                      <div class="chat-name">Alex &amp; Sam</div>
+                      <div class="chat-preview">📸 Photo from tonight...</div>
+                    </div>
+                    <span class="chat-time">Now</span>
+                  </div>
+                  <div class="chat-item">
+                    <div class="chat-avatar" aria-hidden="true"></div>
+                    <div class="chat-info">
+                      <div class="chat-name">Weekend Crew 🎉</div>
+                      <div class="chat-preview">You: See you at 7!</div>
+                    </div>
+                    <span class="chat-time">2h</span>
+                  </div>
+                  <div class="chat-item">
+                    <div class="chat-avatar" aria-hidden="true"></div>
+                    <div class="chat-info">
+                      <div class="chat-name">Mom</div>
+                      <div class="chat-preview">Voice message • 0:24</div>
+                    </div>
+                    <span class="chat-time">Yesterday</span>
+                  </div>
+                </div>
+                <div class="chat-input">
+                  <input type="text" class="chat-input-field" placeholder="Message" aria-label="Type a message" readonly>
+                  <button class="chat-input-btn" aria-label="Send message">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                      <line x1="22" y1="2" x2="11" y2="13"></line>
+                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="preview-info">
+              <h3 class="text-headline">Real conversations, beautifully designed</h3>
+              <p>Experience messaging that feels personal. Voice notes, reactions, media sharing — all in a calm, distraction-free space.</p>
+              <div class="preview-features">
+                <div class="preview-feature">
+                  <div class="feature-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                  </div>
+                  <div class="feature-text"><strong>Private &amp; Group Chats</strong> — End-to-end encrypted conversations</div>
+                </div>
+                <div class="preview-feature">
+                  <div class="feature-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <polygon points="10 8 16 12 10 16 10 8"></polygon>
+                    </svg>
+                  </div>
+                  <div class="feature-text"><strong>Voice &amp; Video Calls</strong> — HD quality, seamless switching</div>
+                </div>
+                <div class="preview-feature">
+                  <div class="feature-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="18" cy="5" r="3"></circle>
+                      <circle cx="6" cy="12" r="3"></circle>
+                      <circle cx="18" cy="19" r="3"></circle>
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                  </div>
+                  <div class="feature-text"><strong>Circles</strong> — Your people, your space</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="privacy-section" id="privacy">
-      <div class="wrap privacy-panel">
-        <div class="privacy-stamp" aria-hidden="true">
-          <div class="stamp-label">A smaller digital footprint</div>
-          <div>
-            <div class="stamp-number">Your</div>
-            <div class="stamp-foot">conversations stay yours.</div>
+    <!-- Messaging Showcase -->
+    <section id="features" class="section messaging" aria-labelledby="messaging-title">
+      <div class="container">
+        <div class="messaging-grid">
+          <div class="messaging-visual">
+            <div class="messaging-phone-frame">
+              <div class="phone-screen">
+                <div class="chat-header">
+                  <div class="chat-avatar-lg" aria-hidden="true"></div>
+                  <div>
+                    <div class="chat-title">Sarah Chen</div>
+                    <div class="chat-status">Online</div>
+                  </div>
+                </div>
+                <div class="chat-messages" role="log" aria-label="Conversation preview">
+                  <div class="message incoming">
+                    <div class="message-bubble">Hey! Saw the new Bro update 🎉</div>
+                    <div class="message-time">10:23 AM</div>
+                  </div>
+                  <div class="message outgoing">
+                    <div class="message-bubble">Yeah, the voice notes are so much better now</div>
+                    <div class="message-time">10:24 AM</div>
+                  </div>
+                  <div class="message incoming">
+                    <div class="message-bubble">Totally. And reactions make group chats way more fun</div>
+                    <div class="message-time">10:24 AM</div>
+                  </div>
+                  <div class="message outgoing">
+                    <div class="message-bubble">📸 <em>Shared a photo</em></div>
+                    <div class="message-time">10:25 AM</div>
+                  </div>
+                </div>
+                <div class="chat-input">
+                  <input type="text" class="chat-input-field" placeholder="Message" aria-label="Type a message" readonly>
+                  <button class="chat-input-btn" aria-label="Send">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                      <line x1="22" y1="2" x2="11" y2="13"></line>
+                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="privacy-copy">
-          <div class="section-kicker">✦ Privacy, in practice</div>
-          <h2>Trust should be built in.</h2>
-          <p>Your messages aren’t a product. BRO is designed around a minimal data footprint, protected conversations and no ad-tracking business model.</p>
-          <div class="privacy-list">
-            <div class="privacy-item"><strong>Private conversations</strong><span>Access controls keep each conversation in its own circle.</span></div>
-            <div class="privacy-item"><strong>No behavioral ads</strong><span>No ad profiles, feed optimization or activity tracking.</span></div>
-            <div class="privacy-item"><strong>Fewer permissions</strong><span>Start with an email. No phone book upload required.</span></div>
-            <div class="privacy-item"><strong>Open about the details</strong><span>Read our policies to understand how we handle your data.</span></div>
+
+          <div class="messaging-content reveal">
+            <span class="section-badge">Messaging</span>
+            <h2 id="messaging-title" class="section-title text-display messaging-title">Conversations that feel closer</h2>
+            <p class="messaging-description text-body-lg">Private chats that respect your attention. Voice messages, reactions, GIFs, media sharing — all designed to feel natural, not noisy.</p>
+
+            <div class="messaging-features">
+              <div class="messaging-feature reveal reveal-1">
+                <span class="feature-number">01</span>
+                <div class="feature-content">
+                  <h4>Voice Messages</h4>
+                  <p>Record and send voice notes with a single tap. Variable speed playback, waveform visualization, and hands-free listening.</p>
+                </div>
+              </div>
+              <div class="messaging-feature reveal reveal-2">
+                <span class="feature-number">02</span>
+                <div class="feature-content">
+                  <h4>Rich Reactions</h4>
+                  <p>Express yourself instantly with emoji reactions on any message. See who reacted at a glance.</p>
+                </div>
+              </div>
+              <div class="messaging-feature reveal reveal-3">
+                <span class="feature-number">03</span>
+                <div class="feature-content">
+                  <h4>Media Sharing</h4>
+                  <p>Share photos, videos, documents, and GIFs. Inline previews, gallery view, and save to device.</p>
+                </div>
+              </div>
+              <div class="messaging-feature reveal reveal-4">
+                <span class="feature-number">04</span>
+                <div class="feature-content">
+                  <h4>End-to-End Encryption</h4>
+                  <p>Your conversations stay private. Messages are encrypted on your device before they leave it.</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="download-section" id="download">
-      <div class="wrap">
-        <video class="download-bg" autoplay muted loop playsinline aria-hidden="true" poster="assets/images/bro_logo.png">
-          <source src="assets/images/bro-logo-spin.mp4" type="video/mp4">
-        </video>
-        <div class="download-overlay" aria-hidden="true"></div>
-        <div class="download-panel">
-          <div class="download-content">
-            <div class="download-kicker">✦ Your people are one tap away</div>
-            <h2>Make room for a better chat.</h2>
-            <p>Download BRO for Android, or open the web app and make your conversations feel like yours again.</p>
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;">
-          <a id="main-download-btn" class="button button-chrome" href="https://github.com/marvel-254/chat-app/releases/download/v1.6.5/app-arm64-v8a-release.apk">
-            <span id="main-download-label">Download BRO for Android (APK)</span><span aria-hidden="true">↓</span>
+    <!-- Circles Showcase -->
+    <section id="circles" class="section circles" aria-labelledby="circles-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-badge">Circles</span>
+          <h2 id="circles-title" class="section-title text-display">Your people. Your space.</h2>
+          <p class="section-subtitle">Group communication designed for real communities. Not channels. Not servers. Just your circles.</p>
+        </div>
+
+        <div class="circles-grid">
+          <div class="circles-visual reveal">
+            <div class="circles-illustration" role="img" aria-label="Circle connections diagram showing a central group with four connected members">
+              <div class="circle-group">
+                <div class="circle-node center" aria-hidden="true">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                </div>
+                <div class="circle-node tl" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
+                </div>
+                <div class="circle-node tr" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+                </div>
+                <div class="circle-node bl" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </div>
+                <div class="circle-node br" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+                </div>
+                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-45deg);" aria-hidden="true"></div>
+                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(45deg);" aria-hidden="true"></div>
+                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(135deg);" aria-hidden="true"></div>
+                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-135deg);" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="circles-content reveal">
+            <div class="circles-capabilities">
+              <article class="capability-card">
+                <div class="capability-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
+                </div>
+                <h4>Group Conversations</h4>
+                <p>Threaded replies, mentions, and inline media keep discussions organized.</p>
+              </article>
+              <article class="capability-card">
+                <div class="capability-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                </div>
+                <h4>Polls &amp; Decisions</h4>
+                <p>Create polls to make group decisions fast. Real-time results, anonymous options.</p>
+              </article>
+              <article class="capability-card">
+                <div class="capability-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                </div>
+                <h4>Events &amp; Announcements</h4>
+                <p>Schedule events with reminders. Pin announcements so everyone sees them.</p>
+              </article>
+              <article class="capability-card">
+                <div class="capability-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </div>
+                <h4>Group Media</h4>
+                <p>Shared gallery for photos, videos, and files. Never lose track of what was shared.</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Voice & Video Showcase -->
+    <section id="calls" class="section calls" aria-labelledby="calls-title">
+      <div class="container">
+        <div class="calls-grid">
+          <div class="calls-visual reveal">
+            <div class="call-frame" role="img" aria-label="Video call interface showing participants and controls">
+              <div class="call-video" style="background: linear-gradient(135deg, #1A1C12 0%, #0D0E13 100%);"></div>
+              <div class="call-overlay"></div>
+              <div class="call-participants" aria-hidden="true">
+                <div class="participant-avatar"></div>
+                <div class="participant-avatar"></div>
+                <div class="participant-avatar"></div>
+              </div>
+              <div class="call-controls">
+                <button class="call-btn secondary" aria-label="Mute microphone">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                </button>
+                <button class="call-btn primary" aria-label="Toggle camera">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="12" r="4"></circle></svg>
+                </button>
+                <button class="call-btn end" aria-label="End call">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 0 0-10 10"></path><path d="M12 22a10 10 0 0 1 10-10"></path></svg>
+                </button>
+                <button class="call-btn secondary" aria-label="Switch camera">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><path d="M17 12h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h3"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="calls-content reveal">
+            <span class="section-badge">Voice &amp; Video</span>
+            <h2 id="calls-title" class="section-title text-display calls-title">Closer, even from miles away</h2>
+            <p class="calls-description text-body-lg">High-quality voice and video calls that feel like you're in the same room. Switch cameras, share your screen, see call history — all seamless.</p>
+
+            <div class="calls-features">
+              <div class="call-feature reveal reveal-1">
+                <div class="call-feature-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path></svg>
+                </div>
+                <div class="call-feature-text">
+                  <strong>Voice Calling</strong>
+                  <span>Crystal-clear audio with noise suppression. Works on any connection.</span>
+                </div>
+              </div>
+              <div class="call-feature reveal reveal-2">
+                <div class="call-feature-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="12" r="4"></circle></svg>
+                </div>
+                <div class="call-feature-text">
+                  <strong>Video Calling</strong>
+                  <span>HD video with automatic quality adjustment. Picture-in-picture support.</span>
+                </div>
+              </div>
+              <div class="call-feature reveal reveal-3">
+                <div class="call-feature-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 12h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h3"></path></svg>
+                </div>
+                <div class="call-feature-text">
+                  <strong>Camera Switching</strong>
+                  <span>Instantly flip between front and rear cameras mid-call.</span>
+                </div>
+              </div>
+              <div class="call-feature reveal reveal-4">
+                <div class="call-feature-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 0 0-10 10"></path></svg>
+                </div>
+                <div class="call-feature-text">
+                  <strong>Call History</strong>
+                  <span>See all incoming, outgoing, and missed calls. Redial with one tap.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Discover Showcase -->
+    <section id="discover" class="section discover" aria-labelledby="discover-title">
+      <div class="container">
+        <div class="discover-grid">
+          <div class="discover-visual reveal">
+            <div class="discover-phone">
+              <div class="discover-screen">
+                <div class="discover-header">
+                  <h3 class="text-headline" style="font-size: var(--font-size-base);">Discover</h3>
+                  <div class="discover-tabs">
+                    <button class="discover-tab active" aria-selected="true">For You</button>
+                    <button class="discover-tab" aria-selected="false">Music</button>
+                    <button class="discover-tab" aria-selected="false">Trending</button>
+                  </div>
+                </div>
+                <div class="discover-feed" role="feed" aria-label="Discover content feed">
+                  <article class="discover-card">
+                    <div class="discover-card-media">
+                      <div class="play-indicator" aria-hidden="true">
+                        <button class="play-btn" aria-label="Play video">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="discover-card-body">
+                      <h4 class="discover-card-title">Sunset Sessions</h4>
+                      <div class="discover-card-meta">
+                        <span>🎵 Electronic</span>
+                        <span>2.4K plays</span>
+                      </div>
+                    </div>
+                  </article>
+                  <article class="discover-card">
+                    <div class="discover-card-media">
+                      <div class="play-indicator" aria-hidden="true">
+                        <button class="play-btn" aria-label="Play video">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="discover-card-body">
+                      <h4 class="discover-card-title">Morning Coffee Vibes</h4>
+                      <div class="discover-card-meta">
+                        <span>☕ Lo-fi</span>
+                        <span>1.8K plays</span>
+                      </div>
+                    </div>
+                  </article>
+                  <article class="discover-card">
+                    <div class="discover-card-media">
+                      <div class="play-indicator" aria-hidden="true">
+                        <button class="play-btn" aria-label="Play video">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="discover-card-body">
+                      <h4 class="discover-card-title">Weekend Drive</h4>
+                      <div class="discover-card-meta">
+                        <span>🚗 Indie</span>
+                        <span>3.1K plays</span>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="discover-content reveal">
+            <span class="section-badge">Discover</span>
+            <h2 id="discover-title" class="section-title text-display discover-title">There's more to discover</h2>
+            <p class="discover-description text-body-lg">Curated music, trending content, and personalized recommendations. All in one place, no algorithm anxiety.</p>
+
+            <div class="discover-sources">
+              <span class="source-badge">SoundCloud</span>
+              <span class="source-badge">Audius</span>
+              <span class="source-badge">Bandcamp</span>
+              <span class="source-badge">Local Files</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Connected AI Section -->
+    <section id="ai" class="section connected-ai" aria-labelledby="ai-title">
+      <div class="container">
+        <div class="ai-grid">
+          <div class="ai-visual reveal">
+            <div class="ai-illustration" role="img" aria-label="AI agents connected to a central user node">
+              <div class="ai-pulse" aria-hidden="true"></div>
+              <div class="ai-pulse" aria-hidden="true"></div>
+              <div class="ai-pulse" aria-hidden="true"></div>
+              <div class="ai-node user" aria-hidden="true">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle></svg>
+              </div>
+              <div class="ai-node agent a1" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+              </div>
+              <div class="ai-node agent a2" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+              </div>
+              <div class="ai-node agent a3" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              </div>
+              <div class="ai-node agent a4" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
+              </div>
+              <div class="ai-connection" style="width: 120px; left: 50%; top: 50%; transform: translate(-50%, -50%) translateY(-90px);" aria-hidden="true"></div>
+              <div class="ai-connection" style="width: 120px; left: 50%; top: 50%; transform: translate(-50%, -50%) translateX(90px) rotate(90deg);" aria-hidden="true"></div>
+              <div class="ai-connection" style="width: 120px; left: 50%; top: 50%; transform: translate(-50%, -50%) translateY(90px);" aria-hidden="true"></div>
+              <div class="ai-connection" style="width: 120px; left: 50%; top: 50%; transform: translate(-50%, -50%) translateX(-90px) rotate(90deg);" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="ai-content reveal">
+            <span class="section-badge">Connected AI</span>
+            <h2 id="ai-title" class="section-title text-display ai-title">Connected AI Experiences</h2>
+            <p class="ai-description text-body-lg">We're building toward a future where you can connect AI agents to help manage your communication — summarizing conversations, drafting replies, organizing circles, and more.</p>
+
+            <div class="ai-vision">
+              <h4>The Vision</h4>
+              <p>Imagine an agent that catches you up on a busy group chat, drafts a thoughtful reply to a voice note, or helps plan an event in your circle — all while you stay in control. Bro is the platform; you bring the agents.</p>
+            </div>
+
+            <div class="ai-capabilities">
+              <div class="ai-capability">
+                <span class="ai-capability-dot" aria-hidden="true"></span>
+                <span>Conversation summaries (planned)</span>
+              </div>
+              <div class="ai-capability">
+                <span class="ai-capability-dot" aria-hidden="true"></span>
+                <span>Smart reply suggestions (planned)</span>
+              </div>
+              <div class="ai-capability">
+                <span class="ai-capability-dot" aria-hidden="true"></span>
+                <span>Circle event planning assistant (planned)</span>
+              </div>
+              <div class="ai-capability">
+                <span class="ai-capability-dot" aria-hidden="true"></span>
+                <span>Content discovery curation (planned)</span>
+              </div>
+              <div class="ai-capability">
+                <span class="ai-capability-dot" aria-hidden="true"></span>
+                <span>Bring your own agent (future)</span>
+              </div>
+            </div>
+
+            <div class="ai-disclaimer">
+              <strong>Note:</strong> AI features shown are planned or in development. Bro is not an AI chatbot — it's a communication platform. Connected agents will be opt-in, user-controlled, and privacy-first.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download CTA Section -->
+    <section id="download" class="section download" aria-labelledby="download-title">
+      <div class="download-bg" aria-hidden="true"></div>
+
+      <div class="download-content">
+        <span class="download-badge">Ready to connect?</span>
+        <h2 id="download-title" class="download-title text-display">Your conversations deserve a better home</h2>
+        <p class="download-subtitle text-body-lg">Join thousands already using Bro for conversations that matter.</p>
+
+        <div class="download-devices" aria-hidden="true">
+          <div class="device-mockup">
+            <div class="device-phone">
+              <div class="device-phone-screen">
+                <div class="phone-screen-header">
+                  <span>9:41</span>
+                  <span>📶 🔋</span>
+                </div>
+                <div class="phone-screen-body">
+                  <span class="logo-mark" style="width: 48px; height: 48px; font-size: 24px;">B</span>
+                  <p>Welcome to Bro</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="device-mockup">
+            <div class="device-web">
+              <div class="device-web-screen">
+                <div class="web-screen-header">
+                  <div class="web-dots">
+                    <div class="web-dot"></div>
+                    <div class="web-dot"></div>
+                    <div class="web-dot"></div>
+                  </div>
+                  <div class="web-address">bro.omixsystems.store/app</div>
+                </div>
+                <div class="web-screen-body">
+                  <span class="logo-mark" style="width: 48px; height: 48px; font-size: 24px;">B</span>
+                  <p>Open in browser</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="download-cta-group">
+          <a href="https://github.com/marvel-254/chat-app/releases/latest" class="btn btn-primary btn-lg download-cta-primary">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Download for Android
           </a>
-          <a class="button button-ghost" href="app/" style="min-height:52px;padding:0 26px;"><span>Open web app ↗</span></a>
+          <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg download-cta-secondary" target="_blank" rel="noopener">
+            Open Web App
+          </a>
         </div>
-        <div id="release-info" class="release-info">Latest Release v1.6.5 · arm64-v8a</div>
-        <div class="arch-downloads">
-          <span class="arch-label">Other builds</span>
-          <a id="arch-arm64" class="arch-link" href="https://github.com/marvel-254/chat-app/releases/download/v1.6.5/app-arm64-v8a-release.apk">arm64-v8a</a>
-          <a id="arch-v7a" class="arch-link" href="https://github.com/marvel-254/chat-app/releases/download/v1.6.5/app-armeabi-v7a-release.apk">armeabi-v7a</a>
-          <a id="arch-x86" class="arch-link" href="https://github.com/marvel-254/chat-app/releases/download/v1.6.5/app-x86_64-release.apk">x86_64</a>
-        </div>
-          </div>
+
+        <div class="download-links">
+          <a href="https://github.com/marvel-254/chat-app/releases" class="download-link" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a10 10 0 0 0-10 10"></path></svg>
+            View all releases on GitHub
+          </a>
+          <a href="/help" class="download-link">Help Center</a>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="footer-top">
-        <a class="footer-brand" href="#top"><img class="brand-logo" src="assets/branding/bro/logo.svg" width="32" height="32" alt=""><span class="footer-brand-copy"><strong>BRO</strong><span>Talk like you mean it.</span></span></a>
-        <nav class="footer-links" aria-label="Footer navigation">
-          <a href="/">Home</a>
-          <a href="/blog/">Blog</a>
-          <a href="/faq.html">FAQ</a>
-          <a href="/contact.html">Contact</a>
-          <a href="/beta.html">TRY BRO</a>
-          <a href="legal/terms.html">Terms</a>
-          <a href="legal/privacy.html">Privacy policy</a>
+  <!-- Footer -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="footer-logo">
+            <span class="logo-mark" aria-hidden="true">B</span>
+            <span>Bro</span>
+          </div>
+          <p class="footer-tagline">Connect Beyond Messaging. One place for conversations, communities and moments worth sharing.</p>
+          <div class="footer-social">
+            <a href="https://twitter.com/omixsystems" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on X">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path></svg>
+            </a>
+            <a href="https://github.com/marvel-254" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on GitHub">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-10 10c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 12 6.84c.85.004 1.7.13 2.5.37 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"></path></svg>
+            </a>
+            <a href="mailto:hello@omixsystems.store" class="social-link" aria-label="Email us">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="footer-column">
+          <h4>Product</h4>
+          <nav class="footer-links" aria-label="Product links">
+            <a href="#features" class="footer-link">Features</a>
+            <a href="#circles" class="footer-link">Circles</a>
+            <a href="#discover" class="footer-link">Discover</a>
+            <a href="#download" class="footer-link">Download</a>
+            <a href="https://bro.omixsystems.store/app/" class="footer-link" target="_blank" rel="noopener">Web App</a>
+          </nav>
+        </div>
+
+        <div class="footer-column">
+          <h4>Company</h4>
+          <nav class="footer-links" aria-label="Company links">
+            <a href="#about" class="footer-link">About</a>
+            <a href="https://omixsystems.store" class="footer-link" target="_blank" rel="noopener">OMIX Digital Solutions</a>
+            <a href="/careers" class="footer-link">Careers</a>
+            <a href="/press" class="footer-link">Press</a>
+            <a href="/blog" class="footer-link">Blog</a>
+          </nav>
+        </div>
+
+        <div class="footer-column">
+          <h4>Support</h4>
+          <nav class="footer-links" aria-label="Support links">
+            <a href="/help" class="footer-link">Help Center</a>
+            <a href="/contact" class="footer-link">Contact Us</a>
+            <a href="/faq" class="footer-link">FAQ</a>
+            <a href="/status" class="footer-link">System Status</a>
+            <a href="/feedback" class="footer-link">Send Feedback</a>
+          </nav>
+        </div>
+
+        <div class="footer-column">
+          <h4>Legal</h4>
+          <nav class="footer-links" aria-label="Legal links">
+            <a href="/privacy" class="footer-link">Privacy Policy</a>
+            <a href="/terms" class="footer-link">Terms of Service</a>
+            <a href="/cookies" class="footer-link">Cookie Policy</a>
+            <a href="/security" class="footer-link">Security</a>
+            <a href="/guidelines" class="footer-link">Community Guidelines</a>
+          </nav>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p class="footer-copyright">&copy; 2024 OMIX Digital Solutions. All rights reserved.</p>
+        <nav class="footer-legal" aria-label="Legal links">
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/cookies">Cookies</a>
+          <a href="https://omixsystems.store" target="_blank" rel="noopener">OMIX Digital Solutions</a>
         </nav>
       </div>
-      <div class="footer-bottom">
-        <span>© 2026 BRO Project</span>
-        <div class="footer-legal"><a href="legal/cookie.html">Cookies</a></div>
-        <div class="footer-credit">Built by <a href="https://omixsystems.store" target="_blank" rel="noopener">Omix Digital Solutions</a></div>
-      </div>
-      <form class="newsletter" data-formspree action="https://formspree.io/f/mpprzljr" method="POST" aria-label="Newsletter signup">
-        <input type="hidden" name="_subject" value="BRO Newsletter Signup">
-        <input type="hidden" name="_gotcha" class="form-honeypot" tabindex="-1" autocomplete="off">
-        <input type="email" name="email" placeholder="your@email.com" aria-label="Email address" required>
-        <button type="submit" class="button button-acid"><span>Subscribe</span></button>
-        <p class="form-note-subtle" style="margin-top:8px;max-width:300px;">No spam. Unsubscribe anytime. <a href="legal/privacy.html">Privacy</a>.</p>
-      </form>
     </div>
   </footer>
 
-  <div class="marquee-bar bottom-bar" aria-hidden="true">
-    <div class="marquee-track">
-      <span>✦ BRO // NO FEED</span>
-      <span>✦ ANDROID + WEB</span>
-      <span>✦ PRIVATE BY DESIGN</span>
-      <span>✦ OMIX DIGITAL SOLUTIONS</span>
-      <span>✦ BRO // NO FEED</span>
-      <span>✦ ANDROID + WEB</span>
-      <span>✦ PRIVATE BY DESIGN</span>
-      <span>✦ OMIX DIGITAL SOLUTIONS</span>
-    </div>
-  </div>
-
-  <script src="js/landing.js"></script>
-  <script src="js/forms.js"></script>
+  <!-- JavaScript -->
   <script>
-    (async function() {
-      const repo = 'marvel-254/chat-app';
-      const mainBtn = document.getElementById('main-download-btn');
-      const mainLabel = document.getElementById('main-download-label');
-      const heroBtn = document.getElementById('hero-download-btn');
-      const heroLabel = document.getElementById('hero-download-label');
-      const infoEl = document.getElementById('release-info');
-      const linkArm64 = document.getElementById('arch-arm64');
-      const linkV7a = document.getElementById('arch-v7a');
-      const linkX86 = document.getElementById('arch-x86');
-      const formatBytes = (bytes) => bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : '';
-      try {
-        const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
-        if (!res.ok) throw new Error(`Release fetch status: ${res.status}`);
-        const release = await res.json();
-        const assets = release.assets || [];
-        const arm64 = assets.find((asset) => asset.name.includes('arm64-v8a'));
-        const v7a = assets.find((asset) => asset.name.includes('armeabi-v7a'));
-        const x86 = assets.find((asset) => asset.name.includes('x86_64'));
-        const primary = arm64 || assets[0];
-        if (primary) {
-          const label = `Download BRO for Android (${release.tag_name || 'Latest'})`;
-          if (mainBtn) mainBtn.href = primary.browser_download_url;
-          if (mainLabel) mainLabel.textContent = label;
-          if (heroBtn) heroBtn.href = primary.browser_download_url;
-          if (heroLabel) heroLabel.textContent = label;
-          if (infoEl) infoEl.textContent = `${release.tag_name || 'Latest'} · ${primary.name} ${formatBytes(primary.size) ? `(${formatBytes(primary.size)})` : ''}`;
+    // Intersection Observer for scroll animations
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          revealObserver.unobserve(entry.target);
         }
-        if (arm64 && linkArm64) linkArm64.href = arm64.browser_download_url;
-        if (v7a && linkV7a) linkV7a.href = v7a.browser_download_url;
-        if (x86 && linkX86) linkX86.href = x86.browser_download_url;
-      } catch (_) {
-        if (infoEl) infoEl.textContent = 'Latest release · Android builds for arm64, 32-bit and x86_64';
+      });
+    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+    document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+    // Header scroll effect
+    const header = document.getElementById('siteHeader');
+    let lastScrollY = window.scrollY;
+    const scrollThreshold = 50;
+
+    window.addEventListener('scroll', () => {
+      const currentScrollY = window.scrollY;
+      if (currentScrollY > scrollThreshold) {
+        header.classList.add('scrolled');
+      } else {
+        header.classList.remove('scrolled');
       }
-    })();
+      lastScrollY = currentScrollY;
+    }, { passive: true });
+
+    // Mobile navigation toggle
+    const navToggle = document.getElementById('navToggle');
+    const navMobile = document.getElementById('navMobile');
+    const navOverlay = document.getElementById('navOverlay');
+
+    function openMobileNav() {
+      navMobile.classList.add('open');
+      navOverlay.classList.add('visible');
+      navToggle.setAttribute('aria-expanded', 'true');
+      navOverlay.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeMobileNav() {
+      navMobile.classList.remove('open');
+      navOverlay.classList.remove('visible');
+      navToggle.setAttribute('aria-expanded', 'false');
+      navOverlay.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    navToggle.addEventListener('click', () => {
+      if (navMobile.classList.contains('open')) {
+        closeMobileNav();
+      } else {
+        openMobileNav();
+      }
+    });
+
+    navOverlay.addEventListener('click', closeMobileNav);
+
+    navMobile.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', closeMobileNav);
+    });
+
+    // Close on Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && navMobile.classList.contains('open')) {
+        closeMobileNav();
+      }
+    });
+
+    // Smooth scroll for anchor links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function(e) {
+        const targetId = this.getAttribute('href');
+        if (targetId === '#') return;
+        const target = document.querySelector(targetId);
+        if (target) {
+          e.preventDefault();
+          const headerHeight = header.offsetHeight;
+          const targetPosition = target.getBoundingClientRect().top + window.scrollY - headerHeight;
+          window.scrollTo({ top: targetPosition, behavior: 'smooth' });
+        }
+      });
+    });
+
+    // Respect prefers-reduced-motion
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (prefersReducedMotion.matches) {
+      document.documentElement.style.setProperty('--duration-instant', '0ms');
+      document.documentElement.style.setProperty('--duration-fast', '0ms');
+      document.documentElement.style.setProperty('--duration-normal', '0ms');
+      document.documentElement.style.setProperty('--duration-slow', '0ms');
+      document.documentElement.style.setProperty('--duration-cinematic', '0ms');
+    }
   </script>
 </body>
 </html>
