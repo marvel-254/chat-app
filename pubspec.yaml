@@ -1,5 +1,5 @@
 name: bro_chat
-version: 1.7.0+41
+version: 1.8.0+42
 
 description: "BRO - A beautifully dark messaging app."
 # The following line prevents the package from being accidentally published to
