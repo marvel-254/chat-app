@@ -74,10 +74,14 @@ else:
     passed(f"✓ All {len(imgs)} images have alt or aria-hidden")
 
 # --- Link rel attributes ---
-ext_links = re.findall(r'<a[^>]+href="https?://[^"]+"', landing)
+# Match full <a> tags with https href
+import re
+ext_links = re.findall(r'<a[^>]*href="https?://[^"]+"[^>]*>', landing)
 no_rel = [l for l in ext_links if 'rel=' not in l and 'noopener' not in l]
 if no_rel:
-    warning(f"✗ {len(no_rel)} external links missing rel='noopener'")
+    warning(f"✗ {len(no_rel)} external links missing rel='noopener' (out of {len(ext_links)} total)")
+    for l in no_rel:
+        warning(f"    → {l[:120]}...")
 else:
     passed(f"✓ All {len(ext_links)} external links have rel attributes")
 

@@ -52,8 +52,7 @@ def main() -> None:
     release = fetch_latest_release()
     tag = release.get("tag_name", "latest")
     published = (release.get("published_at") or TODAY)[:10]
-    pages_today = PAGES
-    pages_today.append(("", "daily", "0.9"))  # bump changelog visibility via landing page
+    pages_today = PAGES  # No duplicate root URL; landing page is the primary entry point
 
     urls = []
     for path, freq, prio in pages_today:

@@ -27,6 +27,13 @@ BRO's public website is https://bro.omixsystems.store/. The landing page is the 
 
 BRO focuses on direct conversations rather than public feeds. Product features include real-time messaging, voice notes, presence, and a dark-first interface. The landing page offers Android APK downloads and a same-site link to the web app.
 
+## Current release
+
+- **Latest version**: v1.8.1 (see [release.json](https://bro.omixsystems.store/release.json) for machine-readable data)
+- **Release notes**: [GitHub releases](https://github.com/marvel-254/chat-app/releases)
+- **Changelog**: Available via landing page What's New section and [release.json](https://bro.omixsystems.store/release.json)
+- **Download URLs**: Provided in release.json per architecture (arm64-v8a, armeabi-v7a, x86_64)
+
 ## Technical notes
 
 - Canonical website: https://bro.omixsystems.store/

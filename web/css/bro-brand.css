@@ -1836,6 +1836,9 @@ ul, ol { list-style: none; }
   .changelog-header { flex-direction: column; align-items: flex-start; }
   .changelog-version { align-self: flex-start; }
   .changelog-type { font-size: 0.6rem; padding: 2px 8px; }
+
+  /* Disable fixed attachment on mobile for performance */
+  .section::before { background-attachment: scroll; }
 }
 
 /* prefers-reduced-motion: show poster instead of video */
@@ -1867,7 +1870,24 @@ ul, ol { list-style: none; }
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
-  opacity: 0.03;
+  opacity: 0.06;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Darken per-section so text stays readable over photography */
+.section.messaging::before { opacity: 0.08; }
+.section.circles::before { opacity: 0.08; }
+.section.calls::before { opacity: 0.07; }
+.section.discover::before { opacity: 0.07; }
+.section.connected-ai::before { opacity: 0.08; }
+.section.about::before { opacity: 0.06; }
+
+.section::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 13, 18, 0.6) 0%, rgba(12, 13, 18, 0.85) 100%);
   z-index: 0;
   pointer-events: none;
 }
@@ -1876,6 +1896,9 @@ ul, ol { list-style: none; }
   position: relative;
   z-index: 1;
 }
+
+/* The download section has its own directional scrim; don't double-darken it */
+.section.download::after { display: none; }
 
 /* ==========================================================================
    About Section & 3D Carousel
@@ -2276,4 +2299,262 @@ ul, ol { list-style: none; }
   padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0);
   white-space: nowrap; border: 0;
+}
+/* ==========================================================================
+   Page Guide — Floating tour with tooltips
+   ========================================================================== */
+.page-guide-fab {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 1000;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-lg), var(--shadow-glow-sm);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(20px) scale(0.9);
+  transition: opacity 0.3s var(--ease-decelerate),
+              visibility 0.3s,
+              transform 0.3s var(--ease-decelerate),
+              box-shadow 0.3s;
+}
+
+.page-guide-fab.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.page-guide-fab:hover {
+  box-shadow: var(--shadow-xl), var(--shadow-glow);
+  transform: translateY(-2px) scale(1.02);
+}
+
+.page-guide-fab:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.fab-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--brand-primary);
+  opacity: 0;
+  animation: fabPulse 2s ease-out infinite;
+}
+
+@keyframes fabPulse {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.page-guide-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s var(--ease-decelerate),
+              visibility 0.3s;
+}
+
+.page-guide-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.page-guide-highlight {
+  position: absolute;
+  z-index: 1002;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--brand-primary);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5),
+              0 0 0 2px var(--brand-primary),
+              0 0 24px var(--brand-primary);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, visibility 0.2s,
+              top 0.4s var(--ease-decelerate),
+              left 0.4s var(--ease-decelerate),
+              width 0.4s var(--ease-decelerate),
+              height 0.4s var(--ease-decelerate);
+}
+
+.page-guide-highlight.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.page-guide-tooltip {
+  position: fixed;
+  z-index: 1003;
+  max-width: 360px;
+  min-width: 280px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  padding: var(--space-5);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px) scale(0.95);
+  transition: opacity 0.25s var(--ease-decelerate),
+              visibility 0.25s,
+              transform 0.25s var(--ease-decelerate);
+}
+
+.page-guide-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.page-guide-tooltip.bottom-sheet {
+  left: var(--space-4) !important;
+  right: var(--space-4) !important;
+  bottom: var(--space-4) !important;
+  top: auto !important;
+  transform: translateY(100%) !important;
+  max-width: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.page-guide-tooltip.bottom-sheet.visible {
+  transform: translateY(0) !important;
+}
+
+.tooltip-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.tooltip-title {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.tooltip-close {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xl);
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, color 0.2s;
+  flex-shrink: 0;
+}
+
+.tooltip-close:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.tooltip-body {
+  margin-bottom: var(--space-4);
+}
+
+.tooltip-text {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0 0 var(--space-3);
+}
+
+.tooltip-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.progress-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.progress-dots .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  transition: background 0.2s, transform 0.2s;
+}
+
+.progress-dots .dot.active {
+  background: var(--brand-primary);
+  transform: scale(1.2);
+}
+
+.progress-text {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+.tooltip-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.tooltip-skip {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  padding: var(--space-2) var(--space-3);
+}
+
+.tooltip-nav {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-guide-fab,
+  .page-guide-overlay,
+  .page-guide-highlight,
+  .page-guide-tooltip,
+  .fab-pulse {
+    animation: none !important;
+    transition: none !important;
+  }
+  .fab-pulse { display: none; }
+}
+
+@media (max-width: 767px) {
+  .page-guide-fab {
+    bottom: var(--space-4);
+    right: var(--space-4);
+    width: 48px;
+    height: 48px;
+  }
+  .page-guide-tooltip {
+    margin: 0;
+  }
 }
