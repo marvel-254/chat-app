@@ -1131,4 +1131,34 @@ class AdminService {
         return listAppReviews();
     }
   }
+
+  /// Get approved reviews that have consented to be used as public testimonials.
+  /// Returns reviews with rating, text, and anonymized user info (first letter of email).
+  Future<List<AppReview>> getApprovedTestimonials() async {
+    try {
+      final response = await Supa.client
+          .from('app_reviews')
+          .select('id, user_id, rating, text, consent_public_testimonial, moderation_status, created_at, updated_at')
+          .eq('moderation_status', 'approved')
+          .eq('consent_public_testimonial', true)
+          .order('updated_at', ascending: false)
+          .limit(50);
+
+      final reviewsData = response as List;
+      final userIds = reviewsData.map((r) => r['user_id'] as String).toSet();
+      final usersResponse = await Supa.client
+          .from('auth.users')
+          .select('id, email')
+          .inFilter('id', userIds.toList());
+
+      final userEmails = {for (var u in usersResponse) u['id'] as String: u['email'] as String};
+
+      return reviewsData.map((r) => AppReview.fromMap({
+        ...r,
+        'user_email': userEmails[r['user_id'] as String],
+      })).toList();
+    } catch (e) {
+      return <AppReview>[];
+    }
+  }
 }

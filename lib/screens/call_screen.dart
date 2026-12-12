@@ -1,9 +1,11 @@
 import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/profile.dart';
 import '../models/call_record.dart';
 import '../services/call_ice.dart';
@@ -90,6 +92,8 @@ class _CallScreenState extends State<CallScreen> {
   bool _sessionCreated = false, _serverConnectedReported = false;
   bool _finishing = false;
   bool _turnAvailable = false;
+  bool _peerPrepared = false;
+  bool _channelSubscribed = false;
   DateTime? _lastHeartbeat;
   String _status = 'Preparing call…';
   late final String _myId;
@@ -160,65 +164,17 @@ class _CallScreenState extends State<CallScreen> {
       ]).then<void>((_) {});
       await _rendererSetup;
       if (_finished) return;
-      if (!widget.outgoing) {
-        final record = await Calls.get(widget.callId);
-        if (_finished) return;
-        if (record == null ||
-            record.status != CallStatus.ringing ||
-            record.calleeId != _myId ||
-            record.callerId != _peerId ||
-            record.conversationId != widget.conversationId ||
-            record.video != widget.video) {
-          await _finish(error: 'This call is no longer available.');
-          return;
-        }
-        // Callee must be fully ready (peer connection + media + Realtime subscribed)
-        // before accepting, so the caller's offer isn't missed.
-        await _preparePeer();
-        if (_finished) return;
-        // Now subscribe to the signaling channel.
-        final channel = _client.channel(
-          'bro-call:${widget.callId}',
-          opts: const RealtimeChannelConfig(private: true),
-        );
-        _channel = channel;
-        final subscribed = Completer<void>();
-        channel
-            .onBroadcast(
-          event: 'signal',
-          callback: (payload) {
-            _signals = _signals.then((_) => _onSignal(payload)).catchError((
-              Object _,
-            ) {
-              if (!_finished) {
-                unawaited(
-                  _finish(action: 'fail', error: 'Call signaling failed.'),
-                );
-              }
-            });
-          },
-        )
-            .subscribe((status, _) {
-          if (status == RealtimeSubscribeStatus.subscribed &&
-              !subscribed.isCompleted) {
-            subscribed.complete();
-          }
-        });
-        await subscribed.future.timeout(Calls.timeout);
-        if (_finished) return;
-        // Only now accept the call on the server.
-        final claimed = await Calls.advance(widget.callId, 'accept');
-        _transition(CallPhase.accepted);
-        _sessionCreated = claimed.status == CallStatus.accepted;
-        if (_finished) {
-          if (_sessionCreated) unawaited(_advanceQuietly('end'));
-          return;
-        }
-        _applyRecord(claimed);
-        if (_finished) return;
-        setState(() => _signalingReady = true);
-      }
+
+      // Prepare peer connection and media exactly once.
+      await _preparePeerAndMedia();
+      if (_finished) return;
+
+      // Subscribe to the signaling channel exactly once.
+      await _subscribeSignaling();
+      if (_finished) return;
+
       if (widget.outgoing) {
+        // Caller: create call record and send offer when callee is ready.
         final record = await Calls.start(
           widget.callId,
           widget.conversationId,
@@ -232,49 +188,42 @@ class _CallScreenState extends State<CallScreen> {
         }
         _applyRecord(record);
         if (_finished) return;
-        await _preparePeer();
-        if (_finished) return;
+        // Signal readiness; callee will respond with 'ready' when subscribed.
+        await _send('ready', {});
       } else {
-        await _preparePeer();
+        // Callee: validate incoming call, then accept.
+        final record = await Calls.get(widget.callId);
         if (_finished) return;
-      }
-      final channel = _client.channel(
-        'bro-call:${widget.callId}',
-        opts: const RealtimeChannelConfig(private: true),
-      );
-      _channel = channel;
-      final subscribed = Completer<void>();
-      channel
-          .onBroadcast(
-        event: 'signal',
-        callback: (payload) {
-          _signals = _signals.then((_) => _onSignal(payload)).catchError((
-            Object _,
-          ) {
-            if (!_finished) {
-              unawaited(
-                _finish(action: 'fail', error: 'Call signaling failed.'),
-              );
-            }
-          });
-        },
-      )
-          .subscribe((status, _) {
-        if (status == RealtimeSubscribeStatus.subscribed &&
-            !subscribed.isCompleted) {
-          subscribed.complete();
+        if (record == null ||
+            record.status != CallStatus.ringing ||
+            record.calleeId != _myId ||
+            record.callerId != _peerId ||
+            record.conversationId != widget.conversationId ||
+            record.video != widget.video) {
+          await _finish(error: 'This call is no longer available.');
+          return;
         }
-      });
-      await subscribed.future.timeout(Calls.timeout);
-      if (_finished) return;
-      if (widget.outgoing) {
+        // Accept the call on the server now that we're fully ready.
+        final claimed = await Calls.advance(widget.callId, 'accept');
+        _transition(CallPhase.accepted);
+        _sessionCreated = claimed.status == CallStatus.accepted;
+        if (_finished) {
+          if (_sessionCreated) unawaited(_advanceQuietly('end'));
+          return;
+        }
+        _applyRecord(claimed);
+        if (_finished) return;
         setState(() => _signalingReady = true);
       }
+
+      // Start periodic status polling.
       _poll = Timer.periodic(
         const Duration(seconds: 2),
         (_) => unawaited(_refresh()),
       );
       unawaited(_refresh());
+
+      // Network change detection.
       _network = Connectivity().onConnectivityChanged.listen((results) {
         final signature = results.map((e) => e.name).toList()..sort();
         final previous = _networkSignature;
@@ -286,13 +235,219 @@ class _CallScreenState extends State<CallScreen> {
           unawaited(_checkNetworkChange());
         }
       });
-    } catch (_) {
+    } catch (e, st) {
+      _diagnostic('start_failed: ${e.runtimeType}');
+      debugPrint('Call start failed: $e\n$st');
       await _finish(
         action: 'fail',
         error:
             'Could not start the call. Check your connection and microphone or camera permissions.',
       );
     }
+  }
+
+  /// Prepare peer connection, ICE config, and local media exactly once.
+  Future<void> _preparePeerAndMedia() async {
+    if (_peerPrepared) return;
+    _peerPrepared = true;
+
+    // ICE credential issuance can take a network round trip. Start device
+    // capture alongside it so TURN setup does not add directly to call setup
+    // time. Keep cleanup explicit if relay-only diagnostics fail meanwhile.
+    final mediaFuture = _openLocalMedia();
+    late final CallIceConfig config;
+    try {
+      config = await CallIce.configuration(_client);
+    } catch (_) {
+      try {
+        await _releaseStream(await mediaFuture);
+      } catch (_) {}
+      rethrow;
+    }
+    if (_finished) {
+      try {
+        await _releaseStream(await mediaFuture);
+      } catch (_) {}
+      return;
+    }
+    // Surface TURN availability to the call state machine / UI.
+    _turnAvailable = config.turnAvailable;
+    _diagnostic('turn_available_$_turnAvailable');
+
+    RTCPeerConnection pc;
+    try {
+      pc = await createPeerConnection(config.toMap());
+    } catch (_) {
+      try {
+        await _releaseStream(await mediaFuture);
+      } catch (_) {}
+      rethrow;
+    }
+    if (_finished) {
+      await _release(() async {
+        await pc.close();
+        await pc.dispose();
+      });
+      try {
+        await _releaseStream(await mediaFuture);
+      } catch (_) {}
+      return;
+    }
+    _peerConnection = pc;
+    _diagnostic('peer_connection_created');
+
+    MediaStream stream;
+    try {
+      stream = await mediaFuture;
+    } on CallMediaFailure catch (failure) {
+      await _finish(action: 'fail', error: failure.message);
+      return;
+    } catch (error) {
+      final failure = describeMediaError(error, video: widget.video);
+      await _finish(action: 'fail', error: failure.message);
+      return;
+    }
+    if (_finished) {
+      await _releaseStream(stream);
+      return;
+    }
+    _localStream = stream;
+    _localRenderer.srcObject = stream;
+    unawaited(_loadDevices());
+    for (final track in stream.getTracks()) {
+      if (_finished) return;
+      final sender = await pc.addTrack(track, stream);
+      if (track.kind == 'video') {
+        _videoSender = sender;
+        _videoTrack = track;
+        _front = track.getSettings()['facingMode'] != 'environment';
+      }
+    }
+    if (_videoTrack != null) {
+      try {
+        _canSwitch = (await Helper.cameras).length > 1;
+      } catch (_) {}
+    }
+    if (_finished) return;
+
+    pc.onTrack = (event) {
+      if (!_finished && mounted && event.streams.isNotEmpty) {
+        final incoming = event.streams.first;
+        setState(() {
+          _remoteRenderer.srcObject = incoming;
+          _remoteCameraOff = incoming.getVideoTracks().isEmpty ||
+              incoming.getVideoTracks().every((track) => !track.enabled);
+        });
+        _resumeRemotePlayback();
+      }
+    };
+    pc.onIceCandidate = (candidate) {
+      if (!_finished && candidate.candidate != null) {
+        unawaited(
+          _send('ice', {
+            'candidate': candidate.candidate,
+            'sdpMid': candidate.sdpMid,
+            'sdpMLineIndex': candidate.sdpMLineIndex,
+          }).catchError((Object _) {}),
+        );
+      }
+    };
+    pc.onIceConnectionState = (state) {
+      _diagnostic('ice_${state.name}');
+    };
+    pc.onConnectionState = (state) {
+      if (_finished) return;
+      _diagnostic('peer_${state.name}');
+      switch (state) {
+        case RTCPeerConnectionState.RTCPeerConnectionStateConnected:
+          _deadline?.cancel();
+          _recovery?.cancel();
+          _recovery = null;
+          _transition(CallPhase.connected);
+          unawaited(_feedback.stop());
+          if (!_everConnected) {
+            _clock.start();
+            _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+              if (mounted && !_finished) setState(() {});
+            });
+          }
+          _setStatus('Connected');
+          if (kDebugMode) unawaited(_reportCandidateType(pc));
+          unawaited(_refresh());
+        case RTCPeerConnectionState.RTCPeerConnectionStateDisconnected:
+        case RTCPeerConnectionState.RTCPeerConnectionStateFailed:
+          if (_everConnected) {
+            _beginRecovery();
+          } else if (state ==
+              RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
+            unawaited(
+              _finish(action: 'fail', error: 'Could not connect the call.'),
+            );
+          }
+        default:
+          break;
+      }
+    };
+    pc.onIceGatheringState = (state) {
+      _diagnostic('ice_gathering_${state.name}');
+    };
+    pc.onSignalingState = (state) {
+      _diagnostic('signaling_${state.name}');
+    };
+  }
+
+  /// Subscribe to the private Realtime signaling channel exactly once.
+  Future<void> _subscribeSignaling() async {
+    if (_channelSubscribed) return;
+    _channelSubscribed = true;
+
+    final channel = _client.channel(
+      'bro-call:${widget.callId}',
+      opts: const RealtimeChannelConfig(private: true),
+    );
+    _channel = channel;
+    _diagnostic('realtime_subscribing');
+
+    final subscribed = Completer<void>();
+    channel
+        .onBroadcast(
+      event: 'signal',
+      callback: (payload) {
+        _signals = _signals.then((_) => _onSignal(payload)).catchError((
+          Object _,
+        ) {
+          if (!_finished) {
+            unawaited(
+              _finish(action: 'fail', error: 'Call signaling failed.'),
+            );
+          }
+        });
+      },
+    )
+        .subscribe((status, _) {
+      if (status == RealtimeSubscribeStatus.subscribed &&
+          !subscribed.isCompleted) {
+        _diagnostic('realtime_subscribed');
+        subscribed.complete();
+      } else if ((status == RealtimeSubscribeStatus.channelError ||
+              status == RealtimeSubscribeStatus.timedOut) &&
+          !subscribed.isCompleted) {
+        subscribed.completeError(Exception('Realtime channel error'));
+      }
+    });
+
+    try {
+      await subscribed.future.timeout(Calls.timeout);
+    } on TimeoutException {
+      _diagnostic('realtime_subscribe_timeout');
+      await _finish(
+        action: 'fail',
+        error: 'Could not establish call signaling. Please try again.',
+      );
+      return;
+    }
+    if (_finished) return;
+    _diagnostic('realtime_ready');
   }
 
   Future<void> _loadDevices() async {
@@ -502,139 +657,6 @@ class _CallScreenState extends State<CallScreen> {
     }
   }
 
-  Future<void> _preparePeer() async {
-    // ICE credential issuance can take a network round trip. Start device
-    // capture alongside it so TURN setup does not add directly to call setup
-    // time. Keep cleanup explicit if relay-only diagnostics fail meanwhile.
-    final mediaFuture = _openLocalMedia();
-    late final CallIceConfig config;
-    try {
-      config = await CallIce.configuration(_client);
-    } catch (_) {
-      try {
-        await _releaseStream(await mediaFuture);
-      } catch (_) {}
-      rethrow;
-    }
-    if (_finished) {
-      try {
-        await _releaseStream(await mediaFuture);
-      } catch (_) {}
-      return;
-    }
-    // Surface TURN availability to the call state machine / UI.
-    _turnAvailable = config.turnAvailable;
-    RTCPeerConnection pc;
-    try {
-      pc = await createPeerConnection(config.toMap());
-    } catch (_) {
-      try {
-        await _releaseStream(await mediaFuture);
-      } catch (_) {}
-      rethrow;
-    }
-    if (_finished) {
-      await _release(() async {
-        await pc.close();
-        await pc.dispose();
-      });
-      try {
-        await _releaseStream(await mediaFuture);
-      } catch (_) {}
-      return;
-    }
-    _peerConnection = pc;
-    MediaStream stream;
-    try {
-      stream = await mediaFuture;
-    } on CallMediaFailure catch (failure) {
-      await _finish(action: 'fail', error: failure.message);
-      return;
-    } catch (error) {
-      final failure = describeMediaError(error, video: widget.video);
-      await _finish(action: 'fail', error: failure.message);
-      return;
-    }
-    if (_finished) {
-      await _releaseStream(stream);
-      return;
-    }
-    _localStream = stream;
-    _localRenderer.srcObject = stream;
-    unawaited(_loadDevices());
-    for (final track in stream.getTracks()) {
-      if (_finished) return;
-      final sender = await pc.addTrack(track, stream);
-      if (track.kind == 'video') {
-        _videoSender = sender;
-        _videoTrack = track;
-        _front = track.getSettings()['facingMode'] != 'environment';
-      }
-    }
-    if (_videoTrack != null) {
-      try {
-        _canSwitch = (await Helper.cameras).length > 1;
-      } catch (_) {}
-    }
-    if (_finished) return;
-    pc.onTrack = (event) {
-      if (!_finished && mounted && event.streams.isNotEmpty) {
-        final incoming = event.streams.first;
-        setState(() {
-          _remoteRenderer.srcObject = incoming;
-          _remoteCameraOff = incoming.getVideoTracks().isEmpty ||
-              incoming.getVideoTracks().every((track) => !track.enabled);
-        });
-        _resumeRemotePlayback();
-      }
-    };
-    pc.onIceCandidate = (candidate) {
-      if (!_finished && candidate.candidate != null) {
-        unawaited(
-          _send('ice', {
-            'candidate': candidate.candidate,
-            'sdpMid': candidate.sdpMid,
-            'sdpMLineIndex': candidate.sdpMLineIndex,
-          }).catchError((Object _) {}),
-        );
-      }
-    };
-    pc.onIceConnectionState = (state) => _diagnostic('ice_${state.name}');
-    pc.onConnectionState = (state) {
-      if (_finished) return;
-      _diagnostic('peer_${state.name}');
-      switch (state) {
-        case RTCPeerConnectionState.RTCPeerConnectionStateConnected:
-          _deadline?.cancel();
-          _recovery?.cancel();
-          _recovery = null;
-          _transition(CallPhase.connected);
-          unawaited(_feedback.stop());
-          if (!_everConnected) {
-            _clock.start();
-            _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-              if (mounted && !_finished) setState(() {});
-            });
-          }
-          _setStatus('Connected');
-          if (kDebugMode) unawaited(_reportCandidateType(pc));
-          unawaited(_refresh());
-        case RTCPeerConnectionState.RTCPeerConnectionStateDisconnected:
-        case RTCPeerConnectionState.RTCPeerConnectionStateFailed:
-          if (_everConnected) {
-            _beginRecovery();
-          } else if (state ==
-              RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-            unawaited(
-              _finish(action: 'fail', error: 'Could not connect the call.'),
-            );
-          }
-        default:
-          break;
-      }
-    };
-  }
-
   Future<void> _refresh() async {
     if (_polling || _finished) return;
     _polling = true;
@@ -721,7 +743,9 @@ class _CallScreenState extends State<CallScreen> {
         : await pc.createOffer();
     if (_finished) return;
     await pc.setLocalDescription(offer);
+    _diagnostic('offer_created');
     await _send('offer', {'sdp': offer.sdp, 'type': offer.type});
+    _diagnostic('offer_sent');
   }
 
   Future<void> _offerInitial() async {
@@ -732,6 +756,7 @@ class _CallScreenState extends State<CallScreen> {
       return;
     }
     _offeredInitially = true;
+    _diagnostic('offer_initial');
     await _offer();
   }
 
@@ -750,6 +775,7 @@ class _CallScreenState extends State<CallScreen> {
         widget.outgoing &&
         _signalingReady &&
         !_offeredInitially) {
+      _diagnostic('received_ready');
       await _offerInitial();
       return;
     }
@@ -757,19 +783,27 @@ class _CallScreenState extends State<CallScreen> {
         kind == 'answer' && widget.outgoing && _offerPending) {
       final sdp = raw['sdp'];
       if (sdp is! String || raw['type'] != kind) return;
+      if (kind == 'offer') {
+        _diagnostic('offer_received');
+        _receivedOffer = true;
+      } else {
+        _diagnostic('answer_received');
+      }
       await pc.setRemoteDescription(RTCSessionDescription(sdp, kind as String));
       _remoteDescriptionPending = false;
+      _diagnostic('remote_description_set_$kind');
       _resumeRemotePlayback();
       for (final candidate in _pendingCandidates) {
         await _release(() => pc.addCandidate(candidate));
       }
       _pendingCandidates.clear();
       if (kind == 'offer') {
-        _receivedOffer = true;
         final answer = await pc.createAnswer();
         if (_finished) return;
         await pc.setLocalDescription(answer);
+        _diagnostic('answer_created');
         await _send('answer', {'sdp': answer.sdp, 'type': answer.type});
+        _diagnostic('answer_sent');
       } else {
         _offerPending = false;
       }
@@ -911,10 +945,12 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _diagnostic(String category) {
-    assert(() {
+    // Structured, non-sensitive logging for debugging WebRTC issues.
+    // Never logs SDP, credentials, tokens, or private user data.
+    if (kDebugMode) {
       debugPrint('RTC: $category');
-      return true;
-    }());
+    }
+    // In production, could forward to a telemetry endpoint here.
   }
 
   Future<void> _switchCamera() async {

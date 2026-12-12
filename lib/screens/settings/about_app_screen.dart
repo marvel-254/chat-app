@@ -9,6 +9,7 @@ import '../../app_constants.dart';
 import '../../services/app_review_service.dart';
 import '../../services/app_update.dart';
 import '../../services/release_history_service.dart';
+import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
 
@@ -49,17 +50,42 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
   int _selectedRating = 0;
   final _reviewController = TextEditingController();
   bool _consentPublic = false;
+  bool _hasExistingReview = false;
 
   @override
   void initState() {
     super.initState();
     _loadLatestRelease();
+    _loadExistingReview();
   }
 
   @override
   void dispose() {
     _reviewController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadExistingReview() async {
+    try {
+      final user = Supa.currentUser;
+      if (user == null) return;
+      final response = await Supa.client
+          .from('app_reviews')
+          .select('rating, text, consent_public_testimonial, moderation_status')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (response != null && response['moderation_status'] == 'pending') {
+        if (!mounted) return;
+        setState(() {
+          _selectedRating = response['rating'] as int;
+          _reviewController.text = response['text'] as String;
+          _consentPublic = response['consent_public_testimonial'] as bool;
+          _hasExistingReview = true;
+        });
+      }
+    } catch (_) {
+      // Ignore - no existing review or error loading
+    }
   }
 
   Future<void> _loadLatestRelease() async {
@@ -111,9 +137,14 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
       if (!mounted) return;
       setState(() {
         _submittingReview = false;
-        _reviewSuccess = _consentPublic
-            ? 'Your review is pending admin approval. If approved, it may be shown as an anonymized testimonial.'
-            : 'Your review is pending admin approval and will not be used as a public testimonial.';
+        _hasExistingReview = true;
+        _reviewSuccess = _hasExistingReview
+            ? (_consentPublic
+                ? 'Your review has been updated and remains pending admin approval.'
+                : 'Your review has been updated and remains pending admin approval.')
+            : (_consentPublic
+                ? 'Your review is pending admin approval. If approved, it may be shown as an anonymized testimonial.'
+                : 'Your review is pending admin approval and will not be used as a public testimonial.');
         _selectedRating = 0;
         _reviewController.clear();
         _consentPublic = false;
@@ -362,11 +393,35 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                     style: TextStyle(
                         color: _P.muted, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
-                const Text(
-                  'Your review will be submitted for admin approval. You can update it while it\'s pending.',
-                  style: TextStyle(height: 1.5, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
+                if (_hasExistingReview) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _P.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _P.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.pending_outlined, color: _P.primary, size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'You have a pending review. You can update it below.',
+                            style: TextStyle(color: _P.primary, fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ] else ...[
+                  const Text(
+                    'Your review will be submitted for admin approval. You can update it while it\'s pending.',
+                    style: TextStyle(height: 1.5, fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 _ReviewForm(
                   selectedRating: _selectedRating,
                   onRatingChanged: (r) => setState(() => _selectedRating = r),

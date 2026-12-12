@@ -4,7 +4,7 @@ import 'edge_client.dart';
 /// Never exposes provider signed URLs to the client.
 class MusicStreamProxy {
   MusicStreamProxy({EdgeInvoker? invoker})
-    : _invoker = invoker ?? supabaseEdgeInvoke;
+      : _invoker = invoker ?? supabaseEdgeInvoke;
 
   final EdgeInvoker _invoker;
 
