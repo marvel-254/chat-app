@@ -17,7 +17,8 @@ begin
   join public.conversation_participants cp on cp.conversation_id = ch.conversation_id
   where ch.conversation_id = p_conversation_id
     and cp.user_id = p_user_id
-    and ch.callee_id = p_user_id
+    and ch.user_id = p_user_id
+    and ch.direction = 'incoming'
     and ch.status = 'missed'
     and ch.started_at > coalesce((
       select max(read_at)
@@ -46,7 +47,8 @@ left join lateral (
   join public.conversation_participants cp on cp.conversation_id = ch.conversation_id
   where ch.conversation_id = c.conversation_id
     and cp.user_id = auth.uid()
-    and ch.callee_id = auth.uid()
+    and ch.user_id = auth.uid()
+    and ch.direction = 'incoming'
     and ch.status = 'missed'
     and ch.started_at > coalesce((
       select max(m.read_at)

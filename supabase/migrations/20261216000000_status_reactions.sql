@@ -44,6 +44,13 @@ create policy "Users read reactions on visible statuses"
               where f.follower_id = auth.uid() and f.followed_id = s.user_id
             )
           )
+          or (
+            s.privacy = 'close_friends'
+            and exists (
+              select 1 from public.close_friend_members c
+              where c.owner_id = s.user_id and c.friend_id = auth.uid()
+            )
+          )
         )
     )
   );

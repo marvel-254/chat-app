@@ -1,6 +1,11 @@
 -- Add app reviews table for user-submitted reviews
 -- Issue #266: Add About App release details and private review submission
 
+-- Admin role column on profiles (used by moderation policies)
+alter table public.profiles
+  add column if not exists role text not null default 'user'
+  check (role in ('user', 'admin'));
+
 create table if not exists public.app_reviews (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

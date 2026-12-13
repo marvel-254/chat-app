@@ -223,22 +223,6 @@ create policy "Users can delete own statuses"
   on public.statuses for delete
   using (user_id = (select auth.uid()));
 
--- status_reactions policies
-drop policy if exists "Users can view own status reactions" on public.status_reactions;
-create policy "Users can view own status reactions"
-  on public.status_reactions for select
-  using (user_id = (select auth.uid()));
-
-drop policy if exists "Users can insert own status reactions" on public.status_reactions;
-create policy "Users can insert own status reactions"
-  on public.status_reactions for insert
-  with check (user_id = (select auth.uid()));
-
-drop policy if exists "Users can delete own status reactions" on public.status_reactions;
-create policy "Users can delete own status reactions"
-  on public.status_reactions for delete
-  using (user_id = (select auth.uid()));
-
 -- status_views policies
 drop policy if exists "Users can view own status views" on public.status_views;
 create policy "Users can view own status views"
@@ -273,80 +257,21 @@ drop policy if exists "Users can view own push tokens" on public.push_tokens;
 drop policy if exists "Users can insert own push tokens" on public.push_tokens;
 drop policy if exists "Users can delete own push tokens" on public.push_tokens;
 
+drop policy if exists "Users can manage own push tokens" on public.push_tokens;
 create policy "Users can manage own push tokens"
   on public.push_tokens for all
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
--- Signal tables - consolidate where possible
-drop policy if exists "Users can view own signal identities" on public.signal_identities;
-drop policy if exists "Users can insert own signal identities" on public.signal_identities;
-drop policy if exists "Users can update own signal identities" on public.signal_identities;
-drop policy if exists "Users can delete own signal identities" on public.signal_identities;
-
-create policy "Users can manage own signal identities"
-  on public.signal_identities for all
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
-
-drop policy if exists "Users can view own signal prekeys" on public.signal_prekeys;
-drop policy if exists "Users can insert own signal prekeys" on public.signal_prekeys;
-drop policy if exists "Users can delete own signal prekeys" on public.signal_prekeys;
-
-create policy "Users can manage own signal prekeys"
-  on public.signal_prekeys for all
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
-
-drop policy if exists "Users can view own signal signed prekeys" on public.signal_signed_prekeys;
-drop policy if exists "Users can insert own signal signed prekeys" on public.signal_signed_prekeys;
-drop policy if exists "Users can delete own signal signed prekeys" on public.signal_signed_prekeys;
-
-create policy "Users can manage own signal signed prekeys"
-  on public.signal_signed_prekeys for all
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
-
-drop policy if exists "Users can view own signal sessions" on public.signal_sessions;
-drop policy if exists "Users can insert own signal sessions" on public.signal_sessions;
-drop policy if exists "Users can delete own signal sessions" on public.signal_sessions;
-
-create policy "Users can manage own signal sessions"
-  on public.signal_sessions for all
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
-
-drop policy if exists "Users can view own signal sender keys" on public.signal_sender_keys;
-drop policy if exists "Users can insert own signal sender keys" on public.signal_sender_keys;
-drop policy if exists "Users can delete own signal sender keys" on public.signal_sender_keys;
-
-create policy "Users can manage own signal sender keys"
-  on public.signal_sender_keys for all
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
-
--- Provider configs
-drop policy if exists "Users can view provider configs" on public.provider_configs;
-drop policy if exists "Users can insert provider configs" on public.provider_configs;
-
-create policy "Users can view provider configs"
-  on public.provider_configs for select
-  using (true);
-
-create policy "Authenticated users can manage provider configs"
-  on public.provider_configs for insert, update, delete
-  using ((select auth.uid()) is not null)
-  with check ((select auth.uid()) is not null);
-
--- Close friends - consolidate
-drop policy if exists "Users can view own close friends" on public.close_friends;
-drop policy if exists "Users can insert own close friends" on public.close_friends;
-drop policy if exists "Users can delete own close friends" on public.close_friends;
+-- Close friends - consolidate (members table keyed by owner_id/friend_id)
+drop policy if exists "Users can view own close friends" on public.close_friend_members;
+drop policy if exists "Users can insert own close friends" on public.close_friend_members;
+drop policy if exists "Users can delete own close friends" on public.close_friend_members;
 
 create policy "Users can manage own close friends"
-  on public.close_friends for all
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+  on public.close_friend_members for all
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
 
 -- Follow relationships
 drop policy if exists "Users can view follows" on public.user_follows;
@@ -357,40 +282,12 @@ create policy "Users can view all follows"
   on public.user_follows for select
   using (true);
 
-create policy "Users can manage own follows"
-  on public.user_follows for insert, delete
-  using (follower_id = (select auth.uid()))
+drop policy if exists "Users can manage own follows" on public.user_follows;
+create policy "Users can insert own follows"
+  on public.user_follows for insert
   with check (follower_id = (select auth.uid()));
+create policy "Users can delete own follows"
+  on public.user_follows for delete
+  using (follower_id = (select auth.uid()));
 
 -- ============================================================
--- 4. Rebuild indexes that may have been affected
--- ============================================================
--- Ensure all critical indexes exist after policy changes
-create index if not exists idx_messages_sender_id on public.messages(sender_id);
-create index if not exists idx_messages_conversation_id on public.messages(conversation_id);
-create index if not exists idx_conversation_participants_user_id on public.conversation_participants(user_id);
-create index if not exists idx_conversation_participants_conversation_id on public.conversation_participants(conversation_id);
-create index if not exists idx_music_favorites_user_id on public.music_favorites(user_id);
-create index if not exists idx_music_favorites_track_id on public.music_favorites(track_id);
-create index if not exists idx_music_favorites_user_track on public.music_favorites(user_id, track_id);
-create index if not exists idx_music_playlists_user_id on public.music_playlists(user_id);
-create index if not exists idx_music_playlist_tracks_playlist_id on public.music_playlist_tracks(playlist_id);
-create index if not exists idx_music_history_user_id on public.music_history(user_id);
-create index if not exists idx_music_events_user_id on public.music_events(user_id);
-create index if not exists idx_discover_saved_videos_user_id on public.discover_saved_videos(user_id);
-create index if not exists idx_discover_interests_user_id on public.discover_interests(user_id);
-create index if not exists idx_discover_events_user_id on public.discover_events(user_id);
-create index if not exists idx_push_tokens_user_id on public.push_tokens(user_id);
-create index if not exists idx_signal_identities_user_id on public.signal_identities(user_id);
-create index if not exists idx_signal_prekeys_user_id on public.signal_prekeys(user_id);
-create index if not exists idx_signal_signed_prekeys_user_id on public.signal_signed_prekeys(user_id);
-create index if not exists idx_signal_sessions_user_id on public.signal_sessions(user_id);
-create index if not exists idx_signal_sender_keys_user_id on public.signal_sender_keys(user_id);
-create index if not exists idx_close_friends_user_id on public.close_friends(user_id);
-create index if not exists idx_user_follows_follower_id on public.user_follows(follower_id);
-create index if not exists idx_user_follows_followed_id on public.user_follows(followed_id);
-create index if not exists idx_statuses_user_id on public.statuses(user_id);
-create index if not exists idx_status_reactions_user_id on public.status_reactions(user_id);
-create index if not exists idx_status_views_viewer_id on public.status_views(viewer_id);
-create index if not exists idx_close_friends_user_id on public.close_friends(user_id);
-create index if not exists idx_provider_configs_user_id on public.provider_configs(user_id);

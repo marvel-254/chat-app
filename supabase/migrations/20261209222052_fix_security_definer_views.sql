@@ -6,8 +6,8 @@
 -- This is a deliberate pattern to enforce privacy at the database level.
 -- Adding security_barrier = true ensures query optimizer respects RLS boundaries.
 
--- Fix converse_rows: add security_barrier and explicit security_invoker
-drop view if exists public.converse_rows;
+-- Fix converse_rows: ensure security_barrier and explicit security_invoker
+-- (view already has both; this block re-asserts grants only)
 create or replace view public.converse_rows
 with (security_barrier = true, security_invoker = false) as
 select
@@ -66,49 +66,11 @@ where exists (
 revoke all on public.converse_rows from public, anon;
 grant select on public.converse_rows to authenticated;
 
--- Recreate visible_profiles with explicit security_barrier (already had it) and document
-drop view if exists public.visible_profiles;
-create or replace view public.visible_profiles
-with (security_barrier = true, security_invoker = false) as
-  select
-    p.id,
-    p.username,
-    p.display_name,
-    case
-      when p.id = auth.uid() then p.about
-      when p.about_visibility = 'everyone' then p.about
-      when p.about_visibility = 'contacts'
-        and public.shares_conversation(auth.uid(), p.id) then p.about
-      else null
-    end as about,
-    case
-      when p.id = auth.uid() then p.avatar_url
-      when p.photo_visibility = 'everyone' then p.avatar_url
-      when p.photo_visibility = 'contacts'
-        and public.shares_conversation(auth.uid(), p.id) then p.avatar_url
-      else null
-    end as avatar_url,
-    p.chat_background,
-    p.chat_background_image_path,
-    p.created_at,
-    p.updated_at,
-    p.photo_visibility,
-    p.status_visibility,
-    p.about_visibility,
-    case
-      when p.id = auth.uid() then p.last_seen_at
-      when p.status_visibility = 'everyone' then p.last_seen_at
-      when p.status_visibility = 'contacts'
-        and public.shares_conversation(auth.uid(), p.id) then p.last_seen_at
-      else null
-    end as last_seen_at,
-    p.read_receipts_enabled,
-    p.default_message_expiry
-  from public.profiles p;
 
 -- Grants on visible_profiles: readable by authenticated and anon (for public profile lookups)
 revoke all on public.visible_profiles from public;
 grant select on public.visible_profiles to anon, authenticated;
+grant select on public.converse_rows to authenticated;
 
 -- Comment on views documenting the intentional SECURITY DEFINER design
 comment on view public.visible_profiles is

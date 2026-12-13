@@ -4,7 +4,9 @@
 -- Adds delete_friendship_date RPC that either friend can call.
 
 -- 1. Fix friendship_timeline_for_peer to return rows from BOTH friends
-create or replace function public.friendship_timeline_for_peer(
+drop function if exists public.friendship_timeline_for_peer(uuid, int);
+
+create function public.friendship_timeline_for_peer(
   p_peer_id uuid,
   p_limit int default 100
 )
