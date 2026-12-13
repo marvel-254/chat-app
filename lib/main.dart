@@ -25,6 +25,7 @@ import 'services/theme_mode.dart';
 import 'services/push_notifications.dart';
 import 'services/connection_monitor.dart';
 import 'services/push_navigation.dart';
+import 'services/incoming_call_poller.dart';
 import 'models/profile.dart';
 import 'ui/states.dart';
 import 'app_constants.dart';
@@ -375,289 +376,16 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   bool _appLocked = false;
   DateTime? _pausedAt;
   StreamSubscription<AuthState>? _authSub;
-  Timer? _incomingTimer;
-  Timer? _ringTimer;
-  DialogRoute<bool>? _incomingDialog;
-  CallRecord? _promptedCall;
-  bool _checkingIncoming = false;
   bool _foreground = true;
   String get _activeLocation {
     final matches = _router.routerDelegate.currentConfiguration;
     return matches.isEmpty ? '/' : matches.last.matchedLocation;
   }
 
-  void _closeIncoming() {
-    _ringTimer?.cancel();
-    _ringTimer = null;
-    unawaited(_incomingFeedback.stop());
-    final route = _incomingDialog;
-    if (route?.isActive == true) route!.navigator?.removeRoute(route);
-  }
-
-  Future<void> _pollIncoming() async {
-    if (!mounted || !_foreground || _appLocked || _checkingIncoming) return;
-    final owner = Supa.currentUser?.id;
-    final navigator = _rootNav.currentState;
-    final location = _activeLocation;
-    if (owner == null ||
-        navigator == null ||
-        location.startsWith('/call/') ||
-        !ConnectionMonitor.isOnline.value) {
-      return;
-    }
-    _checkingIncoming = true;
-    try {
-      final current = _promptedCall;
-      if (current != null) {
-        if (!current.expiresAt.isAfter(DateTime.now())) {
-          _closeIncoming();
-        } else {
-          final fresh = await Calls.get(current.id);
-          if (_promptedCall?.id == current.id &&
-              fresh?.status != CallStatus.ringing) {
-            _closeIncoming();
-          }
-        }
-        return;
-      }
-      final record = await Calls.incoming(owner);
-      if (record == null) return;
-      final peer = await Supa.getProfile(
-        record.callerId,
-      ).timeout(Calls.timeout);
-      if (!mounted ||
-          !navigator.mounted ||
-          peer == null ||
-          Supa.currentUser?.id != owner ||
-          !_foreground ||
-          _appLocked ||
-          !record.expiresAt.isAfter(DateTime.now()) ||
-          _activeLocation.startsWith('/call/')) {
-        return;
-      }
-      final dialog = DialogRoute<bool>(
-        context: navigator.context,
-        barrierDismissible: false,
-        builder: (context) => PopScope(
-          canPop: false,
-          child: Dialog(
-            backgroundColor: const Color(0xFF202229),
-            insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-              side: const BorderSide(color: Colors.white12),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF5965E8).withValues(alpha: 0.18),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        record.video ? Icons.videocam_rounded : Icons.call,
-                        color: const Color(0xFF9CA5FF),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      record.video
-                          ? 'Incoming video call'
-                          : 'Incoming voice call',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    CircleAvatar(
-                      radius: 44,
-                      backgroundColor: const Color(0xFF343640),
-                      backgroundImage: peer.avatarUrl == null
-                          ? null
-                          : NetworkImage(peer.avatarUrl!),
-                      child: peer.avatarUrl == null
-                          ? Text(
-                              peer.peerInitial,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      peer.label,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '@${peer.username} is calling you',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 52,
-                            child: OutlinedButton.icon(
-                              onPressed: () => Navigator.pop(context, false),
-                              icon: const Icon(Icons.call_end_rounded),
-                              label: const Text('Decline'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFFF7777),
-                                side:
-                                    const BorderSide(color: Color(0x66FF7777)),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: SizedBox(
-                            height: 52,
-                            child: FilledButton.icon(
-                              onPressed: () => Navigator.pop(context, true),
-                              icon: const Icon(Icons.call_rounded),
-                              label: const Text('Answer'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF36B875),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      // Final check before pushing dialog: don't show incoming call over lock screen.
-      if (!mounted || !_foreground || _appLocked) {
-        return;
-      }
-      _promptedCall = record;
-      _incomingDialog = dialog;
-      // Foreground incoming calls need an audible cue before the user answers.
-      // Browsers may suppress it until the user has interacted with the page.
-      unawaited(_incomingFeedback.play(CallFeedbackCue.ringtone));
-      _ringTimer?.cancel();
-      _ringTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-        if (_incomingDialog == dialog && _foreground && !_appLocked) {
-          unawaited(_incomingFeedback.play(CallFeedbackCue.ringtone));
-        }
-      });
-      // Let the timer reconcile remote cancellation while the prompt is open.
-      unawaited(
-        navigator.push(dialog).then((answer) async {
-          if (_incomingDialog != dialog) return;
-          _incomingDialog = null;
-          _ringTimer?.cancel();
-          _ringTimer = null;
-          unawaited(_incomingFeedback.stop());
-          _promptedCall = null;
-          if (!mounted ||
-              Supa.currentUser?.id != owner ||
-              !_foreground ||
-              _appLocked ||
-              answer == null ||
-              !record.expiresAt.isAfter(DateTime.now())) {
-            return;
-          }
-          if (answer) {
-            if (!_activeLocation.startsWith(
-              '/call/',
-            )) {
-              unawaited(
-                _router.push(
-                  Calls.route(
-                    record.conversationId,
-                    record.id,
-                    record.video,
-                    false,
-                  ),
-                  extra: peer,
-                ),
-              );
-            }
-          } else {
-            try {
-              await Calls.advance(record.id, 'reject');
-            } catch (_) {}
-          }
-        }),
-      );
-    } catch (_) {
-      // The next poll reconciles; the server expires calls independently.
-    } finally {
-      _checkingIncoming = false;
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    ConnectionMonitor.start();
-    Presence.bind();
-    _incomingTimer = Timer.periodic(
-      const Duration(seconds: 3),
-      (_) => unawaited(_pollIncoming()),
-    );
-    _authSub = Supa.authStateChanges.listen((state) {
-      if (state.event == AuthChangeEvent.passwordRecovery) {
-        Supa.passwordRecoveryPending.value = true;
-        Presence.resume();
-        _router.go('/reset-password');
-      } else if (state.session != null) {
-        Presence.resume();
-      } else {
-        Supa.passwordRecoveryPending.value = false;
-        Presence.unbind();
-        _closeIncoming();
-      }
-    });
-    PushNavigation.initialize(_router);
-    AppLock.enabled.addListener(_onLockPref);
-    unawaited(AppLock.bootstrap());
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpdate());
-    _startBackgroundUpdateChecks();
-  }
-
   void _onLockPref() {
     if (!mounted) return;
     if (AppLock.enabled.value) {
-      _closeIncoming();
+      IncomingCallPoller.closeIncoming();
       setState(() => _appLocked = true);
     } else {
       setState(() => _appLocked = false);
@@ -699,9 +427,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _incomingTimer?.cancel();
-    _ringTimer?.cancel();
-    unawaited(_incomingFeedback.dispose());
+    IncomingCallPoller.dispose();
     _authSub?.cancel();
     Presence.unbind();
     AppLock.enabled.removeListener(_onLockPref);
@@ -719,7 +445,8 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
       unawaited(_lockIfTimedOut());
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      _closeIncoming();
+      IncomingCallPoller.onBackground();
+      IncomingCallPoller.closeIncoming();
       _pausedAt = DateTime.now();
       Presence.pause();
     }
