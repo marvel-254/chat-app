@@ -356,6 +356,27 @@ class Circles {
         'p_circle_id': circleId,
         'p_user_id': userId,
       });
+
+  /// Transfer circle ownership to another admin (creator only).
+  static Future<void> transferOwnership(
+      String circleId, String newOwnerId) async {
+    await client.rpc('transfer_circle_ownership', params: {
+      'p_circle_id': circleId,
+      'p_new_owner_id': newOwnerId,
+    });
+    invalidateCircleCache(circleId: circleId);
+  }
+
+  /// Promote or demote a member to/from admin (creator or admin only).
+  static Future<void> setMemberAdmin(
+      String circleId, String userId, bool isAdmin) async {
+    await client.rpc('set_circle_member_admin', params: {
+      'p_circle_id': circleId,
+      'p_user_id': userId,
+      'p_is_admin': isAdmin,
+    });
+    invalidateCircleCache(circleId: circleId);
+  }
 }
 
 class _CircleCacheEntry {
