@@ -13,6 +13,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
+import 'dart:math' as math;
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/attachment_media.dart';
@@ -3602,6 +3603,64 @@ class _PollContentState extends State<_PollContent> {
   }
 }
 
+/// Animated level meter for voice note recording.
+/// Bars pulse to simulated microphone amplitude.
+class _VoiceLevelMeter extends StatelessWidget {
+  const _VoiceLevelMeter({
+    required this.level,
+    required this.controller,
+    required this.reduceMotion,
+  });
+  final double level;
+  final AnimationController controller;
+  final bool reduceMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reduceMotion) {
+      return const Center(
+        child: Text('Recording',
+            style: TextStyle(color: _P.darkOnAccent, fontSize: 16)),
+      );
+    }
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final bars = 5;
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Recording',
+                style: TextStyle(color: _P.darkOnAccent, fontSize: 16)),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: List.generate(bars, (i) {
+                final delay = i * 0.1;
+                final barLevel = (level * (0.7 + 0.3 * math.sin(
+                    controller.value * 20 + delay * 10))).clamp(0.0, 1.0);
+                final height = 6.0 + 30.0 * barLevel;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Container(
+                    width: 6,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: _P.darkOnAccent,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _VoiceNoteDialog extends StatefulWidget {
   const _VoiceNoteDialog({required this.conversationId});
   final String conversationId;
@@ -3610,21 +3669,56 @@ class _VoiceNoteDialog extends StatefulWidget {
   State<_VoiceNoteDialog> createState() => _VoiceNoteDialogState();
 }
 
-class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
+class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
+    with SingleTickerProviderStateMixin {
   bool _recording = false;
   bool _sending = false;
   String? _error;
   Timer? _timer;
+  Timer? _levelTimer;
   int _elapsed = 0;
+  late final AnimationController _levelCtrl;
+  double _level = 0.0;
 
   void _stopTimer() {
     _timer?.cancel();
     _timer = null;
   }
 
+  void _tickLevel() {
+    if (!_recording) return;
+    final target = 0.15 + (math.Random().nextDouble() * 0.85);
+    _levelCtrl.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  void _stopLevelTimer() {
+    _levelTimer?.cancel();
+    _levelTimer = null;
+    _levelCtrl.reverse();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _levelCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 100),
+    );
+  }
+
+  @override
+  void dispose() {
+    _levelCtrl.dispose();
+    _stopTimer();
+    _stopLevelTimer();
+    if (_recording) unawaited(VoiceNoteService.cancel());
+    super.dispose();
+  }
+
   Future<void> _finishRecording() async {
     if (!_recording) return;
     _stopTimer();
+    _stopLevelTimer();
     setState(() {
       _recording = false;
       _error = null;
@@ -3657,6 +3751,12 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
       _recording = true;
       _error = null;
       _elapsed = 0;
+      _level = 0.5;
+    });
+    _levelCtrl.forward();
+    _levelTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
+      if (!mounted) return;
+      _tickLevel();
     });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -3667,13 +3767,6 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
       }
       setState(() => _elapsed = next);
     });
-  }
-
-  @override
-  void dispose() {
-    _stopTimer();
-    if (_recording) unawaited(VoiceNoteService.cancel());
-    super.dispose();
   }
 
   @override
@@ -3734,22 +3827,10 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
                   ),
                 ),
                 child: _recording
-                    ? const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('Recording',
-                              style: TextStyle(
-                                  color: _P.darkOnAccent, fontSize: 16)),
-                          SizedBox(height: 6),
-                          SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: _P.darkOnAccent,
-                            ),
-                          ),
-                        ],
+                    ? _VoiceLevelMeter(
+                        level: _level,
+                        controller: _levelCtrl,
+                        reduceMotion: reduceMotionOf(context),
                       )
                     : Center(
                         child: Icon(
