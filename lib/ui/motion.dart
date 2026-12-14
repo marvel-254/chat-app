@@ -1,6 +1,74 @@
 import 'package:flutter/material.dart';
 
 /// Reusable micro-interactions and motion primitives for a polished feel.
+///
+/// ============================================================================
+/// BRO MOTION SIGNATURE (design tokens — prefer these over raw values)
+/// ============================================================================
+///
+/// Easing:
+///   - default: Curves.easeOutCubic
+///   - spring: SpringDescription(damping: 0.8, response: 0.35)
+///   - entrance: Curves.easeOutCubic
+///   - exit: Curves.easeInCubic
+///   - pulse: Curves.easeInOutSine
+///
+/// Durations:
+///   - micro (tap, hover): 100–140ms
+///   - standard (transitions, sheets): 280ms
+///   - complex (page, hero): 350ms
+///   - stagger interval: 35ms (lists), 50ms (lists, alt), 80ms (hero)
+///   - pulse loop: 1400ms (700ms each direction)
+///
+/// Spring config:
+///   - standard: damping 0.8, response 0.35
+///   - bouncy: damping 0.6, response 0.4
+///   - stiff: damping 0.9, response 0.25
+///
+/// Scale factors:
+///   - press: 0.96
+///   - hover/grow: 1.02–1.05
+///   - pop-in: 0.94 → 1.06 → 1.0
+///
+/// Pulse (3-dot typing indicator):
+///   - loop: 1200ms
+///   - stagger: 150ms per dot
+///   - scale: 1.0 → 1.15 → 1.0
+///
+/// Reduce motion:
+///   - All primitives respect `reduceMotionOf(context)`
+///   - When true: instant transitions, no loops, stagger = 0
+///
+/// Lint suggestion: prefer MotionTokens constants over inline values
+/// ============================================================================
+
+class MotionTokens {
+  // Easing
+  static const defaultEasing = Curves.easeOutCubic;
+  static const entranceEasing = Curves.easeOutCubic;
+  static const exitEasing = Curves.easeInCubic;
+  static const pulseEasing = Curves.easeInOutSine;
+  static const springDamping = 0.8;
+  static const springResponse = 0.35;
+
+  // Durations (milliseconds)
+  static const micro = 100;
+  static const standard = 280;
+  static const complex = 350;
+  static const staggerList = 35;
+  static const staggerListAlt = 50;
+  static const staggerHero = 80;
+  static const pulseLoop = 1400;
+  static const typingStagger = 150;
+
+  // Scale
+  static const pressScale = 0.96;
+  static const hoverScale = 1.02;
+  static const popScaleStart = 0.94;
+  static const popScalePeak = 1.06;
+  static const pulseScaleMin = 0.94;
+  static const pulseScaleMax = 1.06;
+}
 
 /// Whether the user has asked the OS to reduce interface animation.
 ///
