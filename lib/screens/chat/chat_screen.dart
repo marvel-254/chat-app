@@ -1152,7 +1152,10 @@ class _ChatScreenState extends State<ChatScreen> {
                   '👏',
                   '🙏',
                   '🔥',
-                ].map((emoji) => _ReactionPickerItem(emoji: emoji)).toList(),
+                ].asMap().entries.map((entry) => FadeSlideIn(
+                  index: entry.key,
+                  child: _ReactionPickerItem(emoji: entry.value),
+                )).toList(),
               ),
             ),
             const SizedBox(height: 8),
