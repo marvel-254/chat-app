@@ -1762,7 +1762,78 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       return KeyEventResult.handled;
     }
+    // '?' = Shift + Slash, or Ctrl/Cmd + ? to show the shortcuts cheatsheet.
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.slash) {
+      final pressed = HardwareKeyboard.instance.logicalKeysPressed;
+      final ctrl = pressed.contains(LogicalKeyboardKey.controlLeft) ||
+          pressed.contains(LogicalKeyboardKey.controlRight);
+      final meta = pressed.contains(LogicalKeyboardKey.metaLeft) ||
+          pressed.contains(LogicalKeyboardKey.metaRight);
+      final shift = pressed.contains(LogicalKeyboardKey.shiftLeft) ||
+          pressed.contains(LogicalKeyboardKey.shiftRight);
+      if (ctrl || meta || shift) {
+        _showShortcutsCheatsheet();
+        return KeyEventResult.handled;
+      }
+    }
     return KeyEventResult.ignored;
+  }
+
+  void _showShortcutsCheatsheet() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) {
+        final entries = <(String, String)>[
+          ('Esc', 'Back to conversations'),
+          ('/', 'Focus search'),
+          ('↑ / ↓', 'Navigate conversations'),
+          ('Enter', 'Open conversation'),
+          ('Ctrl+Enter', 'Send message'),
+          ('Ctrl+Shift+P', 'Pin message'),
+          ('Ctrl+R', 'Reply to selected'),
+          ('Ctrl+?', 'Show this help'),
+        ];
+        return AlertDialog(
+          title: const Text('Keyboard shortcuts'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (key, action) in entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(action,
+                          style: const TextStyle(color: _P.muted)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _P.surfaceHigh,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: _P.border),
+                        ),
+                        child: Text(key,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Got it'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   PreferredSizeWidget _buildChatAppBar({bool showBackButton = true}) {
