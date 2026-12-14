@@ -1984,45 +1984,52 @@ class _ChatScreenState extends State<ChatScreen> {
                       constraints: const BoxConstraints(maxWidth: 600),
                       child: Stack(
                         children: [
-                          ListView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12),
-                            itemCount: display.length +
-                                (_unreadDividerId == null ? 0 : 1),
-                            itemBuilder: (_, index) {
-                              final dividerIndex = _unreadDividerId == null
-                                  ? -1
-                                  : display.indexWhere(
-                                      (m) => m.id == _unreadDividerId);
-                              if (dividerIndex >= 0 && index == dividerIndex) {
-                                return const UnreadDivider();
-                              }
-                              final i =
-                                  dividerIndex >= 0 && index > dividerIndex
-                                      ? index - 1
-                                      : index;
-                              return FadeSlideIn(
-                                index: i,
-                                child: _MessageRow(
-                                  msg: display[i],
-                                  prev: i > 0 ? display[i - 1] : null,
-                                  next: i + 1 < display.length
-                                      ? display[i + 1]
-                                      : null,
-                                  peerId: _peer?.id,
-                                  peerAvatarUrl: _peer?.avatarUrl,
-                                  peerName: _peer?.peerInitial ?? '?',
-                                  peerDigitalConfig: _peer?.avatarConfig,
-                                  me: Supa.currentUser!.id,
-                                  onLongPress: _showMessageActions,
-                                  onReactionTap: _toggleReaction,
-                                  messages: display,
-                                  pendingStatus:
-                                      _pendingMessages[display[i].id]?.status,
-                                ),
-                              );
+                          RefreshIndicator(
+                            onRefresh: () async {
+                              Supa.triggerConversationRefresh();
+                              await Future<void>.delayed(
+                                  const Duration(milliseconds: 400));
                             },
+                            child: ListView.builder(
+                              controller: _scroll,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 12),
+                              itemCount: display.length +
+                                  (_unreadDividerId == null ? 0 : 1),
+                              itemBuilder: (_, index) {
+                                final dividerIndex = _unreadDividerId == null
+                                    ? -1
+                                    : display.indexWhere(
+                                        (m) => m.id == _unreadDividerId);
+                                if (dividerIndex >= 0 &&
+                                    index == dividerIndex) {
+                                  return const UnreadDivider();
+                                }
+                                final i = dividerIndex >= 0 && index > dividerIndex
+                                    ? index - 1
+                                    : index;
+                                return FadeSlideIn(
+                                  index: i,
+                                  child: _MessageRow(
+                                    msg: display[i],
+                                    prev: i > 0 ? display[i - 1] : null,
+                                    next: i + 1 < display.length
+                                        ? display[i + 1]
+                                        : null,
+                                    peerId: _peer?.id,
+                                    peerAvatarUrl: _peer?.avatarUrl,
+                                    peerName: _peer?.peerInitial ?? '?',
+                                    peerDigitalConfig: _peer?.avatarConfig,
+                                    me: Supa.currentUser!.id,
+                                    onLongPress: _showMessageActions,
+                                    onReactionTap: _toggleReaction,
+                                    messages: display,
+                                    pendingStatus: _pendingMessages[
+                                            display[i].id]?.status,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                           Positioned(
                             bottom: 12,
@@ -2202,45 +2209,52 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       child: Stack(
                         children: [
-                          ListView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12),
-                            itemCount: display.length +
-                                (_unreadDividerId == null ? 0 : 1),
-                            itemBuilder: (_, index) {
-                              final dividerIndex = _unreadDividerId == null
-                                  ? -1
-                                  : display.indexWhere(
-                                      (m) => m.id == _unreadDividerId);
-                              if (dividerIndex >= 0 && index == dividerIndex) {
-                                return const UnreadDivider();
-                              }
-                              final i =
-                                  dividerIndex >= 0 && index > dividerIndex
-                                      ? index - 1
-                                      : index;
-                              return FadeSlideIn(
-                                index: i,
-                                child: _MessageRow(
-                                  msg: display[i],
-                                  prev: i > 0 ? display[i - 1] : null,
-                                  next: i + 1 < display.length
-                                      ? display[i + 1]
-                                      : null,
-                                  peerId: _peer?.id,
-                                  peerAvatarUrl: _peer?.avatarUrl,
-                                  peerName: _peer?.peerInitial ?? '?',
-                                  peerDigitalConfig: _peer?.avatarConfig,
-                                  me: Supa.currentUser!.id,
-                                  onLongPress: _showMessageActions,
-                                  onReactionTap: _toggleReaction,
-                                  messages: display,
-                                  pendingStatus:
-                                      _pendingMessages[display[i].id]?.status,
-                                ),
-                              );
+                          RefreshIndicator(
+                            onRefresh: () async {
+                              Supa.triggerConversationRefresh();
+                              await Future<void>.delayed(
+                                  const Duration(milliseconds: 400));
                             },
+                            child: ListView.builder(
+                              controller: _scroll,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 12),
+                              itemCount: display.length +
+                                  (_unreadDividerId == null ? 0 : 1),
+                              itemBuilder: (_, index) {
+                                final dividerIndex = _unreadDividerId == null
+                                    ? -1
+                                    : display.indexWhere(
+                                        (m) => m.id == _unreadDividerId);
+                                if (dividerIndex >= 0 &&
+                                    index == dividerIndex) {
+                                  return const UnreadDivider();
+                                }
+                                final i = dividerIndex >= 0 && index > dividerIndex
+                                    ? index - 1
+                                    : index;
+                                return FadeSlideIn(
+                                  index: i,
+                                  child: _MessageRow(
+                                    msg: display[i],
+                                    prev: i > 0 ? display[i - 1] : null,
+                                    next: i + 1 < display.length
+                                        ? display[i + 1]
+                                        : null,
+                                    peerId: _peer?.id,
+                                    peerAvatarUrl: _peer?.avatarUrl,
+                                    peerName: _peer?.peerInitial ?? '?',
+                                    peerDigitalConfig: _peer?.avatarConfig,
+                                    me: Supa.currentUser!.id,
+                                    onLongPress: _showMessageActions,
+                                    onReactionTap: _toggleReaction,
+                                    messages: display,
+                                    pendingStatus: _pendingMessages[
+                                            display[i].id]?.status,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                           Positioned(
                             bottom: 12,
