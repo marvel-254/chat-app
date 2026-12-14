@@ -96,6 +96,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _showJumpToBottom = false;
   String? _unreadDividerId;
   bool _unreadDividerResolved = false;
+  String? _searchHighlightId;
+  Timer? _searchHighlightTimer;
   bool _hasInitialScrolled = false;
   // ignore: prefer_function_declarations_over_variables
   late final VoidCallback _chatBackgroundListener = () => _loadChatBackground();
@@ -700,7 +702,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// Scroll to roughly the position of [messageIndex] out of [totalMessages].
-  void _scrollToMessage(int messageIndex, int totalMessages) {
+  /// Optionally highlight the message at [highlightId] after scroll.
+  void _scrollToMessage(int messageIndex, int totalMessages, {String? highlightId}) {
     if (!_scroll.hasClients || totalMessages == 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
@@ -710,6 +713,13 @@ class _ChatScreenState extends State<ChatScreen> {
       _scroll.animateTo(target.clamp(0.0, max),
           duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
     });
+    if (highlightId != null) {
+      _searchHighlightTimer?.cancel();
+      setState(() => _searchHighlightId = highlightId);
+      _searchHighlightTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _searchHighlightId = null);
+      });
+    }
   }
 
   void _onRetry() => setState(() {});
@@ -1857,7 +1867,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final messages = _loadedMessages;
     final index = messages.indexWhere((m) => m.id == messageId);
     if (index >= 0) {
-      _scrollToMessage(index, messages.length);
+      _scrollToMessage(index, messages.length, highlightId: messageId);
     }
   }
 
@@ -2027,6 +2037,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     messages: display,
                                     pendingStatus: _pendingMessages[
                                             display[i].id]?.status,
+                                    highlightId: _searchHighlightId,
                                   ),
                                 );
                               },
@@ -2252,6 +2263,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     messages: display,
                                     pendingStatus: _pendingMessages[
                                             display[i].id]?.status,
+                                    highlightId: _searchHighlightId,
                                   ),
                                 );
                               },
@@ -2706,7 +2718,8 @@ class _MessageRow extends StatelessWidget {
       required this.onLongPress,
       this.onReactionTap,
       this.messages,
-      this.pendingStatus});
+      this.pendingStatus,
+      this.highlightId});
   final Message msg;
   final Message? prev;
   final Message? next;
@@ -2717,6 +2730,7 @@ class _MessageRow extends StatelessWidget {
   final String me;
   final ValueChanged<Message> onLongPress;
   final void Function(String messageId, String emoji)? onReactionTap;
+  final String? highlightId;
   final List<Message>? messages;
   final String? pendingStatus;
 
@@ -2752,6 +2766,7 @@ class _MessageRow extends StatelessWidget {
       replyTarget: msg.replyToId != null && messages != null
           ? messages!.where((m) => m.id == msg.replyToId).firstOrNull
           : null,
+      highlightId: highlightId,
     );
     final bubbleChild = showAvatar
         ? Row(
@@ -3845,6 +3860,82 @@ class _LongPressVisualState extends State<_LongPressVisual>
   }
 }
 
+/// Highlight animation for search result navigation.
+/// Pulses a glow around the message when navigated to from search.
+class _SearchHighlight extends StatefulWidget {
+  const _SearchHighlight({required this.child, this.isHighlighted = false});
+  final Widget child;
+  final bool isHighlighted;
+
+  @override
+  State<_SearchHighlight> createState() => _SearchHighlightState();
+}
+
+class _SearchHighlightState extends State<_SearchHighlight>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _pulseAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    _pulseAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOutSine),
+    );
+    if (widget.isHighlighted) {
+      _ctrl.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_SearchHighlight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isHighlighted != oldWidget.isHighlighted) {
+      if (widget.isHighlighted) {
+        _ctrl.repeat(reverse: true);
+      } else {
+        _ctrl.stop();
+        _ctrl.value = 0.0;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) {
+        final glowOpacity = _pulseAnim.value * 0.3;
+        return Container(
+          decoration: widget.isHighlighted
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _P.primary.withValues(alpha: glowOpacity),
+                      blurRadius: 16 + 8 * _pulseAnim.value,
+                      spreadRadius: 2 + 2 * _pulseAnim.value,
+                    )
+                  ],
+                )
+              : null,
+          child: widget.child,
+        );
+      },
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble(
       {required this.msg,
@@ -3854,7 +3945,8 @@ class _Bubble extends StatelessWidget {
       required this.onLongPress,
       this.onReactionTap,
       this.replyTarget,
-      this.pendingStatus});
+      this.pendingStatus,
+      this.highlightId});
   final Message msg;
   final bool groupedTop;
   final bool groupedBottom;
@@ -3863,6 +3955,7 @@ class _Bubble extends StatelessWidget {
   final void Function(String messageId, String emoji)? onReactionTap;
   final Message? replyTarget;
   final String? pendingStatus;
+  final String? highlightId;
 
   @override
   Widget build(BuildContext context) {
@@ -3879,14 +3972,17 @@ class _Bubble extends StatelessWidget {
       bottomLeft: Radius.circular(!mine && groupedBottom ? 7 : 18),
       bottomRight: Radius.circular(mine && groupedBottom ? 7 : 18),
     );
-    return Padding(
-      padding: EdgeInsets.only(
-        top: groupedTop ? 2 : 6,
-        bottom: groupedBottom ? 2 : 6,
-        left: mine ? 64 : 4,
-        right: mine ? 4 : 64,
-      ),
-      child: _LongPressVisual(
+    final isHighlighted = highlightId != null && highlightId == msg.id;
+    return _SearchHighlight(
+      isHighlighted: isHighlighted,
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: groupedTop ? 2 : 6,
+          bottom: groupedBottom ? 2 : 6,
+          left: mine ? 64 : 4,
+          right: mine ? 4 : 64,
+        ),
+        child: _LongPressVisual(
         onLongPress: () {
           HapticFeedback.mediumImpact();
           onLongPress();
@@ -4018,7 +4114,8 @@ class _Bubble extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   static String _fmtTime(DateTime t) {
