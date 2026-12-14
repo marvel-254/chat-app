@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -15,6 +16,10 @@ enum AvatarFormat {
 }
 
 const maxAvatarBytes = 5 * 1024 * 1024;
+
+/// Longest edge (in px) of the stored avatar. Avatars display as a circle, so
+/// a square source is ideal; anything larger is downscaled on upload.
+const kAvatarOutputSize = 512;
 
 /// Determine the content type from bytes rather than the picker filename.
 AvatarFormat avatarFormat(Uint8List bytes) {
@@ -82,4 +87,75 @@ String? managedAvatarPath(String? url, String folderUrl, String userId) {
     return null;
   }
   return '$userId/$filename';
+}
+
+/// The square to crop out of [size]: [side] px (default: the largest square
+/// that fits, i.e. the shorter edge) centred on [center] (default: image
+/// centre), clamped so the square stays fully inside the source. The crop UI
+/// passes a user-chosen [side]/[center]; omitting both gives a plain
+/// centre-crop to the largest square.
+ui.Rect squareCropRect(ui.Size size, {double? side, ui.Offset? center}) {
+  final double maxSide = math.min(size.width, size.height);
+  final double s = math.min(side ?? maxSide, maxSide);
+  final ui.Offset c = center ?? ui.Offset(size.width / 2, size.height / 2);
+  final double minX = s / 2;
+  final double maxX = math.max(minX, size.width - s / 2);
+  final double minY = s / 2;
+  final double maxY = math.max(minY, size.height - s / 2);
+  return ui.Rect.fromCenter(
+    center: ui.Offset(_clamp(c.dx, minX, maxX), _clamp(c.dy, minY, maxY)),
+    width: s,
+    height: s,
+  );
+}
+
+double _clamp(double value, double min, double max) =>
+    value < min ? min : (value > max ? max : value);
+
+/// Decodes [bytes], crops to a square ([side]/[center], or the largest centred
+/// square by default), resizes to [kAvatarOutputSize] and re-encodes as PNG.
+/// Re-encoding strips EXIF/GPS metadata, so the stored upload carries no
+/// embedded location or camera data. Throws ArgumentError on undecodable input.
+///
+/// PNG is used for the encode because `dart:ui` can only losslessly re-encode
+/// here; at 512 px the size is still a small fraction of a phone photo and the
+/// avatar is displayed at a few dozen pixels. A WebP encode (via the `image`
+/// package) can be layered on later if size needs to shrink further.
+Future<Uint8List> optimizeAvatar(
+  Uint8List bytes, {
+  double? side,
+  ui.Offset? center,
+}) async {
+  final codec = await ui.instantiateImageCodec(bytes);
+  final ui.Image source = (await codec.getNextFrame()).image;
+  try {
+    final ui.Size srcSize =
+        ui.Size(source.width.toDouble(), source.height.toDouble());
+    final ui.Rect rect = squareCropRect(srcSize, side: side, center: center);
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawImageRect(
+      source,
+      rect,
+      ui.Rect.fromLTWH(
+          0, 0, kAvatarOutputSize.toDouble(), kAvatarOutputSize.toDouble()),
+      ui.Paint(),
+    );
+    final ui.Picture picture = recorder.endRecording();
+    final ui.Image square =
+        await picture.toImage(kAvatarOutputSize, kAvatarOutputSize);
+    try {
+      final ByteData? data =
+          await square.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null || data.lengthInBytes == 0) {
+        throw ArgumentError("Couldn't process that photo. Try another image.");
+      }
+      return data.buffer.asUint8List();
+    } finally {
+      square.dispose();
+    }
+  } finally {
+    source.dispose();
+    codec.dispose();
+  }
 }

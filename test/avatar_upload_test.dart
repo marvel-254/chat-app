@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:bro_chat/services/avatar_upload.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -57,4 +59,60 @@ void main() {
             'alice'),
         isNull);
   });
+
+  test('squareCropRect centers a non-square source', () {
+    final r = squareCropRect(const ui.Size(400, 200));
+    expect(r.width, 200);
+    expect(r.height, 200);
+    expect(r.center, const ui.Offset(200, 100));
+  });
+
+  test('squareCropRect honors a supplied centre on a long axis', () {
+    // 800x400: the 400px square can slide along the 800px axis.
+    final r = squareCropRect(const ui.Size(800, 400),
+        side: 400, center: const ui.Offset(200, 200));
+    expect(r.center, const ui.Offset(200, 200));
+    expect(r.width, 400);
+  });
+
+  test('squareCropRect clamps an off-screen centre into bounds', () {
+    final r = squareCropRect(const ui.Size(400, 400),
+        center: const ui.Offset(5000, 5000));
+    expect(r.center, const ui.Offset(200, 200));
+  });
+
+  test('optimizeAvatar square-crops to 512 and re-encodes', () async {
+    final bytes = await _makeImage(400, 200, Colors.red); // non-square
+    final out = await optimizeAvatar(bytes);
+    expect(avatarFormat(out), isNot(AvatarFormat.gif));
+
+    final codec = await ui.instantiateImageCodec(out);
+    final frame = await codec.getNextFrame();
+    expect(frame.image.width, 512);
+    expect(frame.image.height, 512);
+    frame.image.dispose();
+    codec.dispose();
+  });
+
+  test('optimizeAvatar rejects undecodable input', () async {
+    expect(
+      () => optimizeAvatar(Uint8List.fromList(List.filled(64, 0))),
+      throwsA(anything),
+    );
+  });
+}
+
+Future<Uint8List> _makeImage(int w, int h, Color color) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  canvas.drawRect(
+    ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+    ui.Paint()..color = color,
+  );
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(w, h);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  return data!.buffer.asUint8List();
 }
