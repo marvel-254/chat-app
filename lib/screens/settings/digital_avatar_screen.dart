@@ -85,8 +85,8 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = friendlyErrorMessage(
-            e, fallback: "We couldn't save your avatar. Try again.");
+        _error = friendlyErrorMessage(e,
+            fallback: "We couldn't save your avatar. Try again.");
       });
     }
   }
@@ -94,16 +94,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
   void _update(AvatarConfig next) => setState(() => _config = next);
 
   void _randomize() {
-    final rng = math.Random();
-    T pick<T>(List<T> values) => values[rng.nextInt(values.length)];
-    _update(_config.copyWith(
-      preset: pick(AvatarConfig.presets),
-      expression: pick(AvatarConfig.expressions),
-      accessory: pick(AvatarConfig.accessories),
-      bodyHex: pick(AvatarConfig.bodyColors),
-      auraHex: pick(AvatarConfig.auraColors),
-      reaction: pick(AvatarConfig.reactions),
-    ));
+    _update(_config.randomVisual(rng: math.Random()));
   }
 
   @override
@@ -144,8 +135,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       title: const Text('Show on my profile'),
                       subtitle: Text(
                         'Replaces your photo avatar with this one',
-                        style:
-                            const TextStyle(color: _P.muted, fontSize: 12),
+                        style: const TextStyle(color: _P.muted, fontSize: 12),
                       ),
                       value: _config.enabled,
                       onChanged: (v) => _update(_config.copyWith(enabled: v)),
@@ -155,12 +145,11 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       title: const Text('Idle animations'),
                       subtitle: Text(
                         'Bob, breathing and blinking',
-                        style:
-                            const TextStyle(color: _P.muted, fontSize: 12),
+                        style: const TextStyle(color: _P.muted, fontSize: 12),
                       ),
                       value: _config.animationsEnabled,
-                      onChanged: (v) => _update(
-                          _config.copyWith(animationsEnabled: v)),
+                      onChanged: (v) =>
+                          _update(_config.copyWith(animationsEnabled: v)),
                     ),
                     const SizedBox(height: 12),
                     const _SectionLabel('Preset'),
@@ -182,8 +171,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                     _ChoiceRow(
                       values: AvatarConfig.accessories,
                       selected: _config.accessory,
-                      onChanged: (v) =>
-                          _update(_config.copyWith(accessory: v)),
+                      onChanged: (v) => _update(_config.copyWith(accessory: v)),
                     ),
                     const SizedBox(height: 16),
                     const _SectionLabel('Body colour'),
@@ -205,8 +193,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       values: AvatarConfig.reactions,
                       selected: _config.reaction,
                       style: const TextStyle(fontSize: 20),
-                      onChanged: (v) =>
-                          _update(_config.copyWith(reaction: v)),
+                      onChanged: (v) => _update(_config.copyWith(reaction: v)),
                     ),
                     const SizedBox(height: 24),
                     if (_error != null) ...[

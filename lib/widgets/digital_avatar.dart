@@ -131,6 +131,8 @@ class _DigitalAvatarPainter extends CustomPainter {
 
     final body = _parseHex(config.bodyHex);
     final aura = _parseHex(config.auraHex);
+    final ghost = config.preset == 'ghost';
+    final beard = config.accessory == 'beard';
     final face = body.computeLuminance() > 0.45
         ? _faceDark
         : Colors.white.withValues(alpha: 0.92);
@@ -155,11 +157,17 @@ class _DigitalAvatarPainter extends CustomPainter {
       ..shader = RadialGradient(
         center: const Alignment(-0.38, -0.46),
         radius: 1.35,
-        colors: [
-          _lerp(body, Colors.white, 0.42),
-          body,
-          _lerp(body, Colors.black, 0.42),
-        ],
+        colors: ghost
+            ? [
+                _lerp(body, Colors.white, 0.42).withValues(alpha: 0.9),
+                body.withValues(alpha: 0.9),
+                _lerp(body, Colors.black, 0.42).withValues(alpha: 0.9),
+              ]
+            : [
+                _lerp(body, Colors.white, 0.42),
+                body,
+                _lerp(body, Colors.black, 0.42),
+              ],
         stops: const [0.0, 0.48, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: r * 1.35));
     canvas.drawPath(headPath, headPaint);
@@ -178,7 +186,8 @@ class _DigitalAvatarPainter extends CustomPainter {
       _drawEyes(canvas, center, r, eyes, face);
       _drawBrows(canvas, center, r, eyes, face);
     }
-    _drawMouth(canvas, center, r, face);
+    if (beard) _drawBeard(canvas, center, r, body);
+    _drawMouth(canvas, center, r, face, body);
     _drawAccessory(canvas, center, r, eyes, aura, face);
 
     canvas.restore();
@@ -214,11 +223,57 @@ class _DigitalAvatarPainter extends CustomPainter {
         return head;
       case 'buddy':
         return Path()
-          ..addOval(Rect.fromCenter(
-              center: c, width: r * 2.02, height: r * 1.92));
+          ..addOval(
+              Rect.fromCenter(center: c, width: r * 2.02, height: r * 1.92));
+      case 'ghost':
+        return _ghostPath(c, r);
+      case 'spiky':
+        return _spikyPath(c, r);
       default:
         return Path()..addOval(Rect.fromCircle(center: c, radius: r));
     }
+  }
+
+  /// A translucent floating head with a scalloped (wavy) bottom edge.
+  Path _ghostPath(Offset c, double r) {
+    final p = Path();
+    final cy = c.dy + r * 0.12;
+    final rr = r * 0.92;
+    final halfW = r * 0.92;
+    final baseY = c.dy + r * 0.95;
+    p.moveTo(c.dx - halfW, baseY);
+    p.quadraticBezierTo(c.dx - halfW, cy - rr * 1.5, c.dx, cy - rr * 1.55);
+    p.quadraticBezierTo(
+        c.dx + halfW, cy - rr * 1.5, c.dx + halfW, cy - rr * 0.15);
+    p.quadraticBezierTo(c.dx + halfW, baseY + r * 0.12, c.dx + halfW, baseY);
+    const scallops = 3;
+    final seg = (2 * halfW) / scallops;
+    for (var i = 0; i < scallops; i++) {
+      final x0 = c.dx + halfW - i * seg;
+      final x1 = x0 - seg;
+      p.quadraticBezierTo(x0 - seg / 2, baseY + r * 0.42, x1, baseY);
+    }
+    p.close();
+    return p;
+  }
+
+  /// A spiky/gear silhouette.
+  Path _spikyPath(Offset c, double r) {
+    final p = Path();
+    const spikes = 10;
+    for (var i = 0; i < spikes * 2; i++) {
+      final angle = (i / (spikes * 2)) * math.pi * 2 - math.pi / 2;
+      final rad = i.isEven ? r : r * 0.78;
+      final x = c.dx + math.cos(angle) * rad;
+      final y = c.dy + math.sin(angle) * rad;
+      if (i == 0) {
+        p.moveTo(x, y);
+      } else {
+        p.lineTo(x, y);
+      }
+    }
+    p.close();
+    return p;
   }
 
   // -----------------------------------------------------------------------
@@ -239,7 +294,9 @@ class _DigitalAvatarPainter extends CustomPainter {
 
   void _drawHalo(Canvas canvas, Offset c, double r) {
     final rect = Rect.fromCenter(
-        center: Offset(c.dx, c.dy - r * 1.10), width: r * 1.28, height: r * 0.34);
+        center: Offset(c.dx, c.dy - r * 1.10),
+        width: r * 1.28,
+        height: r * 0.34);
     canvas.drawOval(
       rect,
       Paint()
@@ -263,7 +320,9 @@ class _DigitalAvatarPainter extends CustomPainter {
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
     canvas.drawOval(
       Rect.fromCenter(
-          center: Offset(c.dx, c.dy + r * 1.24), width: r * 1.5, height: r * 0.26),
+          center: Offset(c.dx, c.dy + r * 1.24),
+          width: r * 1.5,
+          height: r * 0.26),
       paint,
     );
   }
@@ -311,8 +370,8 @@ class _DigitalAvatarPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(Offset(c.dx, c.dy - r * 0.82),
           Offset(c.dx, c.dy - r * 1.14), antenna);
-      canvas.drawCircle(Offset(c.dx, c.dy - r * 1.20), r * 0.10,
-          Paint()..color = _hardware);
+      canvas.drawCircle(
+          Offset(c.dx, c.dy - r * 1.20), r * 0.10, Paint()..color = _hardware);
     }
 
     // Ear bolts
@@ -341,8 +400,10 @@ class _DigitalAvatarPainter extends CustomPainter {
     final paint = Paint()
       ..color = const Color(0xFFFF7AAC).withValues(alpha: 0.34)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-    canvas.drawCircle(Offset(c.dx - r * 0.54, c.dy + r * 0.22), r * 0.13, paint);
-    canvas.drawCircle(Offset(c.dx + r * 0.54, c.dy + r * 0.22), r * 0.13, paint);
+    canvas.drawCircle(
+        Offset(c.dx - r * 0.54, c.dy + r * 0.22), r * 0.13, paint);
+    canvas.drawCircle(
+        Offset(c.dx + r * 0.54, c.dy + r * 0.22), r * 0.13, paint);
   }
 
   // -----------------------------------------------------------------------
@@ -413,6 +474,15 @@ class _DigitalAvatarPainter extends CustomPainter {
         case 'surprised':
           _drawOpenEye(canvas, eye, er * 1.45, face);
           break;
+        case 'laugh':
+          canvas.drawArc(
+            Rect.fromCenter(center: eye, width: er * 2.5, height: er * 2.5),
+            math.pi,
+            math.pi,
+            false,
+            stroke,
+          );
+          break;
         default:
           _drawOpenEye(canvas, eye, er * open, face);
       }
@@ -462,12 +532,25 @@ class _DigitalAvatarPainter extends CustomPainter {
           paint,
         );
         break;
+      case 'sad':
+        // Inner ends lowered — a puppy-dog frown.
+        canvas.drawLine(
+          Offset(eyes[0].dx - er * 1.2, eyes[0].dy - r * 0.30),
+          Offset(eyes[0].dx + er * 1.2, eyes[0].dy - r * 0.22),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(eyes[1].dx - er * 1.2, eyes[1].dy - r * 0.22),
+          Offset(eyes[1].dx + er * 1.2, eyes[1].dy - r * 0.30),
+          paint,
+        );
+        break;
       default:
         break;
     }
   }
 
-  void _drawMouth(Canvas canvas, Offset c, double r, Color face) {
+  void _drawMouth(Canvas canvas, Offset c, double r, Color face, Color body) {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = r * 0.07
@@ -482,7 +565,9 @@ class _DigitalAvatarPainter extends CustomPainter {
       case 'wink':
         canvas.drawArc(
           Rect.fromCenter(
-              center: Offset(c.dx, c.dy + r * 0.28), width: r * 0.52, height: r * 0.52),
+              center: Offset(c.dx, c.dy + r * 0.28),
+              width: r * 0.52,
+              height: r * 0.52),
           0,
           math.pi,
           false,
@@ -497,6 +582,34 @@ class _DigitalAvatarPainter extends CustomPainter {
               height: r * 0.44),
           math.pi * 0.15,
           math.pi * 0.5,
+          false,
+          paint,
+        );
+        break;
+      case 'laugh':
+        canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(c.dx, c.dy + r * 0.40),
+              width: r * 0.62,
+              height: r * 0.52),
+          Paint()..color = _lerp(body, Colors.black, 0.62),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(c.dx, c.dy + r * 0.52),
+              width: r * 0.34,
+              height: r * 0.20),
+          Paint()..color = const Color(0xFFFF8A8A).withValues(alpha: 0.9),
+        );
+        break;
+      case 'sad':
+        canvas.drawArc(
+          Rect.fromCenter(
+              center: Offset(c.dx, c.dy + r * 0.30),
+              width: r * 0.52,
+              height: r * 0.52),
+          math.pi,
+          math.pi,
           false,
           paint,
         );
@@ -525,7 +638,8 @@ class _DigitalAvatarPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..color = face;
         for (final eye in eyes) {
-          canvas.drawCircle(eye, er * 1.75, Paint()..color = Colors.white.withValues(alpha: 0.07));
+          canvas.drawCircle(eye, er * 1.75,
+              Paint()..color = Colors.white.withValues(alpha: 0.07));
           canvas.drawCircle(eye, er * 1.75, frame);
         }
         canvas.drawLine(
@@ -545,7 +659,8 @@ class _DigitalAvatarPainter extends CustomPainter {
         );
         break;
       case 'shades':
-        final lens = Paint()..color = const Color(0xFF101116).withValues(alpha: 0.94);
+        final lens = Paint()
+          ..color = const Color(0xFF101116).withValues(alpha: 0.94);
         final glint = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = r * 0.045
@@ -554,8 +669,7 @@ class _DigitalAvatarPainter extends CustomPainter {
         for (final eye in eyes) {
           canvas.drawRRect(
             RRect.fromRectAndRadius(
-              Rect.fromCenter(
-                  center: eye, width: er * 3.5, height: er * 2.7),
+              Rect.fromCenter(center: eye, width: er * 3.5, height: er * 2.7),
               Radius.circular(er * 0.7),
             ),
             lens,
@@ -569,7 +683,9 @@ class _DigitalAvatarPainter extends CustomPainter {
         canvas.drawLine(
           Offset(eyes[0].dx + er * 1.75, eyes[0].dy - er * 0.2),
           Offset(eyes[1].dx - er * 1.75, eyes[1].dy - er * 0.2),
-          lens..style = PaintingStyle.stroke..strokeWidth = r * 0.06,
+          lens
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.06,
         );
         break;
       case 'headphones':
@@ -602,7 +718,8 @@ class _DigitalAvatarPainter extends CustomPainter {
           canvas.drawRRect(
               RRect.fromRectAndRadius(rect, Radius.circular(r * 0.16)), cup);
           canvas.drawRRect(
-              RRect.fromRectAndRadius(rect, Radius.circular(r * 0.16)), cupEdge);
+              RRect.fromRectAndRadius(rect, Radius.circular(r * 0.16)),
+              cupEdge);
         }
         break;
       case 'cap':
@@ -628,8 +745,37 @@ class _DigitalAvatarPainter extends CustomPainter {
           ),
           capPaint,
         );
-        canvas.drawCircle(
-            Offset(c.dx, c.dy - r * 1.34), r * 0.09, capPaint);
+        canvas.drawCircle(Offset(c.dx, c.dy - r * 1.34), r * 0.09, capPaint);
+        break;
+      case 'crown':
+        final gold = const Color(0xFFFFD966);
+        final dark = const Color(0xFFB8860B);
+        final cx = c.dx;
+        final topY = c.dy - r * 1.22;
+        final cw = r * 0.92;
+        final band = Rect.fromLTWH(cx - cw / 2, topY, cw, r * 0.22);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(band, Radius.circular(r * 0.06)),
+          Paint()..color = gold,
+        );
+        final offsets = <double>[0.0, -cw * 0.34, cw * 0.34];
+        final heights = <double>[r * 0.38, r * 0.22, r * 0.22];
+        for (var i = 0; i < offsets.length; i++) {
+          final halfW = cw * 0.17;
+          final point = Path()
+            ..moveTo(cx + offsets[i] - halfW, topY + r * 0.02)
+            ..lineTo(cx + offsets[i], topY - heights[i])
+            ..lineTo(cx + offsets[i] + halfW, topY + r * 0.02)
+            ..close();
+          canvas.drawPath(point, Paint()..color = gold);
+        }
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(band, Radius.circular(r * 0.06)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.045
+            ..color = dark,
+        );
         break;
       case 'halo':
         // Drawn before the head so it reads as a glow behind the avatar.
@@ -637,6 +783,18 @@ class _DigitalAvatarPainter extends CustomPainter {
       default:
         break;
     }
+  }
+
+  /// Jaw/beard shape, drawn behind the mouth so the mouth stays visible.
+  void _drawBeard(Canvas canvas, Offset c, double r, Color body) {
+    final beard = _lerp(body, Colors.black, 0.5);
+    canvas.drawOval(
+      Rect.fromCenter(
+          center: Offset(c.dx, c.dy + r * 0.52),
+          width: r * 1.5,
+          height: r * 1.05),
+      Paint()..color = beard.withValues(alpha: 0.96),
+    );
   }
 
   // -----------------------------------------------------------------------

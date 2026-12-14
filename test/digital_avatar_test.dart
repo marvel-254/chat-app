@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +42,7 @@ void main() {
       final config = AvatarConfig.fromJson({
         'preset': 'spaceship',
         'expression': 'sleepy',
-        'accessory': 'crown',
+        'accessory': 'tiara',
         'reaction': '🤖',
       });
       expect(config.preset, 'orb');
@@ -83,6 +84,50 @@ void main() {
       expect(next.preset, base.preset);
       expect(next.bodyHex, base.bodyHex);
       expect(next.enabled, base.enabled);
+    });
+
+    test('accepts the expanded presets, accessories, expressions and reactions',
+        () {
+      final config = AvatarConfig.fromJson({
+        'preset': 'spiky',
+        'expression': 'laugh',
+        'accessory': 'beard',
+        'body_hex': '#A855F7',
+        'aura_hex': '#00E5FF',
+        'reaction': '💀',
+      });
+      expect(config.preset, 'spiky');
+      expect(config.expression, 'laugh');
+      expect(config.accessory, 'beard');
+      expect(config.bodyHex, '#A855F7');
+      expect(config.auraHex, '#00E5FF');
+      expect(config.reaction, '💀');
+      // the remaining new values are also valid
+      expect(AvatarConfig.fromJson({'preset': 'ghost'}).preset, 'ghost');
+      expect(AvatarConfig.fromJson({'accessory': 'crown'}).accessory, 'crown');
+      expect(AvatarConfig.fromJson({'expression': 'sad'}).expression, 'sad');
+      expect(AvatarConfig.fromJson({'reaction': '😎'}).reaction, '😎');
+    });
+
+    test('randomVisual keeps enabled/animations and stays in the allowed sets',
+        () {
+      final config = const AvatarConfig(
+        enabled: true,
+        animationsEnabled: false,
+      ).randomVisual(rng: math.Random(42));
+      expect(config.enabled, isTrue);
+      expect(config.animationsEnabled, isFalse);
+      expect(AvatarConfig.presets, contains(config.preset));
+      expect(AvatarConfig.expressions, contains(config.expression));
+      expect(AvatarConfig.accessories, contains(config.accessory));
+      expect(AvatarConfig.bodyColors, contains(config.bodyHex));
+      expect(AvatarConfig.auraColors, contains(config.auraHex));
+      expect(AvatarConfig.reactions, contains(config.reaction));
+      // deterministic with the same seed
+      final again =
+          const AvatarConfig(enabled: true).randomVisual(rng: math.Random(42));
+      expect(again.preset, config.preset);
+      expect(again.reaction, config.reaction);
     });
   });
 

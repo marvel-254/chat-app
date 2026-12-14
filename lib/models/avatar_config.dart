@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 /// Customization for the 3D-style digital avatar shown on a user's profile.
 ///
@@ -23,16 +24,16 @@ class AvatarConfig {
   /// Whether the digital avatar replaces the photo avatar on the profile.
   final bool enabled;
 
-  /// Head silhouette: orb, buddy, robot or cat.
+  /// Head silhouette: orb, buddy, robot, cat, ghost or spiky.
   final String preset;
 
   /// Body colour of the avatar.
   final String bodyHex;
 
-  /// Facial expression: neutral, happy, wink, surprised or cool.
+  /// Facial expression: neutral, happy, wink, surprised, cool, sad or laugh.
   final String expression;
 
-  /// Worn accessory: none, glasses, shades, headphones, cap or halo.
+  /// Worn accessory: none, glasses, shades, headphones, cap, halo, crown or beard.
   final String accessory;
 
   /// Glow colour behind the avatar.
@@ -44,7 +45,7 @@ class AvatarConfig {
   /// Idle motion (bob, breathing, blinking). Tap reactions always play.
   final bool animationsEnabled;
 
-  static const presets = ['orb', 'buddy', 'robot', 'cat'];
+  static const presets = ['orb', 'buddy', 'robot', 'cat', 'ghost', 'spiky'];
 
   static const expressions = [
     'neutral',
@@ -52,6 +53,8 @@ class AvatarConfig {
     'wink',
     'surprised',
     'cool',
+    'sad',
+    'laugh',
   ];
 
   static const accessories = [
@@ -61,9 +64,11 @@ class AvatarConfig {
     'headphones',
     'cap',
     'halo',
+    'crown',
+    'beard',
   ];
 
-  static const reactions = ['🔥', '😂', '😮', '❤️', '👏', '🎉'];
+  static const reactions = ['🔥', '😂', '😮', '❤️', '👏', '🎉', '💀', '😎'];
 
   static const bodyColors = [
     '#D4FF00',
@@ -74,6 +79,8 @@ class AvatarConfig {
     '#22C55E',
     '#F5F5F5',
     '#8B5E3C',
+    '#A855F7',
+    '#00D4FF',
   ];
 
   static const auraColors = [
@@ -85,7 +92,26 @@ class AvatarConfig {
     '#22C55E',
     '#F5F5F5',
     '#0B0C10',
+    '#FF3D7F',
+    '#00E5FF',
   ];
+
+  /// Returns a copy with the visual fields randomly chosen, keeping this
+  /// instance's [enabled] and [animationsEnabled] as they are. Powers the
+  /// "Surprise me" control and gives callers a deterministic-injectable way
+  /// to mint a fresh avatar from the current one.
+  AvatarConfig randomVisual({math.Random? rng}) {
+    final random = rng ?? math.Random();
+    T pick<T>(List<T> values) => values[random.nextInt(values.length)];
+    return copyWith(
+      preset: pick(presets),
+      expression: pick(expressions),
+      accessory: pick(accessories),
+      bodyHex: pick(bodyColors),
+      auraHex: pick(auraColors),
+      reaction: pick(reactions),
+    );
+  }
 
   static String _choice(String value, List<String> allowed, String fallback) =>
       allowed.contains(value) ? value : fallback;
