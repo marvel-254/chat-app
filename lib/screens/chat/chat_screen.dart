@@ -70,6 +70,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _ctrl = TextEditingController();
+  late final FocusNode _focusNode = FocusNode();
   final _scroll = ScrollController();
   bool _selfTyping = false;
   DateTime? _lastTypingPulse;
@@ -473,6 +474,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _ctrl.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
+    _focusNode.dispose();
     _peerTypingTimer?.cancel();
     _draftSaveTimer?.cancel();
     ConnectionMonitor.isOnline.removeListener(_outboxConnectivityListener);
@@ -482,6 +484,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _openVoiceNote() async {
+    HapticFeedback.lightImpact();
     if (kIsWeb) return;
     final outcome = await showDialog<VoiceNoteOutcome>(
       context: context,
@@ -525,6 +528,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _send() async {
+    HapticFeedback.lightImpact();
     final draft = _ctrl.text;
     final content = draft.trim();
     final senderId = Supa.currentUser?.id;
@@ -1300,23 +1304,35 @@ class _ChatScreenState extends State<ChatScreen> {
                   : Icons.push_pin),
               title: Text(
                   message.pinnedAt == null ? 'Pin message' : 'Unpin message'),
-              onTap: () => Navigator.pop(sheetContext, 'pin')),
+              onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(sheetContext, 'pin');
+            }),
         if (canDeleteForEveryone)
           ListTile(
               leading: const Icon(Icons.delete_forever_outlined,
                   color: Colors.redAccent),
               title: const Text('Delete for everyone',
                   style: TextStyle(color: Colors.redAccent)),
-              onTap: () => Navigator.pop(sheetContext, 'delete_for_everyone')),
+              onTap: () {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(sheetContext, 'delete_for_everyone');
+            }),
         ListTile(
             leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
             title: const Text('Delete for me',
                 style: TextStyle(color: Colors.redAccent)),
-            onTap: () => Navigator.pop(sheetContext, 'delete')),
+            onTap: () {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(sheetContext, 'delete');
+            }),
         ListTile(
             leading: const Icon(Icons.emoji_emotions_outlined),
             title: const Text('Add reaction'),
-            onTap: () => Navigator.pop(sheetContext, 'react')),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(sheetContext, 'react');
+            }),
         if (message.editedAt != null)
           ListTile(
               leading: const Icon(Icons.history_outlined),
@@ -1325,7 +1341,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ListTile(
             leading: const Icon(Icons.reply_outlined),
             title: const Text('Reply'),
-            onTap: () => Navigator.pop(sheetContext, 'reply')),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(sheetContext, 'reply');
+            }),
         ListTile(
             leading: const Icon(Icons.forward_rounded),
             title: const Text('Forward'),
@@ -1409,6 +1428,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _showAttachSheet(BuildContext context) {
+    HapticFeedback.selectionClick();
     showModalBottomSheet(
       context: context,
       backgroundColor: _P.surface,
@@ -1499,6 +1519,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Show an emoji picker bottom sheet and insert the chosen emoji.
   void _showEmojiPicker() {
+    HapticFeedback.selectionClick();
     showModalBottomSheet(
       context: context,
       backgroundColor: _P.surface,
@@ -1946,6 +1967,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   }
                   if (display.isEmpty) {
                     return _EmptyState(
+                      focusNode: _focusNode,
                       peerName: _peer?.label,
                       onSayHello: () {
                         _ctrl.text = 'Hey! 👋';
@@ -2054,6 +2076,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 onCancel: () => setState(() => _replyTo = null),
               ),
             _Composer(
+              focusNode: _focusNode,
               controller: _ctrl,
               onSend: _send,
               onTypingChanged: _onTypingChanged,
@@ -2157,6 +2180,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   }
                   if (messages.isEmpty) {
                     return _EmptyState(
+                      focusNode: _focusNode,
                       peerName: _peer?.label,
                       onSayHello: () {
                         _ctrl.text = 'Hey! 👋';
@@ -2267,6 +2291,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 onCancel: () => setState(() => _replyTo = null),
               ),
             _Composer(
+              focusNode: _focusNode,
               controller: _ctrl,
               onSend: _send,
               onTypingChanged: _onTypingChanged,
@@ -2290,7 +2315,8 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({this.peerName, this.onSayHello});
+  const _EmptyState({this.peerName, this.onSayHello, this.focusNode});
+  final FocusNode? focusNode;
   final String? peerName;
   final VoidCallback? onSayHello;
 
@@ -2334,7 +2360,10 @@ class _EmptyState extends StatelessWidget {
             if (onSayHello != null) ...[
               const SizedBox(height: 18),
               FilledButton.tonalIcon(
-                onPressed: onSayHello,
+                onPressed: () {
+                  onSayHello?.call();
+                  focusNode?.requestFocus();
+                },
                 style: FilledButton.styleFrom(
                   backgroundColor: _P.surfaceHigh,
                   foregroundColor: _P.text,
@@ -3636,7 +3665,10 @@ class _Bubble extends StatelessWidget {
         right: mine ? 4 : 64,
       ),
       child: GestureDetector(
-      onLongPress: onLongPress,
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        onLongPress();
+      },
       child: Container(
           constraints: BoxConstraints(
             maxWidth:
@@ -4075,6 +4107,7 @@ class _AttachmentContent extends StatelessWidget {
 
 class _Composer extends StatefulWidget {
   const _Composer({
+    this.focusNode,
     required this.controller,
     required this.onSend,
     this.onTypingChanged,
@@ -4083,6 +4116,7 @@ class _Composer extends StatefulWidget {
     this.onEmoji,
     this.onSchedule,
   });
+  final FocusNode? focusNode;
   final TextEditingController controller;
   final VoidCallback onSend;
   final ValueChanged<String>? onTypingChanged;
@@ -4096,17 +4130,17 @@ class _Composer extends StatefulWidget {
 }
 
 class _ComposerState extends State<_Composer> {
-  late final FocusNode _focusNode;
+  FocusNode? _focusNode;
 
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode(onKeyEvent: _handleKeyEvent);
+    _focusNode = widget.focusNode ?? FocusNode(onKeyEvent: _handleKeyEvent);
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    if (widget.focusNode == null) _focusNode?.dispose();
     super.dispose();
   }
 
