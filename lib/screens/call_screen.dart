@@ -20,6 +20,7 @@ import '../widgets/call_device_picker.dart';
 import '../services/calls.dart';
 import '../services/music_player_controller.dart';
 import '../services/supabase.dart';
+import '../ui/motion.dart';
 
 /// One-to-one WebRTC call. Supabase Realtime carries only the SDP/ICE setup;
 /// audio and video stay peer-to-peer.
@@ -1292,8 +1293,26 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = reduceMotionOf(context);
+    // Entrance: outgoing slides in horizontally, incoming scales from 0.9.
     return LayoutBuilder(builder: (context, box) {
-      return Scaffold(
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) {
+          if (reduceMotion) return child!;
+          final scale = 0.9 + 0.1 * t;
+          final dx = widget.outgoing ? (1 - t) * 0.12 : 0.0;
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(dx, 0),
+              child: Transform.scale(scale: scale, child: child),
+            ),
+          );
+        },
+        child: Scaffold(
         backgroundColor: const Color(0xFF121318),
         body: SafeArea(
           child: Stack(
@@ -1575,6 +1594,7 @@ class _CallScreenState extends State<CallScreen> {
             ],
           ),
         ),
+      ),
       );
     });
   }
