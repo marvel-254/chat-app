@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bro_chat/models/pending_message.dart';
-import 'package:bro_chat/services/messaging/message_outbox.dart';
+import 'package:bro_chat/services/message_outbox.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

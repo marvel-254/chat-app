@@ -9,10 +9,10 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 
 import '../models/call_record.dart';
 import '../models/profile.dart';
-import '../services/calls/calls.dart';
-import '../services/core/connection_monitor.dart';
+import '../services/calls.dart';
+import '../services/connection_monitor.dart';
 import '../ui/errors.dart';
-import '../services/core/supabase.dart';
+import '../services/supabase.dart';
 import '../widgets/responsive_app_shell.dart';
 import 'chat/widgets/avatar.dart';
 

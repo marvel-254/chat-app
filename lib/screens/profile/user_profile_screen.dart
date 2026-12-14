@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
-import '../../services/core/supabase.dart';
-import '../../services/messaging/presence.dart';
+import '../../services/supabase.dart';
+import '../../services/presence.dart';
 import '../../models/profile.dart';
 import '../../models/profile_theme.dart';
 import '../../models/avatar_config.dart';

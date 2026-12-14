@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:go_router/go_router.dart';
 
-import '../../services/push/push_notifications.dart';
-import '../../services/core/supabase.dart';
+import '../../services/push_notifications.dart';
+import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
 

@@ -9,12 +9,12 @@ import '../ui/errors.dart';
 import '../ui/motion.dart';
 import '../ui/feature_nudge.dart';
 import '../models/circle.dart';
-import '../services/circles/circles.dart';
+import '../services/circles.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../widgets/circle_invite_tile.dart';
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/desktop_workspace_shell.dart';
-import '../services/core/onboarding_flags.dart';
+import '../services/onboarding_flags.dart';
 import 'circle_detail_screen.dart';
 
 class CirclesScreen extends StatefulWidget {

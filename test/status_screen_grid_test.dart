@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:bro_chat/models/profile.dart';
-import 'package:bro_chat/screens/status/status_screen.dart';
+import 'package:bro_chat/screens/status_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

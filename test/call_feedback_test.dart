@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bro_chat/services/calls/call_feedback.dart';
+import 'package:bro_chat/services/call_feedback.dart';
 
 void main() {
   test('generated cues are valid mono WAV bytes', () {

@@ -1,5 +1,5 @@
 import 'package:bro_chat/models/app_review_submission.dart';
-import 'package:bro_chat/services/updates/app_review_service.dart';
+import 'package:bro_chat/services/app_review_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

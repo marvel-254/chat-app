@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bro_chat/services/messaging/conversation_realtime.dart';
+import 'package:bro_chat/services/conversation_realtime.dart';
 
 void main() {
   test('a burst of events produces one refresh', () async {

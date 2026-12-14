@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bro_chat/services/updates/release_history_service.dart';
+import 'package:bro_chat/services/release_history_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

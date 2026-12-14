@@ -1,4 +1,4 @@
-import 'package:bro_chat/services/updates/app_update.dart';
+import 'package:bro_chat/services/app_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bro_chat/screens/status/status_composer.dart';
+import 'package:bro_chat/screens/status_composer.dart';
 import 'package:bro_chat/widgets/responsive_app_shell.dart';
 
 void main() {

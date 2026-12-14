@@ -1,5 +1,5 @@
-import 'package:bro_chat/services/core/supabase.dart';
-import 'package:bro_chat/services/messaging/legacy_message_codec.dart';
+import 'package:bro_chat/services/supabase.dart';
+import 'package:bro_chat/services/legacy_message_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

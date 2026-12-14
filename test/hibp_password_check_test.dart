@@ -1,4 +1,4 @@
-import 'package:bro_chat/services/security/hibp_password_check.dart';
+import 'package:bro_chat/services/hibp_password_check.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

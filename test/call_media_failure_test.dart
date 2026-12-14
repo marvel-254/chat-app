@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bro_chat/services/calls/call_media_failure.dart';
+import 'package:bro_chat/services/call_media_failure.dart';
 
 void main() {
   test('classifies browser getUserMedia errors', () {

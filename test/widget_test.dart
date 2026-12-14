@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bro_chat/models/profile.dart';
-import 'package:bro_chat/services/messaging/presence.dart';
+import 'package:bro_chat/services/presence.dart';
 
 void main() {
   test('Conversation reads the latest-message fields from its RPC row', () {

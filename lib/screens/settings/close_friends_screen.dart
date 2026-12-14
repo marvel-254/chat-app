@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 
 import '../../models/profile.dart';
-import '../../services/core/supabase.dart';
+import '../../services/supabase.dart';
 import '../chat/widgets/avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
 

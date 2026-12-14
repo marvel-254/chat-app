@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
-import '../../services/music/music_player_controller.dart';
+import '../../services/music_player_controller.dart';
 import '../../models/music_track.dart';
 
 /// Persistent music mini-player that appears above the bottom navigation

@@ -11,10 +11,10 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../theme/app_colors.dart' as app_colors;
-import '../services/status/status_feed.dart';
-import '../services/core/supabase.dart';
-import '../services/media/voice_note.dart';
-import '../services/media/voice_note_codec.dart';
+import '../services/status_feed.dart';
+import '../services/supabase.dart';
+import '../services/voice_note.dart';
+import '../services/voice_note_codec.dart';
 import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../widgets/responsive_app_shell.dart';

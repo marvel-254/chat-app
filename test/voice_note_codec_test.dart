@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bro_chat/services/media/voice_note_codec.dart';
+import 'package:bro_chat/services/voice_note_codec.dart';
 
 void main() {
   group('voice note content', () {

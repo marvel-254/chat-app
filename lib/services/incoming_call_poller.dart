@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import './calls/call_feedback.dart';
+import '../services/call_feedback.dart';
 import '../models/call_record.dart';
-import './security/app_lock.dart';
-import './calls/calls.dart';
-import './core/connection_monitor.dart';
-import './core/supabase.dart';
+import '../services/app_lock.dart';
+import '../services/calls.dart';
+import '../services/connection_monitor.dart';
+import '../services/supabase.dart';
 
 /// Handles periodic polling for incoming calls as a fallback when push
 /// notifications are unavailable or delayed. This is a focused navigation seam

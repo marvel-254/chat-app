@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bro_chat/services/calls/call_state_machine.dart';
+import 'package:bro_chat/services/call_state_machine.dart';
 
 void main() {
   test('rejects impossible transitions without mutating state', () {

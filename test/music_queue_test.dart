@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bro_chat/models/music_track.dart';
-import 'package:bro_chat/services/music/music_queue.dart';
+import 'package:bro_chat/services/music_queue.dart';
 
 MusicTrack _track(String id) => MusicTrack(
       id: id,

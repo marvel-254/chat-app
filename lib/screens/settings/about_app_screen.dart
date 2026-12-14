@@ -6,10 +6,10 @@ import '../../models/app_release.dart';
 import '../../models/app_review_submission.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../app_constants.dart';
-import '../../services/updates/app_review_service.dart';
-import '../../services/updates/app_update.dart';
-import '../../services/updates/release_history_service.dart';
-import '../../services/core/supabase.dart';
+import '../../services/app_review_service.dart';
+import '../../services/app_update.dart';
+import '../../services/release_history_service.dart';
+import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
 

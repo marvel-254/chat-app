@@ -8,18 +8,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/profile.dart';
 import '../models/call_record.dart';
-import '../services/calls/call_ice.dart';
-import '../services/calls/call_state_machine.dart';
-import '../services/calls/call_media_failure.dart';
-import '../services/calls/call_feedback.dart';
-import '../services/calls/call_audio.dart'
+import '../services/call_ice.dart';
+import '../services/call_state_machine.dart';
+import '../services/call_media_failure.dart';
+import '../services/call_feedback.dart';
+import '../services/call_audio.dart'
     if (dart.library.html) '../services/call_audio_web.dart';
 import '../call/call_settings.dart';
 import '../call/call_interactions.dart';
 import '../widgets/call_device_picker.dart';
-import '../services/calls/calls.dart';
-import '../services/music/music_player_controller.dart';
-import '../services/core/supabase.dart';
+import '../services/calls.dart';
+import '../services/music_player_controller.dart';
+import '../services/supabase.dart';
 
 /// One-to-one WebRTC call. Supabase Realtime carries only the SDP/ICE setup;
 /// audio and video stay peer-to-peer.

@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart' as app_colors;
 import '../models/profile.dart';
-import '../services/core/supabase.dart';
-import '../services/status/status_reactions.dart';
+import '../services/supabase.dart';
+import '../services/status_reactions.dart';
 import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../navigation/app_destinations.dart';

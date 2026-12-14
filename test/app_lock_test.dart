@@ -1,4 +1,4 @@
-import 'package:bro_chat/services/security/app_lock.dart';
+import 'package:bro_chat/services/app_lock.dart';
 import 'package:bro_chat/ui/errors.dart';
 import 'package:flutter_test/flutter_test.dart';
 

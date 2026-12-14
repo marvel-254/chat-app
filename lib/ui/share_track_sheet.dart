@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/music_track.dart';
 import '../models/profile.dart';
-import '../services/core/supabase.dart';
+import '../services/supabase.dart';
 import '../theme/app_colors.dart';
 
 Future<bool?> showShareTrackSheet(

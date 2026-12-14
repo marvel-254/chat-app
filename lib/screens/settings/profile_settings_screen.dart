@@ -6,8 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
-import '../../services/core/supabase.dart';
-import '../../services/media/avatar_upload.dart';
+import '../../services/supabase.dart';
+import '../../services/avatar_upload.dart';
 import '../../models/profile.dart';
 import '../../models/profile_theme.dart';
 import '../../models/game_profile.dart';

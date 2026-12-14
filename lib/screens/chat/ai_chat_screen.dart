@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/ai_chat.dart';
 import '../../navigation/app_destinations.dart';
-import '../../services/ai/ai_chat_service.dart';
+import '../../services/ai_chat_service.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
 import '../../widgets/responsive_app_shell.dart';

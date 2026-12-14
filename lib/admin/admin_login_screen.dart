@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../services/core/supabase.dart';
+import '../services/supabase.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../theme/app_text.dart';
 import '../ui/auth_backdrop.dart';

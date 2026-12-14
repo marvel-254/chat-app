@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:bro_chat/models/profile.dart';
 import 'package:bro_chat/screens/auth/login_screen.dart';
 import 'package:bro_chat/screens/navigation/nav_sidebar.dart';
-import 'package:bro_chat/services/core/supabase.dart';
+import 'package:bro_chat/services/supabase.dart';
 import 'package:bro_chat/theme/app_colors.dart' as app_colors;
 import 'package:bro_chat/widgets/home_nav_bar.dart';
 import 'package:bro_chat/widgets/responsive_app_shell.dart';

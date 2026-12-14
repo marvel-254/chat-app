@@ -13,7 +13,7 @@ import '../ui/states.dart';
 import '../widgets/responsive_app_shell.dart';
 import 'screens/chat/widgets/avatar.dart';
 import 'models/profile.dart';
-import './services/core/supabase.dart';
+import 'services/supabase.dart';
 
 class FollowersFollowingScreen extends StatefulWidget {
   const FollowersFollowingScreen({

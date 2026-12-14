@@ -1,5 +1,5 @@
-import 'package:bro_chat/services/push/push_message_target.dart';
-import 'package:bro_chat/services/push/push_navigation.dart';
+import 'package:bro_chat/services/push_message_target.dart';
+import 'package:bro_chat/services/push_navigation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const conversation = 'aabbccdd-1234-1234-1234-001122334455';

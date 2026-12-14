@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/music_track.dart';
-import '../services/music/music_player_controller.dart';
+import '../services/music_player_controller.dart';
 import '../services/providers/music_repository.dart';
-import '../services/core/supabase.dart';
+import '../services/supabase.dart';
 import '../theme/app_colors.dart';
 import '../ui/music_player.dart';
 import '../ui/share_track_sheet.dart';

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
-import '../../services/core/theme_mode.dart';
+import '../../services/theme_mode.dart';
 import '../../ui/states.dart';
 import '../../widgets/responsive_app_shell.dart';
 
