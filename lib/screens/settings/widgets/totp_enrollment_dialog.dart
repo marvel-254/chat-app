@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../services/supabase.dart';
+import '../../../services/core/supabase.dart';
 import '../../../theme/app_colors.dart' as app_colors;
 import '../../../ui/errors.dart';
 

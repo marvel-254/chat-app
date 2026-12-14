@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
-import '../../services/supabase.dart';
+import '../../services/core/supabase.dart';
 import '../../models/profile.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';

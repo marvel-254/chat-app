@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../services/supabase.dart';
+import '../../services/core/supabase.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
 import '../admin_dashboard_screen.dart';

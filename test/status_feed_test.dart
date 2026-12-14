@@ -1,5 +1,5 @@
 import 'package:bro_chat/models/profile.dart';
-import 'package:bro_chat/services/status_feed.dart';
+import 'package:bro_chat/services/status/status_feed.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 StatusPost _post({

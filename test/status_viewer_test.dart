@@ -1,5 +1,5 @@
 import 'package:bro_chat/models/profile.dart';
-import 'package:bro_chat/screens/status_viewer.dart';
+import 'package:bro_chat/screens/status/status_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -8,7 +8,7 @@ import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
 import '../../ui/motion.dart';
 import '../../ui/auth_backdrop.dart';
-import '../../services/onboarding_flags.dart';
+import '../../services/core/onboarding_flags.dart';
 import 'widgets/auth_prop.dart';
 import 'widgets/bro_wordmark.dart';
 

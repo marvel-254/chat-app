@@ -4,7 +4,7 @@
 // migration is applied. See GitHub issue #174.
 
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../services/supabase.dart';
+import './core/supabase.dart';
 
 /// Reaction emoji options for status posts.
 const List<String> kStatusReactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];

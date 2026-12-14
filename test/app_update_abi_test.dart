@@ -1,4 +1,4 @@
-import 'package:bro_chat/services/app_update.dart';
+import 'package:bro_chat/services/updates/app_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _asset(String name, String url, {String? digest}) => {

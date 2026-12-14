@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../services/supabase.dart';
+import '../../services/core/supabase.dart';
 
 /// Persistent call preferences stored in Supabase.
 class CallSettings {

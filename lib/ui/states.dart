@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../services/connection_monitor.dart';
+import '../services/core/connection_monitor.dart';
 
 /// Shared empty/loading/error skeleton widgets.
 ///

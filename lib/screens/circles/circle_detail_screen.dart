@@ -9,8 +9,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/circle.dart';
 import '../models/profile.dart';
-import '../services/circles.dart';
-import '../services/supabase.dart';
+import '../services/circles/circles.dart';
+import '../services/core/supabase.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/errors.dart';
 import '../ui/states.dart';

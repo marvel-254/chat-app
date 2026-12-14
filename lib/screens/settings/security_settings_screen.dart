@@ -4,14 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 
 import '../../theme/app_colors.dart' as app_colors;
-import '../../services/supabase.dart';
-import '../../services/app_lock.dart';
+import '../../services/core/supabase.dart';
+import '../../services/security/app_lock.dart';
 import '../../ui/errors.dart';
-import '../../services/hibp_password_check.dart';
+import '../../services/security/hibp_password_check.dart';
 import '../auth/widgets/reauth_dialog.dart';
 import '../auth/widgets/password_strength_meter.dart';
 import '../auth/auth_validation.dart';
-import '../lock_gate.dart';
+import '../auth/lock_gate.dart';
 import 'widgets/totp_enrollment_dialog.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../ui/states.dart';

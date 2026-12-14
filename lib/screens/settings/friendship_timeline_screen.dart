@@ -4,8 +4,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../models/friendship_timeline.dart';
 import '../../models/profile.dart';
-import '../../services/friendship_timeline.dart';
-import '../../services/supabase.dart';
+import '../../services/messaging/friendship_timeline.dart';
+import '../../services/core/supabase.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../ui/errors.dart';
 import '../../ui/motion.dart';

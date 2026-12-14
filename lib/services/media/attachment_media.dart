@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../services/supabase.dart';
+import './core/supabase.dart';
 
 /// Downloads, saves and shares message attachments while preserving the
 /// original file name where available. Media is pulled from Supabase storage

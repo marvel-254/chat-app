@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../services/people_search_history.dart';
+import '../services/messaging/people_search_history.dart';
 import '../theme/app_colors.dart' as colors;
 
 /// Appears beneath a focused, empty people search field.

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bro_chat/models/ai_chat.dart';
 import 'package:bro_chat/screens/chat/ai_chat_controller.dart'
     show AiChatController;
-import 'package:bro_chat/services/ai_chat_service.dart';
+import 'package:bro_chat/services/ai/ai_chat_service.dart';
 
 class _MemoryStore implements AiConversationStore {
   final saved = [

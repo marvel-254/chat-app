@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:bro_chat/services/avatar_upload.dart';
+import 'package:bro_chat/services/media/avatar_upload.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

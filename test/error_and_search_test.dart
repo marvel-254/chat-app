@@ -1,6 +1,6 @@
 import 'package:bro_chat/models/profile.dart';
-import 'package:bro_chat/services/search_safety.dart';
-import 'package:bro_chat/services/supabase.dart' show Supa;
+import 'package:bro_chat/services/messaging/search_safety.dart';
+import 'package:bro_chat/services/core/supabase.dart' show Supa;
 import 'package:bro_chat/ui/errors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';

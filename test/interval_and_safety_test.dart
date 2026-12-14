@@ -1,5 +1,5 @@
 import 'package:bro_chat/models/profile.dart';
-import 'package:bro_chat/services/message_safety.dart';
+import 'package:bro_chat/services/messaging/message_safety.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

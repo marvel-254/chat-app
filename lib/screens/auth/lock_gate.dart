@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../services/app_lock.dart';
+import '../services/security/app_lock.dart';
 
 class _C {
   static const bg = Color(0xFF121318);

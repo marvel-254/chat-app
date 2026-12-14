@@ -7,7 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'admin/admin_dashboard_screen.dart';
 import 'admin/admin_login_screen.dart';
 import 'screens/auth/mfa_challenge_screen.dart';
-import 'services/supabase.dart';
+import './services/core/supabase.dart';
 import 'theme/app_colors.dart' as app_colors;
 import 'theme/app_text.dart';
 

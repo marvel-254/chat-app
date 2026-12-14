@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../models/linked_device.dart';
-import '../../services/linked_devices.dart';
+import '../../services/profile/linked_devices.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../ui/errors.dart';
 import '../../ui/states.dart';

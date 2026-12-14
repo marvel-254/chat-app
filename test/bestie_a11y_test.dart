@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:bro_chat/screens/chat/ai_chat_screen.dart';
 import 'package:bro_chat/models/ai_chat.dart';
-import 'package:bro_chat/services/ai_chat_service.dart';
+import 'package:bro_chat/services/ai/ai_chat_service.dart';
 
 /// A fake AiChatService that works without Supabase initialization for testing.
 /// Implements only the methods/signatures that AiChatService actually declares.

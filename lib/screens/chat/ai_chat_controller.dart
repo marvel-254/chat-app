@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/ai_chat.dart';
-import '../../services/ai_chat_service.dart';
+import '../../services/ai/ai_chat_service.dart';
 
 class AiChatController extends ChangeNotifier {
   AiChatController({required AiChatService service}) : _service = service;

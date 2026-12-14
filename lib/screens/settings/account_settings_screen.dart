@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
-import '../../services/supabase.dart';
-import '../../services/push_notifications.dart';
-import '../../services/app_lock.dart';
+import '../../services/core/supabase.dart';
+import '../../services/push/push_notifications.dart';
+import '../../services/security/app_lock.dart';
 import '../../ui/errors.dart';
 import '../auth/widgets/reauth_dialog.dart';
 import '../../widgets/responsive_app_shell.dart';

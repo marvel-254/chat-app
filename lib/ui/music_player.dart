@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/music_track.dart';
-import '../services/music_player_controller.dart';
-import '../services/music_queue.dart';
+import '../services/music/music_player_controller.dart';
+import '../services/music/music_queue.dart';
 import '../theme/app_colors.dart';
 
 String formatDuration(Duration value) {

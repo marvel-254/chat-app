@@ -1,7 +1,7 @@
 import 'package:postgrest/postgrest.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../services/supabase.dart';
+import '../../services/core/supabase.dart';
 
 /// Provider configuration as returned by the admin RPCs.
 class AiProvider {

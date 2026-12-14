@@ -1,6 +1,6 @@
 import 'package:bro_chat/models/profile.dart';
 import 'package:bro_chat/screens/settings/account_settings_screen.dart';
-import 'package:bro_chat/services/supabase.dart';
+import 'package:bro_chat/services/core/supabase.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
