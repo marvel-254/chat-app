@@ -2541,6 +2541,112 @@ class _TypingDotsState extends State<_TypingDots>
   }
 }
 
+/// Animated message status indicator with spring pop-in for optimistic→confirmed transition.
+class _MessageStatusIndicator extends StatefulWidget {
+  const _MessageStatusIndicator({
+    required this.pendingStatus,
+    required this.readByPeer,
+  });
+  final String? pendingStatus;
+  final bool readByPeer;
+
+  @override
+  State<_MessageStatusIndicator> createState() => _MessageStatusIndicatorState();
+}
+
+class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scaleAnim;
+  String? _prevStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _prevStatus = widget.pendingStatus;
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _scaleAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _ctrl,
+        curve: Curves.elasticOut,
+      ),
+    );
+    if (reduceMotionOf(context)) {
+      _ctrl.value = 1.0;
+    } else {
+      _ctrl.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_MessageStatusIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wasSending = oldWidget.pendingStatus == 'sending';
+    final isNowConfirmed = widget.pendingStatus != 'sending' &&
+        widget.pendingStatus != 'queued' &&
+        widget.pendingStatus != 'failed';
+    if (wasSending && isNowConfirmed) {
+      // Spring pop-in on confirmation
+      if (reduceMotionOf(context)) {
+        _ctrl.value = 1.0;
+      } else {
+        _ctrl.forward(from: 0.0);
+      }
+    }
+    _prevStatus = widget.pendingStatus;
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSending = widget.pendingStatus == 'sending';
+    final isQueued = widget.pendingStatus == 'queued';
+    final isFailed = widget.pendingStatus == 'failed';
+    Widget icon;
+    if (isSending) {
+      icon = SizedBox(
+        width: 10,
+        height: 10,
+        child: CircularProgressIndicator(
+          strokeWidth: 1.5,
+          color: _P.darkOnAccent.withValues(alpha: 0.6),
+        ),
+      );
+    } else if (isQueued) {
+      icon = Icon(Icons.schedule_rounded, size: 13,
+          color: _P.darkOnAccent.withValues(alpha: 0.7));
+    } else if (isFailed) {
+      icon = Icon(Icons.error_outline_rounded, size: 13,
+          color: Colors.red.shade900);
+    } else {
+      icon = Icon(
+        widget.readByPeer ? Icons.done_all_rounded : Icons.done_rounded,
+        size: 13,
+        color: widget.readByPeer
+            ? const Color(0xFF0D5E2F)
+            : _P.darkOnAccent.withValues(alpha: 0.7),
+      );
+    }
+
+    return ScaleTransition(
+      scale: _scaleAnim,
+      child: SizedBox(
+        width: 13,
+        height: 13,
+        child: Center(child: icon),
+      ),
+    );
+  }
+}
+
 class _TypingIndicator extends StatelessWidget {
   const _TypingIndicator();
 
@@ -3791,41 +3897,10 @@ class _Bubble extends StatelessWidget {
                               : _P.muted)),
                   if (mine) ...[
                     const SizedBox(width: 3),
-                    if (pendingStatus == 'sending') ...[
-                      const SizedBox(width: 2),
-                      SizedBox(
-                        width: 10,
-                        height: 10,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.5,
-                          color: _P.darkOnAccent.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ] else if (pendingStatus == 'queued') ...[
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 13,
-                        color: _P.darkOnAccent.withValues(alpha: 0.7),
-                      ),
-                    ] else if (pendingStatus == 'failed') ...[
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 13,
-                        color: Colors.red.shade900,
-                      ),
-                    ] else ...[
-                      Icon(
-                        msg.readByPeer
-                            ? Icons.done_all_rounded
-                            : Icons.done_rounded,
-                        size: 13,
-                        color: msg.readByPeer
-                            ? const Color(0xFF0D5E2F)
-                            : _P.darkOnAccent.withValues(alpha: 0.7),
-                      ),
-                    ],
+                    _MessageStatusIndicator(
+                      pendingStatus: pendingStatus,
+                      readByPeer: msg.readByPeer,
+                    ),
                   ],
                 ],
               ),
