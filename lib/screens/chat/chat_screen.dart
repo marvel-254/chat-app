@@ -1999,22 +1999,25 @@ class _ChatScreenState extends State<ChatScreen> {
                                   dividerIndex >= 0 && index > dividerIndex
                                       ? index - 1
                                       : index;
-                              return _MessageRow(
-                                msg: display[i],
-                                prev: i > 0 ? display[i - 1] : null,
-                                next: i + 1 < display.length
-                                    ? display[i + 1]
-                                    : null,
-                                peerId: _peer?.id,
-                                peerAvatarUrl: _peer?.avatarUrl,
-                                peerName: _peer?.peerInitial ?? '?',
-                                peerDigitalConfig: _peer?.avatarConfig,
-                                me: Supa.currentUser!.id,
-                                onLongPress: _showMessageActions,
-                                onReactionTap: _toggleReaction,
-                                messages: display,
-                                pendingStatus:
-                                    _pendingMessages[display[i].id]?.status,
+                              return FadeSlideIn(
+                                index: i,
+                                child: _MessageRow(
+                                  msg: display[i],
+                                  prev: i > 0 ? display[i - 1] : null,
+                                  next: i + 1 < display.length
+                                      ? display[i + 1]
+                                      : null,
+                                  peerId: _peer?.id,
+                                  peerAvatarUrl: _peer?.avatarUrl,
+                                  peerName: _peer?.peerInitial ?? '?',
+                                  peerDigitalConfig: _peer?.avatarConfig,
+                                  me: Supa.currentUser!.id,
+                                  onLongPress: _showMessageActions,
+                                  onReactionTap: _toggleReaction,
+                                  messages: display,
+                                  pendingStatus:
+                                      _pendingMessages[display[i].id]?.status,
+                                ),
                               );
                             },
                           ),
@@ -2214,22 +2217,25 @@ class _ChatScreenState extends State<ChatScreen> {
                                   dividerIndex >= 0 && index > dividerIndex
                                       ? index - 1
                                       : index;
-                              return _MessageRow(
-                                msg: display[i],
-                                prev: i > 0 ? display[i - 1] : null,
-                                next: i + 1 < display.length
-                                    ? display[i + 1]
-                                    : null,
-                                peerId: _peer?.id,
-                                peerAvatarUrl: _peer?.avatarUrl,
-                                peerName: _peer?.peerInitial ?? '?',
-                                peerDigitalConfig: _peer?.avatarConfig,
-                                me: Supa.currentUser!.id,
-                                onLongPress: _showMessageActions,
-                                onReactionTap: _toggleReaction,
-                                messages: display,
-                                pendingStatus:
-                                    _pendingMessages[display[i].id]?.status,
+                              return FadeSlideIn(
+                                index: i,
+                                child: _MessageRow(
+                                  msg: display[i],
+                                  prev: i > 0 ? display[i - 1] : null,
+                                  next: i + 1 < display.length
+                                      ? display[i + 1]
+                                      : null,
+                                  peerId: _peer?.id,
+                                  peerAvatarUrl: _peer?.avatarUrl,
+                                  peerName: _peer?.peerInitial ?? '?',
+                                  peerDigitalConfig: _peer?.avatarConfig,
+                                  me: Supa.currentUser!.id,
+                                  onLongPress: _showMessageActions,
+                                  onReactionTap: _toggleReaction,
+                                  messages: display,
+                                  pendingStatus:
+                                      _pendingMessages[display[i].id]?.status,
+                                ),
                               );
                             },
                           ),
