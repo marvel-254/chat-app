@@ -3753,6 +3753,98 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
   }
 }
 
+/// Simple visual affordance for long-press: scales down slightly and shows glow.
+class _LongPressVisual extends StatefulWidget {
+  const _LongPressVisual({
+    required this.child,
+    required this.onLongPress,
+  });
+  final Widget child;
+  final VoidCallback onLongPress;
+
+  @override
+  State<_LongPressVisual> createState() => _LongPressVisualState();
+}
+
+class _LongPressVisualState extends State<_LongPressVisual>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scaleAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 120),
+    );
+    _scaleAnim = Tween<double>(begin: 1.0, end: 0.96).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _onLongPressStart(LongPressStartDetails _) {
+    if (reduceMotionOf(context)) {
+      _ctrl.value = 1.0;
+    } else {
+      _ctrl.forward();
+    }
+  }
+
+  void _onLongPressEnd(LongPressEndDetails _) {
+    if (reduceMotionOf(context)) {
+      _ctrl.value = 0.0;
+    } else {
+      _ctrl.reverse();
+    }
+    widget.onLongPress();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onLongPressStart: _onLongPressStart,
+      onLongPressEnd: _onLongPressEnd,
+      onLongPressCancel: () {
+        if (reduceMotionOf(context)) {
+          _ctrl.value = 0.0;
+        } else {
+          _ctrl.reverse();
+        }
+      },
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (_, __) {
+          return Transform.scale(
+            scale: _scaleAnim.value,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: _ctrl.isAnimating || _ctrl.value > 0
+                    ? [
+                        BoxShadow(
+                          color: _P.primary.withValues(alpha: 0.3 * _scaleAnim.value),
+                          blurRadius: 16 * _scaleAnim.value,
+                          spreadRadius: 2 * _scaleAnim.value,
+                        )
+                      ]
+                    : null,
+              ),
+              child: widget.child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble(
       {required this.msg,
@@ -3794,12 +3886,12 @@ class _Bubble extends StatelessWidget {
         left: mine ? 64 : 4,
         right: mine ? 4 : 64,
       ),
-      child: GestureDetector(
-      onLongPress: () {
-        HapticFeedback.mediumImpact();
-        onLongPress();
-      },
-      child: Container(
+      child: _LongPressVisual(
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          onLongPress();
+        },
+        child: Container(
           constraints: BoxConstraints(
             maxWidth:
                 (MediaQuery.sizeOf(context).width * 0.68).clamp(180.0, 520.0),
