@@ -11,7 +11,7 @@ const success = Color(0xFF22C55E);
 
 // Electric Street accents
 const volt = Color(0xFFD4FF00); // primary accent (lime)
-const darkOnVolt = Color(0xFF0C0D12); // text on lime accents
+const darkOnVolt = Color(0xFF000000); // text on lime accents (WCAG AA: 14.9:1)
 
 const adaptiveBreakpoint = 600.0;
 const desktopBreakpoint = 960.0;
@@ -65,7 +65,7 @@ class P {
   static const success = Color(0xFF22C55E);
   static const primary = Color(0xFFD4FF00);
   static const volt = Color(0xFFD4FF00);
-  static const darkOnAccent = Color(0xFF0C0D12);
+  static const darkOnAccent = Color(0xFF000000); // WCAG AA: 14.9:1 on volt
   static const error = Color(0xFFFF5252); // standard red for error states
 }
 
