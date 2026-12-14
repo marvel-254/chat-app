@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/avatar_upload.dart';
+import 'avatar_crop_screen.dart';
 import '../../models/profile.dart';
 import '../../models/profile_theme.dart';
 import '../../models/game_profile.dart';
@@ -120,14 +121,25 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     setState(() => _uploadingAvatar = true);
     try {
       final file = await ImagePicker().pickImage(
-          source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200);
+          source: ImageSource.gallery, imageQuality: 95, maxWidth: 1600);
       if (file == null || !mounted || Supa.currentUser?.id != owner) return;
       final bytes = await file.readAsBytes();
       if (!mounted || Supa.currentUser?.id != owner) return;
       avatarFormat(bytes);
-      // Optimize (square-crop + resize + re-encode, EXIF stripped) before
-      // previewing/uploading so what the user sees is what gets stored.
-      final Uint8List optimized = await optimizeAvatar(bytes);
+      if (!mounted) return;
+      // Let the user crop/zoom before optimizing/uploading so what they see
+      // is what gets stored.
+      final crop = await Navigator.of(context).push<AvatarCropResult?>(
+        MaterialPageRoute<AvatarCropResult?>(
+          builder: (_) => AvatarCropScreen(bytes: bytes),
+        ),
+      );
+      if (!mounted || Supa.currentUser?.id != owner) return;
+      if (crop == null) return; // cancelled -> keep the current photo
+      // Optimize (crop to the chosen square + resize + re-encode, EXIF
+      // stripped) so the stored avatar is a consistent square with no EXIF/GPS.
+      final Uint8List optimized =
+          await optimizeAvatar(bytes, side: crop.side, center: crop.center);
       if (!mounted || Supa.currentUser?.id != owner) return;
       setState(() => _avatarPreview = optimized);
       final url = await Supa.uploadAvatar(optimized);

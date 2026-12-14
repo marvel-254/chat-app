@@ -159,3 +159,32 @@ Future<Uint8List> optimizeAvatar(
     codec.dispose();
   }
 }
+
+/// Rectangle (in viewport coords) that a [sourceSize] image occupies when
+/// contain-fitted and centred in [viewportSize].
+ui.Rect fittedImageRect(ui.Size viewportSize, ui.Size sourceSize) {
+  final double scale = math.min(viewportSize.width / sourceSize.width,
+      viewportSize.height / sourceSize.height);
+  final double fittedW = sourceSize.width * scale;
+  final double fittedH = sourceSize.height * scale;
+  return ui.Rect.fromLTWH((viewportSize.width - fittedW) / 2,
+      (viewportSize.height - fittedH) / 2, fittedW, fittedH);
+}
+
+/// Maps a crop square given in viewport coordinates ([cropRect]) to a
+/// source-space square — [side] in source px and [center] in source px —
+/// assuming the image is contain-fitted and centred in [viewportSize].
+({double side, ui.Offset center}) cropToSource({
+  required ui.Rect cropRect,
+  required ui.Size viewportSize,
+  required ui.Size sourceSize,
+}) {
+  final ui.Rect fitted = fittedImageRect(viewportSize, sourceSize);
+  final double scale = fitted.width / sourceSize.width;
+  final double side = cropRect.width / scale;
+  final ui.Offset center = ui.Offset(
+    (cropRect.left + cropRect.width / 2 - fitted.left) / scale,
+    (cropRect.top + cropRect.height / 2 - fitted.top) / scale,
+  );
+  return (side: side, center: center);
+}

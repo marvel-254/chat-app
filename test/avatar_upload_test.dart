@@ -100,6 +100,47 @@ void main() {
       throwsA(anything),
     );
   });
+
+  test('fittedImageRect contain-fits and centers a non-square source', () {
+    // 800x400 into a 400x400 viewport -> scale 0.5, fitted 400x200, centered.
+    final r = fittedImageRect(const ui.Size(400, 400), const ui.Size(800, 400));
+    expect(r, const ui.Rect.fromLTWH(0, 100, 400, 200));
+  });
+
+  test('cropToSource maps a viewport square back to source coordinates', () {
+    // Square source 400x400 in a 400x400 viewport -> scale 1, fitted at 0,0.
+    // A 100x100 crop at (50,50) maps to a 100px source square at (100,100).
+    final c = cropToSource(
+      cropRect: const ui.Rect.fromLTWH(50, 50, 100, 100),
+      viewportSize: const ui.Size(400, 400),
+      sourceSize: const ui.Size(400, 400),
+    );
+    expect(c.side, 100);
+    expect(c.center, const ui.Offset(100, 100));
+  });
+
+  test('cropToSource accounts for letterboxing of a wide source', () {
+    // 800x400 in 400x400 viewport: fitted 400x200 at y=100, scale 0.5.
+    final c = cropToSource(
+      cropRect: const ui.Rect.fromLTWH(0, 100, 400, 200),
+      viewportSize: const ui.Size(400, 400),
+      sourceSize: const ui.Size(800, 400),
+    );
+    expect(c.side, 800);
+    expect(c.center.dy, 200);
+  });
+
+  test('optimizeAvatar honors an explicit crop side/center', () async {
+    final bytes = await _makeImage(400, 400, Colors.blue);
+    final out = await optimizeAvatar(bytes,
+        side: 200, center: const ui.Offset(100, 100));
+    final codec = await ui.instantiateImageCodec(out);
+    final frame = await codec.getNextFrame();
+    expect(frame.image.width, 512);
+    expect(frame.image.height, 512);
+    frame.image.dispose();
+    codec.dispose();
+  });
 }
 
 Future<Uint8List> _makeImage(int w, int h, Color color) async {
