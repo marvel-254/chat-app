@@ -767,8 +767,8 @@ class _BackdropState extends State<_Backdrop> {
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
-    final colors = app_colors.statusBackdrops[
-        post.userId.hashCode.abs() % app_colors.statusBackdrops.length];
+    final colors = app_colors.StatusPalette.backdrops[
+        post.userId.hashCode.abs() % app_colors.StatusPalette.backdrops.length];
     final media = _mediaUrl;
     final hasImageDesc = widget.imageDescription != null &&
         widget.imageDescription!.trim().isNotEmpty;
