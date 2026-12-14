@@ -237,3 +237,83 @@ class _PulseScaleState extends State<PulseScale>
     );
   }
 }
+
+/// Creates a spring simulation for natural bouncy motion.
+///
+/// Returns a [SpringDescription] that can be used with
+/// [AnimationController] and [SpringSimulation] for spring-based animations.
+SpringDescription buildSpring({
+  double damping = 0.8,
+  double response = 0.35,
+}) {
+  return SpringDescription(mass: 1, damping: damping, stiffness: 1 / (response * response));
+}
+
+/// Animate a widget sliding in with staggered timing.
+class AnimatedSlideItem extends StatefulWidget {
+  const AnimatedSlideItem({
+    super.key,
+    required this.child,
+    this.index = 0,
+    this.duration = const Duration(milliseconds: 280),
+    this.staggerDelay = const Duration(milliseconds: 35),
+  });
+
+  final Widget child;
+  final int index;
+  final Duration duration;
+  final Duration staggerDelay;
+
+  @override
+  State<AnimatedSlideItem> createState() => _AnimatedSlideItemState();
+}
+
+class _AnimatedSlideItemState extends State<AnimatedSlideItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<Offset> _slideAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+    );
+    final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(curved);
+    _slideAnimation = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(curved);
+
+    if (!(MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
+      final delay = widget.staggerDelay * widget.index;
+      Future.delayed(delay, () {
+        if (mounted) _controller.forward();
+      });
+    } else {
+      if (mounted) {
+        _controller.value = 1.0;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!(MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
+      return widget.child;
+    }
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: SlideTransition(
+        position: _slideAnimation,
+        child: widget.child,
+      ),
+    );
+  }
+}

@@ -17,6 +17,53 @@ import '../widgets/desktop_workspace_shell.dart';
 import '../services/onboarding_flags.dart';
 import 'circle_detail_screen.dart';
 
+class _DraggableCircleCard extends StatelessWidget {
+  final Circle circle;
+  final int index;
+  final bool isDragging;
+  final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  const _DraggableCircleCard({
+    required this.circle,
+    required this.index,
+    required this.isDragging,
+    this.onTap,
+    this.onEdit,
+    this.onDelete,
+    this.selected = false,
+    this.highlighted = false,
+  });
+
+  final bool selected;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = PressScale(
+      scaleFactor: 0.98,
+      child: _CirclesCard(
+        circle: circle,
+        onEdit: onEdit,
+        onDelete: onDelete,
+        onTap: onTap,
+        selected: selected,
+        highlighted: highlighted,
+      ),
+    );
+
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      return card;
+    }
+
+    return AnimatedSlideItem(
+      index: index,
+      child: card,
+    );
+  }
+}
+
 class CirclesScreen extends StatefulWidget {
   const CirclesScreen({super.key});
 
@@ -437,31 +484,52 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                       Theme.of(context).textTheme.titleMedium,
                                 ),
                                 const SizedBox(height: 12),
-                                ListView.separated(
+                                ReorderableListView.builder(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
                                   itemCount: _circles.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 12),
+                                  proxyDecorator: (child, index, animation) {
+                                    final t = Curves.easeOut.transform(animation.value);
+                                    final scale = 1.0 + (0.08 * t);
+                                    final elevation = 8.0 * t;
+                                    if (reduceMotionOf(context)) {
+                                      return child;
+                                    }
+                                    return AnimatedBuilder(
+                                      animation: animation,
+                                      builder: (context, child) {
+                                        return Transform.scale(
+                                          scale: scale,
+                                          child: Material(
+                                            elevation: elevation,
+                                            borderRadius: BorderRadius.circular(12),
+                                            color: app_colors.P.surface,
+                                            child: child,
+                                          ),
+                                        );
+                                      },
+                                      child: child,
+                                    );
+                                  },
+                                  onReorderItem: (oldIndex, newIndex) {
+                                    setState(() {
+                                      final item = _circles.removeAt(oldIndex);
+                                      _circles.insert(newIndex, item);
+                                    });
+                                  },
                                   itemBuilder: (context, index) {
                                     final circle = _circles[index];
-                                    return FadeSlideIn(
-                                      index: index.clamp(0, 8),
-                                      child: PressScale(
-                                        scaleFactor: 0.98,
-                                        child: _CirclesCard(
-                                          circle: circle,
-                                          onEdit: () =>
-                                              _showEditCircleDialog(circle),
-                                          onDelete: () => _deleteCircle(
-                                              circle.id, circle.name),
-                                          onTap: () =>
-                                              _openCircle(circle, index, wide),
-                                          selected:
-                                              _selectedCircleId == circle.id,
-                                          highlighted:
-                                              _keyboardIndex == index,
-                                        ),
+                                    return KeyedSubtree(
+                                      key: ValueKey(circle.id),
+                                      child: _DraggableCircleCard(
+                                        circle: circle,
+                                        index: index,
+                                        isDragging: false,
+                                        onEdit: () => _showEditCircleDialog(circle),
+                                        onDelete: () => _deleteCircle(circle.id, circle.name),
+                                        onTap: () => _openCircle(circle, index, wide),
+                                        selected: _selectedCircleId == circle.id,
+                                        highlighted: _keyboardIndex == index,
                                       ),
                                     );
                                   },
