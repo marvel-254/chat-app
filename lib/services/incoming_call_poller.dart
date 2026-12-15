@@ -1,12 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../services/call_feedback.dart';
 import '../models/call_record.dart';
-import '../services/app_lock.dart';
 import '../services/calls.dart';
 import '../services/connection_monitor.dart';
 import '../services/supabase.dart';
@@ -33,11 +31,9 @@ class IncomingCallPoller {
   static void start({
     required GlobalKey<NavigatorState> navigatorKey,
     required GoRouter router,
-    required ValueListenable<bool> appLockEnabled,
   }) {
     _navigatorKey = navigatorKey;
     _router = router;
-    appLockEnabled.addListener(_onLockChanged);
 
     _timer = Timer.periodic(
       const Duration(seconds: 3),
@@ -56,11 +52,10 @@ class IncomingCallPoller {
     _incomingDialog = null;
   }
 
-  static void _onLockChanged() {
-    _appLocked = AppLock.enabled.value;
-    if (_appLocked) {
-      closeIncoming();
-    }
+  /// Reflects the actual lock state (not the lock preference).
+  static void setAppLocked(bool locked) {
+    _appLocked = locked;
+    if (locked) closeIncoming();
   }
 
   static void closeIncoming() {
@@ -70,6 +65,7 @@ class IncomingCallPoller {
     final route = _incomingDialog;
     if (route?.isActive == true) route!.navigator?.removeRoute(route);
     _incomingDialog = null;
+    _promptedCall = null;
   }
 
   static String get _activeLocation {
