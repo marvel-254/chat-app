@@ -45,6 +45,8 @@
   let indicatorsContainer = null;
 
   const formatBytes = (bytes) => bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : '';
+  const latestAssetDownloadUrl = (asset) =>
+    `https://github.com/${repo}/releases/latest/download/${encodeURIComponent(asset.name)}`;
 
   // Commit type detection from message prefix
   function getCommitType(message) {
@@ -110,18 +112,18 @@
         const tag = release.tag_name || 'Latest';
         const meta = `v${tag.replace(/^v/, '')} · ${formatBytes(primary.size)}`;
         if (mainBtn) {
-          mainBtn.href = primary.browser_download_url;
+          mainBtn.href = latestAssetDownloadUrl(primary);
           mainBtn.setAttribute('download', primary.name);
         }
         if (mainMain) mainMain.textContent = 'Download BRO';
         if (mainMeta) mainMeta.textContent = meta;
-        if (heroBtn) heroBtn.href = primary.browser_download_url;
+        if (heroBtn) heroBtn.href = latestAssetDownloadUrl(primary);
         if (heroLabel) heroLabel.textContent = `Download BRO for Android (${tag})`;
         if (infoEl) infoEl.textContent = `${tag} · ${primary.name} ${formatBytes(primary.size) ? `(${formatBytes(primary.size)})` : ''}`;
       }
-      if (arm64 && linkArm64) { linkArm64.href = arm64.browser_download_url; linkArm64.removeAttribute('hidden'); }
-      if (v7a && linkV7a) { linkV7a.href = v7a.browser_download_url; linkV7a.removeAttribute('hidden'); }
-      if (x86 && linkX86) { linkX86.href = x86.browser_download_url; linkX86.removeAttribute('hidden'); }
+      if (arm64 && linkArm64) { linkArm64.href = latestAssetDownloadUrl(arm64); linkArm64.removeAttribute('hidden'); }
+      if (v7a && linkV7a) { linkV7a.href = latestAssetDownloadUrl(v7a); linkV7a.removeAttribute('hidden'); }
+      if (x86 && linkX86) { linkX86.href = latestAssetDownloadUrl(x86); linkX86.removeAttribute('hidden'); }
 
       // Fetch changelog by comparing with previous release
       await fetchChangelog(release.tag_name);
@@ -150,8 +152,8 @@
         data.version = tag.replace(/^v/, '');
         data.datePublished = release.published_at ? release.published_at.split('T')[0] : new Date().toISOString().split('T')[0];
         data.releaseNotes = release.body || '';
-        data.downloadUrl = primary.browser_download_url;
-        data.installUrl = primary.browser_download_url;
+        data.downloadUrl = latestAssetDownloadUrl(primary);
+        data.installUrl = latestAssetDownloadUrl(primary);
         appSchema.textContent = JSON.stringify(data, null, 2);
       } catch (e) { console.warn('Schema update failed:', e); }
     }
