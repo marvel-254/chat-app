@@ -2589,7 +2589,7 @@ class _TypingDots extends StatefulWidget {
 class _TypingDotsState extends State<_TypingDots>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
-  Color get dotColor => dotColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get dotColor => widget.color ?? Theme.of(context).colorScheme.onSurfaceVariant;
 
   @override
   void initState() {
