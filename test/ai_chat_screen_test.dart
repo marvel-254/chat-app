@@ -205,7 +205,13 @@ void main() {
     expect(find.byKey(const Key('bestie-share-preview')), findsOneWidget);
     expect(find.textContaining('Only this Bestie response will be shared'),
         findsOneWidget);
-    expect(find.text(responseText), findsOneWidget);
+    final previewText = tester.widget<SelectableText>(
+      find.descendant(
+        of: find.byKey(const Key('bestie-share-preview')),
+        matching: find.byType(SelectableText),
+      ),
+    );
+    expect(previewText.data, responseText);
     final copyAction = find.byKey(const Key('bestie-copy-message-action'));
     await tester.ensureVisible(copyAction);
     await tester.tap(copyAction);
