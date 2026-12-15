@@ -196,6 +196,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const Key('bestie-message-list')),
+      const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.byTooltip('Message actions'), findsOneWidget);
     expect(copied, isEmpty);
@@ -248,6 +253,11 @@ void main() {
     await tester.ensureVisible(sendButton);
     await tester.pumpAndSettle();
     await tester.tap(sendButton);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const Key('bestie-message-list')),
+      const Offset(0, -500),
+    );
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byTooltip('Message actions'));
