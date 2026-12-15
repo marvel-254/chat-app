@@ -200,6 +200,7 @@ void main() {
     expect(find.byTooltip('Message actions'), findsOneWidget);
     expect(copied, isEmpty);
     expect(shared, isEmpty);
+    await tester.ensureVisible(find.byTooltip('Message actions'));
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bestie-share-preview')), findsOneWidget);
@@ -220,6 +221,7 @@ void main() {
     expect(shared, isEmpty);
     expect(find.text('Copied to clipboard'), findsOneWidget);
 
+    await tester.ensureVisible(find.byTooltip('Message actions'));
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();
     final shareAction = find.byKey(const Key('bestie-share-message-action'));
@@ -248,6 +250,7 @@ void main() {
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('Message actions'));
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();
     final copyAction = find.byKey(const Key('bestie-copy-message-action'));
@@ -260,6 +263,7 @@ void main() {
         .hideCurrentSnackBar();
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('Message actions'));
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();
     final shareAction = find.byKey(const Key('bestie-share-message-action'));
