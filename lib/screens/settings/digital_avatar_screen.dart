@@ -4,22 +4,12 @@ import 'package:flutter/material.dart';
 
 import 'package:go_router/go_router.dart';
 
-import '../../theme/app_colors.dart' as app_colors;
 import '../../models/avatar_config.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
 import '../../widgets/digital_avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
-
-class _P {
-  static const surface = app_colors.surface;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-  static const primary = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-}
 
 /// Customiser for the 3D digital avatar (issue #74).
 ///
@@ -135,7 +125,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                         _config.enabled
                             ? 'This is how your profile avatar looks'
                             : 'Turn on "Show on my profile" to use it',
-                        style: const TextStyle(color: _P.muted, fontSize: 13),
+                        style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -145,7 +135,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       subtitle: Text(
                         'Replaces your photo avatar with this one',
                         style:
-                            const TextStyle(color: _P.muted, fontSize: 12),
+                            const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                       value: _config.enabled,
                       onChanged: (v) => _update(_config.copyWith(enabled: v)),
@@ -156,7 +146,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       subtitle: Text(
                         'Bob, breathing and blinking',
                         style:
-                            const TextStyle(color: _P.muted, fontSize: 12),
+                            const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                       value: _config.animationsEnabled,
                       onChanged: (v) => _update(
@@ -223,8 +213,8 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                             icon: const Icon(Icons.casino_outlined, size: 18),
                             label: const Text('Surprise me'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: _P.text,
-                              side: const BorderSide(color: _P.border),
+                              foregroundColor: Theme.of(context).colorScheme.onSurface,
+                              side: const BorderSide(color: Theme.of(context).colorScheme.outline),
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                           ),
@@ -235,12 +225,12 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                             onPressed: _saving ? null : _save,
                             icon: _saving
                                 ? const BroSpinner(
-                                    size: 16, color: _P.darkOnAccent)
+                                    size: 16, color: Theme.of(context).colorScheme.onPrimary)
                                 : const Icon(Icons.check, size: 18),
                             label: const Text('Save avatar'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: _P.primary,
-                              foregroundColor: _P.darkOnAccent,
+                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              foregroundColor: Theme.of(context).colorScheme.onPrimary,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                           ),
@@ -265,7 +255,7 @@ class _SectionLabel extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(text,
             style: const TextStyle(
-                color: _P.muted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8)),
@@ -297,12 +287,12 @@ class _ChoiceRow extends StatelessWidget {
             selected: value == selected,
             onSelected: (_) => onChanged(value),
             labelStyle: TextStyle(
-              color: value == selected ? _P.darkOnAccent : _P.text,
+              color: value == selected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.w600,
             ),
-            selectedColor: _P.primary,
-            backgroundColor: _P.surface,
-            side: const BorderSide(color: _P.border),
+            selectedColor: Theme.of(context).colorScheme.primary,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            side: const BorderSide(color: Theme.of(context).colorScheme.outline),
             showCheckmark: false,
           ),
       ],
@@ -338,8 +328,8 @@ class _SwatchRow extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: value == selected
-                      ? _P.primary
-                      : _P.border.withValues(alpha: 0.6),
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outline.withValues(alpha: 0.6),
                   width: value == selected ? 3 : 1,
                 ),
               ),
@@ -351,6 +341,6 @@ class _SwatchRow extends StatelessWidget {
 
   static Color _hexColor(String value) {
     final parsed = int.tryParse('FF${value.substring(1)}', radix: 16);
-    return parsed == null ? _P.primary : Color(parsed);
+    return parsed == null ? Theme.of(context).colorScheme.primary : Color(parsed);
   }
 }

@@ -6,6 +6,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     hide Presence; // app's services/presence.dart takes precedence
 import 'package:go_router/go_router.dart';
+import 'services/logfire_telemetry.dart';
 import 'services/app_lock.dart';
 import 'services/app_update.dart';
 import 'screens/call_screen.dart';
@@ -60,6 +61,9 @@ void _setupAuthGateCallback() {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Logfire telemetry (non-blocking)
+  bootstrapLogfireTelemetry();
 
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -117,6 +121,7 @@ Future<void> _initializePush(Uri launchUri) async {
 }
 
 class _P {
+  // Dark theme (default) - existing values
   static const bg = app_colors.bg;
   static const surface = app_colors.surface;
   static const surfaceHigh = app_colors.surfaceHigh;
@@ -125,6 +130,15 @@ class _P {
   static const muted = app_colors.muted;
   static const primary = app_colors.volt;
   static const darkOnAccent = app_colors.darkOnVolt;
+
+  // Light theme palette
+  static const lightBg = app_colors.P.lightBg;
+  static const lightSurface = app_colors.P.lightSurface;
+  static const lightSurfaceHigh = app_colors.P.lightSurfaceHigh;
+  static const lightBorder = app_colors.P.lightBorder;
+  static const lightText = app_colors.P.lightText;
+  static const lightPrimary = app_colors.P.lightPrimary;
+  static const lightOnVolt = app_colors.P.lightOnVolt;
 }
 
 class BackendConfigurationApp extends StatelessWidget {
@@ -482,75 +496,75 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
                 useMaterial3: true,
                 brightness: Brightness.light,
                 fontFamily: 'Space Grotesk',
-                scaffoldBackgroundColor: app_colors.surface,
+                scaffoldBackgroundColor: _P.lightBg,
                 colorScheme: ColorScheme.light(
-                  primary: _P.primary,
-                  onPrimary: _P.darkOnAccent,
-                  surface: app_colors.surface,
-                  surfaceContainerHighest: app_colors.surfaceHigh,
-                  onSurface: app_colors.text,
-                  outline: app_colors.border,
+                  primary: _P.lightPrimary,
+                  onPrimary: _P.lightOnVolt,
+                  surface: _P.lightSurface,
+                  surfaceContainerHighest: _P.lightSurfaceHigh,
+                  onSurface: _P.lightText,
+                  outline: _P.lightBorder,
                 ),
                 appBarTheme: const AppBarTheme(
-                  backgroundColor: app_colors.surface,
+                  backgroundColor: _P.lightSurface,
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   titleTextStyle: TextStyle(
-                    color: app_colors.text,
+                    color: _P.lightText,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 cardTheme: CardThemeData(
-                  color: app_colors.surface,
+                  color: _P.lightSurface,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: app_colors.border.withValues(alpha: 0.35)),
+                    side: BorderSide(color: _P.lightBorder.withValues(alpha: 0.35)),
                   ),
                 ),
                 dialogTheme: DialogThemeData(
-                  backgroundColor: app_colors.surface,
+                  backgroundColor: _P.lightSurface,
                   surfaceTintColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(color: app_colors.border.withValues(alpha: 0.4)),
+                    side: BorderSide(color: _P.lightBorder.withValues(alpha: 0.4)),
                   ),
                   titleTextStyle: const TextStyle(
-                    color: app_colors.text,
+                    color: _P.lightText,
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 bottomSheetTheme: const BottomSheetThemeData(
-                  backgroundColor: app_colors.surface,
+                  backgroundColor: _P.lightSurface,
                   surfaceTintColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                   ),
                 ),
                 snackBarTheme: SnackBarThemeData(
-                  backgroundColor: app_colors.surfaceHigh,
-                  contentTextStyle: const TextStyle(color: app_colors.text),
+                  backgroundColor: _P.lightSurfaceHigh,
+                  contentTextStyle: const TextStyle(color: _P.lightText),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                   behavior: SnackBarBehavior.floating,
                 ),
                 dividerTheme: DividerThemeData(
-                  color: app_colors.border.withValues(alpha: 0.4),
+                  color: _P.lightBorder.withValues(alpha: 0.4),
                   space: 1,
                   thickness: 1,
                 ),
                 floatingActionButtonTheme: FloatingActionButtonThemeData(
-                  backgroundColor: _P.primary,
-                  foregroundColor: _P.darkOnAccent,
+                  backgroundColor: _P.lightPrimary,
+                  foregroundColor: _P.lightOnVolt,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                   elevation: 4,
                 ),
-                textTheme: const TextTheme(bodyMedium: TextStyle(color: app_colors.text)),
+                textTheme: const TextTheme(bodyMedium: TextStyle(color: _P.lightText)),
               ),
               darkTheme: ThemeData(
                 useMaterial3: true,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../ui/motion.dart';
 
@@ -81,9 +80,9 @@ class NavSidebar extends StatelessWidget {
     return Container(
       width: compact ? 76 : 240,
       decoration: const BoxDecoration(
-        color: app_colors.P.surface,
+        color: Theme.of(context).colorScheme.surface,
         border: Border(
-          right: BorderSide(color: app_colors.P.border, width: 1),
+          right: BorderSide(color: Theme.of(context).colorScheme.outline, width: 1),
         ),
       ),
       child: SafeArea(
@@ -104,7 +103,7 @@ class NavSidebar extends StatelessWidget {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: app_colors.P.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Image.asset(
@@ -114,7 +113,7 @@ class NavSidebar extends StatelessWidget {
                       gaplessPlayback: true,
                       errorBuilder: (_, __, ___) => const Icon(
                         Icons.flash_on,
-                        color: app_colors.P.primary,
+                        color: Theme.of(context).colorScheme.primary,
                         size: 22,
                       ),
                     ),
@@ -124,7 +123,7 @@ class NavSidebar extends StatelessWidget {
                     const Text(
                       'BRO',
                       style: TextStyle(
-                        color: app_colors.P.text,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
@@ -134,7 +133,7 @@ class NavSidebar extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(color: app_colors.P.border, height: 1),
+            const Divider(color: Theme.of(context).colorScheme.outline, height: 1),
             const SizedBox(height: 8),
             Expanded(
               child: ListView(
@@ -154,7 +153,7 @@ class NavSidebar extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(color: app_colors.P.border, height: 1),
+            const Divider(color: Theme.of(context).colorScheme.outline, height: 1),
             Padding(
               padding: EdgeInsets.all(compact ? 10 : 12),
               child: Container(
@@ -163,10 +162,10 @@ class NavSidebar extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: app_colors.P.surfaceHigh,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: app_colors.P.border.withValues(alpha: 0.2),
+                    color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
                   ),
                 ),
                 child: Row(
@@ -177,14 +176,14 @@ class NavSidebar extends StatelessWidget {
                       width: 28,
                       height: 28,
                       decoration: BoxDecoration(
-                        color: app_colors.P.primary.withValues(alpha: 0.15),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Center(
                         child: Text(
                           initial,
                           style: const TextStyle(
-                            color: app_colors.P.primary,
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
                           ),
@@ -197,7 +196,7 @@ class NavSidebar extends StatelessWidget {
                         child: Text(
                           email,
                           style: const TextStyle(
-                            color: app_colors.P.text,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             height: 1.2,
@@ -238,7 +237,7 @@ class NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? app_colors.P.primary : app_colors.P.muted;
+    final color = selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 2),
       child: PressScale(
@@ -251,12 +250,12 @@ class NavItem extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: selected
-                ? app_colors.P.primary.withValues(alpha: 0.12)
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: selected
-                  ? app_colors.P.primary.withValues(alpha: 0.25)
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)
                   : Colors.transparent,
               width: 1,
             ),
