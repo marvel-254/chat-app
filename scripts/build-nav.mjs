@@ -73,11 +73,13 @@ const ensureBodyClass = (html, kind, file) => {
   const match = html.match(/<body(\s[^>]*)?>/);
   if (!match) throw new Error(`${file}: no <body> tag`);
   const attrs = match[1] || '';
-  const classMatch = attrs.match(/class="([^"]*)"/);
+  const classMatch = attrs.match(/\sclass="([^"]*)"/);
   const existing = classMatch ? classMatch[1].split(/\s+/).filter(Boolean) : [];
   const kept = existing.filter(cls => !cls.startsWith('bro-page'));
   const merged = [...kept, 'bro-page', `bro-page--${kind}`].join(' ');
-  const rebuilt = `<body class="${merged}">`;
+  // Preserve every non-class attribute (id, data-*, onload, …) on the tag.
+  const rest = classMatch ? attrs.replace(classMatch[0], '') : attrs;
+  const rebuilt = `<body${rest} class="${merged}">`;
   return html.replace(match[0], rebuilt);
 };
 
