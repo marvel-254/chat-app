@@ -13,6 +13,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
+import 'dart:math' as math;
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/attachment_media.dart';
@@ -70,6 +71,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _ctrl = TextEditingController();
+  late final FocusNode _focusNode = FocusNode();
   final _scroll = ScrollController();
   bool _selfTyping = false;
   DateTime? _lastTypingPulse;
@@ -95,6 +97,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _showJumpToBottom = false;
   String? _unreadDividerId;
   bool _unreadDividerResolved = false;
+  String? _searchHighlightId;
+  Timer? _searchHighlightTimer;
   bool _hasInitialScrolled = false;
   // ignore: prefer_function_declarations_over_variables
   late final VoidCallback _chatBackgroundListener = () => _loadChatBackground();
@@ -473,6 +477,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _ctrl.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
+    _focusNode.dispose();
     _peerTypingTimer?.cancel();
     _draftSaveTimer?.cancel();
     ConnectionMonitor.isOnline.removeListener(_outboxConnectivityListener);
@@ -482,6 +487,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _openVoiceNote() async {
+    HapticFeedback.lightImpact();
     if (kIsWeb) return;
     final outcome = await showDialog<VoiceNoteOutcome>(
       context: context,
@@ -525,6 +531,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _send() async {
+    HapticFeedback.lightImpact();
     final draft = _ctrl.text;
     final content = draft.trim();
     final senderId = Supa.currentUser?.id;
@@ -696,7 +703,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// Scroll to roughly the position of [messageIndex] out of [totalMessages].
-  void _scrollToMessage(int messageIndex, int totalMessages) {
+  /// Optionally highlight the message at [highlightId] after scroll.
+  void _scrollToMessage(int messageIndex, int totalMessages, {String? highlightId}) {
     if (!_scroll.hasClients || totalMessages == 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
@@ -706,6 +714,13 @@ class _ChatScreenState extends State<ChatScreen> {
       _scroll.animateTo(target.clamp(0.0, max),
           duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
     });
+    if (highlightId != null) {
+      _searchHighlightTimer?.cancel();
+      setState(() => _searchHighlightId = highlightId);
+      _searchHighlightTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _searchHighlightId = null);
+      });
+    }
   }
 
   void _onRetry() => setState(() {});
@@ -1148,7 +1163,10 @@ class _ChatScreenState extends State<ChatScreen> {
                   '👏',
                   '🙏',
                   '🔥',
-                ].map((emoji) => _ReactionPickerItem(emoji: emoji)).toList(),
+                ].asMap().entries.map((entry) => FadeSlideIn(
+                  index: entry.key,
+                  child: _ReactionPickerItem(emoji: entry.value),
+                )).toList(),
               ),
             ),
             const SizedBox(height: 8),
@@ -1300,23 +1318,35 @@ class _ChatScreenState extends State<ChatScreen> {
                   : Icons.push_pin),
               title: Text(
                   message.pinnedAt == null ? 'Pin message' : 'Unpin message'),
-              onTap: () => Navigator.pop(sheetContext, 'pin')),
+              onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(sheetContext, 'pin');
+            }),
         if (canDeleteForEveryone)
           ListTile(
               leading: const Icon(Icons.delete_forever_outlined,
                   color: Colors.redAccent),
               title: const Text('Delete for everyone',
                   style: TextStyle(color: Colors.redAccent)),
-              onTap: () => Navigator.pop(sheetContext, 'delete_for_everyone')),
+              onTap: () {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(sheetContext, 'delete_for_everyone');
+            }),
         ListTile(
             leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
             title: const Text('Delete for me',
                 style: TextStyle(color: Colors.redAccent)),
-            onTap: () => Navigator.pop(sheetContext, 'delete')),
+            onTap: () {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(sheetContext, 'delete');
+            }),
         ListTile(
             leading: const Icon(Icons.emoji_emotions_outlined),
             title: const Text('Add reaction'),
-            onTap: () => Navigator.pop(sheetContext, 'react')),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(sheetContext, 'react');
+            }),
         if (message.editedAt != null)
           ListTile(
               leading: const Icon(Icons.history_outlined),
@@ -1325,7 +1355,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ListTile(
             leading: const Icon(Icons.reply_outlined),
             title: const Text('Reply'),
-            onTap: () => Navigator.pop(sheetContext, 'reply')),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(sheetContext, 'reply');
+            }),
         ListTile(
             leading: const Icon(Icons.forward_rounded),
             title: const Text('Forward'),
@@ -1409,15 +1442,17 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _showAttachSheet(BuildContext context) {
+    HapticFeedback.selectionClick();
     showModalBottomSheet(
       context: context,
       backgroundColor: _P.surface,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.of(context).viewInsets.bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1499,6 +1534,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Show an emoji picker bottom sheet and insert the chosen emoji.
   void _showEmojiPicker() {
+    HapticFeedback.selectionClick();
     showModalBottomSheet(
       context: context,
       backgroundColor: _P.surface,
@@ -1726,7 +1762,78 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       return KeyEventResult.handled;
     }
+    // '?' = Shift + Slash, or Ctrl/Cmd + ? to show the shortcuts cheatsheet.
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.slash) {
+      final pressed = HardwareKeyboard.instance.logicalKeysPressed;
+      final ctrl = pressed.contains(LogicalKeyboardKey.controlLeft) ||
+          pressed.contains(LogicalKeyboardKey.controlRight);
+      final meta = pressed.contains(LogicalKeyboardKey.metaLeft) ||
+          pressed.contains(LogicalKeyboardKey.metaRight);
+      final shift = pressed.contains(LogicalKeyboardKey.shiftLeft) ||
+          pressed.contains(LogicalKeyboardKey.shiftRight);
+      if (ctrl || meta || shift) {
+        _showShortcutsCheatsheet();
+        return KeyEventResult.handled;
+      }
+    }
     return KeyEventResult.ignored;
+  }
+
+  void _showShortcutsCheatsheet() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) {
+        final entries = <(String, String)>[
+          ('Esc', 'Back to conversations'),
+          ('/', 'Focus search'),
+          ('↑ / ↓', 'Navigate conversations'),
+          ('Enter', 'Open conversation'),
+          ('Ctrl+Enter', 'Send message'),
+          ('Ctrl+Shift+P', 'Pin message'),
+          ('Ctrl+R', 'Reply to selected'),
+          ('Ctrl+?', 'Show this help'),
+        ];
+        return AlertDialog(
+          title: const Text('Keyboard shortcuts'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (key, action) in entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(action,
+                          style: const TextStyle(color: _P.muted)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _P.surfaceHigh,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: _P.border),
+                        ),
+                        child: Text(key,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Got it'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   PreferredSizeWidget _buildChatAppBar({bool showBackButton = true}) {
@@ -1832,7 +1939,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final messages = _loadedMessages;
     final index = messages.indexWhere((m) => m.id == messageId);
     if (index >= 0) {
-      _scrollToMessage(index, messages.length);
+      _scrollToMessage(index, messages.length, highlightId: messageId);
     }
   }
 
@@ -1946,6 +2053,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   }
                   if (display.isEmpty) {
                     return _EmptyState(
+                      focusNode: _focusNode,
                       peerName: _peer?.label,
                       onSayHello: () {
                         _ctrl.text = 'Hey! 👋';
@@ -1959,42 +2067,53 @@ class _ChatScreenState extends State<ChatScreen> {
                       constraints: const BoxConstraints(maxWidth: 600),
                       child: Stack(
                         children: [
-                          ListView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12),
-                            itemCount: display.length +
-                                (_unreadDividerId == null ? 0 : 1),
-                            itemBuilder: (_, index) {
-                              final dividerIndex = _unreadDividerId == null
-                                  ? -1
-                                  : display.indexWhere(
-                                      (m) => m.id == _unreadDividerId);
-                              if (dividerIndex >= 0 && index == dividerIndex) {
-                                return const UnreadDivider();
-                              }
-                              final i =
-                                  dividerIndex >= 0 && index > dividerIndex
-                                      ? index - 1
-                                      : index;
-                              return _MessageRow(
-                                msg: display[i],
-                                prev: i > 0 ? display[i - 1] : null,
-                                next: i + 1 < display.length
-                                    ? display[i + 1]
-                                    : null,
-                                peerId: _peer?.id,
-                                peerAvatarUrl: _peer?.avatarUrl,
-                                peerName: _peer?.peerInitial ?? '?',
-                                peerDigitalConfig: _peer?.avatarConfig,
-                                me: Supa.currentUser!.id,
-                                onLongPress: _showMessageActions,
-                                onReactionTap: _toggleReaction,
-                                messages: display,
-                                pendingStatus:
-                                    _pendingMessages[display[i].id]?.status,
-                              );
+                          RefreshIndicator(
+                            onRefresh: () async {
+                              Supa.triggerConversationRefresh();
+                              await Future<void>.delayed(
+                                  const Duration(milliseconds: 400));
                             },
+                            child: ListView.builder(
+                              controller: _scroll,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 12),
+                              itemCount: display.length +
+                                  (_unreadDividerId == null ? 0 : 1),
+                              itemBuilder: (_, index) {
+                                final dividerIndex = _unreadDividerId == null
+                                    ? -1
+                                    : display.indexWhere(
+                                        (m) => m.id == _unreadDividerId);
+                                if (dividerIndex >= 0 &&
+                                    index == dividerIndex) {
+                                  return const UnreadDivider();
+                                }
+                                final i = dividerIndex >= 0 && index > dividerIndex
+                                    ? index - 1
+                                    : index;
+                                return FadeSlideIn(
+                                  index: i,
+                                  child: _MessageRow(
+                                    msg: display[i],
+                                    prev: i > 0 ? display[i - 1] : null,
+                                    next: i + 1 < display.length
+                                        ? display[i + 1]
+                                        : null,
+                                    peerId: _peer?.id,
+                                    peerAvatarUrl: _peer?.avatarUrl,
+                                    peerName: _peer?.peerInitial ?? '?',
+                                    peerDigitalConfig: _peer?.avatarConfig,
+                                    me: Supa.currentUser!.id,
+                                    onLongPress: _showMessageActions,
+                                    onReactionTap: _toggleReaction,
+                                    messages: display,
+                                    pendingStatus: _pendingMessages[
+                                            display[i].id]?.status,
+                                    highlightId: _searchHighlightId,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                           Positioned(
                             bottom: 12,
@@ -2054,6 +2173,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 onCancel: () => setState(() => _replyTo = null),
               ),
             _Composer(
+              focusNode: _focusNode,
               controller: _ctrl,
               onSend: _send,
               onTypingChanged: _onTypingChanged,
@@ -2157,6 +2277,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   }
                   if (messages.isEmpty) {
                     return _EmptyState(
+                      focusNode: _focusNode,
                       peerName: _peer?.label,
                       onSayHello: () {
                         _ctrl.text = 'Hey! 👋';
@@ -2172,42 +2293,53 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       child: Stack(
                         children: [
-                          ListView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12),
-                            itemCount: display.length +
-                                (_unreadDividerId == null ? 0 : 1),
-                            itemBuilder: (_, index) {
-                              final dividerIndex = _unreadDividerId == null
-                                  ? -1
-                                  : display.indexWhere(
-                                      (m) => m.id == _unreadDividerId);
-                              if (dividerIndex >= 0 && index == dividerIndex) {
-                                return const UnreadDivider();
-                              }
-                              final i =
-                                  dividerIndex >= 0 && index > dividerIndex
-                                      ? index - 1
-                                      : index;
-                              return _MessageRow(
-                                msg: display[i],
-                                prev: i > 0 ? display[i - 1] : null,
-                                next: i + 1 < display.length
-                                    ? display[i + 1]
-                                    : null,
-                                peerId: _peer?.id,
-                                peerAvatarUrl: _peer?.avatarUrl,
-                                peerName: _peer?.peerInitial ?? '?',
-                                peerDigitalConfig: _peer?.avatarConfig,
-                                me: Supa.currentUser!.id,
-                                onLongPress: _showMessageActions,
-                                onReactionTap: _toggleReaction,
-                                messages: display,
-                                pendingStatus:
-                                    _pendingMessages[display[i].id]?.status,
-                              );
+                          RefreshIndicator(
+                            onRefresh: () async {
+                              Supa.triggerConversationRefresh();
+                              await Future<void>.delayed(
+                                  const Duration(milliseconds: 400));
                             },
+                            child: ListView.builder(
+                              controller: _scroll,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 12),
+                              itemCount: display.length +
+                                  (_unreadDividerId == null ? 0 : 1),
+                              itemBuilder: (_, index) {
+                                final dividerIndex = _unreadDividerId == null
+                                    ? -1
+                                    : display.indexWhere(
+                                        (m) => m.id == _unreadDividerId);
+                                if (dividerIndex >= 0 &&
+                                    index == dividerIndex) {
+                                  return const UnreadDivider();
+                                }
+                                final i = dividerIndex >= 0 && index > dividerIndex
+                                    ? index - 1
+                                    : index;
+                                return FadeSlideIn(
+                                  index: i,
+                                  child: _MessageRow(
+                                    msg: display[i],
+                                    prev: i > 0 ? display[i - 1] : null,
+                                    next: i + 1 < display.length
+                                        ? display[i + 1]
+                                        : null,
+                                    peerId: _peer?.id,
+                                    peerAvatarUrl: _peer?.avatarUrl,
+                                    peerName: _peer?.peerInitial ?? '?',
+                                    peerDigitalConfig: _peer?.avatarConfig,
+                                    me: Supa.currentUser!.id,
+                                    onLongPress: _showMessageActions,
+                                    onReactionTap: _toggleReaction,
+                                    messages: display,
+                                    pendingStatus: _pendingMessages[
+                                            display[i].id]?.status,
+                                    highlightId: _searchHighlightId,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                           Positioned(
                             bottom: 12,
@@ -2267,6 +2399,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 onCancel: () => setState(() => _replyTo = null),
               ),
             _Composer(
+              focusNode: _focusNode,
               controller: _ctrl,
               onSend: _send,
               onTypingChanged: _onTypingChanged,
@@ -2290,7 +2423,8 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({this.peerName, this.onSayHello});
+  const _EmptyState({this.peerName, this.onSayHello, this.focusNode});
+  final FocusNode? focusNode;
   final String? peerName;
   final VoidCallback? onSayHello;
 
@@ -2334,7 +2468,10 @@ class _EmptyState extends StatelessWidget {
             if (onSayHello != null) ...[
               const SizedBox(height: 18),
               FilledButton.tonalIcon(
-                onPressed: onSayHello,
+                onPressed: () {
+                  onSayHello?.call();
+                  focusNode?.requestFocus();
+                },
                 style: FilledButton.styleFrom(
                   backgroundColor: _P.surfaceHigh,
                   foregroundColor: _P.text,
@@ -2506,6 +2643,112 @@ class _TypingDotsState extends State<_TypingDots>
   }
 }
 
+/// Animated message status indicator with spring pop-in for optimistic→confirmed transition.
+class _MessageStatusIndicator extends StatefulWidget {
+  const _MessageStatusIndicator({
+    required this.pendingStatus,
+    required this.readByPeer,
+  });
+  final String? pendingStatus;
+  final bool readByPeer;
+
+  @override
+  State<_MessageStatusIndicator> createState() => _MessageStatusIndicatorState();
+}
+
+class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scaleAnim;
+  String? _prevStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _prevStatus = widget.pendingStatus;
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _scaleAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _ctrl,
+        curve: Curves.elasticOut,
+      ),
+    );
+    if (reduceMotionOf(context)) {
+      _ctrl.value = 1.0;
+    } else {
+      _ctrl.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_MessageStatusIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wasSending = oldWidget.pendingStatus == 'sending';
+    final isNowConfirmed = widget.pendingStatus != 'sending' &&
+        widget.pendingStatus != 'queued' &&
+        widget.pendingStatus != 'failed';
+    if (wasSending && isNowConfirmed) {
+      // Spring pop-in on confirmation
+      if (reduceMotionOf(context)) {
+        _ctrl.value = 1.0;
+      } else {
+        _ctrl.forward(from: 0.0);
+      }
+    }
+    _prevStatus = widget.pendingStatus;
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSending = widget.pendingStatus == 'sending';
+    final isQueued = widget.pendingStatus == 'queued';
+    final isFailed = widget.pendingStatus == 'failed';
+    Widget icon;
+    if (isSending) {
+      icon = SizedBox(
+        width: 10,
+        height: 10,
+        child: CircularProgressIndicator(
+          strokeWidth: 1.5,
+          color: _P.darkOnAccent.withValues(alpha: 0.6),
+        ),
+      );
+    } else if (isQueued) {
+      icon = Icon(Icons.schedule_rounded, size: 13,
+          color: _P.darkOnAccent.withValues(alpha: 0.7));
+    } else if (isFailed) {
+      icon = Icon(Icons.error_outline_rounded, size: 13,
+          color: Colors.red.shade900);
+    } else {
+      icon = Icon(
+        widget.readByPeer ? Icons.done_all_rounded : Icons.done_rounded,
+        size: 13,
+        color: widget.readByPeer
+            ? const Color(0xFF0D5E2F)
+            : _P.darkOnAccent.withValues(alpha: 0.7),
+      );
+    }
+
+    return ScaleTransition(
+      scale: _scaleAnim,
+      child: SizedBox(
+        width: 13,
+        height: 13,
+        child: Center(child: icon),
+      ),
+    );
+  }
+}
+
 class _TypingIndicator extends StatelessWidget {
   const _TypingIndicator();
 
@@ -2547,7 +2790,8 @@ class _MessageRow extends StatelessWidget {
       required this.onLongPress,
       this.onReactionTap,
       this.messages,
-      this.pendingStatus});
+      this.pendingStatus,
+      this.highlightId});
   final Message msg;
   final Message? prev;
   final Message? next;
@@ -2558,6 +2802,7 @@ class _MessageRow extends StatelessWidget {
   final String me;
   final ValueChanged<Message> onLongPress;
   final void Function(String messageId, String emoji)? onReactionTap;
+  final String? highlightId;
   final List<Message>? messages;
   final String? pendingStatus;
 
@@ -2593,6 +2838,7 @@ class _MessageRow extends StatelessWidget {
       replyTarget: msg.replyToId != null && messages != null
           ? messages!.where((m) => m.id == msg.replyToId).firstOrNull
           : null,
+      highlightId: highlightId,
     );
     final bubbleChild = showAvatar
         ? Row(
@@ -3428,6 +3674,64 @@ class _PollContentState extends State<_PollContent> {
   }
 }
 
+/// Animated level meter for voice note recording.
+/// Bars pulse to simulated microphone amplitude.
+class _VoiceLevelMeter extends StatelessWidget {
+  const _VoiceLevelMeter({
+    required this.level,
+    required this.controller,
+    required this.reduceMotion,
+  });
+  final double level;
+  final AnimationController controller;
+  final bool reduceMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reduceMotion) {
+      return const Center(
+        child: Text('Recording',
+            style: TextStyle(color: _P.darkOnAccent, fontSize: 16)),
+      );
+    }
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final bars = 5;
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Recording',
+                style: TextStyle(color: _P.darkOnAccent, fontSize: 16)),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: List.generate(bars, (i) {
+                final delay = i * 0.1;
+                final barLevel = (level * (0.7 + 0.3 * math.sin(
+                    controller.value * 20 + delay * 10))).clamp(0.0, 1.0);
+                final height = 6.0 + 30.0 * barLevel;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Container(
+                    width: 6,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: _P.darkOnAccent,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _VoiceNoteDialog extends StatefulWidget {
   const _VoiceNoteDialog({required this.conversationId});
   final String conversationId;
@@ -3436,21 +3740,56 @@ class _VoiceNoteDialog extends StatefulWidget {
   State<_VoiceNoteDialog> createState() => _VoiceNoteDialogState();
 }
 
-class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
+class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
+    with SingleTickerProviderStateMixin {
   bool _recording = false;
   bool _sending = false;
   String? _error;
   Timer? _timer;
+  Timer? _levelTimer;
   int _elapsed = 0;
+  late final AnimationController _levelCtrl;
+  double _level = 0.0;
 
   void _stopTimer() {
     _timer?.cancel();
     _timer = null;
   }
 
+  void _tickLevel() {
+    if (!_recording) return;
+    final target = 0.15 + (math.Random().nextDouble() * 0.85);
+    _levelCtrl.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  void _stopLevelTimer() {
+    _levelTimer?.cancel();
+    _levelTimer = null;
+    _levelCtrl.reverse();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _levelCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 100),
+    );
+  }
+
+  @override
+  void dispose() {
+    _levelCtrl.dispose();
+    _stopTimer();
+    _stopLevelTimer();
+    if (_recording) unawaited(VoiceNoteService.cancel());
+    super.dispose();
+  }
+
   Future<void> _finishRecording() async {
     if (!_recording) return;
     _stopTimer();
+    _stopLevelTimer();
     setState(() {
       _recording = false;
       _error = null;
@@ -3483,6 +3822,12 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
       _recording = true;
       _error = null;
       _elapsed = 0;
+      _level = 0.5;
+    });
+    _levelCtrl.forward();
+    _levelTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
+      if (!mounted) return;
+      _tickLevel();
     });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -3493,13 +3838,6 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
       }
       setState(() => _elapsed = next);
     });
-  }
-
-  @override
-  void dispose() {
-    _stopTimer();
-    if (_recording) unawaited(VoiceNoteService.cancel());
-    super.dispose();
   }
 
   @override
@@ -3560,22 +3898,10 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
                   ),
                 ),
                 child: _recording
-                    ? const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('Recording',
-                              style: TextStyle(
-                                  color: _P.darkOnAccent, fontSize: 16)),
-                          SizedBox(height: 6),
-                          SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: _P.darkOnAccent,
-                            ),
-                          ),
-                        ],
+                    ? _VoiceLevelMeter(
+                        level: _level,
+                        controller: _levelCtrl,
+                        reduceMotion: reduceMotionOf(context),
                       )
                     : Center(
                         child: Icon(
@@ -3594,6 +3920,174 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog> {
   }
 }
 
+/// Simple visual affordance for long-press: scales down slightly and shows glow.
+class _LongPressVisual extends StatefulWidget {
+  const _LongPressVisual({
+    required this.child,
+    required this.onLongPress,
+  });
+  final Widget child;
+  final VoidCallback onLongPress;
+
+  @override
+  State<_LongPressVisual> createState() => _LongPressVisualState();
+}
+
+class _LongPressVisualState extends State<_LongPressVisual>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scaleAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 120),
+    );
+    _scaleAnim = Tween<double>(begin: 1.0, end: 0.96).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _onLongPressStart(LongPressStartDetails _) {
+    if (reduceMotionOf(context)) {
+      _ctrl.value = 1.0;
+    } else {
+      _ctrl.forward();
+    }
+  }
+
+  void _onLongPressEnd(LongPressEndDetails _) {
+    if (reduceMotionOf(context)) {
+      _ctrl.value = 0.0;
+    } else {
+      _ctrl.reverse();
+    }
+    widget.onLongPress();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onLongPressStart: _onLongPressStart,
+      onLongPressEnd: _onLongPressEnd,
+      onLongPressCancel: () {
+        if (reduceMotionOf(context)) {
+          _ctrl.value = 0.0;
+        } else {
+          _ctrl.reverse();
+        }
+      },
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (_, __) {
+          return Transform.scale(
+            scale: _scaleAnim.value,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: _ctrl.isAnimating || _ctrl.value > 0
+                    ? [
+                        BoxShadow(
+                          color: _P.primary.withValues(alpha: 0.3 * _scaleAnim.value),
+                          blurRadius: 16 * _scaleAnim.value,
+                          spreadRadius: 2 * _scaleAnim.value,
+                        )
+                      ]
+                    : null,
+              ),
+              child: widget.child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Highlight animation for search result navigation.
+/// Pulses a glow around the message when navigated to from search.
+class _SearchHighlight extends StatefulWidget {
+  const _SearchHighlight({required this.child, this.isHighlighted = false});
+  final Widget child;
+  final bool isHighlighted;
+
+  @override
+  State<_SearchHighlight> createState() => _SearchHighlightState();
+}
+
+class _SearchHighlightState extends State<_SearchHighlight>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _pulseAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    _pulseAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOutSine),
+    );
+    if (widget.isHighlighted) {
+      _ctrl.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_SearchHighlight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isHighlighted != oldWidget.isHighlighted) {
+      if (widget.isHighlighted) {
+        _ctrl.repeat(reverse: true);
+      } else {
+        _ctrl.stop();
+        _ctrl.value = 0.0;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) {
+        final glowOpacity = _pulseAnim.value * 0.3;
+        return Container(
+          decoration: widget.isHighlighted
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _P.primary.withValues(alpha: glowOpacity),
+                      blurRadius: 16 + 8 * _pulseAnim.value,
+                      spreadRadius: 2 + 2 * _pulseAnim.value,
+                    )
+                  ],
+                )
+              : null,
+          child: widget.child,
+        );
+      },
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble(
       {required this.msg,
@@ -3603,7 +4097,8 @@ class _Bubble extends StatelessWidget {
       required this.onLongPress,
       this.onReactionTap,
       this.replyTarget,
-      this.pendingStatus});
+      this.pendingStatus,
+      this.highlightId});
   final Message msg;
   final bool groupedTop;
   final bool groupedBottom;
@@ -3612,6 +4107,7 @@ class _Bubble extends StatelessWidget {
   final void Function(String messageId, String emoji)? onReactionTap;
   final Message? replyTarget;
   final String? pendingStatus;
+  final String? highlightId;
 
   @override
   Widget build(BuildContext context) {
@@ -3628,16 +4124,22 @@ class _Bubble extends StatelessWidget {
       bottomLeft: Radius.circular(!mine && groupedBottom ? 7 : 18),
       bottomRight: Radius.circular(mine && groupedBottom ? 7 : 18),
     );
-    return Padding(
-      padding: EdgeInsets.only(
-        top: groupedTop ? 2 : 6,
-        bottom: groupedBottom ? 2 : 6,
-        left: mine ? 64 : 4,
-        right: mine ? 4 : 64,
-      ),
-      child: GestureDetector(
-      onLongPress: onLongPress,
-      child: Container(
+    final isHighlighted = highlightId != null && highlightId == msg.id;
+    return _SearchHighlight(
+      isHighlighted: isHighlighted,
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: groupedTop ? 2 : 6,
+          bottom: groupedBottom ? 2 : 6,
+          left: mine ? 64 : 4,
+          right: mine ? 4 : 64,
+        ),
+        child: _LongPressVisual(
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          onLongPress();
+        },
+        child: Container(
           constraints: BoxConstraints(
             maxWidth:
                 (MediaQuery.sizeOf(context).width * 0.68).clamp(180.0, 520.0),
@@ -3753,41 +4255,10 @@ class _Bubble extends StatelessWidget {
                               : _P.muted)),
                   if (mine) ...[
                     const SizedBox(width: 3),
-                    if (pendingStatus == 'sending') ...[
-                      const SizedBox(width: 2),
-                      SizedBox(
-                        width: 10,
-                        height: 10,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.5,
-                          color: _P.darkOnAccent.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ] else if (pendingStatus == 'queued') ...[
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 13,
-                        color: _P.darkOnAccent.withValues(alpha: 0.7),
-                      ),
-                    ] else if (pendingStatus == 'failed') ...[
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 13,
-                        color: Colors.red.shade900,
-                      ),
-                    ] else ...[
-                      Icon(
-                        msg.readByPeer
-                            ? Icons.done_all_rounded
-                            : Icons.done_rounded,
-                        size: 13,
-                        color: msg.readByPeer
-                            ? const Color(0xFF0D5E2F)
-                            : _P.darkOnAccent.withValues(alpha: 0.7),
-                      ),
-                    ],
+                    _MessageStatusIndicator(
+                      pendingStatus: pendingStatus,
+                      readByPeer: msg.readByPeer,
+                    ),
                   ],
                 ],
               ),
@@ -3795,7 +4266,8 @@ class _Bubble extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   static String _fmtTime(DateTime t) {
@@ -4075,6 +4547,7 @@ class _AttachmentContent extends StatelessWidget {
 
 class _Composer extends StatefulWidget {
   const _Composer({
+    this.focusNode,
     required this.controller,
     required this.onSend,
     this.onTypingChanged,
@@ -4083,6 +4556,7 @@ class _Composer extends StatefulWidget {
     this.onEmoji,
     this.onSchedule,
   });
+  final FocusNode? focusNode;
   final TextEditingController controller;
   final VoidCallback onSend;
   final ValueChanged<String>? onTypingChanged;
@@ -4096,17 +4570,17 @@ class _Composer extends StatefulWidget {
 }
 
 class _ComposerState extends State<_Composer> {
-  late final FocusNode _focusNode;
+  FocusNode? _focusNode;
 
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode(onKeyEvent: _handleKeyEvent);
+    _focusNode = widget.focusNode ?? FocusNode(onKeyEvent: _handleKeyEvent);
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    if (widget.focusNode == null) _focusNode?.dispose();
     super.dispose();
   }
 
@@ -6766,7 +7240,8 @@ void _showPinnedMessagesSheet(
   showModalBottomSheet(
     context: context,
     backgroundColor: _P.surface,
-    shape: const RoundedRectangleBorder(
+    isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetCtx) => _PinnedMessagesSheet(

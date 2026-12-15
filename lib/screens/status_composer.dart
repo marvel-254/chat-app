@@ -284,7 +284,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   @override
   Widget build(BuildContext context) {
     final colors =
-        app_colors.statusWashes[_wash % app_colors.statusWashes.length];
+        app_colors.StatusPalette.washes[_wash % app_colors.StatusPalette.washes.length];
     final composer = Stack(
       fit: StackFit.expand,
       children: [
@@ -537,7 +537,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                         tooltip: 'Change colour',
                         onPressed: () => setState(
                           () => _wash = (_wash + 1) %
-                              app_colors.statusWashes.length,
+                              app_colors.StatusPalette.washes.length,
                         ),
                         icon: const Icon(Icons.palette_outlined),
                       ),

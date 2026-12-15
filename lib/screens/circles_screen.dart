@@ -488,6 +488,7 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
                                   itemCount: _circles.length,
+<<<<<<< HEAD
                                   proxyDecorator: (child, index, animation) {
                                     final t = Curves.easeOut.transform(animation.value);
                                     final scale = 1.0 + (0.08 * t);
@@ -505,12 +506,57 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                             borderRadius: BorderRadius.circular(12),
                                             color: app_colors.P.surface,
                                             child: child,
+=======
+                                  buildDefaultDragHandles:
+                                      reduceMotionOf(context),
+                                  onReorder: (oldIndex, newIndex) {
+                                    setState(() {
+                                      if (newIndex > oldIndex) newIndex--;
+                                      final circle =
+                                          _circles.removeAt(oldIndex);
+                                      _circles.insert(newIndex, circle);
+                                    });
+                                  },
+                                  onReorderItem: (oldIndex, newIndex) {
+                                    setState(() {
+                                      if (newIndex > oldIndex) newIndex--;
+                                      final circle =
+                                          _circles.removeAt(oldIndex);
+                                      _circles.insert(newIndex, circle);
+                                    });
+                                  },
+                                  proxyDecorator: (child, index, animation) {
+                                    return AnimatedBuilder(
+                                      animation: animation,
+                                      builder: (context, child) {
+                                        final t =
+                                            Curves.elasticOut
+                                                .transform(animation.value);
+                                        final scale =
+                                            reduceMotionOf(context)
+                                                ? 1.0
+                                                : 1.0 + 0.08 * (1 - t);
+                                        return Opacity(
+                                          opacity: reduceMotionOf(context)
+                                              ? 1.0
+                                              : 1.0 - 0.15 * (1 - animation.value),
+                                          child: Transform.scale(
+                                            scale: scale,
+                                            child: Material(
+                                              color: app_colors.P.surface,
+                                              elevation: 12,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              child: child,
+                                            ),
+>>>>>>> 559ce47 (feat: circle drag reorder with spring preview)
                                           ),
                                         );
                                       },
                                       child: child,
                                     );
                                   },
+<<<<<<< HEAD
                                   onReorderItem: (oldIndex, newIndex) {
                                     setState(() {
                                       final item = _circles.removeAt(oldIndex);
@@ -530,6 +576,31 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                         onTap: () => _openCircle(circle, index, wide),
                                         selected: _selectedCircleId == circle.id,
                                         highlighted: _keyboardIndex == index,
+=======
+                                  itemBuilder: (context, index) {
+                                    final circle = _circles[index];
+                                    return ReorderableDelayedDragStartListener(
+                                      key: ValueKey(circle.id),
+                                      index: index,
+                                      child: FadeSlideIn(
+                                        index: index.clamp(0, 8),
+                                        child: PressScale(
+                                          scaleFactor: 0.98,
+                                          child: _CirclesCard(
+                                            circle: circle,
+                                            onEdit: () =>
+                                                _showEditCircleDialog(circle),
+                                            onDelete: () => _deleteCircle(
+                                                circle.id, circle.name),
+                                            onTap: () =>
+                                                _openCircle(circle, index, wide),
+                                            selected:
+                                                _selectedCircleId == circle.id,
+                                            highlighted:
+                                                _keyboardIndex == index,
+                                          ),
+                                        ),
+>>>>>>> 559ce47 (feat: circle drag reorder with spring preview)
                                       ),
                                     );
                                   },

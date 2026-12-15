@@ -1,12 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../services/connection_monitor.dart';
+import 'motion.dart';
 
 /// Shared empty/loading/error skeleton widgets.
 ///
 /// Theme-derived so they follow
 /// the app's dark Material 3 scheme without hardcoding brand colors.
-class AppEmptyState extends StatelessWidget {
+class AppEmptyState extends StatefulWidget {
   /// Creates an empty-state block with an optional caller-provided CTA.
   const AppEmptyState({
     super.key,
@@ -14,9 +17,10 @@ class AppEmptyState extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.action,
+    this.showMascot = true,
   });
 
-  /// Icon rendered inside the decorative circle.
+  /// Icon rendered inside the decorative circle (used if showMascot=false).
   final IconData icon;
 
   /// Primary heading for the empty state.
@@ -28,31 +32,85 @@ class AppEmptyState extends StatelessWidget {
   /// Optional call-to-action widget, typically a tonal [FilledButton].
   final Widget? action;
 
+  /// Whether to show the animated mascot instead of the icon circle.
+  final bool showMascot;
+
+  @override
+  State<AppEmptyState> createState() => _AppEmptyStateState();
+}
+
+class _AppEmptyStateState extends State<AppEmptyState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _idle;
+
+  @override
+  void initState() {
+    super.initState();
+    _idle = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 11),
+    );
+    if (!reduceMotionOf(context)) _idle.repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!reduceMotionOf(context) && !_idle.isAnimating) {
+      _idle.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _idle.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final phase = reduceMotionOf(context) ? 0.0 : _idle.value;
+    final turn = phase * math.pi * 2;
+    final bob = math.sin(turn) * 3;
+    final yaw = math.sin(turn + 0.9) * 0.03;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: scheme.onSurface.withValues(alpha: 0.05),
-                shape: BoxShape.circle,
-                border:
-                    Border.all(color: scheme.onSurface.withValues(alpha: 0.12)),
+            if (widget.showMascot) ...[
+              Transform.translate(
+                offset: Offset(yaw * 30, bob),
+                child: Transform.rotate(
+                  angle: yaw,
+                  child: Image.asset(
+                    'assets/images/prop_mascot.webp',
+                    height: 120,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
-              child: Center(
-                child: Icon(icon, color: scheme.primary, size: 36),
+            ] else ...[
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: scheme.onSurface.withValues(alpha: 0.05),
+                  shape: BoxShape.circle,
+                  border:
+                      Border.all(color: scheme.onSurface.withValues(alpha: 0.12)),
+                ),
+                child: Center(
+                  child: Icon(widget.icon, color: scheme.primary, size: 36),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 16),
             Text(
-              title,
+              widget.title,
               style: TextStyle(
                 color: scheme.onSurface,
                 fontSize: 17,
@@ -60,10 +118,10 @@ class AppEmptyState extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
-            if (subtitle != null) ...[
+            if (widget.subtitle != null) ...[
               const SizedBox(height: 6),
               Text(
-                subtitle!,
+                widget.subtitle!,
                 style: TextStyle(
                   color: scheme.onSurface.withValues(alpha: 0.6),
                   fontSize: 13,
@@ -72,9 +130,9 @@ class AppEmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ],
-            if (action != null) ...[
+            if (widget.action != null) ...[
               const SizedBox(height: 18),
-              action!,
+              widget.action!,
             ],
           ],
         ),
