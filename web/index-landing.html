@@ -102,6 +102,9 @@
   <!-- Design System -->
   <link rel="stylesheet" href="/css/bro-brand.css">
   <link rel="stylesheet" href="/css/journey.css">
+  <!-- bro:head:begin -->
+  <link rel="stylesheet" href="/css/nav.css">
+  <!-- bro:head:end -->
 
   <!-- Hero image preload -->
   <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.avif" imagesrcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" imagesizes="100vw" type="image/avif" fetchpriority="high">
@@ -110,69 +113,109 @@
   <script defer src="/js/landing.js"></script>
   <script defer src="/js/page-guide.js"></script>
 </head>
-<body>
-  <a class="skip-to-content" href="#main">Skip to content</a>
-  <!-- Navigation -->
-  <header class="site-header" id="siteHeader" role="banner">
-    <div class="header-inner">
-      <a href="/" class="logo" aria-label="Bro — Home">
-        <img src="/assets/branding/bro/logo.svg" alt="Bro" width="36" height="36" class="logo-img">
-        <span>Bro</span>
-      </a>
+<body class="bro-page bro-page--landing">
+  <!-- bro:header:begin --><!--
+  BRO shared site header — single source of truth for the site navigation.
+  Rendered into pages by scripts/build-nav.mjs between bro:* markers.
+  To change the navigation, edit THIS file (and web/css/nav.css / web/js/site-nav.js),
+  then run: node scripts/build-nav.mjs
+-->
+<a class="bro-skip" href="#main">Skip to content</a>
+<header class="bro-header" id="siteHeader">
+  <div class="bro-header__inner">
+    <a class="bro-brand" href="/" aria-label="BRO — home">
+      <img class="bro-brand__mark" src="/assets/branding/bro/logo.svg" alt="" width="34" height="34">
+      <span class="bro-brand__name">Bro</span>
+    </a>
 
-      <nav class="nav-desktop" aria-label="Primary navigation">
-        <a href="#how-it-works" class="nav-link">How it works</a>
-        <details class="nav-dropdown nav-products">
-          <summary class="nav-link">Product</summary>
-          <div class="nav-dropdown-menu">
-            <a href="#features">Messaging</a>
-            <a href="#circles">Circles</a>
-            <a href="#calls">Voice &amp; video</a>
-            <a href="#discover">Discover</a>
-            <a href="#ai">Connected AI</a>
-          </div>
-        </details>
-        <a href="#about" class="nav-link">About</a>
-        <details class="nav-dropdown nav-resources">
-          <summary class="nav-link">Resources</summary>
-          <div class="nav-dropdown-menu">
-            <a href="/blog/">Blog</a>
-            <a href="/faq.html">FAQ</a>
-            <a href="/contact.html">Contact</a>
-          </div>
-        </details>
-        <a href="#download" class="nav-link nav-cta btn btn-primary btn-sm">Download</a>
-      </nav>
+    <nav class="bro-nav" aria-label="Primary navigation">
+      <ul class="bro-nav__list">
+        <li class="bro-nav__item">
+          <a class="bro-nav__link" href="/#how-it-works" data-bro-hash>How it works</a>
+        </li>
+        <li class="bro-nav__item">
+          <details class="bro-menu" data-bro-menu>
+            <summary class="bro-nav__link">Product<svg class="bro-nav__chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+            <div class="bro-menu__panel bro-menu__panel--product">
+              <a class="bro-menu__feature" href="/#features" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+                <span class="bro-menu__copy"><strong>Messaging</strong><span>Chats, voice notes &amp; reactions</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#circles" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                <span class="bro-menu__copy"><strong>Circles</strong><span>Group chats for your people</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#calls" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Private calls that just work</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#discover" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></span>
+                <span class="bro-menu__copy"><strong>Discover</strong><span>Find your people, near or far</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#ai" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg></span>
+                <span class="bro-menu__copy"><strong>Connected AI</strong><span>Helpful, right in the chat</span></span>
+              </a>
+            </div>
+          </details>
+        </li>
+        <li class="bro-nav__item">
+          <a class="bro-nav__link" href="/#about" data-bro-hash>About</a>
+        </li>
+        <li class="bro-nav__item">
+          <details class="bro-menu" data-bro-menu>
+            <summary class="bro-nav__link">Resources<svg class="bro-nav__chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+            <div class="bro-menu__panel">
+              <a class="bro-menu__link" href="/blog/">Blog</a>
+              <a class="bro-menu__link" href="/faq.html">FAQ</a>
+              <a class="bro-menu__link" href="/contact.html">Contact</a>
+            </div>
+          </details>
+        </li>
+      </ul>
+    </nav>
 
-      <button class="nav-mobile-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navMobile">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="3" y1="6" x2="21" y2="6"></line>
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
+    <div class="bro-header__actions">
+      <a class="bro-btn bro-btn--primary bro-header__cta" href="/#download" data-bro-hash>Download</a>
+      <button class="bro-burger" type="button" aria-expanded="false" aria-controls="bro-drawer" aria-label="Open navigation menu">
+        <span class="bro-burger__box" aria-hidden="true"><span></span><span></span><span></span></span>
       </button>
     </div>
+  </div>
+</header>
 
-    <!-- Mobile Navigation -->
-    <div class="nav-overlay" id="navOverlay" aria-hidden="true"></div>
-    <nav class="nav-mobile" id="navMobile" role="navigation" aria-label="Mobile navigation">
-      <ul class="nav-mobile-list">
-        <li><a href="#how-it-works" class="nav-mobile-link">How it works</a></li>
-        <li><a href="#features" class="nav-mobile-link">Messaging</a></li>
-        <li><a href="#circles" class="nav-mobile-link">Circles</a></li>
-        <li><a href="#calls" class="nav-mobile-link">Voice &amp; video</a></li>
-        <li><a href="#discover" class="nav-mobile-link">Discover</a></li>
-        <li><a href="#about" class="nav-mobile-link">About</a></li>
-        <li><a href="/blog/" class="nav-mobile-link">Blog</a></li>
-        <li><a href="/faq.html" class="nav-mobile-link">FAQ</a></li>
-        <li><a href="/contact.html" class="nav-mobile-link">Contact</a></li>
-      </ul>
-      <div class="nav-mobile-cta">
-        <a href="#download" class="btn btn-primary btn-lg">Download for Android</a>
-        <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg" target="_blank" rel="noopener">Open Web App</a>
-      </div>
-    </nav>
-  </header>
+<!-- Drawer + backdrop live OUTSIDE <header>: the header's backdrop-filter
+     would otherwise become their containing block and trap them in a
+     68px-tall strip. nav.css stacks them just under the header. -->
+<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true">
+    <ul class="bro-drawer__list">
+      <li><a class="bro-drawer__link" href="/#how-it-works" data-bro-hash>How it works</a></li>
+      <li>
+        <details class="bro-drawer__group" data-bro-menu>
+          <summary class="bro-drawer__link">Product<svg class="bro-nav__chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <div class="bro-drawer__sub">
+            <a href="/#features" data-bro-hash>Messaging</a>
+            <a href="/#circles" data-bro-hash>Circles</a>
+            <a href="/#calls" data-bro-hash>Voice &amp; video</a>
+            <a href="/#discover" data-bro-hash>Discover</a>
+            <a href="/#ai" data-bro-hash>Connected AI</a>
+          </div>
+        </details>
+      </li>
+      <li><a class="bro-drawer__link" href="/#about" data-bro-hash>About</a></li>
+      <li class="bro-drawer__divider" role="separator"><span>Resources</span></li>
+      <li><a class="bro-drawer__link" href="/blog/">Blog</a></li>
+      <li><a class="bro-drawer__link" href="/faq.html">FAQ</a></li>
+      <li><a class="bro-drawer__link" href="/contact.html">Contact</a></li>
+    </ul>
+    <div class="bro-drawer__cta">
+      <a class="bro-btn bro-btn--primary" href="/#download" data-bro-hash>Download for Android</a>
+      <a class="bro-btn bro-btn--ghost" href="/app/">Open web app</a>
+    </div>
+</nav>
+<div class="bro-backdrop" data-bro-backdrop></div>
+<!-- bro:header:end -->
 
   <main id="main">
     <div class="journey-stage" id="journeyStage">
@@ -1077,14 +1120,6 @@
           if (index === nextIndex) link.setAttribute('aria-current', 'step');
           else link.removeAttribute('aria-current');
         });
-        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
-        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
-        const activePanel = journeyPanels[nextIndex];
-        const activeNavLink = activePanel && Array.from(document.querySelectorAll('.nav-desktop a[href^="#"]')).find(link => link.getAttribute('href') === `#${activePanel.id}`);
-        if (activeNavLink) {
-          activeNavLink.setAttribute('aria-current', 'location');
-          activeNavLink.closest('.nav-dropdown')?.classList.add('is-current');
-        }
         currentJourneyIndex = nextIndex;
       }
       const inStage = window.scrollY >= stageTop - 1 && window.scrollY <= stageTop + journeyStage.offsetHeight - window.innerHeight + 1;
@@ -1092,8 +1127,6 @@
       document.documentElement.classList.toggle('journey-progressed', progress > 0.015);
       if (!inStage && currentJourneyIndex !== -1) {
         journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
-        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
-        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
         currentJourneyIndex = -1;
       }
     }
@@ -1126,8 +1159,6 @@
           panel.style.removeProperty('--journey-scale');
         });
         document.documentElement.classList.remove('journey-in-range', 'journey-progressed');
-        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
-        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
         journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
         currentJourneyIndex = -1;
       }
@@ -1148,6 +1179,8 @@
       }
       if (updateUrl && target.id) history.pushState(null, '', `#${target.id}`);
     }
+    // Shared nav (site-nav.js) delegates in-page hash links to the journey.
+    window.broNavigateToTarget = navigateToTarget;
 
     if (journeyMode.addEventListener) journeyMode.addEventListener('change', setJourneyMode);
     else journeyMode.addListener(setJourneyMode);
@@ -1165,27 +1198,7 @@
       const target = document.getElementById(decodeURIComponent(rawHash.slice(1)));
       if (!target) return;
       event.preventDefault();
-      document.querySelectorAll('.nav-dropdown[open]').forEach(dropdown => dropdown.removeAttribute('open'));
       navigateToTarget(target);
-    });
-    document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
-      dropdown.addEventListener('toggle', () => {
-        if (!dropdown.open) return;
-        document.querySelectorAll('.nav-dropdown[open]').forEach(other => {
-          if (other !== dropdown) other.removeAttribute('open');
-        });
-      });
-    });
-    document.addEventListener('click', event => {
-      document.querySelectorAll('.nav-dropdown[open]').forEach(dropdown => {
-        if (!dropdown.contains(event.target)) dropdown.removeAttribute('open');
-      });
-    });
-    document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
-      const openDropdowns = Array.from(document.querySelectorAll('.nav-dropdown[open]'));
-      openDropdowns.forEach(dropdown => dropdown.removeAttribute('open'));
-      openDropdowns[0]?.querySelector('summary')?.focus();
     });
     window.addEventListener('popstate', () => {
       if (!location.hash) return;
@@ -1234,63 +1247,6 @@
 
     document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
 
-    // Header scroll effect
-    const header = document.getElementById('siteHeader');
-    let lastScrollY = window.scrollY;
-    const scrollThreshold = 50;
-
-    window.addEventListener('scroll', () => {
-      const currentScrollY = window.scrollY;
-      if (currentScrollY > scrollThreshold) {
-        header.classList.add('scrolled');
-      } else {
-        header.classList.remove('scrolled');
-      }
-      lastScrollY = currentScrollY;
-    }, { passive: true });
-
-    // Mobile navigation toggle
-    const navToggle = document.getElementById('navToggle');
-    const navMobile = document.getElementById('navMobile');
-    const navOverlay = document.getElementById('navOverlay');
-
-    function openMobileNav() {
-      navMobile.classList.add('open');
-      navOverlay.classList.add('visible');
-      navToggle.setAttribute('aria-expanded', 'true');
-      navToggle.setAttribute('aria-label', 'Close menu');
-      navOverlay.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
-      navMobile.querySelector('a')?.focus();
-    }
-
-    function closeMobileNav() {
-      navMobile.classList.remove('open');
-      navOverlay.classList.remove('visible');
-      navToggle.setAttribute('aria-expanded', 'false');
-      navToggle.setAttribute('aria-label', 'Open menu');
-      navOverlay.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
-      navToggle.focus();
-    }
-
-    navToggle.addEventListener('click', () => {
-      if (navMobile.classList.contains('open')) {
-        closeMobileNav();
-      } else {
-        openMobileNav();
-      }
-    });
-
-    navOverlay.addEventListener('click', closeMobileNav);
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && navMobile.classList.contains('open')) closeMobileNav();
-    });
-
-    navMobile.querySelectorAll('a').forEach(link => {
-      link.addEventListener('click', closeMobileNav);
-    });
-
     // Respect prefers-reduced-motion
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (prefersReducedMotion.matches) {
@@ -1301,5 +1257,8 @@
       document.documentElement.style.setProperty('--duration-cinematic', '0ms');
     }
   </script>
+  <!-- bro:scripts:begin -->
+  <script defer src="/js/site-nav.js"></script>
+  <!-- bro:scripts:end -->
 </body>
 </html>

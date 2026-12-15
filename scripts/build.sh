@@ -88,8 +88,10 @@ case "$TARGET" in
       mv "$entry" "build/web/app/$name"
     done
     shopt -u dotglob nullglob
+    # Render the shared site header into pages (idempotent), then copy.
+    node scripts/build-nav.mjs
     # Copy landing page and assets to build/web/ root
-    mkdir -p build/web/css build/web/icons build/web/assets build/web/legal build/web/blog
+    mkdir -p build/web/css build/web/js build/web/icons build/web/assets build/web/legal build/web/blog
     cp web/index-landing.html build/web/index.html
     cp web/faq.html web/contact.html web/beta.html web/404.html build/web/ 2>/dev/null || true
     # Keep public metadata at both scopes: the landing page uses the site
@@ -101,6 +103,7 @@ case "$TARGET" in
     # This generated config supplies the service worker's release-specific cache key.
     node scripts/web-push-config.mjs build/web/app/push-config.js "$APP_VERSION_FULL"
     cp -r web/css/. build/web/css/
+    cp -r web/js/. build/web/js/
     cp -r web/icons/. build/web/icons/
     mkdir -p build/web/app/icons
     cp -r web/icons/. build/web/app/icons/
