@@ -3,8 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bro_chat/screens/status_composer.dart';
 import 'package:bro_chat/widgets/responsive_app_shell.dart';
 
+import 'support/mock_audio_plugin.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(mockAudioPlugin);
 
   Future<void> pumpComposer(WidgetTester tester) async {
     await tester.pumpWidget(
