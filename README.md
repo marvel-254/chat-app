@@ -27,6 +27,10 @@ Voice and video calls use WebRTC with private signaling; configure TURN for netw
 
 The existing `bro-landing` Vercel project is linked to this repository's `main` branch and builds the landing page and Flutter web app together, with the app mounted under `/app/`. `vercel.json` configures Vercel's native Git build, and `scripts/vercel-build.sh` installs the pinned Flutter SDK into Vercel's build cache before running `scripts/build.sh web`. The landing page's relative `app/` link therefore stays on the same hostname (`bro.omixsystems.store`). Vercel's production environment needs the public `SUPABASE_URL` and `SUPABASE_ANON_KEY` variables; do not configure a service-role key in the browser build. **For web push notifications, also set `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_APP_ID`, `FIREBASE_WEB_SENDER_ID`, `FIREBASE_WEB_PROJECT_ID`, and `FIREBASE_WEB_VAPID_KEY` as Vercel project environment variables.** GitHub Pages remains configured as a legacy/fallback deployment for now.
 
+## Site navigation
+
+Every marketing-site page shares one header rendered from `web/_partials/site-header.html` with `web/css/nav.css` (styles) and `web/js/site-nav.js` (behavior: dropdowns, mobile drawer, scroll-spy, `aria-current`). Edit those three files, then run `node scripts/build-nav.mjs` to re-render the header into each page between `bro:*` markers (both build scripts run it automatically). `node scripts/check-nav.mjs` verifies marker wiring, cross-page header parity, and root-absolute asset paths; CI runs it as the `site-nav` job. The unified breakpoint is 920px — keep `nav.css` and `site-nav.js` in sync.
+
 ## Cloudflare file storage
 
 The default backend for new attachments and chat backgrounds is Supabase Storage. BRO can optionally use the authenticated R2 worker in `cloudflare/storage`. Verify that the Worker points at the same BRO Supabase project before setting `CLOUD_STORAGE_URL`. Previously stored R2 objects require their original worker or an approved storage migration. The R2 worker's signing secret is server-side only.

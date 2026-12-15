@@ -1,0 +1,504 @@
+/* ==========================================================================
+   BRO shared navigation — single stylesheet for the site header, dropdowns,
+   mobile drawer and skip link. Self-contained: uses only --bro-* tokens so it
+   renders identically on every page, regardless of which design system that
+   page loads. Loaded last, after the page's own stylesheet.
+   Breakpoint is unified at 920px (matches web/js/site-nav.js).
+   ========================================================================== */
+
+:root {
+  --bro-nav-h: 68px;
+  /* Above every page layer (page-guide uses up to 1003). */
+  --bro-nav-z: 1100;
+
+  --bro-bg-glass: rgba(10, 11, 16, 0.82);
+  --bro-bg-panel: rgba(18, 19, 26, 0.97);
+  --bro-bg-hover: rgba(255, 255, 255, 0.07);
+  --bro-bg-sunken: rgba(255, 255, 255, 0.04);
+
+  --bro-text: #E9E8EF;
+  --bro-text-muted: #A5A4B2;
+  --bro-lime: #D4FF00;
+  --bro-lime-hover: #E0FF33;
+  --bro-on-lime: #0C0D12;
+
+  --bro-border: rgba(255, 255, 255, 0.1);
+  --bro-hairline: rgba(227, 225, 233, 0.08);
+  --bro-shadow-panel: 0 18px 54px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --bro-shadow-header: 0 1px 2px rgba(0, 0, 0, 0.4);
+
+  --bro-radius-pill: 999px;
+  --bro-radius-md: 14px;
+  --bro-radius-sm: 10px;
+
+  --bro-font: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --bro-ease: cubic-bezier(0.2, 0, 0, 1);
+  --bro-t-fast: 160ms var(--bro-ease);
+  --bro-t-base: 260ms var(--bro-ease);
+}
+
+html {
+  scroll-padding-top: calc(var(--bro-nav-h) + 20px);
+}
+
+/* --------------------------------------------------------------------------
+   Skip link
+   -------------------------------------------------------------------------- */
+.bro-skip {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: calc(var(--bro-nav-z) + 10);
+  padding: 12px 18px;
+  border-radius: var(--bro-radius-sm);
+  background: var(--bro-lime);
+  color: var(--bro-on-lime);
+  font: 600 14px/1 var(--bro-font);
+  transform: translateY(-160%);
+  transition: transform var(--bro-t-fast);
+}
+.bro-skip:focus-visible { transform: translateY(0); }
+
+/* --------------------------------------------------------------------------
+   Header shell
+   -------------------------------------------------------------------------- */
+/* Layering: backdrop = --bro-nav-z, drawer = +1, header = +2 (header must stay
+   above the drawer so the burger/X remains clickable). */
+.bro-header {
+  position: sticky;
+  top: 0;
+  z-index: calc(var(--bro-nav-z) + 2);
+  min-height: var(--bro-nav-h);
+  padding-top: env(safe-area-inset-top, 0px);
+  background: transparent;
+  transition: background var(--bro-t-base), box-shadow var(--bro-t-base), backdrop-filter var(--bro-t-base);
+}
+
+.bro-header.is-scrolled,
+.bro-header.is-open {
+  background: var(--bro-bg-glass);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--bro-shadow-header), inset 0 -1px 0 var(--bro-hairline);
+}
+
+.bro-header__inner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  max-width: 1280px;
+  min-height: var(--bro-nav-h);
+  margin: 0 auto;
+  padding: 0 clamp(16px, 3vw, 32px);
+}
+
+.bro-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  border-radius: var(--bro-radius-sm);
+}
+.bro-brand__mark {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+.bro-brand__name {
+  font: 800 21px/1 var(--bro-font);
+  letter-spacing: -0.03em;
+  color: var(--bro-text);
+}
+.bro-brand:hover .bro-brand__name { color: #fff; }
+.bro-brand:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: 3px; }
+
+.bro-nav { margin-inline: auto; }
+.bro-nav__list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bro-nav__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  border-radius: var(--bro-radius-pill);
+  color: var(--bro-text-muted);
+  font: 500 14px/1 var(--bro-font);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--bro-t-fast), background var(--bro-t-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.bro-nav__link:hover { color: var(--bro-text); background: var(--bro-bg-hover); }
+.bro-nav__link:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: 2px; }
+
+.bro-nav__link[aria-current] { color: var(--bro-text); font-weight: 600; }
+.bro-nav__link[aria-current]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--bro-lime);
+  transform: translateX(-50%);
+}
+
+.bro-nav__chev {
+  flex: none;
+  transition: transform var(--bro-t-fast);
+}
+.bro-menu[open] > .bro-nav__link .bro-nav__chev { transform: rotate(180deg); }
+.bro-menu[open] > .bro-nav__link {
+  color: var(--bro-text);
+  background: var(--bro-bg-hover);
+}
+
+/* --------------------------------------------------------------------------
+   Header actions + buttons
+   -------------------------------------------------------------------------- */
+.bro-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.bro-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: var(--bro-radius-pill);
+  font: 700 14px/1 var(--bro-font);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--bro-t-fast), background var(--bro-t-fast), box-shadow var(--bro-t-fast), border-color var(--bro-t-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.bro-btn--primary {
+  background: var(--bro-lime);
+  color: var(--bro-on-lime);
+  box-shadow: 0 6px 20px rgba(212, 255, 0, 0.18);
+}
+.bro-btn--primary:hover {
+  background: var(--bro-lime-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(212, 255, 0, 0.28);
+}
+.bro-btn--primary:active { transform: translateY(0); }
+.bro-btn--ghost {
+  background: var(--bro-bg-sunken);
+  border-color: var(--bro-border);
+  color: var(--bro-text);
+}
+.bro-btn--ghost:hover { background: var(--bro-bg-hover); border-color: rgba(255, 255, 255, 0.2); }
+.bro-btn:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: 3px; }
+
+/* --------------------------------------------------------------------------
+   Desktop dropdown menus
+   -------------------------------------------------------------------------- */
+.bro-menu { position: relative; }
+.bro-menu > summary { list-style: none; }
+.bro-menu > summary::-webkit-details-marker { display: none; }
+.bro-menu > summary::marker { content: ''; }
+
+.bro-menu__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: var(--bro-nav-z);
+  min-width: 240px;
+  padding: 8px;
+  border: 1px solid var(--bro-border);
+  border-radius: var(--bro-radius-md);
+  background: var(--bro-bg-panel);
+  box-shadow: var(--bro-shadow-panel);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  transform: translate(-50%, -6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--bro-t-fast), transform var(--bro-t-fast), visibility var(--bro-t-fast);
+}
+.bro-menu[open] > .bro-menu__panel {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  visibility: visible;
+}
+.bro-menu__panel--product { min-width: 322px; }
+
+.bro-menu__feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: var(--bro-radius-sm);
+  text-decoration: none;
+  transition: background var(--bro-t-fast), transform var(--bro-t-fast);
+}
+.bro-menu__feature:hover,
+.bro-menu__feature:focus-visible {
+  background: var(--bro-bg-hover);
+  transform: translateX(3px);
+}
+.bro-menu__feature:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: -2px; }
+.bro-menu__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--bro-radius-sm);
+  background: rgba(212, 255, 0, 0.1);
+  color: var(--bro-lime);
+}
+.bro-menu__copy { display: grid; gap: 2px; min-width: 0; }
+.bro-menu__copy strong {
+  color: var(--bro-text);
+  font: 600 14px/1.2 var(--bro-font);
+}
+.bro-menu__copy span {
+  color: var(--bro-text-muted);
+  font: 400 12.5px/1.3 var(--bro-font);
+  white-space: nowrap;
+}
+
+.bro-menu__link {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--bro-radius-sm);
+  color: var(--bro-text-muted);
+  font: 500 14px/1 var(--bro-font);
+  text-decoration: none;
+  transition: color var(--bro-t-fast), background var(--bro-t-fast), padding var(--bro-t-fast);
+}
+.bro-menu__link:hover,
+.bro-menu__link:focus-visible {
+  padding-left: 16px;
+  color: var(--bro-text);
+  background: var(--bro-bg-hover);
+}
+.bro-menu__link:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: -2px; }
+.bro-menu__link[aria-current] { color: var(--bro-lime); font-weight: 600; }
+
+/* Scroll-spy: current landing section inside the Product panel, plus a
+   matching state on the dropdown trigger itself. */
+.bro-menu__feature[aria-current] { background: var(--bro-bg-hover); }
+.bro-menu__feature[aria-current] .bro-menu__copy strong { color: #fff; }
+.bro-menu__feature[aria-current] .bro-menu__icon { background: rgba(212, 255, 0, 0.2); }
+.bro-menu.is-current > .bro-nav__link {
+  color: var(--bro-text);
+  background: var(--bro-bg-hover);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   Burger + mobile drawer
+   -------------------------------------------------------------------------- */
+.bro-burger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--bro-border);
+  border-radius: 12px;
+  background: var(--bro-bg-sunken);
+  color: var(--bro-text);
+  cursor: pointer;
+}
+.bro-burger:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: 2px; }
+.bro-burger__box {
+  display: grid;
+  gap: 5px;
+  width: 20px;
+}
+.bro-burger__box span {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform var(--bro-t-base), opacity var(--bro-t-fast);
+}
+.bro-burger[aria-expanded="true"] .bro-burger__box span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.bro-burger[aria-expanded="true"] .bro-burger__box span:nth-child(2) { opacity: 0; }
+.bro-burger[aria-expanded="true"] .bro-burger__box span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+.bro-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--bro-nav-z) - 1);
+  background: rgba(4, 5, 8, 0.62);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--bro-t-base), visibility var(--bro-t-base);
+}
+.bro-backdrop.is-visible { opacity: 1; visibility: visible; }
+
+.bro-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: calc(var(--bro-nav-z) + 1);
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 88vw);
+  padding: calc(var(--bro-nav-h) + env(safe-area-inset-top, 0px) + 8px) 22px calc(24px + env(safe-area-inset-bottom, 0px));
+  border-left: 1px solid var(--bro-border);
+  background: rgba(12, 13, 18, 0.98);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateX(102%);
+  visibility: hidden;
+  transition: transform var(--bro-t-base), visibility var(--bro-t-base);
+}
+.bro-drawer.is-open { transform: translateX(0); visibility: visible; }
+
+.bro-drawer__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bro-drawer__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--bro-radius-md);
+  background: none;
+  color: var(--bro-text);
+  font: 600 17px/1.2 var(--bro-font);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--bro-t-fast), color var(--bro-t-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.bro-drawer__link:hover,
+.bro-drawer__link:focus-visible { background: var(--bro-bg-hover); }
+.bro-drawer__link:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: -2px; }
+.bro-drawer__link[aria-current] { color: var(--bro-lime); }
+
+.bro-drawer__divider {
+  padding: 16px 14px 4px;
+  color: var(--bro-text-muted);
+  font: 700 11px/1 var(--bro-font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.bro-drawer__divider span { opacity: 0.7; }
+
+.bro-drawer__group { border-radius: var(--bro-radius-md); }
+.bro-drawer__group > summary { list-style: none; }
+.bro-drawer__group > summary::-webkit-details-marker { display: none; }
+.bro-drawer__group > summary::marker { content: ''; }
+.bro-drawer__group[open] > .bro-drawer__link { background: var(--bro-bg-hover); }
+.bro-drawer__group[open] > .bro-drawer__link .bro-nav__chev { transform: rotate(180deg); }
+.bro-drawer__sub {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0 8px 14px;
+}
+.bro-drawer__sub a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--bro-radius-sm);
+  color: var(--bro-text-muted);
+  font: 500 15px/1 var(--bro-font);
+  text-decoration: none;
+  transition: color var(--bro-t-fast), background var(--bro-t-fast);
+}
+.bro-drawer__sub a:hover,
+.bro-drawer__sub a:focus-visible { color: var(--bro-text); background: var(--bro-bg-hover); }
+.bro-drawer__sub a:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: -2px; }
+
+.bro-drawer__cta {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+.bro-drawer__cta .bro-btn { min-height: 52px; font-size: 15px; }
+
+body.bro-nav-locked { overflow: hidden; }
+
+/* --------------------------------------------------------------------------
+   Responsive — single breakpoint (920px), mirrored in site-nav.js
+   -------------------------------------------------------------------------- */
+@media (max-width: 920px) {
+  :root { --bro-nav-h: 62px; }
+
+  .bro-nav,
+  .bro-header__cta { display: none; }
+  .bro-burger { display: inline-flex; }
+  .bro-header__inner { gap: 12px; }
+}
+
+@media (min-width: 921px) and (max-width: 1120px) {
+  .bro-nav__link { padding-inline: 10px; font-size: 13.5px; }
+  .bro-header__inner { gap: 12px; }
+}
+
+/* Landing hero compensates for a fixed header today; the shared header is in
+   flow, so drop that compensation. */
+.bro-page--landing .hero,
+.bro-page--landing .journey-panel.hero { padding-top: clamp(28px, 6vh, 64px); }
+
+/* --------------------------------------------------------------------------
+   Preferences & safety
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .bro-skip,
+  .bro-header,
+  .bro-nav__link,
+  .bro-nav__chev,
+  .bro-menu__panel,
+  .bro-menu__feature,
+  .bro-menu__link,
+  .bro-btn,
+  .bro-burger__box span,
+  .bro-backdrop,
+  .bro-drawer { transition: none !important; }
+}
+
+@media (forced-colors: active) {
+  .bro-header { border-bottom: 1px solid CanvasText; }
+  .bro-menu__panel,
+  .bro-drawer { border: 1px solid CanvasText; }
+  .bro-btn--primary { border: 1px solid CanvasText; }
+}
