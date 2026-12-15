@@ -184,13 +184,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => SingleChildScrollView(
-        child: Container(
-          decoration: const BoxDecoration(
-            color: app_colors.P.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: Column(
+        child: Material(
+          color: app_colors.P.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -268,6 +268,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 

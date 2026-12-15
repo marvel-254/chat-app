@@ -443,17 +443,8 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                   itemCount: _circles.length,
                                   buildDefaultDragHandles:
                                       reduceMotionOf(context),
-                                  onReorder: (oldIndex, newIndex) {
-                                    setState(() {
-                                      if (newIndex > oldIndex) newIndex--;
-                                      final circle =
-                                          _circles.removeAt(oldIndex);
-                                      _circles.insert(newIndex, circle);
-                                    });
-                                  },
                                   onReorderItem: (oldIndex, newIndex) {
                                     setState(() {
-                                      if (newIndex > oldIndex) newIndex--;
                                       final circle =
                                           _circles.removeAt(oldIndex);
                                       _circles.insert(newIndex, circle);

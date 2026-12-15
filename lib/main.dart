@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'package:go_router/go_router.dart';
 import 'services/logfire_telemetry.dart';
 import 'services/app_lock.dart';
+import 'services/app_update.dart';
 import 'screens/call_screen.dart';
 import 'screens/recent_calls_screen.dart';
 import 'services/push_message_target.dart';
@@ -21,6 +22,7 @@ import 'services/presence.dart';
 import 'services/theme_mode.dart';
 import 'services/push_notifications.dart';
 import 'services/connection_monitor.dart';
+import 'services/push_navigation.dart';
 import 'services/incoming_call_poller.dart';
 import 'models/profile.dart';
 import 'ui/states.dart';
@@ -384,21 +386,85 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   bool _appLocked = false;
   DateTime? _pausedAt;
   StreamSubscription<AuthState>? _authSub;
+  Timer? _updateCheckTimer;
   bool _foreground = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ConnectionMonitor.start();
+    Presence.bind();
+    IncomingCallPoller.start(
+      navigatorKey: _rootNav,
+      router: _router,
+    );
+    _authSub = Supa.authStateChanges.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        Supa.passwordRecoveryPending.value = true;
+        Presence.resume();
+        _router.go('/reset-password');
+      } else if (state.session != null) {
+        Presence.resume();
+      } else {
+        Supa.passwordRecoveryPending.value = false;
+        Presence.unbind();
+        IncomingCallPoller.closeIncoming();
+      }
+    });
+    PushNavigation.initialize(_router);
+    AppLock.enabled.addListener(_onLockPref);
+    unawaited(AppLock.bootstrap());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpdate());
+    _startBackgroundUpdateChecks();
+  }
+
   void _onLockPref() {
     if (!mounted) return;
-    if (AppLock.enabled.value) {
-      IncomingCallPoller.closeIncoming();
-      setState(() => _appLocked = true);
-    } else {
-      setState(() => _appLocked = false);
+    final locked = AppLock.enabled.value;
+    setState(() => _appLocked = locked);
+    IncomingCallPoller.setAppLocked(locked);
+  }
+
+  Future<void> _maybePromptUpdate() async {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    final ctx = _rootNav.currentContext;
+    if (ctx == null || !ctx.mounted || !mounted) return;
+    try {
+      await AppUpdate.promptIfNeeded(context: ctx, currentVersion: appVersion);
+    } catch (_) {
+      // Silently ignore update prompt failures on startup.
     }
   }
 
+  /// Start periodic background update checks (every 6 hours).
+  /// The initial startup check runs from [_maybePromptUpdate].
+  void _startBackgroundUpdateChecks() {
+    _updateCheckTimer = Timer.periodic(
+      AppUpdate.checkInterval,
+      (_) => unawaited(_backgroundUpdateCheck()),
+    );
+  }
 
+  Future<void> _backgroundUpdateCheck() async {
+    try {
+      final update = await AppUpdate.backgroundCheck(appVersion);
+      if (update == null || !mounted || !_foreground) return;
+      final ctx = _rootNav.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      await AppUpdate.promptIfNeeded(
+        context: ctx,
+        currentVersion: appVersion,
+        latest: update,
+      );
+    } catch (_) {
+      // Silently ignore background check failures.
+    }
+  }
 
   @override
   void dispose() {
+    _updateCheckTimer?.cancel();
     IncomingCallPoller.dispose();
     _authSub?.cancel();
     Presence.unbind();
@@ -412,6 +478,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     if (_foreground) {
+      IncomingCallPoller.onForeground();
       Presence.resume();
       PushNotifications.refresh();
       unawaited(_lockIfTimedOut());
@@ -432,6 +499,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         pausedAt == null ? Duration.zero : DateTime.now().difference(pausedAt);
     if (elapsed >= Duration(seconds: timeout) && mounted) {
       setState(() => _appLocked = true);
+      IncomingCallPoller.setAppLocked(true);
     }
   }
 
@@ -620,6 +688,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
             title: 'BRO is locked',
             reason: 'Unlock BRO',
             onUnlocked: () {
+              IncomingCallPoller.setAppLocked(false);
               if (mounted) setState(() => _appLocked = false);
             },
           ),

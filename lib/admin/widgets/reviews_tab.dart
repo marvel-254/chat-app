@@ -59,7 +59,7 @@ class _ReviewsTabState extends State<ReviewsTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to ${action} review: ${e.toString()}')),
+        SnackBar(content: Text('Failed to $action review: $e')),
       );
     }
   }
