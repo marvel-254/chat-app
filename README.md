@@ -46,9 +46,9 @@ is opened in the browser instead.
 
 To publish a new release:
 
-1. Create a GitHub Release with the three split APKs attached.
-2. Tag it `v<version>` and keep `pubspec.yaml`'s version in sync.
-3. The app detects the new tag on its next check and prompts the user.
+1. Keep `pubspec.yaml`'s version in sync and push the matching `v<version>` tag; the APK workflow builds the split APKs, publishes the GitHub Release, and attaches SHA-256 checksums.
+2. The app detects the new tag on its next check and prompts the user.
+3. Optional first-party landing-page APK mirroring uses a separate private R2 bucket and Vercel proxy; follow [DOWNLOADS_SETUP.md](DOWNLOADS_SETUP.md). Until provisioned, landing-page downloads continue to use GitHub Releases.
 
 See `lib/services/app_update.dart` for the comparison and verification logic.
 
