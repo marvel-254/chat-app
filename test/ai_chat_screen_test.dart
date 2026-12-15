@@ -243,6 +243,10 @@ void main() {
     await tester.tap(find.byKey(const Key('bestie-copy-message-action')));
     await tester.pumpAndSettle();
     expect(find.text('Could not copy this message. Please try again.'), findsOneWidget);
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();

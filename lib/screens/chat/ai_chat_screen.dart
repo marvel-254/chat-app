@@ -182,80 +182,83 @@ class _AiChatScreenState extends State<AiChatScreen> {
     showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          color: app_colors.P.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: app_colors.P.border,
-                  borderRadius: BorderRadius.circular(4),
+      builder: (context) => SingleChildScrollView(
+        child: Container(
+          decoration: const BoxDecoration(
+            color: app_colors.P.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: app_colors.P.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const Text('Message actions', style: AppText.heroTitleCompact),
-            const SizedBox(height: 8),
-            Text(
-              text.trim().isEmpty
-                  ? 'There is no message content to copy or share.'
-                  : 'Only this Bestie response will be shared. Review the selected content:',
-              style: const TextStyle(color: app_colors.P.muted),
-            ),
-            if (text.trim().isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const Text('Message actions', style: AppText.heroTitleCompact),
               const SizedBox(height: 8),
-              Container(
-                key: const Key('bestie-share-preview'),
-                constraints: const BoxConstraints(maxHeight: 140),
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: app_colors.P.surfaceHigh,
-                  borderRadius: BorderRadius.circular(12),
+              Text(
+                text.trim().isEmpty
+                    ? 'There is no message content to copy or share.'
+                    : 'Only this Bestie response will be shared. Review the selected content:',
+                style: const TextStyle(color: app_colors.P.muted),
+              ),
+              if (text.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  key: const Key('bestie-share-preview'),
+                  constraints: const BoxConstraints(maxHeight: 140),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: app_colors.P.surfaceHigh,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(text),
+                  ),
                 ),
-                child: SingleChildScrollView(
-                  child: SelectableText(text),
-                ),
+              ],
+              const SizedBox(height: 8),
+              ListTile(
+                key: const Key('bestie-copy-message-action'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.copy_outlined, color: app_colors.P.primary),
+                title: const Text('Copy message'),
+                enabled: text.trim().isNotEmpty,
+                onTap: text.trim().isEmpty
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        _copyMessage(text);
+                      },
+              ),
+              ListTile(
+                key: const Key('bestie-share-message-action'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.share_outlined, color: app_colors.P.primary),
+                title: const Text('Share message'),
+                enabled: text.trim().isNotEmpty,
+                onTap: text.trim().isEmpty
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        _shareMessage(text);
+                      },
               ),
             ],
-            const SizedBox(height: 8),
-            ListTile(
-              key: const Key('bestie-copy-message-action'),
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.copy_outlined, color: app_colors.P.primary),
-              title: const Text('Copy message'),
-              enabled: text.trim().isNotEmpty,
-              onTap: text.trim().isEmpty
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      _copyMessage(text);
-                    },
-            ),
-            ListTile(
-              key: const Key('bestie-share-message-action'),
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.share_outlined, color: app_colors.P.primary),
-              title: const Text('Share message'),
-              enabled: text.trim().isNotEmpty,
-              onTap: text.trim().isEmpty
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      _shareMessage(text);
-                    },
-            ),
-          ],
+          ),
         ),
       ),
     );
