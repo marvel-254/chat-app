@@ -33,9 +33,13 @@ class _MemoryStore implements AiConversationStore {
   Future<List<AiSavedConversation>> listSavedConversations() async => saved;
 }
 
-Map<String, dynamic> _response(String conversationId, {required bool saved}) =>
+Map<String, dynamic> _response(
+  String conversationId, {
+  required bool saved,
+  String assistantMessage = 'Bestie answered clearly.',
+}) =>
     {
-      'assistantMessage': 'Bestie answered clearly.',
+      'assistantMessage': assistantMessage,
       'conversationId': conversationId,
       'saved': saved,
       'limits': {
@@ -68,8 +72,17 @@ Map<String, dynamic> _emptyQuotaResponse() => {
       'refreshAvailable': true,
     };
 
-Widget _app(AiChatService service) => MaterialApp(
-      home: AiChatScreen(service: service),
+Widget _app(
+  AiChatService service, {
+  Future<void> Function(String text)? copyMessage,
+  Future<void> Function(String text)? shareMessage,
+}) =>
+    MaterialApp(
+      home: AiChatScreen(
+        service: service,
+        copyMessage: copyMessage,
+        shareMessage: shareMessage,
+      ),
     );
 
 void _setPhoneViewport(WidgetTester tester) {
@@ -149,6 +162,93 @@ void main() {
     expect(find.text('What should I ask Bestie?'), findsOneWidget);
     expect(find.text('Bestie answered clearly.'), findsOneWidget);
     expect(find.textContaining('8 this minute'), findsOneWidget);
+  });
+
+  testWidgets('message actions copy and share only the selected formatted response',
+      (tester) async {
+    _setPhoneViewport(tester);
+    const responseText = 'Use this code:\n\n```dart\nprint("hi");\n```';
+    final service = _createService(
+      chatResponses: () => [
+        _response(
+          'test-conversation-id',
+          saved: false,
+          assistantMessage: responseText,
+        ),
+      ],
+    );
+    final copied = <String>[];
+    final shared = <String>[];
+
+    await tester.pumpWidget(_app(
+      service,
+      copyMessage: (text) async {
+        copied.add(text);
+      },
+      shareMessage: (text) async {
+        shared.add(text);
+      },
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bestie-composer')), 'Question');
+    final sendButton = find.byKey(const Key('bestie-send-button'));
+    await tester.ensureVisible(sendButton);
+    await tester.pumpAndSettle();
+    await tester.tap(sendButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Message actions'), findsOneWidget);
+    expect(copied, isEmpty);
+    expect(shared, isEmpty);
+    await tester.tap(find.byTooltip('Message actions'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bestie-share-preview')), findsOneWidget);
+    expect(find.textContaining('Only this Bestie response will be shared'),
+        findsOneWidget);
+    expect(find.text(responseText), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bestie-copy-message-action')));
+    await tester.pumpAndSettle();
+    expect(copied, [responseText]);
+    expect(shared, isEmpty);
+    expect(find.text('Copied to clipboard'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Message actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bestie-share-message-action')));
+    await tester.pumpAndSettle();
+    expect(shared, [responseText]);
+    expect(copied, [responseText]);
+  });
+
+  testWidgets('copy and share failures show a recoverable message', (tester) async {
+    _setPhoneViewport(tester);
+    final service = _createService(
+      chatResponses: () => [_response('test-conversation-id', saved: false)],
+    );
+    await tester.pumpWidget(_app(
+      service,
+      copyMessage: (_) async => throw Exception('clipboard unavailable'),
+      shareMessage: (_) async => throw Exception('share unavailable'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bestie-composer')), 'Question');
+    final sendButton = find.byKey(const Key('bestie-send-button'));
+    await tester.ensureVisible(sendButton);
+    await tester.pumpAndSettle();
+    await tester.tap(sendButton);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Message actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bestie-copy-message-action')));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not copy this message. Please try again.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Message actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bestie-share-message-action')));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open sharing. Please try again.'), findsOneWidget);
   });
 
   testWidgets('history choice persists turns only after opt-in', (tester) async {
