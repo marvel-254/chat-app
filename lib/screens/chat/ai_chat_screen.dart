@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -231,31 +230,39 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ),
               ],
               const SizedBox(height: 8),
-              ListTile(
-                key: const Key('bestie-copy-message-action'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.copy_outlined, color: app_colors.P.primary),
-                title: const Text('Copy message'),
-                enabled: text.trim().isNotEmpty,
-                onTap: text.trim().isEmpty
-                    ? null
-                    : () {
-                        Navigator.of(context).pop();
-                        _copyMessage(text);
-                      },
-              ),
-              ListTile(
-                key: const Key('bestie-share-message-action'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.share_outlined, color: app_colors.P.primary),
-                title: const Text('Share message'),
-                enabled: text.trim().isNotEmpty,
-                onTap: text.trim().isEmpty
-                    ? null
-                    : () {
-                        Navigator.of(context).pop();
-                        _shareMessage(text);
-                      },
+              Material(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      key: const Key('bestie-copy-message-action'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.copy_outlined, color: app_colors.P.primary),
+                      title: const Text('Copy message'),
+                      enabled: text.trim().isNotEmpty,
+                      onTap: text.trim().isEmpty
+                          ? null
+                          : () {
+                              Navigator.of(context).pop();
+                              _copyMessage(text);
+                            },
+                    ),
+                    ListTile(
+                      key: const Key('bestie-share-message-action'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.share_outlined, color: app_colors.P.primary),
+                      title: const Text('Share message'),
+                      enabled: text.trim().isNotEmpty,
+                      onTap: text.trim().isEmpty
+                          ? null
+                          : () {
+                              Navigator.of(context).pop();
+                              _shareMessage(text);
+                            },
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

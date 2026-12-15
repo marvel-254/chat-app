@@ -17,53 +17,6 @@ import '../widgets/desktop_workspace_shell.dart';
 import '../services/onboarding_flags.dart';
 import 'circle_detail_screen.dart';
 
-class _DraggableCircleCard extends StatelessWidget {
-  final Circle circle;
-  final int index;
-  final bool isDragging;
-  final VoidCallback? onTap;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-
-  const _DraggableCircleCard({
-    required this.circle,
-    required this.index,
-    required this.isDragging,
-    this.onTap,
-    this.onEdit,
-    this.onDelete,
-    this.selected = false,
-    this.highlighted = false,
-  });
-
-  final bool selected;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = PressScale(
-      scaleFactor: 0.98,
-      child: _CirclesCard(
-        circle: circle,
-        onEdit: onEdit,
-        onDelete: onDelete,
-        onTap: onTap,
-        selected: selected,
-        highlighted: highlighted,
-      ),
-    );
-
-    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
-      return card;
-    }
-
-    return AnimatedSlideItem(
-      index: index,
-      child: card,
-    );
-  }
-}
-
 class CirclesScreen extends StatefulWidget {
   const CirclesScreen({super.key});
 
@@ -520,7 +473,9 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                         return Opacity(
                                           opacity: reduceMotionOf(context)
                                               ? 1.0
-                                              : 1.0 - 0.15 * (1 - animation.value),
+                                              : 1.0 -
+                                                  0.15 *
+                                                      (1 - animation.value),
                                           child: Transform.scale(
                                             scale: scale,
                                             child: Material(

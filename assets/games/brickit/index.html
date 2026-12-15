@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>BrickIt</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0f14;overflow:hidden;font-family:system-ui,sans-serif}
+  #wrap{position:relative;width:100vw;height:100vh}
+  canvas{display:block;width:100%;height:100%}
+  #overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e7e9ee;text-align:center;padding:24px;box-sizing:border-box}
+  #overlay h1{margin:0 0 8px;font-size:22px}
+  #overlay p{margin:0 0 16px;opacity:.8;font-size:14px}
+  #overlay button{padding:12px 22px;border:0;border-radius:10px;background:#4f8cff;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="overlay">
+    <h1>BrickIt</h1>
+    <p>Move the paddle with the mouse / drag. Break all the bricks.</p>
+    <button id="start">Play</button>
+  </div>
+</div>
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('start');
+let W,H, paddle, balls, bricks, score, lives, running, raf;
+
+const COLS = 10, ROWS = 6;
+function resize() {
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W; cv.height = H;
+  paddle = {x: W/2-50, y: H-40, w:100, h:12};
+}
+function start() {
+  score = 0; lives = 3;
+  bricks = [];
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++)
+    bricks.push({x: c*(W/COLS)+4, y: 40+r*22, w: W/COLS-8, h:16, alive:true});
+  balls = [{x: W/2, y: H-80, dx: 3, dy: -4, r:6}];
+  running = true;
+  loop();
+}
+function loop() {
+  if (!running) return;
+  ctx.fillStyle = '#0d0f14'; ctx.fillRect(0,0,W,H);
+  // paddle
+  ctx.fillStyle = '#4f8cff'; ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+  // bricks
+  ctx.fillStyle = '#8b5cf6';
+  for (const b of bricks) if (b.alive) ctx.fillRect(b.x, b.y, b.w, b.h);
+  // balls
+  for (const b of balls) {
+    b.x += b.dx; b.y += b.dy;
+    if (b.x - b.r < 0 || b.x + b.r > W) b.dx *= -1;
+    if (b.y - b.r < 0) b.dy *= -1;
+    if (b.y + b.r > H) { lives--; if (lives<=0) { running=false; report(); return; } else { b.x=W/2; b.y=H-80; b.dx=3; b.dy=-4; } }
+    // collide bricks
+    for (const br of bricks) {
+      if (!br.alive) continue;
+      if (b.x+b.r>br.x && b.x-b.r<br.x+br.w && b.y+b.r>br.y && b.y-b.r<br.y+br.h) {
+        br.alive=false; score+=10; b.dy*=-1; break;
+      }
+    }
+    // paddle collide
+    if (b.y+b.r>paddle.y && b.y-b.r<paddle.y+paddle.h && b.x>paddle.x && b.x<paddle.x+paddle.w && b.dy>0) {
+      b.dy = -Math.abs(b.dy);
+      b.x = paddle.x + (b.x - (paddle.x+paddle.w/2));
+    }
+    ctx.fillStyle = '#ff5d6c'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill();
+  }
+  // all bricks gone?
+  if (bricks.every(b=>!b.alive)) { running=false; report(); return; }
+  raf = requestAnimationFrame(loop);
+}
+function report() {
+  window.BroAppResult = {score: score};
+  if (window.BroApp && window.BroApp.onGameResult) window.BroApp.onGameResult(score);
+}
+function movePad(x) {
+  const half = paddle.w/2;
+  paddle.x = Math.max(0, Math.min(W-paddle.w, x-half));
+}
+window.addEventListener('mousemove', e=>{ if(running) movePad(e.clientX); });
+window.addEventListener('touchmove', e=>{ if(running) movePad(e.touches[0].clientX); }, {passive:true});
+startBtn.addEventListener('click', () => { overlay.style.display='none'; resize(); start(); });
+window.addEventListener('resize', ()=>{ if(!running) resize(); });
+resize();
+</script>
+</body>
+</html>
