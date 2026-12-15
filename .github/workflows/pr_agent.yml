@@ -32,6 +32,10 @@ jobs:
         uses: the-pr-agent/pr-agent@main
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Set the model here as well as in .pr_agent.toml: the Action loads repo
+          # settings from the base branch, which may not have the config file yet.
+          CONFIG__MODEL: "openrouter/free"
+          CONFIG__FALLBACK_MODELS: "[]"
           openrouter__key: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           github_action_config.auto_review: "true"
