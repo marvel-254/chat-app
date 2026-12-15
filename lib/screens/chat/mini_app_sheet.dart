@@ -39,7 +39,6 @@ class _GameSessionSheetState extends State<GameSessionSheet> {
     final finished = _session.isFinished;
     final myTurn = _session.isTurnOf(_me);
     final isPlayer1 = _session.player1Id == _me;
-    final isPlayer2 = _session.player2Id == _me;
     final gameTitle = gameTitleFor(_session.gameId) ?? _session.gameId;
 
     if (finished) {

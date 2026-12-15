@@ -49,7 +49,6 @@ class _GameChallengeCardState extends State<GameChallengeCard> {
           table: 'game_sessions',
           callback: (payload) {
             final record = payload.newRecord;
-            if (record == null) return;
             if (record['id'] != widget.content.sessionId) return;
             setState(() => _session = GameSession.fromJson(record));
           },
@@ -239,7 +238,6 @@ class _WatchPartyCardState extends State<WatchPartyCard> {
           table: 'watch_sessions',
           callback: (payload) {
             final record = payload.newRecord;
-            if (record == null) return;
             if (record['id'] != widget.content.sessionId) return;
             setState(() => _session = WatchSession.fromJson(record));
           },
