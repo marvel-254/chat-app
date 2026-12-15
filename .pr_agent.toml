@@ -1,0 +1,22 @@
+# PR-Agent configuration for the chat-app repository.
+# Docs: https://docs.pr-agent.ai/configuration/
+# Model and API key: OpenRouter free router, key stored in OPENROUTER_API_KEY secret.
+
+[config]
+model = "openrouter/free"
+fallback_models = []
+num_retries = 3
+reasoning_effort = "none" # free router models generally do not expose reasoning controls
+verbosity_level = 2
+
+# Flutter/Dart + Supabase chat app: keep reviews focused and actionable.
+[pr_reviewer]
+require_tests_review = false
+num_max_findings = 5
+extra_instructions = "Focus on Dart/Flutter best practices, state management, async/null-safety correctness, and security (auth flows, Supabase RLS, exposed credentials). Flag breaking API changes and unhandled error paths."
+
+[github_action_config]
+auto_review = true
+auto_describe = true
+auto_improve = false
+pr_actions = ["opened", "reopened", "ready_for_review", "synchronize", "review_requested"]
