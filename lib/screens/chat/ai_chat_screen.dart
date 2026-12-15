@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/ai_chat.dart';
@@ -18,9 +19,18 @@ import 'ai_chat_controller.dart';
 const double _kMinTouchTarget = 48.0;
 
 class AiChatScreen extends StatefulWidget {
-  const AiChatScreen({super.key, this.service});
+  const AiChatScreen({
+    super.key,
+    this.service,
+    this.copyMessage,
+    this.shareMessage,
+  });
 
   final AiChatService? service;
+
+  /// Optional action seams used by widget tests and alternate platform hosts.
+  final Future<void> Function(String text)? copyMessage;
+  final Future<void> Function(String text)? shareMessage;
 
   @override
   State<AiChatScreen> createState() => _AiChatScreenState();
@@ -124,25 +134,47 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   Future<void> _copyMessage(String text) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Copied to clipboard')),
-      );
+    if (text.trim().isEmpty) {
+      _showMessageActionError('There is no message content to copy.');
+      return;
+    }
+    try {
+      await (widget.copyMessage ?? _copyToClipboard)(text);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Copied to clipboard')),
+        );
+      }
+    } catch (_) {
+      _showMessageActionError('Could not copy this message. Please try again.');
     }
   }
 
+  Future<void> _copyToClipboard(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+  }
+
   Future<void> _shareMessage(String text) async {
-    const subject = 'Bestie message';
-    final uri = Uri.parse(
-      'mailto:?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(text)}',
+    if (text.trim().isEmpty) {
+      _showMessageActionError('There is no message content to share.');
+      return;
+    }
+    try {
+      await (widget.shareMessage ?? _shareWithPlatform)(text);
+    } catch (_) {
+      _showMessageActionError('Could not open sharing. Please try again.');
+    }
+  }
+
+  Future<void> _shareWithPlatform(String text) async {
+    await SharePlus.instance.share(
+      ShareParams(text: text, subject: 'Bestie message'),
     );
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No app available to share')),
-      );
+  }
+
+  void _showMessageActionError(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -150,49 +182,83 @@ class _AiChatScreenState extends State<AiChatScreen> {
     showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          color: app_colors.P.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: app_colors.P.border,
-                  borderRadius: BorderRadius.circular(4),
+      builder: (context) => SingleChildScrollView(
+        child: Container(
+          decoration: const BoxDecoration(
+            color: app_colors.P.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: app_colors.P.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const Text('Message actions', style: AppText.heroTitleCompact),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.copy_outlined, color: app_colors.P.primary),
-              title: const Text('Copy message'),
-              onTap: () {
-                Navigator.of(context).pop();
-                _copyMessage(text);
-              },
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.share_outlined, color: app_colors.P.primary),
-              title: const Text('Share message'),
-              onTap: () {
-                Navigator.of(context).pop();
-                _shareMessage(text);
-              },
-            ),
-          ],
+              const SizedBox(height: 16),
+              const Text('Message actions', style: AppText.heroTitleCompact),
+              const SizedBox(height: 8),
+              Text(
+                text.trim().isEmpty
+                    ? 'There is no message content to copy or share.'
+                    : 'Only this Bestie response will be shared. Review the selected content:',
+                style: const TextStyle(color: app_colors.P.muted),
+              ),
+              if (text.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  key: const Key('bestie-share-preview'),
+                  constraints: const BoxConstraints(maxHeight: 140),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: app_colors.P.surfaceHigh,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(text),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              ListTile(
+                key: const Key('bestie-copy-message-action'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.copy_outlined, color: app_colors.P.primary),
+                title: const Text('Copy message'),
+                enabled: text.trim().isNotEmpty,
+                onTap: text.trim().isEmpty
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        _copyMessage(text);
+                      },
+              ),
+              ListTile(
+                key: const Key('bestie-share-message-action'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.share_outlined, color: app_colors.P.primary),
+                title: const Text('Share message'),
+                enabled: text.trim().isNotEmpty,
+                onTap: text.trim().isEmpty
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        _shareMessage(text);
+                      },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -584,7 +650,7 @@ class _MessageBubble extends StatelessWidget {
       label: isUser
           ? 'Your message: ${message.content}'
           : 'Bestie response: ${message.content}',
-      readOnly: true,
+      explicitChildNodes: true,
       child: Align(
         alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
         child: ConstrainedBox(
@@ -616,55 +682,60 @@ class _MessageBubble extends StatelessWidget {
                     ),
                   )
                 else
-                  MarkdownBody(
-                    data: message.content,
-                    selectable: true,
-                    styleSheet: MarkdownStyleSheet(
-                      p: TextStyle(
-                        color: app_colors.P.text,
-                        height: 1.45,
-                        fontSize: fontSize,
-                      ),
-                      code: TextStyle(
-                        color: app_colors.P.primary,
-                        fontFamily: 'monospace',
-                        fontSize: fontSize * 0.9,
-                        backgroundColor: app_colors.P.surfaceHigh,
-                      ),
-                      codeblockDecoration: BoxDecoration(
-                        color: app_colors.P.surfaceHigh,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      codeblockPadding: const EdgeInsets.all(12),
-                      blockquote: TextStyle(
-                        color: app_colors.P.muted,
-                        fontStyle: FontStyle.italic,
-                      ),
-                      a: TextStyle(
-                        color: app_colors.P.primary,
-                        decoration: TextDecoration.underline,
-                      ),
-                      h1: TextStyle(
-                        color: app_colors.P.text,
-                        fontSize: fontSize * 1.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      h2: TextStyle(
-                        color: app_colors.P.text,
-                        fontSize: fontSize * 1.3,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      h3: TextStyle(
-                        color: app_colors.P.text,
-                        fontSize: fontSize * 1.1,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: onShowActions == null ? 0 : _kMinTouchTarget,
                     ),
-                    onTapLink: (text, href, title) {
-                      if (href != null) {
-                        launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
-                      }
-                    },
+                    child: MarkdownBody(
+                      data: message.content,
+                      selectable: true,
+                      styleSheet: MarkdownStyleSheet(
+                        p: TextStyle(
+                          color: app_colors.P.text,
+                          height: 1.45,
+                          fontSize: fontSize,
+                        ),
+                        code: TextStyle(
+                          color: app_colors.P.primary,
+                          fontFamily: 'monospace',
+                          fontSize: fontSize * 0.9,
+                          backgroundColor: app_colors.P.surfaceHigh,
+                        ),
+                        codeblockDecoration: BoxDecoration(
+                          color: app_colors.P.surfaceHigh,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        codeblockPadding: const EdgeInsets.all(12),
+                        blockquote: TextStyle(
+                          color: app_colors.P.muted,
+                          fontStyle: FontStyle.italic,
+                        ),
+                        a: TextStyle(
+                          color: app_colors.P.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                        h1: TextStyle(
+                          color: app_colors.P.text,
+                          fontSize: fontSize * 1.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        h2: TextStyle(
+                          color: app_colors.P.text,
+                          fontSize: fontSize * 1.3,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        h3: TextStyle(
+                          color: app_colors.P.text,
+                          fontSize: fontSize * 1.1,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTapLink: (text, href, title) {
+                        if (href != null) {
+                          launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
+                        }
+                      },
+                    ),
                   ),
                 if (!isUser && onShowActions != null)
                   Positioned(
