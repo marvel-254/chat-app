@@ -913,16 +913,20 @@
       navMobile.classList.add('open');
       navOverlay.classList.add('visible');
       navToggle.setAttribute('aria-expanded', 'true');
+      navToggle.setAttribute('aria-label', 'Close menu');
       navOverlay.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
+      navMobile.querySelector('a')?.focus();
     }
 
     function closeMobileNav() {
       navMobile.classList.remove('open');
       navOverlay.classList.remove('visible');
       navToggle.setAttribute('aria-expanded', 'false');
+      navToggle.setAttribute('aria-label', 'Open menu');
       navOverlay.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
+      navToggle.focus();
     }
 
     navToggle.addEventListener('click', () => {
@@ -934,6 +938,9 @@
     });
 
     navOverlay.addEventListener('click', closeMobileNav);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && navMobile.classList.contains('open')) closeMobileNav();
+    });
 
     navMobile.querySelectorAll('a').forEach(link => {
       link.addEventListener('click', closeMobileNav);
