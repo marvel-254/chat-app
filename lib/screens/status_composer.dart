@@ -21,6 +21,22 @@ import '../widgets/responsive_app_shell.dart';
 
 const _moods = ['🔥', '😊', '💭', '🎉', '😴', '💪', '❤️', '✨'];
 
+/// Background styling fields sent to `Supa.createStatus`.
+///
+/// `none` omits both fields; photo statuses never persist a background color.
+@visibleForTesting
+({String? backgroundStyle, String? backgroundColor}) statusStylePayload({
+  required String backgroundStyle,
+  required String? backgroundColor,
+  required bool hasPhoto,
+}) {
+  final style = backgroundStyle == 'none' ? null : backgroundStyle;
+  return (
+    backgroundStyle: style,
+    backgroundColor: style != null && !hasPhoto ? backgroundColor : null,
+  );
+}
+
 class StatusComposerScreen extends StatefulWidget {
   const StatusComposerScreen({super.key, this.initialSource});
 
@@ -60,9 +76,9 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
     '#1E1E1E',
     '#7C3AED',
     '#DB2777',
-    '#EA580C',
-    '#0EA5E9',
-    '#16A34A',
+    '#C2410C',
+    '#0369A1',
+    '#15803D',
   ];
 
   bool get _canPost => !_posting && ((_text.text.trim().isNotEmpty) || _caption.text.trim().isNotEmpty || _photo != null || _video != null || _voiceBytes != null || _mood != null);
@@ -262,6 +278,11 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       }
       final body = _photo != null ? _caption.text.trim() : _text.text.trim();
       final desc = _photo != null ? _imageDescription.text.trim() : null;
+      final style = statusStylePayload(
+        backgroundStyle: _backgroundStyle,
+        backgroundColor: _backgroundColor,
+        hasPhoto: _photo != null,
+      );
       await Supa.createStatus(
         content: body.isEmpty ? null : body,
         mediaPath: mediaPath,
@@ -269,10 +290,8 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         mood: _mood,
         privacy: _privacy,
         imageDescription: (desc != null && desc.isNotEmpty) ? desc : null,
-        backgroundStyle: _backgroundStyle == 'none' ? null : _backgroundStyle,
-        backgroundColor: _photo == null && _backgroundStyle != 'none'
-            ? _backgroundColor
-            : null,
+        backgroundStyle: style.backgroundStyle,
+        backgroundColor: style.backgroundColor,
         textAlign: _textAlign == 'center' ? null : _textAlign,
       );
       if (!mounted) return;
@@ -402,7 +421,10 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                     message: 'Background style',
                     child: PopupMenuButton<String>(
                       initialValue: _backgroundStyle,
-                      onSelected: (v) => setState(() => _backgroundStyle = v),
+                      onSelected: (v) => setState(() {
+                        _backgroundStyle = v;
+                        if (v == 'none') _backgroundColor = null;
+                      }),
                       itemBuilder: (_) => const [
                         PopupMenuItem(value: 'solid', child: Text('Solid')),
                         PopupMenuItem(value: 'gradient', child: Text('Gradient')),
@@ -448,29 +470,44 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                       ),
                     ),
                   ),
-                  if (_photo == null)
+                  if (_photo == null && _backgroundStyle != 'none')
                     for (final hex in _backgroundPresets)
                       Tooltip(
                         message: 'Background $hex',
-                        child: GestureDetector(
-                          key: ValueKey('status-bg-$hex'),
-                          onTap: () => setState(
-                            () => _backgroundColor =
-                                _backgroundColor == hex ? null : hex,
-                          ),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: Color(
-                                int.parse('FF${hex.substring(1)}', radix: 16),
-                              ),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: _backgroundColor == hex
-                                    ? Colors.white
-                                    : Colors.white30,
-                                width: _backgroundColor == hex ? 3 : 1,
+                        child: Semantics(
+                          button: true,
+                          selected: _backgroundColor == hex,
+                          label: 'Background $hex',
+                          child: InkWell(
+                            key: ValueKey('status-bg-$hex'),
+                            customBorder: const CircleBorder(),
+                            onTap: () => setState(
+                              () => _backgroundColor =
+                                  _backgroundColor == hex ? null : hex,
+                            ),
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: Color(
+                                      int.parse(
+                                        'FF${hex.substring(1)}',
+                                        radix: 16,
+                                      ),
+                                    ),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: _backgroundColor == hex
+                                          ? Colors.white
+                                          : Colors.white30,
+                                      width: _backgroundColor == hex ? 3 : 1,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
