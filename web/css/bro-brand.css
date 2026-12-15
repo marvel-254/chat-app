@@ -2097,11 +2097,11 @@ ul, ol { list-style: none; }
   background: linear-gradient(135deg, rgba(var(--account-accent), 0.08), rgba(255, 255, 255, 0.025) 62%), rgba(255, 255, 255, 0.025);
   color: inherit;
   text-decoration: none;
-  transition: transform var(--transition-base), border-color var(--transition-base), background var(--transition-base), box-shadow var(--transition-base);
+  transition: translate var(--transition-base), border-color var(--transition-base), background var(--transition-base), box-shadow var(--transition-base);
 }
 
 .social-account-card:hover {
-  transform: translateY(-3px);
+  translate: 0 -3px;
   border-color: rgba(var(--account-accent), 0.5);
   background: linear-gradient(135deg, rgba(var(--account-accent), 0.15), rgba(255, 255, 255, 0.04) 70%), rgba(255, 255, 255, 0.035);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2), 0 0 26px rgba(var(--account-accent), 0.08);
@@ -2110,6 +2110,34 @@ ul, ol { list-style: none; }
 .social-account-card:focus-visible {
   outline: 3px solid rgba(var(--account-accent), 0.85);
   outline-offset: 3px;
+}
+
+@supports (animation-timeline: view()) {
+  .social-account-card.reveal {
+    animation: social-account-scroll-reveal 1s linear both;
+    animation-timeline: view(block);
+    animation-range: entry 0% entry 82%;
+  }
+
+  @keyframes social-account-scroll-reveal {
+    from {
+      clip-path: inset(0 0 26% 0 round var(--radius-lg));
+      opacity: 0.25;
+      transform: perspective(900px) rotateX(16deg) translateY(30px) scale(0.96);
+    }
+    to {
+      clip-path: inset(0 round var(--radius-lg));
+      opacity: 1;
+      transform: perspective(900px) rotateX(0) translateY(0) scale(1);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-account-card.reveal {
+    animation: none !important;
+    clip-path: none;
+  }
 }
 
 .social-account-card.facebook { --account-accent: 76, 142, 255; }
