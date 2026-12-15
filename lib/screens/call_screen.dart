@@ -66,9 +66,7 @@ class _CallScreenState extends State<CallScreen> {
   CallSettings? _callSettings;
   bool _showingQuickReplies = false;
   bool _showingReactions = false;
-  bool _showingCallChat = false;
   final List<CallChatMessage> _callChatMessages = [];
-  final TextEditingController _callChatController = TextEditingController();
   final ScrollController _callChatScrollController = ScrollController();
 
   _PipCorner _pipCorner = _PipCorner.topRight;
@@ -1205,45 +1203,6 @@ class _CallScreenState extends State<CallScreen> {
     if (mounted) setState(() => _showingReactions = false);
   }
 
-  /// Send a chat message during an active call.
-  // ignore: unused_element
-  Future<void> _sendCallChatMessage() async {
-    final text = _callChatController.text.trim();
-    if (text.isEmpty || !_everConnected || _finished || _channel == null) return;
-    _callChatController.clear();
-    try {
-      final payload = <String, dynamic>{
-        'type': 'chat',
-        'message': text,
-        'from': Supa.currentUser!.id,
-      };
-      try {
-        await _channel!.sendBroadcastMessage(event: 'signal', payload: payload);
-      } catch (_) {
-        await _channel!.httpSend(event: 'signal', payload: payload);
-      }
-    } catch (e) {
-      debugPrint('Send call chat failed: $e');
-    }
-  }
-
-  /// Toggle call chat panel during active calls.
-  // ignore: unused_element
-  void _toggleCallChat() {
-    if (!_everConnected || _finished) return;
-    setState(() {
-      _showingCallChat = !_showingCallChat;
-      if (_showingCallChat) {
-        // Focus the text field after a short delay
-        Future.delayed(const Duration(milliseconds: 100), () {
-          if (mounted && _callChatController.text.isEmpty) {
-            // Just to trigger focus
-          }
-        });
-      }
-    });
-  }
-
   /// Handle incoming call chat signal.
   void _handleCallChatSignal(Map<String, dynamic> data) {
     if (data['type'] != 'chat') return;
@@ -1265,13 +1224,6 @@ class _CallScreenState extends State<CallScreen> {
         }
       });
     }
-  }
-
-  /// Toggle quick replies panel for incoming calls.
-  // ignore: unused_element
-  void _toggleQuickReplies() {
-    if (widget.outgoing || _everConnected || _finished) return;
-    setState(() => _showingQuickReplies = !_showingQuickReplies);
   }
 
   /// Toggle reactions panel during active calls.

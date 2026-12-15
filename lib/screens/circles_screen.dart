@@ -464,7 +464,9 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                         return Opacity(
                                           opacity: reduceMotionOf(context)
                                               ? 1.0
-                                              : 1.0 - 0.15 * (1 - animation.value),
+                                              : 1.0 -
+                                                  0.15 *
+                                                      (1 - animation.value),
                                           child: Transform.scale(
                                             scale: scale,
                                             child: Material(

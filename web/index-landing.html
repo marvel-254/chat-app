@@ -41,6 +41,17 @@
   <meta name="twitter:image:alt" content="Bro — Connect Beyond Messaging">
 
   <!-- Structured Data -->
+  <script type="application/ld+json" id="website-schema">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": "https://bro.omixsystems.store/#website",
+    "url": "https://bro.omixsystems.store/",
+    "name": "Bro",
+    "alternateName": "BRO",
+    "publisher": { "@id": "https://omixsystems.store/#organization" }
+  }
+  </script>
   <script type="application/ld+json" id="release-schema">
   {
     "@context": "https://schema.org",
@@ -58,6 +69,7 @@
     "url": "https://bro.omixsystems.store/",
     "publisher": {
       "@type": "Organization",
+      "@id": "https://omixsystems.store/#organization",
       "name": "OMIX Digital Solutions",
       "url": "https://omixsystems.store"
     },
@@ -89,15 +101,17 @@
 
   <!-- Design System -->
   <link rel="stylesheet" href="/css/bro-brand.css">
+  <link rel="stylesheet" href="/css/journey.css">
 
   <!-- Hero image preload -->
-  <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.avif" imagesrcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" imagesizes="100vw" type="image/avif" fetchpriority="high">
 
   <!-- Landing JS -->
   <script defer src="/js/landing.js"></script>
   <script defer src="/js/page-guide.js"></script>
 </head>
 <body>
+  <a class="skip-to-content" href="#main">Skip to content</a>
   <!-- Navigation -->
   <header class="site-header" id="siteHeader" role="banner">
     <div class="header-inner">
@@ -107,10 +121,26 @@
       </a>
 
       <nav class="nav-desktop" aria-label="Primary navigation">
-        <a href="#features" class="nav-link">Features</a>
-        <a href="#circles" class="nav-link">Circles</a>
-        <a href="#discover" class="nav-link">Discover</a>
+        <a href="#how-it-works" class="nav-link">How it works</a>
+        <details class="nav-dropdown nav-products">
+          <summary class="nav-link">Product</summary>
+          <div class="nav-dropdown-menu">
+            <a href="#features">Messaging</a>
+            <a href="#circles">Circles</a>
+            <a href="#calls">Voice &amp; video</a>
+            <a href="#discover">Discover</a>
+            <a href="#ai">Connected AI</a>
+          </div>
+        </details>
         <a href="#about" class="nav-link">About</a>
+        <details class="nav-dropdown nav-resources">
+          <summary class="nav-link">Resources</summary>
+          <div class="nav-dropdown-menu">
+            <a href="/blog/">Blog</a>
+            <a href="/faq.html">FAQ</a>
+            <a href="/contact.html">Contact</a>
+          </div>
+        </details>
         <a href="#download" class="nav-link nav-cta btn btn-primary btn-sm">Download</a>
       </nav>
 
@@ -127,10 +157,15 @@
     <div class="nav-overlay" id="navOverlay" aria-hidden="true"></div>
     <nav class="nav-mobile" id="navMobile" role="navigation" aria-label="Mobile navigation">
       <ul class="nav-mobile-list">
-        <li><a href="#features" class="nav-mobile-link">Features</a></li>
+        <li><a href="#how-it-works" class="nav-mobile-link">How it works</a></li>
+        <li><a href="#features" class="nav-mobile-link">Messaging</a></li>
         <li><a href="#circles" class="nav-mobile-link">Circles</a></li>
+        <li><a href="#calls" class="nav-mobile-link">Voice &amp; video</a></li>
         <li><a href="#discover" class="nav-mobile-link">Discover</a></li>
         <li><a href="#about" class="nav-mobile-link">About</a></li>
+        <li><a href="/blog/" class="nav-mobile-link">Blog</a></li>
+        <li><a href="/faq.html" class="nav-mobile-link">FAQ</a></li>
+        <li><a href="/contact.html" class="nav-mobile-link">Contact</a></li>
       </ul>
       <div class="nav-mobile-cta">
         <a href="#download" class="btn btn-primary btn-lg">Download for Android</a>
@@ -140,15 +175,21 @@
   </header>
 
   <main id="main">
+    <div class="journey-stage" id="journeyStage">
+      <div class="journey-track" id="journeyTrack">
     <!-- Hero Section -->
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero journey-panel" id="home" aria-labelledby="hero-title">
       <div class="hero-bg">
-        <img
-          class="hero-image"
-          src="/assets/photography/hero_lifestyle_1.jpg"
-          alt="Friends sharing a moment together in an urban setting, laughing and connecting"
-          fetchpriority="high"
-        >
+        <picture>
+          <source type="image/avif" srcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" sizes="100vw">
+          <source type="image/webp" srcset="/assets/photography/hero_lifestyle_1-640.webp 640w, /assets/photography/hero_lifestyle_1-1200.webp 1200w, /assets/photography/hero_lifestyle_1.webp 1920w" sizes="100vw">
+          <img
+            class="hero-image"
+            src="/assets/photography/hero_lifestyle_1.webp"
+            alt="Friends sharing a moment together in an urban setting, laughing and connecting"
+            fetchpriority="high"
+          >
+        </picture>
         <div class="hero-overlay"></div>
         <div class="hero-vignette"></div>
       </div>
@@ -183,7 +224,7 @@
         <p id="release-info" class="hero-release-info" aria-live="polite"></p>
 
         <div class="hero-scroll-indicator" aria-hidden="true">
-          <span>Scroll to explore</span>
+          <span id="heroScrollLabel">Scroll to explore</span>
           <svg class="scroll-arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M12 5v14M19 12l-7 7-7-7"/>
           </svg>
@@ -191,46 +232,86 @@
       </div>
     </section>
 
+    <!-- How BRO works -->
+    <section id="how-it-works" class="section how-it-works journey-panel" aria-labelledby="how-it-works-title">
+      <div class="container">
+        <div class="how-it-works-heading">
+          <span class="section-badge">A simpler way to stay close</span>
+          <h2 id="how-it-works-title" class="section-title text-display">Your circle starts with a hello.</h2>
+          <p class="section-subtitle">Bring your people together, then make space for the conversations and plans that matter.</p>
+        </div>
+        <div class="how-steps">
+          <article class="how-step">
+            <span class="how-step-number">01</span>
+            <div class="how-step-icon" aria-hidden="true">✦</div>
+            <h3>Create a circle</h3>
+            <p>Make a private space for friends, family, or your community.</p>
+          </article>
+          <article class="how-step">
+            <span class="how-step-number">02</span>
+            <div class="how-step-icon" aria-hidden="true">↗</div>
+            <h3>Invite your people</h3>
+            <p>Bring everyone into one place for messages, media, and plans.</p>
+          </article>
+          <article class="how-step">
+            <span class="how-step-number">03</span>
+            <div class="how-step-icon" aria-hidden="true">♡</div>
+            <h3>Make it yours</h3>
+            <p>Start a conversation, run a poll, or set up your next get-together.</p>
+          </article>
+        </div>
+        <button class="btn btn-primary how-start-button" type="button" data-open-circle-starter>Build a circle</button>
+      </div>
+    </section>
+
     <!-- Messaging Showcase -->
-    <section id="features" class="section messaging" aria-labelledby="messaging-title" style="background-image: url('/assets/photography/messaging_showcase.jpg');">
+    <section id="features" class="section messaging journey-panel" aria-labelledby="messaging-title" data-background-image="/assets/photography/messaging_showcase.webp">
       <div class="container">
         <div class="messaging-grid">
-          <div class="messaging-visual">
+          <div class="messaging-visual" aria-hidden="true">
             <div class="messaging-phone-frame">
               <div class="phone-screen">
                 <div class="chat-header">
-                  <div class="chat-avatar-lg" aria-hidden="true"></div>
+                  <div class="chat-avatar-lg"></div>
                   <div>
                     <div class="chat-title">Sarah Chen</div>
                     <div class="chat-status">Online</div>
                   </div>
                 </div>
-                <div class="chat-messages" role="log" aria-label="Conversation preview">
+                <div class="chat-messages">
                   <div class="message incoming">
-                    <div class="message-bubble">Hey! Saw the new Bro update 🎉</div>
+                    <div class="message-bubble">Hey! Saw the new BRO update 🎉</div>
                     <div class="message-time">10:23 AM</div>
                   </div>
                   <div class="message outgoing">
-                    <div class="message-bubble">Yeah, the voice notes are so much better now</div>
+                    <div class="message-bubble">
+                      <span>That voice note made my day</span>
+                      <span class="voice-note-preview">
+                        <span class="voice-note-play">▶</span>
+                        <span class="voice-note-waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                        <span class="voice-note-duration">0:08</span>
+                      </span>
+                    </div>
                     <div class="message-time">10:24 AM</div>
                   </div>
                   <div class="message incoming">
-                    <div class="message-bubble">Totally. And reactions make group chats way more fun</div>
+                    <div>
+                      <div class="message-bubble">That’s so good 😂</div>
+                      <div class="message-reactions"><span>❤️ 2</span><span>😂 1</span></div>
+                    </div>
                     <div class="message-time">10:24 AM</div>
                   </div>
                   <div class="message outgoing">
-                    <div class="message-bubble">📸 <em>Shared a photo</em></div>
+                    <div class="message-bubble message-photo-bubble">
+                      <img src="/assets/photography/everyday_moments_1.webp" alt="" loading="lazy" decoding="async">
+                      <span>Shared a photo</span>
+                    </div>
                     <div class="message-time">10:25 AM</div>
                   </div>
                 </div>
-                <div class="chat-input">
-                  <input type="text" class="chat-input-field" placeholder="Message" aria-label="Type a message" readonly>
-                  <button class="chat-input-btn" aria-label="Send">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                      <line x1="22" y1="2" x2="11" y2="13"></line>
-                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                  </button>
+                <div class="chat-security-note">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 1 1 8 0v3"></path></svg>
+                  <span>End-to-end encrypted</span>
                 </div>
               </div>
             </div>
@@ -239,37 +320,42 @@
           <div class="messaging-content reveal">
             <span class="section-badge">Messaging</span>
             <h2 id="messaging-title" class="section-title text-display messaging-title">Conversations that feel closer</h2>
-            <p class="messaging-description text-body-lg">Private chats that respect your attention. Voice messages, reactions, GIFs, media sharing — all designed to feel natural, not noisy.</p>
+            <p class="messaging-description text-body-lg">A quieter place to stay close. Share voice notes, reactions, and everyday moments in private chats—without the noise.</p>
 
             <div class="messaging-features">
               <div class="messaging-feature reveal reveal-1">
                 <span class="feature-number">01</span>
                 <div class="feature-content">
-                  <h4>Voice Messages</h4>
-                  <p>Record and send voice notes with a single tap. Variable speed playback, waveform visualization, and hands-free listening.</p>
+                  <h3>Voice messages</h3>
+                  <p>Capture a thought in one tap, then listen at your pace with a waveform and variable-speed playback.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-2">
                 <span class="feature-number">02</span>
                 <div class="feature-content">
-                  <h4>Rich Reactions</h4>
-                  <p>Express yourself instantly with emoji reactions on any message. See who reacted at a glance.</p>
+                  <h3>Reactions</h3>
+                  <p>Reply with an emoji and keep the conversation flowing.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-3">
                 <span class="feature-number">03</span>
                 <div class="feature-content">
-                  <h4>Media Sharing</h4>
-                  <p>Share photos, videos, documents, and GIFs. Inline previews, gallery view, and save to device.</p>
+                  <h3>Photos &amp; files</h3>
+                  <p>Share photos, videos, documents, and GIFs with clear in-chat previews.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-4">
                 <span class="feature-number">04</span>
                 <div class="feature-content">
-                  <h4>End-to-End Encryption</h4>
-                  <p>Your conversations stay private. Messages are encrypted on your device before they leave it.</p>
+                  <h3>End-to-end encryption</h3>
+                  <p>Message contents are encrypted on your device before they leave it.</p>
+                  <a class="messaging-privacy-link" href="/legal/privacy.html">Read our privacy policy</a>
                 </div>
               </div>
+            </div>
+            <div class="messaging-cta">
+              <a href="#download" class="btn btn-primary">Get BRO</a>
+              <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary" target="_blank" rel="noopener">Open Web App</a>
             </div>
           </div>
         </div>
@@ -277,37 +363,71 @@
     </section>
 
     <!-- Circles Showcase -->
-    <section id="circles" class="section circles" aria-labelledby="circles-title" style="background-image: url('/assets/photography/circles_group.jpg');">
+    <section id="circles" class="section circles journey-panel" aria-labelledby="circles-title" data-background-image="/assets/photography/circles_group.webp">
       <div class="container">
         <div class="section-header reveal">
           <span class="section-badge">Circles</span>
           <h2 id="circles-title" class="section-title text-display">Your people. Your space.</h2>
-          <p class="section-subtitle">Group communication designed for real communities. Not channels. Not servers. Just your circles.</p>
+          <p class="section-subtitle">A shared space for your group’s conversations, plans, and memories—without the clutter.</p>
         </div>
 
         <div class="circles-grid">
-          <div class="circles-visual reveal">
-            <div class="circles-illustration" role="img" aria-label="Circle connections diagram showing a central group with four connected members">
-              <div class="circle-group">
-                <div class="circle-node center" aria-hidden="true">
-                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <div class="circles-visual reveal" aria-hidden="true">
+            <div class="circles-preview">
+              <div class="circles-preview-header">
+                <div class="circles-avatar-stack">
+                  <span class="circle-avatar circle-avatar-one">J</span>
+                  <span class="circle-avatar circle-avatar-two">M</span>
+                  <span class="circle-avatar circle-avatar-three">A</span>
                 </div>
-                <div class="circle-node tl" aria-hidden="true">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
+                <div class="circles-preview-title">
+                  <span class="circles-preview-kicker">YOUR CIRCLE</span>
+                  <strong>Weekend crew</strong>
+                  <span>8 members · 4 online</span>
                 </div>
-                <div class="circle-node tr" aria-hidden="true">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+                <span class="circles-preview-menu">•••</span>
+              </div>
+
+              <div class="circle-message-preview">
+                <span class="circle-message-avatar">M</span>
+                <div class="circle-message-body">
+                  <div class="circle-message-meta"><strong>Maya</strong><span>9:42 AM</span></div>
+                  <p>I can bring coffee ☕</p>
+                  <span class="circle-thread-meta">↳ 2 replies · Sam mentioned you</span>
                 </div>
-                <div class="circle-node bl" aria-hidden="true">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              </div>
+
+              <div class="circle-event-card">
+                <div class="circle-event-date"><span>SAT</span><strong>11</strong></div>
+                <div class="circle-event-copy">
+                  <span class="circle-event-kicker">PINNED EVENT</span>
+                  <strong>Saturday meetup</strong>
+                  <span>11:00 AM · 3 going</span>
                 </div>
-                <div class="circle-node br" aria-hidden="true">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+                <span class="circle-event-check">✓</span>
+              </div>
+
+              <div class="circle-poll-card">
+                <div class="circle-poll-heading"><span>QUICK POLL</span><span>LIVE</span></div>
+                <strong class="circle-poll-question">What should we bring?</strong>
+                <div class="circle-poll-option">
+                  <div><span>Coffee</span><span>5 votes</span></div>
+                  <span class="circle-poll-bar"><i style="width: 62.5%"></i></span>
                 </div>
-                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-45deg);" aria-hidden="true"></div>
-                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(45deg);" aria-hidden="true"></div>
-                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(135deg);" aria-hidden="true"></div>
-                <div class="circle-connection" style="width: 180px; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-135deg);" aria-hidden="true"></div>
+                <div class="circle-poll-option">
+                  <div><span>Snacks</span><span>3 votes</span></div>
+                  <span class="circle-poll-bar"><i style="width: 37.5%"></i></span>
+                </div>
+                <span class="circle-poll-footnote">8 votes · results update live</span>
+              </div>
+
+              <div class="circle-gallery-card">
+                <div class="circle-gallery-heading"><strong>Shared gallery</strong><span>12 items</span></div>
+                <div class="circle-gallery-tiles">
+                  <img src="/assets/photography/circles_group.webp" alt="" loading="lazy" decoding="async">
+                  <img src="/assets/photography/everyday_moments_1.webp" alt="" loading="lazy" decoding="async">
+                  <span class="circle-gallery-more"><strong>+10</strong><span>more</span></span>
+                </div>
               </div>
             </div>
           </div>
@@ -318,30 +438,34 @@
                 <div class="capability-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
                 </div>
-                <h4>Group Conversations</h4>
-                <p>Threaded replies, mentions, and inline media keep discussions organized.</p>
+                <h3>Group conversations</h3>
+                <p>Keep replies, mentions, and media in context so chats stay easy to follow.</p>
               </article>
               <article class="capability-card">
                 <div class="capability-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
                 </div>
-                <h4>Polls &amp; Decisions</h4>
-                <p>Create polls to make group decisions fast. Real-time results, anonymous options.</p>
+                <h3>Polls &amp; decisions</h3>
+                <p>Gather votes as they come in, with anonymous options when the group needs them.</p>
               </article>
               <article class="capability-card">
                 <div class="capability-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 </div>
-                <h4>Events &amp; Announcements</h4>
-                <p>Schedule events with reminders. Pin announcements so everyone sees them.</p>
+                <h3>Events &amp; announcements</h3>
+                <p>Set a time, send reminders, and pin important updates so plans don’t get lost.</p>
               </article>
               <article class="capability-card">
                 <div class="capability-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                 </div>
-                <h4>Group Media</h4>
-                <p>Shared gallery for photos, videos, and files. Never lose track of what was shared.</p>
+                <h3>Shared media</h3>
+                <p>Find photos, videos, and files together in one gallery—no more digging through old messages.</p>
               </article>
+            </div>
+            <div class="circles-cta">
+              <button class="btn btn-primary" type="button" data-open-circle-starter>Build a circle</button>
+              <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary" target="_blank" rel="noopener">Open Web App</a>
             </div>
           </div>
         </div>
@@ -349,7 +473,7 @@
     </section>
 
     <!-- Voice & Video Showcase -->
-    <section id="calls" class="section calls" aria-labelledby="calls-title" style="background-image: url('/assets/photography/calls_video.jpg');">
+    <section id="calls" class="section calls journey-panel" aria-labelledby="calls-title" data-background-image="/assets/photography/calls_video.webp">
       <div class="container">
         <div class="calls-grid">
           <div class="calls-visual reveal">
@@ -427,7 +551,7 @@
     </section>
 
     <!-- Discover Showcase -->
-    <section id="discover" class="section discover" aria-labelledby="discover-title" style="background-image: url('/assets/photography/discover_music.jpg');">
+    <section id="discover" class="section discover journey-panel" aria-labelledby="discover-title" data-background-image="/assets/photography/discover_music.webp">
       <div class="container">
         <div class="discover-grid">
           <div class="discover-visual reveal">
@@ -512,7 +636,7 @@
     </section>
 
     <!-- Connected AI Section -->
-    <section id="ai" class="section connected-ai" aria-labelledby="ai-title" style="background-image: url('/assets/photography/ai_connected.jpg');">
+    <section id="ai" class="section connected-ai journey-panel" aria-labelledby="ai-title" data-background-image="/assets/photography/ai_connected.webp">
       <div class="container">
         <div class="ai-grid">
           <div class="ai-visual reveal">
@@ -584,99 +708,57 @@
     </section>
 
     <!-- About Section -->
-    <section id="about" class="section about" aria-labelledby="about-title" style="background-image: url('/assets/photography/cinematic_portrait.jpg');">
+    <section id="about" class="section about journey-panel" aria-labelledby="about-title" data-background-image="/assets/photography/cinematic_portrait.webp">
       <div class="container">
         <div class="about-grid">
           <div class="about-visual reveal">
-            <div class="carousel-3d" role="region" aria-label="Social media platforms carousel" aria-roledescription="carousel">
-              <div class="carousel-3d-track" id="carouselTrack">
-                <div class="carousel-3d-slide" data-platform="facebook" style="--slide-index: 0;">
-                  <div class="slide-inner">
-                    <div class="slide-media">
-                      <div class="platform-icon facebook" aria-hidden="true">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
-                      </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/urban_friends_1.jpg');"></div>
-                    </div>
-                    <div class="slide-content">
-                      <h3>Facebook</h3>
-                      <p>Join our community for updates, behind-the-scenes, and conversations.</p>
-                      <a href="https://facebook.com/profile.php?id=100094450200931" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Follow on Facebook</a>
-                    </div>
-                  </div>
+            <div class="social-showcase">
+              <div class="social-showcase-heading">
+                <div>
+                  <span class="social-showcase-eyebrow"><span aria-hidden="true"></span> OMIX SYSTEMS · SOCIAL CHANNELS</span>
+                  <h3>Find your way to us</h3>
                 </div>
-                <div class="carousel-3d-slide" data-platform="instagram" style="--slide-index: 1;">
-                  <div class="slide-inner">
-                    <div class="slide-media">
-                      <div class="platform-icon instagram" aria-hidden="true">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="2" width="20" height="20" rx="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-                      </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/urban_friends_2.jpg');"></div>
-                    </div>
-                    <div class="slide-content">
-                      <h3>Instagram</h3>
-                      <p>Visual stories, product shots, and moments from the Bro universe.</p>
-                      <a href="https://www.instagram.com/omix_systems" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Follow on Instagram</a>
-                    </div>
-                  </div>
-                </div>
-                <div class="carousel-3d-slide" data-platform="tiktok" style="--slide-index: 2;">
-                  <div class="slide-inner">
-                    <div class="slide-media">
-                      <div class="platform-icon tiktok" aria-hidden="true">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69A4.83 4.83 0 0 1 14.13 4.03V2h-3.07v12.26a2.53 2.53 0 1 1-2.53-2.53c.12 0 .25.01.37.03v-3.1a5.64 5.64 0 0 0-.37-.01 5.63 5.63 0 1 0 5.63 5.63V9.09a7.87 7.87 0 0 0 4.54 1.46v-3.07a4.83 4.83 0 0 1-.11-.79z"></path></svg>
-                      </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/everyday_moments_1.jpg');"></div>
-                    </div>
-                    <div class="slide-content">
-                      <h3>TikTok</h3>
-                      <p>Short-form videos, tips, and creative moments with the community.</p>
-                      <a href="https://www.tiktok.com/@marvelmiscellany123" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Follow on TikTok</a>
-                    </div>
-                  </div>
-                </div>
-                <div class="carousel-3d-slide" data-platform="youtube" style="--slide-index: 3;">
-                  <div class="slide-inner">
-                    <div class="slide-media">
-                      <div class="platform-icon youtube" aria-hidden="true">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.54 12 3.54 12 3.54s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.54 15.56V8.44L15.82 12l-6.28 3.56z"></path></svg>
-                      </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/messaging_showcase.jpg');"></div>
-                    </div>
-                    <div class="slide-content">
-                      <h3>YouTube</h3>
-                      <p>Deep dives, tutorials, and product walkthroughs.</p>
-                      <a href="https://youtu.be/TSehsK323Dg" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Subscribe on YouTube</a>
-                    </div>
-                  </div>
-                </div>
-                <div class="carousel-3d-slide" data-platform="linkedin" style="--slide-index: 4;">
-                  <div class="slide-inner">
-                    <div class="slide-media">
-                      <div class="platform-icon linkedin" aria-hidden="true">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05a3.74 3.74 0 0 1 3.37-1.85c3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .78 0 1.75v20.5C0 23.22.79 24 1.77 24h20.45c.98 0 1.78-.78 1.78-1.75V1.75C24 .78 23.2 0 22.22 0z"></path></svg>
-                      </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/calls_video.jpg');"></div>
-                    </div>
-                    <div class="slide-content">
-                      <h3>LinkedIn</h3>
-                      <p>Professional updates, team stories, and career opportunities.</p>
-                      <a href="https://www.linkedin.com/in/gideon-langat-5b32b3301" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Connect on LinkedIn</a>
-                    </div>
-                  </div>
-                </div>
+                <p>Product stories, useful updates, and a little more of the people behind Bro.</p>
               </div>
-              <div class="carousel-3d-nav" aria-label="Carousel navigation">
-                <button class="carousel-3d-btn prev" id="carouselPrev" aria-label="Previous platform">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                </button>
-                <span class="carousel-3d-counter" aria-label="Current slide"><span id="carouselCurrent">01</span> / <span id="carouselTotal">05</span></span>
-                <div class="carousel-3d-indicators" id="carouselIndicators" aria-label="Platform indicators"></div>
-                <button class="carousel-3d-btn next" id="carouselNext" aria-label="Next platform">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                </button>
-              </div>
-              <p class="carousel-3d-label">Follow OMIX Systems</p>
+
+              <nav class="social-account-grid" aria-label="OMIX Systems social accounts">
+                <a class="social-account-card facebook reveal reveal-1" href="https://facebook.com/profile.php?id=100094450200931" target="_blank" rel="noopener noreferrer" aria-label="Follow OMIX Systems on Facebook, opens in a new tab">
+                  <span class="social-account-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.4 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.5 1.6-1.5h1.7V3.1c-.3 0-1.4-.1-2.6-.1-2.6 0-4.4 1.6-4.4 4.5v2.1H6.8v3.2h2.9V21z"/></svg>
+                  </span>
+                  <span class="social-account-copy"><span class="social-account-network">Facebook</span><span class="social-account-purpose">Community &amp; updates</span></span>
+                  <svg class="social-account-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                </a>
+                <a class="social-account-card instagram reveal reveal-2" href="https://www.instagram.com/omix_systems" target="_blank" rel="noopener noreferrer" aria-label="Follow OMIX Systems on Instagram, opens in a new tab">
+                  <span class="social-account-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor" stroke="none"/></svg>
+                  </span>
+                  <span class="social-account-copy"><span class="social-account-network">Instagram</span><span class="social-account-purpose">Visual stories · @omix_systems</span></span>
+                  <svg class="social-account-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                </a>
+                <a class="social-account-card tiktok reveal reveal-3" href="https://www.tiktok.com/@marvelmiscellany123" target="_blank" rel="noopener noreferrer" aria-label="Open the TikTok profile, opens in a new tab">
+                  <span class="social-account-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.6 7.1a6.9 6.9 0 0 1-4.5-2.3v9.4a5.8 5.8 0 1 1-5-5.7v3.2a2.7 2.7 0 1 0 1.9 2.6V2h3.1c.3 2.4 1.8 4.3 4.5 4.8z"/></svg>
+                  </span>
+                  <span class="social-account-copy"><span class="social-account-network">TikTok</span><span class="social-account-purpose">Short videos · tips &amp; moments</span></span>
+                  <svg class="social-account-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                </a>
+                <a class="social-account-card youtube reveal reveal-4" href="https://youtu.be/TSehsK323Dg" target="_blank" rel="noopener noreferrer" aria-label="Watch Bro on YouTube, opens in a new tab">
+                  <span class="social-account-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12s0-3.9-.5-5.8ZM9.6 15.6V8.4l6.2 3.6z"/></svg>
+                  </span>
+                  <span class="social-account-copy"><span class="social-account-network">YouTube</span><span class="social-account-purpose">Walkthroughs &amp; product demos</span></span>
+                  <svg class="social-account-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                </a>
+                <a class="social-account-card linkedin reveal reveal-5" href="https://www.linkedin.com/in/gideon-langat-5b32b3301" target="_blank" rel="noopener noreferrer" aria-label="Connect with the Bro team on LinkedIn, opens in a new tab">
+                  <span class="social-account-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3h-17A1.5 1.5 0 0 0 2 4.5v15A1.5 1.5 0 0 0 3.5 21h17a1.5 1.5 0 0 0 1.5-1.5v-15A1.5 1.5 0 0 0 20.5 3ZM8 18H5V9h3ZM6.5 7.8A1.8 1.8 0 1 1 6.5 4a1.8 1.8 0 0 1 0 3.8ZM19 18h-3v-4.4c0-1.1 0-2.5-1.5-2.5s-1.7 1.2-1.7 2.4V18h-3V9h2.9v1.2h.1A3.2 3.2 0 0 1 15.7 9c3 0 3.3 2 3.3 4.4z"/></svg>
+                  </span>
+                  <span class="social-account-copy"><span class="social-account-network">LinkedIn</span><span class="social-account-purpose">Professional news &amp; team stories</span></span>
+                  <svg class="social-account-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                </a>
+              </nav>
+              <p class="social-showcase-footnote"><span aria-hidden="true">↗</span> Choose a channel to connect with OMIX Systems.</p>
             </div>
           </div>
 
@@ -721,9 +803,8 @@
     </section>
 
     <!-- Download CTA Section -->
-    <section id="download" class="section download" aria-labelledby="download-title">
-      <video class="download-bg-video" autoplay loop muted playsinline preload="metadata" aria-hidden="true">
-        <source src="/assets/video/bro-logo-spin.mp4" type="video/mp4">
+    <section id="download" class="section download journey-panel" aria-labelledby="download-title">
+      <video class="download-bg-video" autoplay loop muted playsinline preload="none" poster="/assets/photography/hero_lifestyle_2.webp" aria-hidden="true" data-src="/assets/video/bro-logo-spin.mp4">
       </video>
       <div class="download-bg-scrim" aria-hidden="true"></div>
 
@@ -731,20 +812,7 @@
         <div class="download-main">
           <span class="download-badge">Ready to connect?</span>
           <h2 id="download-title" class="download-title text-display">Your conversations deserve a better home</h2>
-          <p class="download-subtitle text-body-lg">Join thousands already using Bro for conversations that matter.</p>
-
-          <!-- What's New / Changelog -->
-          <section class="changelog-panel reveal" aria-labelledby="changelog-title">
-            <div class="changelog-header">
-              <h3 id="changelog-title" class="changelog-title">What's New</h3>
-              <span id="changelog-version" class="changelog-version"></span>
-              <a id="changelog-expand" href="#" class="changelog-expand" target="_blank" rel="noopener noreferrer">
-                View full changelog
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-              </a>
-            </div>
-            <ul id="changelog-list" class="changelog-list"></ul>
-          </section>
+          <p class="download-subtitle text-body-lg">Bring your people together for conversations that matter.</p>
 
           <div class="download-cta-group">
             <a id="main-download-btn" href="https://github.com/marvel-254/chat-app/releases/latest/download/app-arm64-v8a-release.apk" class="btn btn-primary btn-lg download-cta-primary" download rel="noopener">
@@ -758,23 +826,48 @@
                 <span class="download-btn-meta" id="main-download-meta"></span>
               </div>
             </a>
-            <a id="web-app-btn" href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg download-cta-secondary" target="_blank" rel="noopener">
-              Open Web App
-            </a>
+            <a id="web-app-btn" href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg download-cta-secondary" target="_blank" rel="noopener">Open Web App</a>
           </div>
 
-          <div class="download-links">
-            <a href="https://github.com/marvel-254/chat-app/releases" class="download-link" target="_blank" rel="noopener">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a10 10 0 0 0-10 10"></path></svg>
-              View all releases on GitHub
-            </a>
-            <a href="https://help.omixsystems.store" class="download-link" target="_blank" rel="noopener noreferrer">Help Center</a>
-          </div>
-          <div class="download-arch" aria-label="Architecture-specific downloads">
-            <a id="arch-arm64" class="download-arch-link" href="#" hidden>arm64-v8a</a>
-            <a id="arch-v7a" class="download-arch-link" href="#" hidden>armeabi-v7a</a>
-            <a id="arch-x86" class="download-arch-link" href="#" hidden>x86_64</a>
-          </div>
+          <details class="download-details">
+            <summary>Release notes, checksums &amp; install help</summary>
+            <div class="download-details-content">
+              <section class="changelog-panel" aria-labelledby="changelog-title">
+                <div class="changelog-header">
+                  <h3 id="changelog-title" class="changelog-title">What’s new</h3>
+                  <span id="changelog-version" class="changelog-version"></span>
+                  <a id="changelog-expand" href="#" class="changelog-expand" target="_blank" rel="noopener noreferrer">View full changelog</a>
+                </div>
+                <ul id="changelog-list" class="changelog-list"></ul>
+              </section>
+              <div class="download-links">
+                <a href="https://github.com/marvel-254/chat-app/releases" class="download-link" target="_blank" rel="noopener">View all releases on GitHub</a>
+                <a href="https://help.omixsystems.store" class="download-link" target="_blank" rel="noopener noreferrer">Help Center</a>
+              </div>
+              <p id="apk-checksum" class="apk-checksum">Published SHA-256 checksums (match the APK filename):</p>
+              <ul id="apk-checksum-list" class="apk-checksum-list" aria-label="Published APK SHA-256 checksums"><li>Loading checksums…</li></ul>
+              <form id="apk-verify-form" class="apk-verify-form">
+                <label for="apk-verify-file">Verify a downloaded APK on this device</label>
+                <input id="apk-verify-file" type="file" accept=".apk,application/vnd.android.package-archive">
+                <button class="btn btn-secondary btn-sm" type="submit">Check SHA-256</button>
+                <p id="apk-verify-result" role="status" aria-live="polite"></p>
+              </form>
+              <details class="install-guidance">
+                <summary>How to install the Android APK</summary>
+                <ol>
+                  <li>Download the APK that matches your device (most Android phones use arm64-v8a).</li>
+                  <li>Optionally use the SHA-256 checker above, or compare the displayed digest with a trusted checksum utility on your device.</li>
+                  <li>Open the downloaded APK. If prompted, allow your browser or file manager to install unknown apps, then review and install BRO.</li>
+                  <li>For safety, turn off that install permission again afterward. Only install APKs from sources you trust.</li>
+                </ol>
+              </details>
+              <div class="download-arch" aria-label="Architecture-specific downloads">
+                <a id="arch-arm64" class="download-arch-link" href="#" hidden>arm64-v8a</a>
+                <a id="arch-v7a" class="download-arch-link" href="#" hidden>armeabi-v7a</a>
+                <a id="arch-x86" class="download-arch-link" href="#" hidden>x86_64</a>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div class="download-devices" aria-hidden="true">
@@ -812,8 +905,56 @@
           </div>
         </div>
       </div>
-    </section>
+      </section>
+      </div>
+        <nav class="journey-progress" id="journeyProgress" aria-label="Explore page sections">
+          <a href="#home" aria-label="Home" title="Home"></a>
+          <a href="#how-it-works" aria-label="How it works" title="How it works"></a>
+          <a href="#features" aria-label="Messaging" title="Messaging"></a>
+          <a href="#circles" aria-label="Circles" title="Circles"></a>
+          <a href="#calls" aria-label="Voice and video" title="Voice and video"></a>
+          <a href="#discover" aria-label="Discover" title="Discover"></a>
+          <a href="#ai" aria-label="Connected AI" title="Connected AI"></a>
+          <a href="#about" aria-label="About" title="About"></a>
+          <a href="#download" aria-label="Download" title="Download"></a>
+        </nav>
+        <p class="journey-hint" id="journeyHint" aria-hidden="true"><span>Scroll to move through the story</span><span>↓</span></p>
+      </div>
   </main>
+
+  <dialog class="circle-starter-dialog" id="circle-starter-dialog" aria-labelledby="circle-starter-title">
+    <div class="circle-starter-header">
+      <div>
+        <span class="section-badge">A quick preview</span>
+        <h2 id="circle-starter-title">Start your circle</h2>
+        <p>Choose who it’s for and how you want to start. You can always change things in BRO.</p>
+      </div>
+      <button class="circle-starter-close" type="button" aria-label="Close circle starter">×</button>
+    </div>
+    <fieldset class="circle-starter-options">
+      <legend>Who are you bringing together?</legend>
+      <label><input type="radio" name="circle-audience" value="Friends" checked><span>Friends</span></label>
+      <label><input type="radio" name="circle-audience" value="Family"><span>Family</span></label>
+      <label><input type="radio" name="circle-audience" value="Team"><span>Team</span></label>
+      <label><input type="radio" name="circle-audience" value="Community"><span>Community</span></label>
+    </fieldset>
+    <fieldset class="circle-starter-options">
+      <legend>What would you like to do first?</legend>
+      <label><input type="radio" name="circle-first-step" value="chat" checked><span>Chat</span></label>
+      <label><input type="radio" name="circle-first-step" value="poll"><span>Run a poll</span></label>
+      <label><input type="radio" name="circle-first-step" value="event"><span>Plan an event</span></label>
+      <label><input type="radio" name="circle-first-step" value="gallery"><span>Share photos</span></label>
+    </fieldset>
+    <div class="circle-starter-preview">
+      <span class="circle-starter-preview-label">YOUR STARTER PLAN</span>
+      <p id="circle-starter-preview" aria-live="polite">Friends circle · Start with a chat.</p>
+      <span class="circle-starter-note">Preview only — finish setting up in BRO.</span>
+    </div>
+    <div class="circle-starter-actions">
+      <button class="btn btn-secondary" type="button" id="circle-starter-cancel">Keep exploring</button>
+      <a class="btn btn-primary" href="https://bro.omixsystems.store/app/" id="circle-starter-continue" rel="noopener">Continue in BRO</a>
+    </div>
+  </dialog>
 
   <!-- Footer -->
   <footer class="site-footer" role="contentinfo">
@@ -848,9 +989,12 @@
         <div class="footer-column">
           <h4>Product</h4>
           <nav class="footer-links" aria-label="Product links">
-            <a href="#features" class="footer-link">Features</a>
+            <a href="#how-it-works" class="footer-link">How it works</a>
+            <a href="#features" class="footer-link">Messaging</a>
             <a href="#circles" class="footer-link">Circles</a>
+            <a href="#calls" class="footer-link">Voice &amp; video</a>
             <a href="#discover" class="footer-link">Discover</a>
+            <a href="#ai" class="footer-link">Connected AI</a>
             <a href="#download" class="footer-link">Download</a>
             <a href="https://bro.omixsystems.store/app/" class="footer-link" target="_blank" rel="noopener">Web App</a>
           </nav>
@@ -861,14 +1005,13 @@
           <nav class="footer-links" aria-label="Company links">
             <a href="#about" class="footer-link">About</a>
             <a href="https://omixsystems.store" class="footer-link" target="_blank" rel="noopener">OMIX Digital Solutions</a>
-              <a href="https://blog.omixsystems.store" class="footer-link" target="_blank" rel="noopener">Blog</a>
+            <a href="/blog/" class="footer-link">Blog</a>
           </nav>
         </div>
 
         <div class="footer-column">
           <h4>Support</h4>
           <nav class="footer-links" aria-label="Support links">
-            <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Help Center</a>
             <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Help Center</a>
             <a href="https://status.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">System Status</a>
             <a href="/faq.html" class="footer-link">FAQ</a>
@@ -899,6 +1042,186 @@
 
   <!-- JavaScript -->
   <script>
+    // Progressive enhancement: on large, motion-friendly desktop screens,
+    // normal vertical page scroll drives the horizontal product journey.
+    const journeyStage = document.getElementById('journeyStage');
+    const journeyTrack = document.getElementById('journeyTrack');
+    const journeyPanels = journeyTrack ? Array.from(journeyTrack.querySelectorAll(':scope > .journey-panel')) : [];
+    const journeyProgressLinks = Array.from(document.querySelectorAll('#journeyProgress a'));
+    const journeyMode = window.matchMedia('(min-width: 1200px) and (min-height: 700px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    let journeyEnabled = false;
+    let journeyFrame = 0;
+    let currentJourneyIndex = -1;
+
+    function updateJourney() {
+      journeyFrame = 0;
+      if (!journeyEnabled || !journeyStage || !journeyTrack) return;
+      const stageTop = journeyStage.getBoundingClientRect().top + window.scrollY;
+      const scrollRange = Math.max(journeyStage.offsetHeight - window.innerHeight, 1);
+      const progress = Math.max(0, Math.min(1, (window.scrollY - stageTop) / scrollRange));
+      const panelIndex = progress * Math.max(journeyPanels.length - 1, 1);
+      const maxOffset = Math.max(0, journeyTrack.scrollWidth - window.innerWidth);
+      journeyTrack.style.setProperty('--journey-offset', `${-maxOffset * progress}px`);
+      journeyPanels.forEach((panel, index) => {
+        const distance = index - panelIndex;
+        const angle = Math.max(-8, Math.min(8, -distance * 5));
+        const depth = -Math.min(Math.abs(distance) * 48, 96);
+        const scale = 1 - Math.min(Math.abs(distance) * 0.025, 0.05);
+        panel.style.setProperty('--journey-angle', `${angle}deg`);
+        panel.style.setProperty('--journey-depth', `${depth}px`);
+        panel.style.setProperty('--journey-scale', scale.toFixed(3));
+      });
+      const nextIndex = Math.max(0, Math.min(journeyPanels.length - 1, Math.round(panelIndex)));
+      if (nextIndex !== currentJourneyIndex) {
+        journeyProgressLinks.forEach((link, index) => {
+          if (index === nextIndex) link.setAttribute('aria-current', 'step');
+          else link.removeAttribute('aria-current');
+        });
+        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
+        const activePanel = journeyPanels[nextIndex];
+        const activeNavLink = activePanel && Array.from(document.querySelectorAll('.nav-desktop a[href^="#"]')).find(link => link.getAttribute('href') === `#${activePanel.id}`);
+        if (activeNavLink) {
+          activeNavLink.setAttribute('aria-current', 'location');
+          activeNavLink.closest('.nav-dropdown')?.classList.add('is-current');
+        }
+        currentJourneyIndex = nextIndex;
+      }
+      const inStage = window.scrollY >= stageTop - 1 && window.scrollY <= stageTop + journeyStage.offsetHeight - window.innerHeight + 1;
+      document.documentElement.classList.toggle('journey-in-range', inStage);
+      document.documentElement.classList.toggle('journey-progressed', progress > 0.015);
+      if (!inStage && currentJourneyIndex !== -1) {
+        journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
+        currentJourneyIndex = -1;
+      }
+    }
+
+    function requestJourneyUpdate() {
+      if (!journeyFrame) journeyFrame = window.requestAnimationFrame(updateJourney);
+    }
+
+    function setJourneyMode() {
+      journeyEnabled = journeyMode.matches && journeyPanels.length > 1;
+      document.documentElement.classList.toggle('journey-enhanced', journeyEnabled);
+      journeyStage?.classList.toggle('is-horizontal', journeyEnabled);
+      journeyTrack?.classList.toggle('is-horizontal', journeyEnabled);
+      journeyPanels.forEach(panel => panel.classList.toggle('is-horizontal', journeyEnabled));
+      if (journeyEnabled) {
+        journeyStage.style.height = `${journeyPanels.length * window.innerHeight}px`;
+        journeyTrack.style.height = `${window.innerHeight}px`;
+        requestJourneyUpdate();
+        if (location.hash) requestAnimationFrame(() => {
+          const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+          if (target) navigateToTarget(target, 'auto', false);
+        });
+      } else {
+        journeyStage.style.height = '';
+        journeyTrack.style.height = '';
+        journeyTrack.style.removeProperty('--journey-offset');
+        journeyPanels.forEach(panel => {
+          panel.style.removeProperty('--journey-angle');
+          panel.style.removeProperty('--journey-depth');
+          panel.style.removeProperty('--journey-scale');
+        });
+        document.documentElement.classList.remove('journey-in-range', 'journey-progressed');
+        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
+        journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
+        currentJourneyIndex = -1;
+      }
+    }
+
+    function navigateToTarget(target, behavior = 'smooth', updateUrl = true) {
+      const panel = target.closest('.journey-panel');
+      if (journeyEnabled && panel) {
+        const index = journeyPanels.indexOf(panel);
+        const stageTop = journeyStage.getBoundingClientRect().top + window.scrollY;
+        const travel = Math.max(journeyStage.offsetHeight - window.innerHeight, 0);
+        const fraction = index < 0 ? 0 : index / Math.max(journeyPanels.length - 1, 1);
+        window.scrollTo({ top: stageTop + travel * fraction, behavior: behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+      } else {
+        const headerHeight = document.getElementById('siteHeader')?.offsetHeight || 0;
+        const top = target.getBoundingClientRect().top + window.scrollY - headerHeight;
+        window.scrollTo({ top, behavior: behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+      }
+      if (updateUrl && target.id) history.pushState(null, '', `#${target.id}`);
+    }
+
+    if (journeyMode.addEventListener) journeyMode.addEventListener('change', setJourneyMode);
+    else journeyMode.addListener(setJourneyMode);
+    setJourneyMode();
+    window.addEventListener('scroll', requestJourneyUpdate, { passive: true });
+    window.addEventListener('resize', () => {
+      if (journeyEnabled) journeyStage.style.height = `${journeyPanels.length * window.innerHeight}px`;
+      requestJourneyUpdate();
+    }, { passive: true });
+    document.addEventListener('click', event => {
+      const anchor = event.target.closest('a[href^="#"]');
+      if (!anchor) return;
+      const rawHash = anchor.getAttribute('href');
+      if (!rawHash || rawHash === '#') return;
+      const target = document.getElementById(decodeURIComponent(rawHash.slice(1)));
+      if (!target) return;
+      event.preventDefault();
+      document.querySelectorAll('.nav-dropdown[open]').forEach(dropdown => dropdown.removeAttribute('open'));
+      navigateToTarget(target);
+    });
+    document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
+      dropdown.addEventListener('toggle', () => {
+        if (!dropdown.open) return;
+        document.querySelectorAll('.nav-dropdown[open]').forEach(other => {
+          if (other !== dropdown) other.removeAttribute('open');
+        });
+      });
+    });
+    document.addEventListener('click', event => {
+      document.querySelectorAll('.nav-dropdown[open]').forEach(dropdown => {
+        if (!dropdown.contains(event.target)) dropdown.removeAttribute('open');
+      });
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const openDropdowns = Array.from(document.querySelectorAll('.nav-dropdown[open]'));
+      openDropdowns.forEach(dropdown => dropdown.removeAttribute('open'));
+      openDropdowns[0]?.querySelector('summary')?.focus();
+    });
+    window.addEventListener('popstate', () => {
+      if (!location.hash) return;
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (target) navigateToTarget(target, 'auto', false);
+    });
+
+    // The Circle Starter is an honest local preview; selected choices are not
+    // claimed to be prefilled in the app until that handoff is supported.
+    const circleStarterDialog = document.getElementById('circle-starter-dialog');
+    const circleStarterPreview = document.getElementById('circle-starter-preview');
+    let circleStarterOpener = null;
+    document.querySelectorAll('[data-open-circle-starter]').forEach(button => {
+      button.addEventListener('click', () => {
+        circleStarterOpener = button;
+        if (typeof circleStarterDialog?.showModal === 'function') circleStarterDialog.showModal();
+        else window.location.href = 'https://bro.omixsystems.store/app/';
+      });
+    });
+    const updateCircleStarter = () => {
+      const audience = document.querySelector('input[name="circle-audience"]:checked')?.value || 'Friends';
+      const activity = document.querySelector('input[name="circle-first-step"]:checked')?.value || 'chat';
+      const activityCopy = {
+        chat: 'Start a chat with your people.',
+        poll: 'Get everyone’s input with a quick poll.',
+        event: 'Plan an event and get everyone in sync.',
+        gallery: 'Share photos and make memories easy to find.'
+      };
+      if (circleStarterPreview) circleStarterPreview.textContent = `${audience} circle · ${activityCopy[activity]}`;
+    };
+    document.querySelectorAll('input[name="circle-audience"], input[name="circle-first-step"]').forEach(input => input.addEventListener('change', updateCircleStarter));
+    document.querySelector('.circle-starter-close')?.addEventListener('click', () => circleStarterDialog?.close());
+    document.getElementById('circle-starter-cancel')?.addEventListener('click', () => circleStarterDialog?.close());
+    circleStarterDialog?.addEventListener('click', event => { if (event.target === circleStarterDialog) circleStarterDialog.close(); });
+    circleStarterDialog?.addEventListener('close', () => circleStarterOpener?.focus());
+
     // Intersection Observer for scroll animations
     const revealObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
@@ -935,16 +1258,20 @@
       navMobile.classList.add('open');
       navOverlay.classList.add('visible');
       navToggle.setAttribute('aria-expanded', 'true');
+      navToggle.setAttribute('aria-label', 'Close menu');
       navOverlay.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
+      navMobile.querySelector('a')?.focus();
     }
 
     function closeMobileNav() {
       navMobile.classList.remove('open');
       navOverlay.classList.remove('visible');
       navToggle.setAttribute('aria-expanded', 'false');
+      navToggle.setAttribute('aria-label', 'Open menu');
       navOverlay.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
+      navToggle.focus();
     }
 
     navToggle.addEventListener('click', () => {
@@ -956,31 +1283,12 @@
     });
 
     navOverlay.addEventListener('click', closeMobileNav);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && navMobile.classList.contains('open')) closeMobileNav();
+    });
 
     navMobile.querySelectorAll('a').forEach(link => {
       link.addEventListener('click', closeMobileNav);
-    });
-
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && navMobile.classList.contains('open')) {
-        closeMobileNav();
-      }
-    });
-
-    // Smooth scroll for anchor links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-      anchor.addEventListener('click', function(e) {
-        const targetId = this.getAttribute('href');
-        if (targetId === '#') return;
-        const target = document.querySelector(targetId);
-        if (target) {
-          e.preventDefault();
-          const headerHeight = header.offsetHeight;
-          const targetPosition = target.getBoundingClientRect().top + window.scrollY - headerHeight;
-          window.scrollTo({ top: targetPosition, behavior: 'smooth' });
-        }
-      });
     });
 
     // Respect prefers-reduced-motion

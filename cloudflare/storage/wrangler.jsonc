@@ -11,6 +11,10 @@
     {
       "binding": "CHAT_STORAGE",
       "bucket_name": "chat-app-storage"
+    },
+    {
+      "binding": "PUBLIC_DOWNLOADS",
+      "bucket_name": "bro-public-releases"
     }
   ]
 }
