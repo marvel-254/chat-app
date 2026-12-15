@@ -55,7 +55,7 @@ jobs:
           SENTRY_ORG: omix-systems
           SENTRY_PROJECT: bro
         run: |
-          set -euo pipefail
+          set +e
           if [[ -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
             echo "::notice::SENTRY_AUTH_TOKEN is not set; skipping source map upload"
             exit 0
@@ -69,7 +69,7 @@ jobs:
             --project "$SENTRY_PROJECT" \
             --release "$RELEASE" \
             --dist "$DIST" \
-            build/web/app
+            build/web/app || echo "::warning::Sentry upload failed (non-blocking)"
 
       - name: Add SPA fallback for client-side routing at /app/
         # Flutter uses hash-free routing (e.g. /chat-app/app/chat/<id>). GitHub Pages serves
