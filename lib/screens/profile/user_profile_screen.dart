@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:audioplayers/audioplayers.dart';
 
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/presence.dart';
 import '../../models/profile.dart';
@@ -14,21 +13,9 @@ import '../../widgets/digital_avatar.dart';
 import '../chat/widgets/avatar.dart';
 import '../../ui/states.dart';
 
-class _P {
-  static const bg = app_colors.bg;
-  static const surface = app_colors.surface;
-  static const surfaceHigh = app_colors.surfaceHigh;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-  static const success = app_colors.success;
-  static const primary = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-}
-
 Color _profileThemeColor(ProfileTheme theme) {
   final value = theme.colorHex;
-  if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) return _P.primary;
+  if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) return const Color(0xFFD4FF00);
   return Color(int.parse('FF${value.substring(1)}', radix: 16));
 }
 
@@ -212,17 +199,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _P.bg,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: _P.bg,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
-        leading: const BackButton(color: _P.text),
+        leading: BackButton(color: Theme.of(context).colorScheme.onSurface),
         title: (_profileNotFound || _error != null || _profile == null)
             ? null
             : Text(
                 _profile!.label,
-                style: const TextStyle(
-                    color: _P.text, fontWeight: FontWeight.w700, fontSize: 17),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700, fontSize: 17),
               ),
       ),
       body: _loading
@@ -233,10 +220,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.person_off_outlined,
-                          size: 48, color: _P.muted),
+                          size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(height: 12),
-                      const Text('Profile not found',
-                          style: TextStyle(color: _P.text, fontSize: 15)),
+                      Text('Profile not found',
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15)),
                       const SizedBox(height: 16),
                       FilledButton(
                           onPressed: _load, child: const Text('Try again')),
@@ -333,13 +320,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           const SizedBox(height: 16),
           Text(
             profile.label,
-            style: const TextStyle(
-                color: _P.text, fontSize: 22, fontWeight: FontWeight.w800),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface, fontSize: 22, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
             '@${profile.username}',
-            style: TextStyle(color: _P.muted, fontSize: 14),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
           ),
           if (!isMe) ...[
             const SizedBox(height: 6),
@@ -357,12 +344,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       height: 7,
                       margin: const EdgeInsets.only(right: 5),
                       decoration: BoxDecoration(
-                        color: online ? _P.success : _P.muted,
+                        color: online ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
                         shape: BoxShape.circle,
                         boxShadow: online
                             ? [
                                 BoxShadow(
-                                  color: _P.success.withValues(alpha: 0.5),
+                                  color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.5),
                                   blurRadius: 4,
                                 ),
                               ]
@@ -372,7 +359,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     Text(
                       presence,
                       style: TextStyle(
-                        color: online ? _P.success : _P.muted,
+                        color: online ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 13,
                       ),
                     ),
@@ -413,11 +400,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: _followPending
-                            ? _P.surfaceHigh
-                            : (_isFollowing ? _P.surfaceHigh : _P.primary),
+                            ? Theme.of(context).colorScheme.surfaceContainerHighest
+                            : (_isFollowing ? Theme.of(context).colorScheme.surfaceContainerHighest : Theme.of(context).colorScheme.primary),
                         foregroundColor: _followPending || _isFollowing
-                            ? _P.text
-                            : _P.darkOnAccent,
+                            ? Theme.of(context).colorScheme.onSurface
+                            : Theme.of(context).colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
@@ -427,8 +414,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           ? BroSpinner(
                               size: 16,
                               color: _isFollowing || _followPending
-                                  ? _P.text
-                                  : _P.darkOnAccent,
+                                  ? Theme.of(context).colorScheme.onSurface
+                                  : Theme.of(context).colorScheme.onPrimary,
                             )
                           : Icon(
                               _followPending
@@ -451,8 +438,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: _P.text,
-                        side: const BorderSide(color: _P.border),
+                        foregroundColor: Theme.of(context).colorScheme.onSurface,
+                        side: BorderSide(color: Theme.of(context).colorScheme.outline),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
@@ -477,8 +464,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: const Text('Edit profile'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: _P.primary,
-                  foregroundColor: _P.darkOnAccent,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
@@ -531,9 +518,9 @@ class _GamePresenceCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _P.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _P.border.withValues(alpha: 0.3)),
+          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,7 +530,7 @@ class _GamePresenceCard extends StatelessWidget {
                 Text(
                   'Gaming',
                   style: TextStyle(
-                    color: _P.text,
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
@@ -552,13 +539,13 @@ class _GamePresenceCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: _P.primary.withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     platformLabel,
                     style: TextStyle(
-                      color: _P.primary,
+                      color: Theme.of(context).colorScheme.primary,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -570,7 +557,7 @@ class _GamePresenceCard extends StatelessWidget {
             Text(
               '@$gameUsername',
               style: TextStyle(
-                color: _P.muted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 14,
               ),
             ),
@@ -579,7 +566,7 @@ class _GamePresenceCard extends StatelessWidget {
               Text(
                 'Playing: $gameStatus',
                 style: TextStyle(
-                  color: _P.text,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
@@ -589,7 +576,7 @@ class _GamePresenceCard extends StatelessWidget {
             Text(
               'Visible to: ${gameVisibility == 'everyone' ? 'Everyone' : gameVisibility == 'contacts' ? 'Contacts' : 'Nobody'}',
               style: TextStyle(
-                color: _P.muted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 12,
               ),
             ),
@@ -621,7 +608,7 @@ class _ProfileStatChip extends StatelessWidget {
               Text(
                 count >= 0 ? count.toString() : '—',
                 style: TextStyle(
-                  color: _P.text,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),
@@ -630,7 +617,7 @@ class _ProfileStatChip extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  color: _P.muted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,
                 ),
               ),

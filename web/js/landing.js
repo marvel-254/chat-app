@@ -1,19 +1,16 @@
 /**
- * BRO Landing — GitHub releases fetcher + changelog + 3D carousel
- * Updates download buttons with latest release assets & builds changelog from commits.
+ * BRO Landing — cached release metadata, download links, and changelog rendering.
  * Expected element IDs:
  *   main-download-btn, main-download-main, main-download-meta
  *   hero-download-btn, hero-download-label
  *   release-info, arch-arm64, arch-v7a, arch-x86
  *   changelog-list, changelog-version, changelog-expand
- *   carouselTrack, carouselPrev, carouselNext, carouselCurrent, carouselTotal
  */
 
 (function() {
   'use strict';
 
   const repo = 'marvel-254/chat-app';
-  const apiBase = `https://api.github.com/repos/${repo}`;
 
   // DOM elements — download
   const mainBtn = document.getElementById('main-download-btn');
@@ -31,20 +28,11 @@
   const changelogVersion = document.getElementById('changelog-version');
   const changelogExpand = document.getElementById('changelog-expand');
 
-  // DOM elements — 3D Carousel
-  let carouselTrack = null;
-  let carouselPrev = null;
-  let carouselNext = null;
-  let currentLabel = null;
-  let totalLabel = null;
-  let carouselSlides = [];
-  let totalSlides = 0;
-  let currentSlide = 0;
-  let isAnimating = false;
-  let autoPlayInterval = null;
-  let indicatorsContainer = null;
-
   const formatBytes = (bytes) => bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : '';
+  const latestAssetDownloadUrl = (asset, useFirstPartyMirror = false) =>
+    useFirstPartyMirror && asset.url
+      ? asset.url
+      : `https://github.com/${repo}/releases/latest/download/${encodeURIComponent(asset.name)}`;
 
   // Commit type detection from message prefix
   function getCommitType(message) {
@@ -64,70 +52,109 @@
     return message.replace(/^(feat|feature|fix|bug|hotfix|chore|build|ci|deps|doc|docs|refactor|refac|perf|performance|test|spec)\s*[:-]?\s*/i, '');
   }
 
-  // Render changelog items
-  function renderChangelog(commits, currentTag, previousTag) {
+  // Render changelog as text nodes; release/commit messages are untrusted text.
+  function renderChangelog(changes, currentTag, previousTag) {
     if (!changelogList) return;
-    if (!commits || commits.length === 0) {
-      changelogList.innerHTML = '<li class="changelog-item"><span class="changelog-message">No commits between releases</span></li>';
-      return;
+    changelogList.replaceChildren();
+    if (!changes || changes.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'changelog-item';
+      const text = document.createElement('span');
+      text.className = 'changelog-message';
+      text.textContent = 'Release notes are available on the full changelog.';
+      li.appendChild(text);
+      changelogList.appendChild(li);
+    } else {
+      changes.slice(0, 8).forEach(change => {
+        const message = typeof change === 'string' ? change : (change.message || '');
+        const firstLine = message.split('\n')[0];
+        const type = getCommitType(firstLine);
+        const li = document.createElement('li');
+        li.className = 'changelog-item';
+        const badge = document.createElement('span');
+        badge.className = `changelog-type ${type}`;
+        badge.textContent = type;
+        const description = document.createElement('span');
+        description.className = 'changelog-message';
+        description.textContent = cleanMessage(firstLine);
+        li.append(badge, description);
+        changelogList.appendChild(li);
+      });
     }
-    const items = commits.map(commit => {
-      const msg = commit.commit?.message || commit.message || '';
-      const firstLine = msg.split('\n')[0];
-      const type = getCommitType(firstLine);
-      const clean = cleanMessage(firstLine);
-      const author = commit.commit?.author?.name || commit.author?.login || 'Unknown';
-      return `
-        <li class="changelog-item">
-          <span class="changelog-type ${type}">${type}</span>
-          <span class="changelog-message">${clean}</span>
-        </li>
-      `;
-    }).join('');
-    changelogList.innerHTML = items;
-
-    if (changelogVersion) {
-      changelogVersion.textContent = `${currentTag} vs ${previousTag} · ${commits.length} change${commits.length !== 1 ? 's' : ''}`;
-    }
-    if (changelogExpand) {
-      changelogExpand.href = `https://github.com/${repo}/compare/${previousTag}...${currentTag}`;
-    }
+    if (changelogVersion) changelogVersion.textContent = currentTag ? `Version ${currentTag}` : '';
+    if (changelogExpand) changelogExpand.href = `https://github.com/${repo}/releases`;
   }
 
-  // Fetch latest release and populate download buttons
   async function fetchLatestRelease() {
     try {
-      const res = await fetch(`${apiBase}/releases/latest`);
-      if (!res.ok) throw new Error(`Release fetch status: ${res.status}`);
-      const release = await res.json();
-      const assets = release.assets || [];
+      let metadata;
+      const cached = await fetch('/release.json', { headers: { Accept: 'application/json' } });
+      if (!cached.ok) throw new Error(`Release metadata status: ${cached.status}`);
+      metadata = await cached.json();
+      let firstPartyMetadata = false;
+      if (metadata.public_downloads_enabled) {
+        try {
+          const current = await fetch('/downloads/latest.json', { headers: { Accept: 'application/json' } });
+          if (current.ok) {
+            const currentMetadata = await current.json();
+            if (Array.isArray(currentMetadata.latest?.asset_details)) {
+              metadata = currentMetadata;
+              firstPartyMetadata = true;
+            }
+          }
+        } catch (_) {
+          // Use GitHub's release URLs in the build-time snapshot if the mirror is temporarily unavailable.
+        }
+      }
+      const release = metadata.latest || {};
+      let assets = release.asset_details || [];
+      if (!firstPartyMetadata && metadata.public_downloads_enabled) {
+        assets = assets.map(asset => ({
+          ...asset,
+          url: asset.fallback_url || release.assets?.[asset.name] || asset.url,
+        }));
+      }
       const arm64 = assets.find(a => a.name.includes('arm64-v8a'));
       const v7a = assets.find(a => a.name.includes('armeabi-v7a'));
       const x86 = assets.find(a => a.name.includes('x86_64'));
-      const primary = arm64 || assets[0];
-
+      const primary = arm64 || assets.find(a => a.name.endsWith('.apk'));
+      const tag = release.tag || 'Latest';
+      initApkVerification(assets);
       if (primary) {
-        const tag = release.tag_name || 'Latest';
-        const meta = `v${tag.replace(/^v/, '')} · ${formatBytes(primary.size)}`;
-        if (mainBtn) {
-          mainBtn.href = primary.browser_download_url;
-          mainBtn.setAttribute('download', primary.name);
-        }
+        const meta = firstPartyMetadata
+          ? `v${tag.replace(/^v/, '')} · ${formatBytes(primary.size)}`
+          : 'Always points to the latest stable release';
+        const downloadUrl = latestAssetDownloadUrl(primary, firstPartyMetadata);
+        if (mainBtn) { mainBtn.href = downloadUrl; mainBtn.setAttribute('download', primary.name); }
         if (mainMain) mainMain.textContent = 'Download BRO';
         if (mainMeta) mainMeta.textContent = meta;
-        if (heroBtn) heroBtn.href = primary.browser_download_url;
-        if (heroLabel) heroLabel.textContent = `Download BRO for Android (${tag})`;
-        if (infoEl) infoEl.textContent = `${tag} · ${primary.name} ${formatBytes(primary.size) ? `(${formatBytes(primary.size)})` : ''}`;
+        if (heroBtn) heroBtn.href = downloadUrl;
+        if (heroLabel) heroLabel.textContent = firstPartyMetadata ? `Download BRO for Android (${tag})` : 'Download the latest Android release';
+        if (infoEl) infoEl.textContent = firstPartyMetadata
+          ? `${tag} · ${primary.name} ${formatBytes(primary.size) ? `(${formatBytes(primary.size)})` : ''}`
+          : 'Latest Android release · architecture-specific APKs';
+        const checksumList = document.getElementById('apk-checksum-list');
+        if (checksumList) {
+          checksumList.replaceChildren();
+          assets.filter(asset => asset.name.endsWith('.apk')).forEach(asset => {
+            const item = document.createElement('li');
+            const filename = document.createElement('strong');
+            filename.textContent = asset.name;
+            const digest = document.createElement('code');
+            digest.textContent = asset.sha256 || 'SHA-256 checksum not published';
+            item.append(filename, digest);
+            checksumList.appendChild(item);
+          });
+        }
       }
-      if (arm64 && linkArm64) { linkArm64.href = arm64.browser_download_url; linkArm64.removeAttribute('hidden'); }
-      if (v7a && linkV7a) { linkV7a.href = v7a.browser_download_url; linkV7a.removeAttribute('hidden'); }
-      if (x86 && linkX86) { linkX86.href = x86.browser_download_url; linkX86.removeAttribute('hidden'); }
-
-      // Fetch changelog by comparing with previous release
-      await fetchChangelog(release.tag_name);
-      updateStructuredData(release);
+      if (arm64 && linkArm64) { linkArm64.href = latestAssetDownloadUrl(arm64, firstPartyMetadata); linkArm64.removeAttribute('hidden'); }
+      if (v7a && linkV7a) { linkV7a.href = latestAssetDownloadUrl(v7a, firstPartyMetadata); linkV7a.removeAttribute('hidden'); }
+      if (x86 && linkX86) { linkX86.href = latestAssetDownloadUrl(x86, firstPartyMetadata); linkX86.removeAttribute('hidden'); }
+      renderChangelog(metadata.changes || [], tag);
+      updateStructuredData(release, firstPartyMetadata);
+      updateReleaseListSchema(metadata.releases || []);
     } catch (err) {
-      console.warn('Release fetch failed:', err);
+      console.warn('Release metadata unavailable:', err);
       if (mainMain) mainMain.textContent = 'Download BRO';
       if (mainMeta) mainMeta.textContent = '';
       if (infoEl) infoEl.textContent = 'Latest release · Android builds for arm64, 32-bit and x86_64';
@@ -135,10 +162,10 @@
   }
 
   // Update structured data for crawlers / AI agents
-  function updateStructuredData(release) {
+  function updateStructuredData(release, firstPartyMetadata = false) {
     if (!release) return;
-    const tag = release.tag_name || 'latest';
-    const assets = release.assets || [];
+    const tag = release.tag || 'latest';
+    const assets = release.asset_details || [];
     const primary = assets.find(a => a.name.includes('arm64-v8a')) || assets[0];
     if (!primary) return;
 
@@ -150,167 +177,120 @@
         data.version = tag.replace(/^v/, '');
         data.datePublished = release.published_at ? release.published_at.split('T')[0] : new Date().toISOString().split('T')[0];
         data.releaseNotes = release.body || '';
-        data.downloadUrl = primary.browser_download_url;
-        data.installUrl = primary.browser_download_url;
+        data.downloadUrl = latestAssetDownloadUrl(primary, firstPartyMetadata);
+        data.installUrl = latestAssetDownloadUrl(primary, firstPartyMetadata);
         appSchema.textContent = JSON.stringify(data, null, 2);
       } catch (e) { console.warn('Schema update failed:', e); }
     }
 
-    // Update changelog schema with last few releases
-    fetch(`${apiBase}/releases?per_page=5`)
-      .then(r => r.json())
-      .then(releases => {
-        const listSchema = document.getElementById('changelog-schema');
-        if (!listSchema) return;
-        try {
-          const data = JSON.parse(listSchema.textContent);
-          data.itemListElement = releases.slice(0, 5).map((rel, i) => ({
-            '@type': 'ListItem',
-            'position': i + 1,
-            'item': {
-              '@type': 'SoftwareApplication',
-              'name': 'Bro',
-              'version': rel.tag_name?.replace(/^v/, '') || rel.tag_name,
-              'datePublished': rel.published_at ? rel.published_at.split('T')[0] : '',
-              'releaseNotes': rel.body || '',
-              'url': `https://github.com/${REPO}/releases/tag/${rel.tag_name}`
-            }
-          }));
-          listSchema.textContent = JSON.stringify(data, null, 2);
-        } catch (e) { console.warn('Changelog schema failed:', e); }
-      })
-      .catch(() => {});
   }
 
-  // Fetch commits between latest and previous release
-  async function fetchChangelog(currentTag) {
-    try {
-      // Get previous release
-      const releasesRes = await fetch(`${apiBase}/releases?per_page=2`);
-      if (!releasesRes.ok) throw new Error('Releases fetch failed');
-      const releases = await releasesRes.json();
-      if (releases.length < 2) return;
-      const previousTag = releases[1].tag_name;
-
-      // Compare commits
-      const compareRes = await fetch(`${apiBase}/compare/${previousTag}...${currentTag}`);
-      if (!compareRes.ok) throw new Error('Compare fetch failed');
-      const compare = await compareRes.json();
-      renderChangelog(compare.commits || [], currentTag, previousTag);
-    } catch (err) {
-      console.warn('Changelog fetch failed:', err);
-      if (changelogList) {
-        changelogList.innerHTML = '<li class="changelog-item"><span class="changelog-message">Changelog unavailable</span></li>';
+  function initApkVerification(assets) {
+    const form = document.getElementById('apk-verify-form');
+    const input = document.getElementById('apk-verify-file');
+    const result = document.getElementById('apk-verify-result');
+    if (!form || !input || !result) return;
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      delete result.dataset.match;
+      const file = input.files?.[0];
+      if (!file) { result.textContent = 'Choose the APK file you downloaded first.'; return; }
+      const asset = assets.find(item => item.name === file.name);
+      const expected = asset?.sha256;
+      if (!expected || !/^[a-f0-9]{64}$/i.test(expected)) {
+        result.textContent = 'No published SHA-256 checksum matches this APK filename.';
+        return;
       }
-    }
+      if (asset.size != null && file.size !== asset.size) {
+        result.textContent = 'File size does not match the published APK. Download it again before verifying.';
+        result.dataset.match = 'false';
+        return;
+      }
+      if (!window.crypto?.subtle) {
+        result.textContent = 'Secure browser checksum verification is not available here. Use a SHA-256 utility on your device.';
+        return;
+      }
+      result.textContent = 'Calculating SHA-256…';
+      try {
+        const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        result.textContent = actual.toLowerCase() === expected.toLowerCase()
+          ? 'Checksum matches. The file is identical to the published release asset.'
+          : 'Checksum does not match. Delete this file and download it again from the official release link.';
+        result.dataset.match = String(actual.toLowerCase() === expected.toLowerCase());
+      } catch (_) {
+        result.textContent = 'Could not read this file for verification.';
+      }
+    });
   }
 
-  // 3D Carousel Logic — cascading/cascading rotation
-  // Slides arranged in a cylinder; track rotates smoothly. Handles
-  // wrap-around by choosing nearest equivalent angle so rotation
-  // is always continuous (never spins backwards the long way).
-  let carouselAbsAngle = 0;
-  function initCarousel() {
-    carouselTrack = document.getElementById('carouselTrack');
-    carouselPrev = document.getElementById('carouselPrev');
-    carouselNext = document.getElementById('carouselNext');
-    currentLabel = document.getElementById('carouselCurrent');
-    totalLabel = document.getElementById('carouselTotal');
-    indicatorsContainer = document.querySelector('.carousel-3d-indicators');
-    carouselSlides = Array.from(document.querySelectorAll('.carousel-3d-slide'));
-    totalSlides = carouselSlides.length;
-    if (!carouselTrack || totalSlides === 0) return;
+  function updateReleaseListSchema(releases) {
+    const listSchema = document.getElementById('changelog-schema');
+    if (!listSchema || !Array.isArray(releases)) return;
+    try {
+      const data = JSON.parse(listSchema.textContent);
+      data.itemListElement = releases.slice(0, 5).map((release, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        item: {
+          '@type': 'SoftwareApplication',
+          name: 'Bro',
+          version: (release.tag || '').replace(/^v/, ''),
+          datePublished: release.published_at ? release.published_at.split('T')[0] : '',
+          releaseNotes: release.body || '',
+          url: release.url || `https://github.com/${repo}/releases`
+        }
+      }));
+      listSchema.textContent = JSON.stringify(data, null, 2);
+    } catch (error) { console.warn('Changelog schema update failed:', error); }
+  }
 
-    const anglePerSlide = 360 / totalSlides;
-    const radius = 340;
-    currentSlide = 0;
-    carouselAbsAngle = 0;
-
-    function layoutSlides() {
-      carouselSlides.forEach((slide, index) => {
-        const angle = index * anglePerSlide;
-        slide.style.transform = `rotateY(${angle}deg) translateZ(${radius}px)`;
+  function initLazyAssets() {
+    const deferredBackgrounds = document.querySelectorAll('[data-background-image]');
+    if ('IntersectionObserver' in window) {
+      const backgrounds = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          const element = entry.target;
+          element.style.backgroundImage = `url("${element.dataset.backgroundImage}")`;
+          element.removeAttribute('data-background-image');
+          observer.unobserve(element);
+        });
+      }, { rootMargin: '200px 0px' });
+      deferredBackgrounds.forEach(element => backgrounds.observe(element));
+    } else {
+      deferredBackgrounds.forEach(element => {
+        element.style.backgroundImage = `url("${element.dataset.backgroundImage}")`;
       });
     }
 
-    function updateCarousel() {
-      // Target angle for currentSlide, nearest equivalent to current abs angle
-      const base = -currentSlide * anglePerSlide;
-      const k = Math.round((carouselAbsAngle - base) / 360);
-      carouselAbsAngle = base + k * 360;
-      carouselTrack.style.transform = `rotateY(${carouselAbsAngle}deg)`;
-      carouselSlides.forEach((slide, index) => slide.classList.toggle('active', index === currentSlide));
-      document.querySelectorAll('.carousel-3d-indicator').forEach((ind, index) => ind.classList.toggle('active', index === currentSlide));
-      if (currentLabel) currentLabel.textContent = String(currentSlide + 1).padStart(2, '0');
-      if (totalLabel) totalLabel.textContent = String(totalSlides).padStart(2, '0');
+    const video = document.querySelector('.download-bg-video');
+    const connection = navigator.connection;
+    const limitedConnection = connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType);
+    if (!video || window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.matchMedia('(prefers-reduced-data: reduce)').matches || limitedConnection) return;
+    const loadVideo = () => {
+      const source = video.dataset.src;
+      if (!source) return;
+      video.src = source;
+      video.load();
+      video.play().catch(() => {});
+    };
+    if ('IntersectionObserver' in window) {
+      const videoObserver = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        loadVideo();
+        videoObserver.disconnect();
+      }, { rootMargin: '100px' });
+      videoObserver.observe(video);
+    } else if (!navigator.connection?.saveData) {
+      loadVideo();
     }
-
-    function goToSlide(index) {
-      currentSlide = ((index % totalSlides) + totalSlides) % totalSlides;
-      updateCarousel();
-      restartAutoPlay();
-    }
-
-    function restartAutoPlay() {
-      clearInterval(autoPlayInterval);
-      autoPlayInterval = setInterval(() => {
-        currentSlide = (currentSlide + 1) % totalSlides;
-        updateCarousel();
-      }, 4000);
-    }
-
-    // Generate indicators
-    if (indicatorsContainer) {
-      indicatorsContainer.innerHTML = '';
-      for (let i = 0; i < totalSlides; i++) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'carousel-3d-indicator' + (i === 0 ? ' active' : '');
-        btn.setAttribute('aria-label', 'Go to slide ' + (i + 1));
-        btn.setAttribute('aria-current', i === 0 ? 'true' : 'false');
-        btn.addEventListener('click', (e) => { e.preventDefault(); goToSlide(i); });
-        indicatorsContainer.appendChild(btn);
-      }
-    }
-
-    layoutSlides();
-    updateCarousel();
-    restartAutoPlay();
-
-    if (carouselPrev) carouselPrev.addEventListener('click', (e) => { e.preventDefault(); goToSlide(currentSlide - 1); });
-    if (carouselNext) carouselNext.addEventListener('click', (e) => { e.preventDefault(); goToSlide(currentSlide + 1); });
-
-    // Clicking a visible side slide cascades to it
-    carouselSlides.forEach((slide, index) => {
-      slide.addEventListener('click', () => { if (index !== currentSlide) goToSlide(index); });
-    });
-
-    const carouselContainer = document.querySelector('.carousel-3d');
-    if (carouselContainer) {
-      carouselContainer.addEventListener('mouseenter', () => clearInterval(autoPlayInterval));
-      carouselContainer.addEventListener('mouseleave', restartAutoPlay);
-
-      let touchStartX = 0;
-      carouselContainer.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
-      carouselContainer.addEventListener('touchend', e => {
-        const touchEndX = e.changedTouches[0].screenX;
-        const diff = touchStartX - touchEndX;
-        if (Math.abs(diff) > 50) {
-          if (diff > 0) goToSlide(currentSlide + 1); else goToSlide(currentSlide - 1);
-        }
-      }, { passive: true });
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) clearInterval(autoPlayInterval);
-      else restartAutoPlay();
-    });
   }
 
   // Initialize on DOM ready
   function init() {
     fetchLatestRelease();
-    initCarousel();
+    initLazyAssets();
   }
 
   if (document.readyState === 'loading') {

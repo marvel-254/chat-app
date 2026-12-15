@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart' as app_colors;
 
 import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 
-import '../theme/app_colors.dart' as app_colors;
 import '../models/profile.dart';
 import '../services/status_feed.dart';
 import '../services/supabase.dart';
@@ -36,27 +36,27 @@ class _StatusScreenState extends State<StatusScreen> {
   Future<void> _compose(BuildContext context) async {
     final source = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: app_colors.P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
               leading:
-                  const Icon(Icons.photo_camera_outlined, color: app_colors.P.primary),
-              title: const Text('Camera', style: TextStyle(color: app_colors.P.text)),
+                  Icon(Icons.photo_camera_outlined, color: Theme.of(context).colorScheme.primary),
+              title: Text('Camera', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               onTap: () => Navigator.pop(ctx, 'camera'),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_outlined, color: app_colors.P.primary),
+              leading: Icon(Icons.photo_outlined, color: Theme.of(context).colorScheme.primary),
               title:
-                  const Text('Photo library', style: TextStyle(color: app_colors.P.text)),
+                  Text('Photo library', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               onTap: () => Navigator.pop(ctx, 'gallery'),
             ),
             ListTile(
-              leading: const Icon(Icons.text_fields, color: app_colors.P.primary),
+              leading: Icon(Icons.text_fields, color: Theme.of(context).colorScheme.primary),
               title:
-                  const Text('Text status', style: TextStyle(color: app_colors.P.text)),
+                  Text('Text status', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               onTap: () => Navigator.pop(ctx, 'text'),
             ),
             const SizedBox(height: 8),
@@ -97,8 +97,8 @@ class _StatusScreenState extends State<StatusScreen> {
         }
         final others = threads.where((t) => t.userId != me).toList();
         return RefreshIndicator(
-          color: app_colors.P.primary,
-          backgroundColor: app_colors.P.surface,
+          color: Theme.of(context).colorScheme.primary,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           onRefresh: () async {
             setState(() => _token++);
             await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -143,17 +143,17 @@ class _StatusScreenState extends State<StatusScreen> {
               children: [
                 tiles[0],
                 if (others.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(28, 48, 28, 24),
                     child: Column(
                       children: [
                         Icon(Icons.slow_motion_video_outlined,
-                            color: app_colors.P.muted, size: 48),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant, size: 48),
                         SizedBox(height: 14),
                         Text('No updates yet',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                color: app_colors.P.text,
+                                color: Theme.of(context).colorScheme.onSurface,
                                 fontSize: 17,
                                 fontWeight: FontWeight.w600)),
                         SizedBox(height: 8),
@@ -161,7 +161,7 @@ class _StatusScreenState extends State<StatusScreen> {
                           'When contacts share a photo or a thought, it shows up here for $statusLifetimeHours hours.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              color: app_colors.P.muted,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontSize: 13,
                               height: 1.4),
                         ),
@@ -169,11 +169,11 @@ class _StatusScreenState extends State<StatusScreen> {
                     ),
                   )
                 else ...[
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
                     child: Text('Recent updates',
                         style: TextStyle(
-                            color: app_colors.P.muted,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4)),
@@ -193,8 +193,8 @@ class _StatusScreenState extends State<StatusScreen> {
       navIndex: AppNav.status,
       body: content,
       floatingActionButton: FloatingActionButton(
-        backgroundColor: app_colors.P.primary,
-        foregroundColor: app_colors.P.darkOnAccent,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         tooltip: 'New status',
         elevation: 4,
         onPressed: () => _compose(context),
@@ -225,13 +225,13 @@ class _MyStatusTile extends StatelessWidget {
           size: 52,
         ),
       ),
-      title: const Text('My status',
-          style: TextStyle(color: app_colors.P.text, fontWeight: FontWeight.w700)),
+      title: Text('My status',
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
       subtitle: Text(
         has
             ? '${thread!.count} update${thread!.count == 1 ? '' : 's'} · ${statusTimeAgo(post!.createdAt, DateTime.now())} · ${statusTimeLeft(post.expiresAt, DateTime.now())}'
             : 'Tap to share a photo or a thought',
-        style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -242,13 +242,13 @@ class _MyStatusTile extends StatelessWidget {
               onPressed: () => context.push(
                 '/status/insights/${post!.id}?owner=${Uri.encodeComponent(Supa.currentUser!.id)}',
               ),
-              icon: const Icon(Icons.analytics_outlined,
-                  color: app_colors.P.primary),
+              icon: Icon(Icons.analytics_outlined,
+                  color: Theme.of(context).colorScheme.primary),
             ),
           IconButton(
             tooltip: 'New status',
             onPressed: () => context.push('/status/new?source=text'),
-            icon: const Icon(Icons.add_circle_outline, color: app_colors.P.primary),
+            icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -278,10 +278,10 @@ class _PeerStatusTile extends StatelessWidget {
         ),
       ),
       title: Text(post.userLabel,
-          style: const TextStyle(color: app_colors.P.text, fontWeight: FontWeight.w600)),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
       subtitle: Text(
         '${statusTimeAgo(post.createdAt, DateTime.now())} · ${statusPrivacyLabel(post.privacy)}',
-        style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
       ),
     );
   }
@@ -299,14 +299,14 @@ class _MiniAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: app_colors.P.surfaceHigh,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         shape: BoxShape.circle,
       ),
       child: url == null || url!.isEmpty
           ? Text(name.toUpperCase(),
               style: TextStyle(
-                  color: app_colors.P.text,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: size * 0.36,
                   fontWeight: FontWeight.w700))
           : ClipOval(
@@ -317,7 +317,7 @@ class _MiniAvatar extends StatelessWidget {
                   errorBuilder: (_, __, ___) => Center(
                       child: Text(name.toUpperCase(),
                           style: TextStyle(
-                              color: app_colors.P.text,
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontSize: size * 0.36,
                               fontWeight: FontWeight.w700))))),
     );

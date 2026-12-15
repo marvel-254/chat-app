@@ -74,6 +74,9 @@ db-wal
 .claude/
 skills-lock.json
 
+# Local git worktrees (never commit as submodule gitlinks)
+.worktrees/
+
 # Local tooling build output
 graphify-out/
 

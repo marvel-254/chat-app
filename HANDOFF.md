@@ -430,3 +430,32 @@ Priority areas:
 5. **Supabase deploy gate is silent when disabled.** The `supabase.yml` deploy job just skips with no error. Add a CI step that fails (or at minimum warns loudly) if a migration was added but `SUPABASE_PRODUCTION_DEPLOY_ENABLED` is false.
 
 Next session recommendation: use `herdr worktree` for parallel agents, enforce git-safety via tool restrictions, and add a pre-close check for DB deploy status.
+
+---
+
+## 2026-12-23 — Apps & Bots platform (#240–242, one PR) — IN PROGRESS
+
+Worktree `.worktrees/apps-bots-240-242` on branch `feat/apps-bots-240-242` (base `fc52a5e`). Issues #240 (HTML5 game hosting + WebView runner), #241 (turn-based 2-player game sessions + chat cards), #242 (Internet Archive streaming + watch party) — all "Apps & Bots" enhancements under #231.
+
+**Backend (migration `supabase/migrations/20261223000000_apps_bots.sql`, reviewed, NOT applied to prod — no DB password available):**
+- Extends `messages.content_format` CHECK with `game_challenge_v1`/`watch_party_v1` and replaces the `bro_require_signal_message` trigger so those two plaintext JSON card formats are allowed (they carry only a session id + public media metadata, no private content).
+- New tables `public.game_sessions` (turn-based 2-player) + `public.watch_sessions` (sync playback), RLS enabled with **member SELECT policies** (`is_conversation_member`) so Realtime works; **no direct INSERT/UPDATE policies** — all writes via SECURITY DEFINER RPCs (`create/join/submit/finish/get_game_session`, `create_watch/set_watch_playback/get_watch_session`), each checking `is_conversation_member`. `create_*` return the full session row (fixed to match the Dart models); `join/submit/finish/get/set_watch/get` already did.
+- Constraint: polls precedent — no recursive policies; helpers use the existing non-recursive `public.is_conversation_member(uuid)`.
+
+**Client (new, all under `lib/`):**
+- `models/mini_app.dart` — `GameSession`, `WatchSession`, `GameChallengeContent`/`WatchPartyContent` (parse), `MiniApp` catalog (SnakeIt/BrickIt/HexGL + Watch Party), `gameTitleFor`. 14 unit tests pass.
+- `services/legacy_message_codec.dart` — added `gameChallenge`/`watchParty` format constants.
+- `services/supabase.dart` — MiniApps RPC section (create/join/submit/finish/get game; create/set/get watch) + preview labels in `displayContent`. `_miniRequireMap` helper.
+- `services/archive_catalog.dart` — Internet Archive Advanced Search + metadata → direct MP4 + thumbnail (`search`, `resolve`).
+- `screens/chat/mini_app_cards.dart` — `GameChallengeCard`/`WatchPartyCard` (RPC load + Realtime on the session table, client-side id filter) + `showAppsBotsHub` (games + watch-party movie picker via ArchiveCatalog) + `_MoviePickerSheet`.
+- `screens/chat/mini_app_sheet.dart` — `GameSessionSheet` (turn logic: waiting/join/play/submit-turn/rematch/result) + `WatchSessionSheet` (resolve media, host play/pause sync via `setWatchPlayback`). `kMiniAppBaseUrl` (override `--dart-define=MINI_APP_BASE_URL`).
+- `screens/chat/mini_app_player_mobile.dart` (webview_flutter, polls `window.BroAppResult`) and `mini_app_player_web.dart` (inline iframe + score field) with a conditional import so the **web build stays clean** (webview_flutter is mobile-only).
+- `chat_screen.dart` — "Apps & Bots" action-bar item (opens hub) + content-dispatch cases rendering the cards; helper `_miniAppContentOrText`.
+- `assets/games/{snakeit,brickit,hexgl}/index.html` — demo games that set `window.BroAppResult` on finish. `pubspec.yaml`: `webview_flutter ^4.10.0` + `assets/games/`.
+- `test/mini_app_models_test.dart` — 14 tests (sessions round-trip/helpers, content parsing incl. wrong-format/bad-JSON, catalog, ArchiveMedia).
+
+**Status:** `flutter analyze` 0 errors; mini_app models test 14/14. Web build running (background). Not committed/pushed/PR yet. Migration NOT applied to prod (no Supabase DB password available — apply via CI/deploy or restore the credential).
+
+**Deployment notes / refinements:** games load from `assets/games/` on web and from `MINI_APP_BASE_URL/<game>/index.html` on mobile (host the HTML5 games there). Native WebView runner is the #240 piece on mobile; web uses an iframe. Synchronized-playback precision (drifting video clocks) is the next refinement — currently host sets session state via `setWatchPlayback`. Internet Archive search uses the public Advanced Search API (no credentials).
+
+**PR #296** opened (feat/apps-bots-240-242 → main), commit `295c443` (rebased, pushed as `0196b31`). Migration NOT applied to prod (no DB credential) — needs the normal deploy/CI path. Full suite 318 pass + 1 pre-existing failure (sentry_fixes_test). analyze 0 errors, web build OK.

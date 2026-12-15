@@ -126,7 +126,7 @@ class AiChatController extends ChangeNotifier {
         'daily_limit',
       }.contains(failure.code);
       return false;
-    } on FormatException catch (failure) {
+    } on FormatException catch (_) {
       _error = 'Invalid response from Bestie. Please try again.';
       return false;
     } catch (error) {

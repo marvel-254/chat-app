@@ -6,22 +6,11 @@ import '../../models/friendship_timeline.dart';
 import '../../models/profile.dart';
 import '../../services/friendship_timeline.dart';
 import '../../services/supabase.dart';
-import '../../theme/app_colors.dart' as app_colors;
 import '../../ui/errors.dart';
 import '../../ui/motion.dart';
 import '../../ui/states.dart';
 import '../chat/widgets/avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
-
-class _P {
-  static const surface = app_colors.surface;
-  static const surfaceHigh = app_colors.surfaceHigh;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-  static const primary = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-}
 
 /// A private timeline between two friends: shared photos, important dates,
 /// the first message, and pinned moments.
@@ -109,14 +98,14 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
     return showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: _P.surface,
-        title: const Text('Add a caption',
-            style: TextStyle(color: _P.text, fontSize: 17)),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        title: Text('Add a caption',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17)),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 140,
-          style: const TextStyle(color: _P.text),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           decoration: const InputDecoration(
             hintText: 'Optional — a memory goes here',
           ),
@@ -128,8 +117,8 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: _P.primary,
-              foregroundColor: _P.darkOnAccent,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
             ),
             onPressed: () => Navigator.pop(dialogContext, controller.text),
             child: const Text('Add photo'),
@@ -149,9 +138,9 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: _P.primary,
-                onPrimary: _P.darkOnAccent,
-                surface: _P.surface,
+                primary: Theme.of(context).colorScheme.primary,
+                onPrimary: Theme.of(context).colorScheme.onPrimary,
+                surface: Theme.of(context).colorScheme.surface,
               ),
         ),
         child: child!,
@@ -187,9 +176,9 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          backgroundColor: _P.surface,
-          title: const Text('Important date',
-              style: TextStyle(color: _P.text, fontSize: 17)),
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          title: Text('Important date',
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -197,17 +186,17 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                 controller: _dateTitle,
                 autofocus: true,
                 maxLength: 120,
-                style: const TextStyle(color: _P.text),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: const InputDecoration(
                   hintText: 'Birthday, anniversary, the day we met…',
                 ),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Remember every year',
-                    style: TextStyle(color: _P.text, fontSize: 14)),
+                title: Text('Remember every year',
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14)),
                 value: _remindAnnually,
-                activeThumbColor: _P.primary,
+                activeThumbColor: Theme.of(context).colorScheme.primary,
                 onChanged: (value) =>
                     setDialogState(() => _remindAnnually = value),
               ),
@@ -220,8 +209,8 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: _P.primary,
-                foregroundColor: _P.darkOnAccent,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
               ),
               onPressed: () {
                 final value = _dateTitle.text.trim();
@@ -239,14 +228,14 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: _P.surface,
-        title: const Text('Remove from timeline?',
-            style: TextStyle(color: _P.text, fontSize: 17)),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        title: Text('Remove from timeline?',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17)),
         content: Text(
           entry.isPhoto
               ? 'This photo disappears for both of you.'
               : 'This date disappears for both of you.',
-          style: const TextStyle(color: _P.muted, fontSize: 14, height: 1.4),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14, height: 1.4),
         ),
         actions: [
           TextButton(
@@ -255,7 +244,7 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: _P.primary),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Remove for both'),
           ),
         ],
@@ -298,15 +287,15 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
         IconButton(
           tooltip: 'Add important date',
           onPressed: _busy ? null : _addDate,
-          icon: const Icon(Icons.event_outlined, color: _P.primary),
+          icon: Icon(Icons.event_outlined, color: Theme.of(context).colorScheme.primary),
         ),
         IconButton(
           tooltip: 'Add photo',
           onPressed: _busy ? null : _pickPhoto,
           icon: _busy
               ? const BroSpinner(size: 18)
-              : const Icon(Icons.add_photo_alternate_outlined,
-                  color: _P.primary),
+              : Icon(Icons.add_photo_alternate_outlined,
+                  color: Theme.of(context).colorScheme.primary),
         ),
       ],
       body: Center(
@@ -329,8 +318,8 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                         peer == null
                             ? 'Shared moments, dates, and the first message.'
                             : 'Photos, dates, and moments you and ${peer.label} keep together.',
-                        style: const TextStyle(
-                            color: _P.muted, fontSize: 13, height: 1.4),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
                       ),
                     ),
                   ],
@@ -367,8 +356,8 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                         action: FilledButton.tonalIcon(
                           onPressed: _pickPhoto,
                           style: FilledButton.styleFrom(
-                            backgroundColor: _P.surface,
-                            foregroundColor: _P.primary,
+                            backgroundColor: Theme.of(context).colorScheme.surface,
+                            foregroundColor: Theme.of(context).colorScheme.primary,
                           ),
                           icon: const Icon(Icons.add_photo_alternate_outlined,
                               size: 18),
@@ -377,8 +366,8 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                       );
                     }
                     return RefreshIndicator(
-                      color: _P.primary,
-                      backgroundColor: _P.surface,
+                      color: Theme.of(context).colorScheme.primary,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
                       onRefresh: () async {
                         _reload();
                         await Future<void>.delayed(
@@ -425,9 +414,9 @@ class _TimelineTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Container(
         decoration: BoxDecoration(
-          color: _P.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _P.border.withValues(alpha: 0.28)),
+          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.28)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -461,8 +450,8 @@ class _TimelineTile extends StatelessWidget {
       children: [
         Text(
           title.trim().isEmpty ? 'Memory' : title.trim(),
-          style: const TextStyle(
-              color: _P.text,
+          style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 15,
               fontWeight: FontWeight.w600,
               height: 1.35),
@@ -470,15 +459,15 @@ class _TimelineTile extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(color: _P.muted, fontSize: 12.5),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5),
         ),
         if (entry.momentSenderId != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               entry.momentSenderId == myId ? 'From you' : 'From your friend',
-              style: const TextStyle(
-                  color: _P.muted, fontSize: 11.5, fontStyle: FontStyle.italic),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11.5, fontStyle: FontStyle.italic),
             ),
           ),
         // Owner badge for dates/photos: shows who added this entry
@@ -544,17 +533,17 @@ class _TimelineRail extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(
-            color: _P.primary.withValues(alpha: 0.12),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             shape: BoxShape.circle,
-            border: Border.all(color: _P.primary.withValues(alpha: 0.3)),
+            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
           ),
-          child: Icon(icon, size: 18, color: _P.primary),
+          child: Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(height: 5),
         Text(
           dayLabel,
-          style: const TextStyle(
-              color: _P.muted, fontSize: 10, fontWeight: FontWeight.w600),
+          style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -599,7 +588,7 @@ class _PhotoContent extends StatelessWidget {
               return Container(
                 height: 160,
                 decoration: BoxDecoration(
-                  color: _P.surfaceHigh,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Center(child: BroSpinner(size: 20)),
@@ -609,11 +598,11 @@ class _PhotoContent extends StatelessWidget {
               return Container(
                 height: 100,
                 decoration: BoxDecoration(
-                  color: _P.surfaceHigh,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Center(
-                  child: Icon(Icons.broken_image_outlined, color: _P.muted),
+                child: Center(
+                  child: Icon(Icons.broken_image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               );
             }
@@ -628,9 +617,9 @@ class _PhotoContent extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     height: 120,
-                    color: _P.surfaceHigh,
-                    child: const Center(
-                      child: Icon(Icons.broken_image_outlined, color: _P.muted),
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    child: Center(
+                      child: Icon(Icons.broken_image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),
                 ),
@@ -642,7 +631,7 @@ class _PhotoContent extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             caption,
-            style: const TextStyle(color: _P.text, fontSize: 14, height: 1.4),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14, height: 1.4),
           ),
         ],
         const SizedBox(height: 8),
@@ -650,7 +639,7 @@ class _PhotoContent extends StatelessWidget {
           children: [
             Text(
               _FriendshipDateLabel.formatDate(entry.createdAt),
-              style: const TextStyle(color: _P.muted, fontSize: 12),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
             ),
             const Spacer(),
             if (entry.photoMessageId == null)
@@ -659,7 +648,7 @@ class _PhotoContent extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 onPressed: onRemove,
                 icon:
-                    const Icon(Icons.delete_outline, size: 18, color: _P.muted),
+                    Icon(Icons.delete_outline, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
           ],
         ),
@@ -735,10 +724,10 @@ class _OwnerBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: isMe ? _P.primary.withValues(alpha: 0.15) : _P.surfaceHigh,
+        color: isMe ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isMe ? _P.primary.withValues(alpha: 0.3) : _P.border,
+          color: isMe ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Theme.of(context).colorScheme.outline,
         ),
       ),
       child: Row(
@@ -747,13 +736,13 @@ class _OwnerBadge extends StatelessWidget {
           Icon(
             isMe ? Icons.person_outline : Icons.person_add_outlined,
             size: 12,
-            color: isMe ? _P.primary : _P.muted,
+            color: isMe ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 4),
           Text(
             isMe ? 'Added by you' : 'Added by your friend',
             style: TextStyle(
-              color: isMe ? _P.primary : _P.muted,
+              color: isMe ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),

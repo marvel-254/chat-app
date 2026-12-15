@@ -3,7 +3,6 @@ import 'dart:async' show unawaited;
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/app_lock.dart';
 import '../../ui/errors.dart';
@@ -15,16 +14,6 @@ import '../lock_gate.dart';
 import 'widgets/totp_enrollment_dialog.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../ui/states.dart';
-
-class _P {
-  static const surface = app_colors.surface;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-  static const success = app_colors.success;
-  static const primary = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-}
 
 class SecuritySettingsScreen extends StatefulWidget {
   const SecuritySettingsScreen({super.key});
@@ -287,7 +276,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       const SizedBox(height: 20),
                       Text('App Lock',
                           style: TextStyle(
-                              color: _P.muted, fontWeight: FontWeight.w600)),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 10),
                       ValueListenableBuilder<bool>(
                         valueListenable: AppLock.enabled,
@@ -297,7 +286,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                             title: const Text('App Lock'),
                             subtitle: Text(
                               'Require biometrics or a PIN when you come back',
-                              style: TextStyle(color: _P.muted, fontSize: 12),
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                             ),
                             value: enabled,
                             onChanged: (v) async {
@@ -321,15 +310,15 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       const SizedBox(height: 24),
                       Text('Security',
                           style: TextStyle(
-                              color: _P.muted, fontWeight: FontWeight.w600)),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: _P.surface,
+                          color: Theme.of(context).colorScheme.surface,
                           borderRadius: BorderRadius.circular(14),
                           border:
-                              Border.all(color: _P.border.withValues(alpha: 0.5)),
+                              Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
                         ),
                         child: Column(
                           children: [
@@ -340,8 +329,8 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                       ? Icons.verified_user_outlined
                                       : Icons.shield_outlined,
                                   color: _totpFactor != null
-                                      ? _P.success
-                                      : _P.muted,
+                                      ? Theme.of(context).colorScheme.tertiary
+                                      : Theme.of(context).colorScheme.onSurfaceVariant,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 12),
@@ -357,7 +346,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                             ? 'Enabled (Authenticator app)'
                                             : 'Off · Add an extra layer of security',
                                         style: TextStyle(
-                                            color: _P.muted, fontSize: 12),
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                                       ),
                                     ],
                                   ),
@@ -378,9 +367,9 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                             Row(
                               children: [
                                 Icon(Icons.devices_other_outlined,
-                                    color: _P.muted, size: 20),
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
                                 const SizedBox(width: 12),
-                                const Expanded(
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -390,7 +379,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                       Text(
                                         'Sign out all other devices immediately',
                                         style: TextStyle(
-                                            color: _P.muted, fontSize: 12),
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                                       ),
                                     ],
                                   ),
@@ -421,7 +410,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       const SizedBox(height: 24),
                       Text('Change password',
                           style: TextStyle(
-                              color: _P.muted, fontWeight: FontWeight.w600)),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 10),
                       _SettingsField(
                           controller: _password,
@@ -443,8 +432,8 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       FilledButton(
                           onPressed: _saving ? null : _save,
                           style: FilledButton.styleFrom(
-                            backgroundColor: _P.primary,
-                            foregroundColor: _P.darkOnAccent,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
                             minimumSize: const Size.fromHeight(50),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),
@@ -452,7 +441,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                 fontSize: 16, fontWeight: FontWeight.w700),
                           ),
                           child: _saving
-                              ? const BroSpinner(size: 20, color: _P.darkOnAccent)
+                              ? BroSpinner(size: 20, color: Theme.of(context).colorScheme.onPrimary)
                               : const Text('Save changes')),
                     ]),
                   )),
@@ -482,31 +471,31 @@ class _SettingsFieldState extends State<_SettingsField> {
   Widget build(BuildContext context) => TextField(
         controller: widget.controller,
         obscureText: _obscured,
-        style: const TextStyle(color: _P.text),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           labelText: widget.label,
-          labelStyle: const TextStyle(color: _P.muted),
-          prefixIcon: Icon(widget.icon, color: _P.muted),
+          labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          prefixIcon: Icon(widget.icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
           suffixIcon: widget.obscure
               ? IconButton(
                   icon: Icon(
                     _obscured
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
-                    color: _P.muted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   tooltip: _obscured ? 'Show password' : 'Hide password',
                   onPressed: () => setState(() => _obscured = !_obscured),
                 )
               : null,
           filled: true,
-          fillColor: _P.surface,
+          fillColor: Theme.of(context).colorScheme.surface,
           border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: _P.primary, width: 1.5)),
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
         ),
       );
 }

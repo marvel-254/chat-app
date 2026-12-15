@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/people_search_history.dart';
 import '../../services/presence.dart';
@@ -11,18 +10,6 @@ import '../../ui/motion.dart';
 import 'widgets/avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../widgets/recent_people_searches.dart';
-
-class _P {
-  static const surface = app_colors.surface;
-  static const surfaceHigh = app_colors.surfaceHigh;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-  static const primary = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-  static const success = app_colors.success;
-  static const bg = app_colors.bg;
-}
 
 class SuggestFriendsScreen extends StatefulWidget {
   const SuggestFriendsScreen({
@@ -298,7 +285,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
       body: _buildBody(),
       actions: [
         IconButton(
-          icon: const Icon(Icons.settings_outlined),
+          icon: Icon(Icons.settings_outlined),
           tooltip: 'Settings',
           onPressed: () => context.push('/settings'),
         ),
@@ -315,12 +302,12 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
-              color: _P.surface,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: _searchFocusNode.hasFocus
-                    ? _P.primary.withValues(alpha: 0.6)
-                    : _P.border.withValues(alpha: 0.35),
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
+                    : Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
                 width: 1.2,
               ),
               boxShadow: [
@@ -334,21 +321,21 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
             child: TextField(
               controller: _search,
               focusNode: _searchFocusNode,
-              style: const TextStyle(color: _P.text, fontSize: 14),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Search people or @username...',
                 hintStyle: TextStyle(
-                    color: _P.muted.withValues(alpha: 0.7), fontSize: 14),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: _P.primary, size: 22),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 14),
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 22),
                 filled: false,
                 border: InputBorder.none,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 suffixIcon: _search.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear_rounded,
-                            color: _P.muted, size: 20),
+                        icon: Icon(Icons.clear_rounded,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
                         onPressed: _clearSearch,
                         tooltip: 'Clear search',
                       )
@@ -376,7 +363,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               itemCount: _categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, __) => SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final cat = _categories[index];
                 final selected = index == _selectedCategoryIndex;
@@ -384,22 +371,22 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
                   label: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(cat.icon, size: 16, color: selected ? _P.darkOnAccent : _P.muted),
-                      const SizedBox(width: 6),
+                      Icon(cat.icon, size: 16, color: selected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurfaceVariant),
+                      SizedBox(width: 6),
                       Text(cat.label),
                     ],
                   ),
                   selected: selected,
                   onSelected: (_) => _onCategoryChanged(index),
-                  selectedColor: _P.primary,
-                  backgroundColor: _P.surface,
+                  selectedColor: Theme.of(context).colorScheme.primary,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
                   labelStyle: TextStyle(
-                    color: selected ? _P.darkOnAccent : _P.text,
+                    color: selected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
                   side: BorderSide(
-                    color: selected ? _P.primary : _P.border,
+                    color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                     width: 1.2,
                   ),
                   shape: RoundedRectangleBorder(
@@ -443,7 +430,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
 
     return RefreshIndicator(
       onRefresh: refresh,
-      color: _P.primary,
+      color: Theme.of(context).colorScheme.primary,
       child: CustomScrollView(
         key: PageStorageKey('suggestions-$category'),
         physics: const AlwaysScrollableScrollPhysics(),
@@ -545,12 +532,12 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
             ),
           );
         }
-        return const Padding(
+        return Padding(
           padding: EdgeInsets.fromLTRB(16, 10, 16, 4),
           child: Text(
             'People',
             style: TextStyle(
-              color: _P.muted,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.4,
@@ -577,7 +564,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
                 height: 56,
                 decoration: BoxDecoration(color: block, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,7 +577,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Container(
                       width: 200,
                       height: 12,
@@ -599,7 +586,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Container(
                       width: 120,
                       height: 28,
@@ -658,20 +645,20 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: _P.surfaceHigh,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 shape: BoxShape.circle,
-                border: Border.all(color: _P.border),
+                border: Border.all(color: Theme.of(context).colorScheme.outline),
               ),
-              child: Icon(icon, color: _P.primary, size: 40),
+              child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 40),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             Text(title,
-                style: const TextStyle(
-                    color: _P.text, fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.w600)),
+            SizedBox(height: 8),
             Text(message,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: _P.muted, fontSize: 14, height: 1.5)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14, height: 1.5)),
           ],
         ),
       ),
@@ -685,7 +672,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
       child: Center(
         child: Text(
           category == 'all' ? 'End of suggestions' : 'No more in this category',
-          style: TextStyle(color: _P.muted, fontSize: 13),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
         ),
       ),
     );
@@ -708,7 +695,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
                   height: 46,
                   decoration: BoxDecoration(color: block, shape: BoxShape.circle),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -721,7 +708,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Container(
                         width: 100,
                         height: 12,
@@ -745,27 +732,27 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _P.muted.withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _P.muted.withValues(alpha: 0.2)),
+        border: Border.all(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_rounded, color: _P.muted, size: 20),
-          const SizedBox(width: 10),
+          Icon(Icons.cloud_off_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
+          SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: _P.muted, fontSize: 13, height: 1.4),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
             ),
           ),
           TextButton(
             onPressed: onRetry,
             style: TextButton.styleFrom(
-              foregroundColor: _P.primary,
+              foregroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
-            child: const Text('Retry',
+            child: Text('Retry',
                 style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
@@ -782,38 +769,38 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: _P.surfaceHigh,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
               shape: BoxShape.circle,
-              border: Border.all(color: _P.border.withValues(alpha: 0.3)),
+              border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
             ),
-            child: Icon(Icons.person_search_rounded, color: _P.muted, size: 32),
+            child: Icon(Icons.person_search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 32),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           Text(
             'No results for "$query"',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _P.text,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.w600,
               fontSize: 16,
               height: 1.3,
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             'Try a different name or @username',
             textAlign: TextAlign.center,
-            style: TextStyle(color: _P.muted, fontSize: 13, height: 1.4),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onClear,
-            icon: const Icon(Icons.clear_rounded, size: 18),
-            label: const Text('Clear search',
+            icon: Icon(Icons.clear_rounded, size: 18),
+            label: Text('Clear search',
                 style: TextStyle(fontWeight: FontWeight.w600)),
             style: OutlinedButton.styleFrom(
-              foregroundColor: _P.primary,
-              side: BorderSide(color: _P.primary.withValues(alpha: 0.5)),
+              foregroundColor: Theme.of(context).colorScheme.primary,
+              side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24)),
@@ -867,9 +854,9 @@ class _SuggestionTile extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: _P.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _P.border.withValues(alpha: 0.25)),
+          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.25)),
         ),
         child: Material(
           color: Colors.transparent,
@@ -899,12 +886,12 @@ class _SuggestionTile extends StatelessWidget {
                               width: 14,
                               height: 14,
                               decoration: BoxDecoration(
-                                color: _P.success,
+                                color: Theme.of(context).colorScheme.tertiary,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: _P.bg, width: 2),
+                                border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: _P.success.withValues(alpha: 0.4),
+                                    color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
                                   ),
@@ -915,7 +902,7 @@ class _SuggestionTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   // Info section
                   Expanded(
                     child: Column(
@@ -928,8 +915,8 @@ class _SuggestionTile extends StatelessWidget {
                                 user.label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: _P.text,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurface,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 15.5,
                                 ),
@@ -939,17 +926,17 @@ class _SuggestionTile extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: _P.primary.withValues(alpha: 0.15),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.star_rounded, size: 10, color: _P.primary),
-                                    const SizedBox(width: 2),
+                                    Icon(Icons.star_rounded, size: 10, color: Theme.of(context).colorScheme.primary),
+                                    SizedBox(width: 2),
                                     Text('Close Friend',
                                         style: TextStyle(
-                                          color: _P.primary,
+                                          color: Theme.of(context).colorScheme.primary,
                                           fontSize: 9,
                                           fontWeight: FontWeight.w700,
                                         )),
@@ -958,30 +945,30 @@ class _SuggestionTile extends StatelessWidget {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 3),
+                        SizedBox(height: 3),
                         Text(
                           '@${user.username}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: _P.muted, fontSize: 12.5),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5),
                         ),
                         if (user.suggestionReason.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          SizedBox(height: 4),
                           Row(
                             children: [
                               Icon(
                                 _getSuggestionIcon(user.suggestionType),
                                 size: 11,
-                                color: _P.muted.withValues(alpha: 0.7),
+                                color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                               ),
-                              const SizedBox(width: 4),
+                              SizedBox(width: 4),
                               Expanded(
                                 child: Text(
                                   user.suggestionReason,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: _P.muted.withValues(alpha: 0.7),
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                                     fontSize: 11,
                                     fontStyle: FontStyle.italic,
                                   ),
@@ -991,15 +978,15 @@ class _SuggestionTile extends StatelessWidget {
                           ),
                         ],
                         if (mutualText != null) ...[
-                          const SizedBox(height: 4),
+                          SizedBox(height: 4),
                           Row(
                             children: [
-                              Icon(Icons.people_outline, size: 11, color: _P.primary),
-                              const SizedBox(width: 4),
+                              Icon(Icons.people_outline, size: 11, color: Theme.of(context).colorScheme.primary),
+                              SizedBox(width: 4),
                               Text(
                                 mutualText,
                                 style: TextStyle(
-                                  color: _P.primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1023,11 +1010,11 @@ class _SuggestionTile extends StatelessWidget {
                             duration: const Duration(milliseconds: 150),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                             decoration: BoxDecoration(
-                              color: _P.primary,
+                              color: Theme.of(context).colorScheme.primary,
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: _P.primary.withValues(alpha: 0.3),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                                   blurRadius: 6,
                                   offset: const Offset(0, 1),
                                 ),
@@ -1036,12 +1023,12 @@ class _SuggestionTile extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.person_add_rounded, size: 14, color: _P.darkOnAccent),
-                                const SizedBox(width: 4),
+                                Icon(Icons.person_add_rounded, size: 14, color: Theme.of(context).colorScheme.onPrimary),
+                                SizedBox(width: 4),
                                 Text(
                                   'Follow',
                                   style: TextStyle(
-                                    color: _P.darkOnAccent,
+                                    color: Theme.of(context).colorScheme.onPrimary,
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -1050,7 +1037,7 @@ class _SuggestionTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                       ] else if (onFollow != null) ...[
                         PressScale(
                           scaleFactor: 0.92,
@@ -1059,19 +1046,19 @@ class _SuggestionTile extends StatelessWidget {
                             duration: const Duration(milliseconds: 150),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                             decoration: BoxDecoration(
-                              color: _P.surfaceHigh,
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: _P.border.withValues(alpha: 0.3)),
+                              border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.check_rounded, size: 14, color: _P.success),
-                                const SizedBox(width: 4),
+                                Icon(Icons.check_rounded, size: 14, color: Theme.of(context).colorScheme.tertiary),
+                                SizedBox(width: 4),
                                 Text(
                                   'Following',
                                   style: TextStyle(
-                                    color: _P.muted,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -1080,7 +1067,7 @@ class _SuggestionTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                       ],
                       // Message button
                       PressScale(
@@ -1090,19 +1077,19 @@ class _SuggestionTile extends StatelessWidget {
                           duration: const Duration(milliseconds: 150),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                           decoration: BoxDecoration(
-                            color: _P.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: _P.primary.withValues(alpha: 0.3)),
+                            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.chat_bubble_outline_rounded, size: 14, color: _P.primary),
-                              const SizedBox(width: 6),
+                              Icon(Icons.chat_bubble_outline_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                              SizedBox(width: 6),
                               Text(
                                 'Message',
                                 style: TextStyle(
-                                  color: _P.primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),

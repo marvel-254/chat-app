@@ -10,59 +10,12 @@ import '../ui/motion.dart';
 import '../ui/feature_nudge.dart';
 import '../models/circle.dart';
 import '../services/circles.dart';
-import '../theme/app_colors.dart' as app_colors;
 import '../widgets/circle_invite_tile.dart';
+import '../../theme/app_colors.dart' as app_colors;
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/desktop_workspace_shell.dart';
 import '../services/onboarding_flags.dart';
 import 'circle_detail_screen.dart';
-
-class _DraggableCircleCard extends StatelessWidget {
-  final Circle circle;
-  final int index;
-  final bool isDragging;
-  final VoidCallback? onTap;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-
-  const _DraggableCircleCard({
-    required this.circle,
-    required this.index,
-    required this.isDragging,
-    this.onTap,
-    this.onEdit,
-    this.onDelete,
-    this.selected = false,
-    this.highlighted = false,
-  });
-
-  final bool selected;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = PressScale(
-      scaleFactor: 0.98,
-      child: _CirclesCard(
-        circle: circle,
-        onEdit: onEdit,
-        onDelete: onDelete,
-        onTap: onTap,
-        selected: selected,
-        highlighted: highlighted,
-      ),
-    );
-
-    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
-      return card;
-    }
-
-    return AnimatedSlideItem(
-      index: index,
-      child: card,
-    );
-  }
-}
 
 class CirclesScreen extends StatefulWidget {
   const CirclesScreen({super.key});
@@ -332,9 +285,9 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
               : null,
           detailSubtitle: 'Pick a circle from the list to see its members',
           detailPane: _selectedCircleId == null
-              ? const Center(
+              ? Center(
                   child: Icon(Icons.groups_outlined,
-                      color: app_colors.P.muted, size: 56))
+                      color: Theme.of(context).colorScheme.onSurfaceVariant, size: 56))
               : CircleDetailScreen(
                   circleId: _selectedCircleId!,
                   embedded: true,
@@ -420,10 +373,10 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: app_colors.P.surface,
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: app_colors.P.border.withValues(alpha: 0.4)),
+                        color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,38 +441,10 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
                                   itemCount: _circles.length,
-<<<<<<< HEAD
-                                  proxyDecorator: (child, index, animation) {
-                                    final t = Curves.easeOut.transform(animation.value);
-                                    final scale = 1.0 + (0.08 * t);
-                                    final elevation = 8.0 * t;
-                                    if (reduceMotionOf(context)) {
-                                      return child;
-                                    }
-                                    return AnimatedBuilder(
-                                      animation: animation,
-                                      builder: (context, child) {
-                                        return Transform.scale(
-                                          scale: scale,
-                                          child: Material(
-                                            elevation: elevation,
-                                            borderRadius: BorderRadius.circular(12),
-                                            color: app_colors.P.surface,
-                                            child: child,
-=======
                                   buildDefaultDragHandles:
                                       reduceMotionOf(context),
-                                  onReorder: (oldIndex, newIndex) {
-                                    setState(() {
-                                      if (newIndex > oldIndex) newIndex--;
-                                      final circle =
-                                          _circles.removeAt(oldIndex);
-                                      _circles.insert(newIndex, circle);
-                                    });
-                                  },
                                   onReorderItem: (oldIndex, newIndex) {
                                     setState(() {
-                                      if (newIndex > oldIndex) newIndex--;
                                       final circle =
                                           _circles.removeAt(oldIndex);
                                       _circles.insert(newIndex, circle);
@@ -539,44 +464,24 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                         return Opacity(
                                           opacity: reduceMotionOf(context)
                                               ? 1.0
-                                              : 1.0 - 0.15 * (1 - animation.value),
+                                              : 1.0 -
+                                                  0.15 *
+                                                      (1 - animation.value),
                                           child: Transform.scale(
                                             scale: scale,
                                             child: Material(
-                                              color: app_colors.P.surface,
+                                              color: Theme.of(context).colorScheme.surface,
                                               elevation: 12,
                                               borderRadius:
                                                   BorderRadius.circular(12),
                                               child: child,
                                             ),
->>>>>>> 559ce47 (feat: circle drag reorder with spring preview)
                                           ),
                                         );
                                       },
                                       child: child,
                                     );
                                   },
-<<<<<<< HEAD
-                                  onReorderItem: (oldIndex, newIndex) {
-                                    setState(() {
-                                      final item = _circles.removeAt(oldIndex);
-                                      _circles.insert(newIndex, item);
-                                    });
-                                  },
-                                  itemBuilder: (context, index) {
-                                    final circle = _circles[index];
-                                    return KeyedSubtree(
-                                      key: ValueKey(circle.id),
-                                      child: _DraggableCircleCard(
-                                        circle: circle,
-                                        index: index,
-                                        isDragging: false,
-                                        onEdit: () => _showEditCircleDialog(circle),
-                                        onDelete: () => _deleteCircle(circle.id, circle.name),
-                                        onTap: () => _openCircle(circle, index, wide),
-                                        selected: _selectedCircleId == circle.id,
-                                        highlighted: _keyboardIndex == index,
-=======
                                   itemBuilder: (context, index) {
                                     final circle = _circles[index];
                                     return ReorderableDelayedDragStartListener(
@@ -600,7 +505,6 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
                                                 _keyboardIndex == index,
                                           ),
                                         ),
->>>>>>> 559ce47 (feat: circle drag reorder with spring preview)
                                       ),
                                     );
                                   },
@@ -701,17 +605,17 @@ class _CirclesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      hoverColor: app_colors.P.surfaceHigh.withValues(alpha: 0.6),
-      focusColor: app_colors.P.surfaceHigh.withValues(alpha: 0.6),
+      hoverColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+      focusColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: app_colors.P.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected || highlighted
-                ? app_colors.P.primary.withValues(alpha: 0.7)
-                : app_colors.P.border.withValues(alpha: 0.4),
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.7)
+                : Theme.of(context).colorScheme.outline.withValues(alpha: 0.4),
           ),
         ),
         child: Row(
@@ -720,14 +624,14 @@ class _CirclesCard extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: app_colors.P.primary.withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Center(
                 child: Text(
                   getInitials(circle.name),
-                  style: const TextStyle(
-                    color: app_colors.P.primary,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w700,
                     fontSize: 18,
                   ),
@@ -741,8 +645,8 @@ class _CirclesCard extends StatelessWidget {
                 children: [
                   Text(
                     circle.name,
-                    style: const TextStyle(
-                      color: app_colors.P.text,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -752,21 +656,21 @@ class _CirclesCard extends StatelessWidget {
                   if (circle.description?.isNotEmpty == true)
                     Text(
                       circle.description ?? '',
-                      style: const TextStyle(
-                          color: app_colors.P.muted, fontSize: 13),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.people,
-                          size: 12, color: app_colors.P.muted),
+                      Icon(Icons.people,
+                          size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 4),
                       Text(
                         '${circle.memberCount} members',
-                        style: const TextStyle(
-                            color: app_colors.P.muted, fontSize: 12),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                       const SizedBox(width: 8),
                       if (circle.isMember == false)
@@ -774,13 +678,13 @@ class _CirclesCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: app_colors.P.primary.withValues(alpha: 0.14),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Not a member',
                             style: TextStyle(
-                              color: app_colors.P.primary,
+                              color: Theme.of(context).colorScheme.primary,
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),

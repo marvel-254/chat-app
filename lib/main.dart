@@ -1,17 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'services/call_feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     hide Presence; // app's services/presence.dart takes precedence
 import 'package:go_router/go_router.dart';
+import 'services/logfire_telemetry.dart';
 import 'services/app_lock.dart';
 import 'services/app_update.dart';
 import 'screens/call_screen.dart';
 import 'screens/recent_calls_screen.dart';
-import 'services/calls.dart';
-import 'models/call_record.dart';
 import 'services/push_message_target.dart';
 import 'screens/circles_screen.dart';
 import 'screens/lock_gate.dart';
@@ -60,6 +58,9 @@ void _setupAuthGateCallback() {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Logfire telemetry (non-blocking)
+  bootstrapLogfireTelemetry();
 
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -117,6 +118,7 @@ Future<void> _initializePush(Uri launchUri) async {
 }
 
 class _P {
+  // Dark theme (default) - existing values
   static const bg = app_colors.bg;
   static const surface = app_colors.surface;
   static const surfaceHigh = app_colors.surfaceHigh;
@@ -125,6 +127,15 @@ class _P {
   static const muted = app_colors.muted;
   static const primary = app_colors.volt;
   static const darkOnAccent = app_colors.darkOnVolt;
+
+  // Light theme palette
+  static const lightBg = app_colors.P.lightBg;
+  static const lightSurface = app_colors.P.lightSurface;
+  static const lightSurfaceHigh = app_colors.P.lightSurfaceHigh;
+  static const lightBorder = app_colors.P.lightBorder;
+  static const lightText = app_colors.P.lightText;
+  static const lightPrimary = app_colors.P.lightPrimary;
+  static const lightOnVolt = app_colors.P.lightOnVolt;
 }
 
 class BackendConfigurationApp extends StatelessWidget {
@@ -372,61 +383,88 @@ class BroApp extends StatefulWidget {
 }
 
 class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
-  final CallFeedback _incomingFeedback = CallFeedback();
   bool _appLocked = false;
   DateTime? _pausedAt;
   StreamSubscription<AuthState>? _authSub;
+  Timer? _updateCheckTimer;
   bool _foreground = true;
-  String get _activeLocation {
-    final matches = _router.routerDelegate.currentConfiguration;
-    return matches.isEmpty ? '/' : matches.last.matchedLocation;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ConnectionMonitor.start();
+    Presence.bind();
+    IncomingCallPoller.start(
+      navigatorKey: _rootNav,
+      router: _router,
+    );
+    _authSub = Supa.authStateChanges.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        Supa.passwordRecoveryPending.value = true;
+        Presence.resume();
+        _router.go('/reset-password');
+      } else if (state.session != null) {
+        Presence.resume();
+      } else {
+        Supa.passwordRecoveryPending.value = false;
+        Presence.unbind();
+        IncomingCallPoller.closeIncoming();
+      }
+    });
+    PushNavigation.initialize(_router);
+    AppLock.enabled.addListener(_onLockPref);
+    unawaited(AppLock.bootstrap());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpdate());
+    _startBackgroundUpdateChecks();
   }
 
   void _onLockPref() {
     if (!mounted) return;
-    if (AppLock.enabled.value) {
-      IncomingCallPoller.closeIncoming();
-      setState(() => _appLocked = true);
-    } else {
-      setState(() => _appLocked = false);
-    }
+    final locked = AppLock.enabled.value;
+    setState(() => _appLocked = locked);
+    IncomingCallPoller.setAppLocked(locked);
   }
 
   Future<void> _maybePromptUpdate() async {
     await Future<void>.delayed(const Duration(seconds: 2));
     final ctx = _rootNav.currentContext;
-    if (ctx == null || !ctx.mounted) return;
-    await AppUpdate.promptIfNeeded(context: ctx, currentVersion: appVersion);
+    if (ctx == null || !ctx.mounted || !mounted) return;
+    try {
+      await AppUpdate.promptIfNeeded(context: ctx, currentVersion: appVersion);
+    } catch (_) {
+      // Silently ignore update prompt failures on startup.
+    }
   }
 
   /// Start periodic background update checks (every 6 hours).
+  /// The initial startup check runs from [_maybePromptUpdate].
   void _startBackgroundUpdateChecks() {
-    unawaited(_periodicUpdateCheck());
+    _updateCheckTimer = Timer.periodic(
+      AppUpdate.checkInterval,
+      (_) => unawaited(_backgroundUpdateCheck()),
+    );
   }
 
-  Future<void> _periodicUpdateCheck() async {
-    // Check immediately in the background, then every 6 hours
-    while (mounted) {
-      await Future<void>.delayed(AppUpdate.checkInterval);
-      if (!mounted) break;
-      try {
-        final update = await AppUpdate.backgroundCheck(appVersion);
-        if (update == null || !mounted || !_foreground) continue;
-        final ctx = _rootNav.currentContext;
-        if (ctx == null || !ctx.mounted) continue;
-        await AppUpdate.promptIfNeeded(
-          context: ctx,
-          currentVersion: appVersion,
-          latest: update,
-        );
-      } catch (_) {
-        // Silently ignore background check failures
-      }
+  Future<void> _backgroundUpdateCheck() async {
+    try {
+      final update = await AppUpdate.backgroundCheck(appVersion);
+      if (update == null || !mounted || !_foreground) return;
+      final ctx = _rootNav.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      await AppUpdate.promptIfNeeded(
+        context: ctx,
+        currentVersion: appVersion,
+        latest: update,
+      );
+    } catch (_) {
+      // Silently ignore background check failures.
     }
   }
 
   @override
   void dispose() {
+    _updateCheckTimer?.cancel();
     IncomingCallPoller.dispose();
     _authSub?.cancel();
     Presence.unbind();
@@ -440,6 +478,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     if (_foreground) {
+      IncomingCallPoller.onForeground();
       Presence.resume();
       PushNotifications.refresh();
       unawaited(_lockIfTimedOut());
@@ -460,6 +499,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         pausedAt == null ? Duration.zero : DateTime.now().difference(pausedAt);
     if (elapsed >= Duration(seconds: timeout) && mounted) {
       setState(() => _appLocked = true);
+      IncomingCallPoller.setAppLocked(true);
     }
   }
 
@@ -482,75 +522,75 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
                 useMaterial3: true,
                 brightness: Brightness.light,
                 fontFamily: 'Space Grotesk',
-                scaffoldBackgroundColor: app_colors.surface,
+                scaffoldBackgroundColor: _P.lightBg,
                 colorScheme: ColorScheme.light(
-                  primary: _P.primary,
-                  onPrimary: _P.darkOnAccent,
-                  surface: app_colors.surface,
-                  surfaceContainerHighest: app_colors.surfaceHigh,
-                  onSurface: app_colors.text,
-                  outline: app_colors.border,
+                  primary: _P.lightPrimary,
+                  onPrimary: _P.lightOnVolt,
+                  surface: _P.lightSurface,
+                  surfaceContainerHighest: _P.lightSurfaceHigh,
+                  onSurface: _P.lightText,
+                  outline: _P.lightBorder,
                 ),
                 appBarTheme: const AppBarTheme(
-                  backgroundColor: app_colors.surface,
+                  backgroundColor: _P.lightSurface,
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   titleTextStyle: TextStyle(
-                    color: app_colors.text,
+                    color: _P.lightText,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 cardTheme: CardThemeData(
-                  color: app_colors.surface,
+                  color: _P.lightSurface,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: app_colors.border.withValues(alpha: 0.35)),
+                    side: BorderSide(color: _P.lightBorder.withValues(alpha: 0.35)),
                   ),
                 ),
                 dialogTheme: DialogThemeData(
-                  backgroundColor: app_colors.surface,
+                  backgroundColor: _P.lightSurface,
                   surfaceTintColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(color: app_colors.border.withValues(alpha: 0.4)),
+                    side: BorderSide(color: _P.lightBorder.withValues(alpha: 0.4)),
                   ),
                   titleTextStyle: const TextStyle(
-                    color: app_colors.text,
+                    color: _P.lightText,
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 bottomSheetTheme: const BottomSheetThemeData(
-                  backgroundColor: app_colors.surface,
+                  backgroundColor: _P.lightSurface,
                   surfaceTintColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                   ),
                 ),
                 snackBarTheme: SnackBarThemeData(
-                  backgroundColor: app_colors.surfaceHigh,
-                  contentTextStyle: const TextStyle(color: app_colors.text),
+                  backgroundColor: _P.lightSurfaceHigh,
+                  contentTextStyle: const TextStyle(color: _P.lightText),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                   behavior: SnackBarBehavior.floating,
                 ),
                 dividerTheme: DividerThemeData(
-                  color: app_colors.border.withValues(alpha: 0.4),
+                  color: _P.lightBorder.withValues(alpha: 0.4),
                   space: 1,
                   thickness: 1,
                 ),
                 floatingActionButtonTheme: FloatingActionButtonThemeData(
-                  backgroundColor: _P.primary,
-                  foregroundColor: _P.darkOnAccent,
+                  backgroundColor: _P.lightPrimary,
+                  foregroundColor: _P.lightOnVolt,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                   elevation: 4,
                 ),
-                textTheme: const TextTheme(bodyMedium: TextStyle(color: app_colors.text)),
+                textTheme: const TextTheme(bodyMedium: TextStyle(color: _P.lightText)),
               ),
               darkTheme: ThemeData(
                 useMaterial3: true,
@@ -648,6 +688,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
             title: 'BRO is locked',
             reason: 'Unlock BRO',
             onUnlocked: () {
+              IncomingCallPoller.setAppLocked(false);
               if (mounted) setState(() => _appLocked = false);
             },
           ),

@@ -42,6 +42,7 @@ jobs:
           FIREBASE_WEB_PROJECT_ID: ${{ vars.FIREBASE_WEB_PROJECT_ID }}
           FIREBASE_WEB_VAPID_KEY: ${{ vars.FIREBASE_WEB_VAPID_KEY }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          PUBLIC_DOWNLOAD_BASE_URL: ${{ vars.PUBLIC_DOWNLOAD_BASE_URL }}
           BASE_HREF: /chat-app/app/
         run: |
           test "$SUPABASE_URL" = 'https://dbfgyehzgrmsajpwydps.supabase.co'
@@ -77,11 +78,13 @@ jobs:
         run: cp build/web/app/index.html build/web/app/404.html
 
       - name: Generate sitemap.xml with current deploy date
+        env:
+          PUBLIC_DOWNLOAD_BASE_URL: ${{ vars.PUBLIC_DOWNLOAD_BASE_URL }}
         run: |
           set -euo pipefail
           python3 scripts/generate_sitemap.py
-          cp web/sitemap.xml build/web/sitemap.xml
-          echo "Generated sitemap.xml with lastmod=$(date -u +%Y-%m-%d)"
+          cp web/sitemap.xml web/release.json build/web/
+          echo "Generated sitemap.xml and cached release metadata with lastmod=$(date -u +%Y-%m-%d)"
 
       - name: Verify structure
         run: |

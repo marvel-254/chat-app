@@ -10,6 +10,8 @@ class LegacyMessageCodec {
   static const unversioned = 'legacy_unversioned';
   static const signal = 'signal_v1';
   static const poll = 'poll_v1';
+  static const gameChallenge = 'game_challenge_v1';
+  static const watchParty = 'watch_party_v1';
 
   static Uint8List historicalKey(String first, String second) {
     final ordered = [first, second]..sort();

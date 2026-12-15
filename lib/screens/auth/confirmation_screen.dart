@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart' show BroSpinner;
@@ -47,7 +46,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        color: app_colors.P.bg,
+        color: Theme.of(context).colorScheme.surface,
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -62,43 +61,43 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: app_colors.P.primary.withValues(alpha: 0.08),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(
-                        color: app_colors.P.primary.withValues(alpha: 0.25),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: app_colors.P.primary.withValues(alpha: 0.12),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           blurRadius: 28,
                         ),
                       ],
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Icon(
                         Icons.mark_email_unread_outlined,
-                        color: app_colors.P.primary,
+                        color: Theme.of(context).colorScheme.primary,
                         size: 40,
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'Check your email',
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.4,
-                      color: app_colors.P.text,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'We sent a confirmation link to\n${widget.email}. Tap it to activate your account, then sign in.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       height: 1.45,
-                      color: app_colors.P.muted,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -109,7 +108,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                       child: SoftErrorBanner(message: _error!),
                     ),
                   if (_sent)
-                    const _InfoNote(
+                    _InfoNote(
                       message: 'Confirmation email sent again. Check your inbox.',
                     ),
                   SizedBox(
@@ -118,8 +117,8 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _resending ? null : _resend,
                       icon: _resending
-                          ? const BroSpinner(
-                              size: 18, color: app_colors.P.text)
+                          ? BroSpinner(
+                              size: 18, color: Theme.of(context).colorScheme.onSurface)
                           : const Icon(Icons.mark_email_read_outlined),
                       label: Text(
                         _resending ? 'Sending…' : 'Resend confirmation',
@@ -129,9 +128,9 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: app_colors.P.text,
+                        foregroundColor: Theme.of(context).colorScheme.onSurface,
                         side: BorderSide(
-                          color: app_colors.P.primary.withValues(alpha: 0.4),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                         ),
                         shape: const StadiumBorder(),
                       ),
@@ -140,10 +139,10 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: () => context.go('/login'),
-                    child: const Text(
+                    child: Text(
                       'Back to Sign In',
                       style: TextStyle(
-                        color: app_colors.P.primary,
+                        color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -159,7 +158,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
 }
 
 class _InfoNote extends StatelessWidget {
-  const _InfoNote({required this.message});
+  _InfoNote({required this.message});
 
   final String message;
 
@@ -170,20 +169,20 @@ class _InfoNote extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: app_colors.P.success.withValues(alpha: 0.10),
-        border: Border.all(color: app_colors.P.success.withValues(alpha: 0.35)),
+        color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.10),
+        border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.35)),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_outline,
-              color: app_colors.P.success, size: 20),
+          Icon(Icons.check_circle_outline,
+              color: Theme.of(context).colorScheme.tertiary, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: app_colors.P.text,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 13,
                 height: 1.35,
               ),
