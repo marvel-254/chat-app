@@ -29,7 +29,10 @@
   const changelogExpand = document.getElementById('changelog-expand');
 
   const formatBytes = (bytes) => bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : '';
-  const latestAssetDownloadUrl = (asset) => asset.url || `https://github.com/${repo}/releases/latest/download/${encodeURIComponent(asset.name)}`;
+  const latestAssetDownloadUrl = (asset, useFirstPartyMirror = false) =>
+    useFirstPartyMirror && asset.url
+      ? asset.url
+      : `https://github.com/${repo}/releases/latest/download/${encodeURIComponent(asset.name)}`;
 
   // Commit type detection from message prefix
   function getCommitType(message) {
@@ -118,13 +121,18 @@
       const tag = release.tag || 'Latest';
       initApkVerification(assets);
       if (primary) {
-        const meta = `v${tag.replace(/^v/, '')} · ${formatBytes(primary.size)}`;
-        if (mainBtn) { mainBtn.href = latestAssetDownloadUrl(primary); mainBtn.setAttribute('download', primary.name); }
+        const meta = firstPartyMetadata
+          ? `v${tag.replace(/^v/, '')} · ${formatBytes(primary.size)}`
+          : 'Always points to the latest stable release';
+        const downloadUrl = latestAssetDownloadUrl(primary, firstPartyMetadata);
+        if (mainBtn) { mainBtn.href = downloadUrl; mainBtn.setAttribute('download', primary.name); }
         if (mainMain) mainMain.textContent = 'Download BRO';
         if (mainMeta) mainMeta.textContent = meta;
-        if (heroBtn) heroBtn.href = latestAssetDownloadUrl(primary);
-        if (heroLabel) heroLabel.textContent = `Download BRO for Android (${tag})`;
-        if (infoEl) infoEl.textContent = `${tag} · ${primary.name} ${formatBytes(primary.size) ? `(${formatBytes(primary.size)})` : ''}`;
+        if (heroBtn) heroBtn.href = downloadUrl;
+        if (heroLabel) heroLabel.textContent = firstPartyMetadata ? `Download BRO for Android (${tag})` : 'Download the latest Android release';
+        if (infoEl) infoEl.textContent = firstPartyMetadata
+          ? `${tag} · ${primary.name} ${formatBytes(primary.size) ? `(${formatBytes(primary.size)})` : ''}`
+          : 'Latest Android release · architecture-specific APKs';
         const checksumList = document.getElementById('apk-checksum-list');
         if (checksumList) {
           checksumList.replaceChildren();
@@ -139,11 +147,11 @@
           });
         }
       }
-      if (arm64 && linkArm64) { linkArm64.href = latestAssetDownloadUrl(arm64); linkArm64.removeAttribute('hidden'); }
-      if (v7a && linkV7a) { linkV7a.href = latestAssetDownloadUrl(v7a); linkV7a.removeAttribute('hidden'); }
-      if (x86 && linkX86) { linkX86.href = latestAssetDownloadUrl(x86); linkX86.removeAttribute('hidden'); }
+      if (arm64 && linkArm64) { linkArm64.href = latestAssetDownloadUrl(arm64, firstPartyMetadata); linkArm64.removeAttribute('hidden'); }
+      if (v7a && linkV7a) { linkV7a.href = latestAssetDownloadUrl(v7a, firstPartyMetadata); linkV7a.removeAttribute('hidden'); }
+      if (x86 && linkX86) { linkX86.href = latestAssetDownloadUrl(x86, firstPartyMetadata); linkX86.removeAttribute('hidden'); }
       renderChangelog(metadata.changes || [], tag);
-      updateStructuredData(release);
+      updateStructuredData(release, firstPartyMetadata);
       updateReleaseListSchema(metadata.releases || []);
     } catch (err) {
       console.warn('Release metadata unavailable:', err);
@@ -154,7 +162,7 @@
   }
 
   // Update structured data for crawlers / AI agents
-  function updateStructuredData(release) {
+  function updateStructuredData(release, firstPartyMetadata = false) {
     if (!release) return;
     const tag = release.tag || 'latest';
     const assets = release.asset_details || [];
@@ -169,8 +177,8 @@
         data.version = tag.replace(/^v/, '');
         data.datePublished = release.published_at ? release.published_at.split('T')[0] : new Date().toISOString().split('T')[0];
         data.releaseNotes = release.body || '';
-        data.downloadUrl = latestAssetDownloadUrl(primary);
-        data.installUrl = latestAssetDownloadUrl(primary);
+        data.downloadUrl = latestAssetDownloadUrl(primary, firstPartyMetadata);
+        data.installUrl = latestAssetDownloadUrl(primary, firstPartyMetadata);
         appSchema.textContent = JSON.stringify(data, null, 2);
       } catch (e) { console.warn('Schema update failed:', e); }
     }
