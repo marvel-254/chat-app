@@ -1,0 +1,44 @@
+name: PR Agent
+
+# Self-hosted PR Agent, powered by OpenRouter's free router model.
+# - Auto-reviews / describes PRs on open, reopen, ready-for-review, and new commits.
+# - Responds to slash commands (/review, /describe, /ask, ...) in PR comments.
+#
+# The OPENROUTER_API_KEY repository secret holds the API key. It is referenced
+# both through PR-Agent's `openrouter__key` setting and LiteLLM's native
+# `OPENROUTER_API_KEY` environment variable.
+# Note: plain `pull_request` does not expose secrets for forked PRs. Switch to
+# `pull_request_target` if you accept external contributions.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  issue_comment:
+    types: [created]
+
+jobs:
+  pr_agent_job:
+    # Skip bot-authored events (e.g. Dependabot) to avoid review loops.
+    if: ${{ github.event.sender.type != 'Bot' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    name: Run PR Agent on PRs and reply to /commands
+    steps:
+      - name: PR Agent action step
+        id: pragent
+        uses: the-pr-agent/pr-agent@main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Set the model here as well as in .pr_agent.toml: the Action loads repo
+          # settings from the base branch, which may not have the config file yet.
+          CONFIG__MODEL: "openrouter/free"
+          CONFIG__FALLBACK_MODELS: "[]"
+          openrouter__key: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "true"
+          github_action_config.auto_improve: "false"
+          github_action_config.pr_actions: '["opened", "reopened", "ready_for_review", "synchronize", "review_requested"]'
