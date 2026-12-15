@@ -14,7 +14,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:math' as math;
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/attachment_media.dart';
 import '../../services/presence.dart';
@@ -42,21 +41,7 @@ import 'conversation_list_screen.dart';
 import '../lock_gate.dart';
 import '../../services/app_lock.dart';
 
-const _adaptiveBreakpoint = app_colors.adaptiveBreakpoint;
-
-class _P {
-  static const bg = app_colors.bg;
-  static const surface = app_colors.surface;
-  static const surfaceHigh = app_colors.surfaceHigh;
-  static const surfaceLow = app_colors.surfaceLow;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-  static const success = app_colors.success;
-  static const primary = app_colors.volt;
-  static const volt = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-}
+const _adaptiveBreakpoint = 600.0;
 
 BoxDecoration _chatCanvas(String name, {String? imageUrl}) =>
     app_colors.chatCanvas(name, imageUrl: imageUrl);
@@ -292,7 +277,7 @@ class _ChatScreenState extends State<ChatScreen> {
     };
     final selected = await showModalBottomSheet<Duration?>(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => SafeArea(
           child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -742,7 +727,7 @@ class _ChatScreenState extends State<ChatScreen> {
         .toList();
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => StreamBuilder<AuthState>(
         stream: Supa.authStateChanges,
         builder: (context, _) {
@@ -845,7 +830,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   children: [
                     const Text('Message outbox',
                         style: TextStyle(
-                            color: _P.text,
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 17,
                             fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
@@ -858,7 +843,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               : Icons.schedule_send_outlined,
                           color: item.status == 'failed'
                               ? Colors.orangeAccent
-                              : _P.primary,
+                              : Theme.of(context).colorScheme.primary,
                         ),
                         title: Text(item.content,
                             maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -893,7 +878,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _showChatMenu(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1023,16 +1008,16 @@ class _ChatScreenState extends State<ChatScreen> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setLocal) => AlertDialog(
-            backgroundColor: _P.surface,
+            backgroundColor: Theme.of(context).colorScheme.surface,
             title: Text('Report @${peer.username}',
-                style: const TextStyle(color: _P.text)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('Why are you reporting this person?',
-                      style: TextStyle(color: _P.muted, fontSize: 13)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                   const SizedBox(height: 8),
                   RadioGroup<String>(
                     groupValue: chosen,
@@ -1053,7 +1038,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             dense: true,
                             value: option.$1,
                             title: Text(option.$2,
-                                style: const TextStyle(color: _P.text)),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                           ),
                       ],
                     ),
@@ -1061,7 +1046,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   TextField(
                     controller: detailsCtrl,
                     maxLines: 3,
-                    style: const TextStyle(color: _P.text),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                     decoration: const InputDecoration(
                       labelText: 'Details (optional)',
                       hintText: 'What happened?',
@@ -1106,12 +1091,12 @@ class _ChatScreenState extends State<ChatScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _P.surface,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text('Block @${peer.username}?',
-            style: const TextStyle(color: _P.text)),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         content: const Text(
             'You will no longer receive messages or calls from this person.',
-            style: TextStyle(color: _P.muted)),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -1133,7 +1118,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // the reaction row. This picker is only for adding new reactions.
     await showModalBottomSheet(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1143,7 +1128,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Text(
                 'React to message',
                 style: TextStyle(
-                    color: _P.text, fontSize: 16, fontWeight: FontWeight.w600),
+                    color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             const Divider(height: 1),
@@ -1224,8 +1209,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     children: [
                       Text(
                         'Edit ${index + 1} · ${_formatDateTime(editedAt)}',
-                        style: const TextStyle(
-                            color: _P.muted,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 12,
                             fontWeight: FontWeight.w500),
                       ),
@@ -1233,7 +1218,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: _P.surfaceHigh,
+                          color: Theme.of(context).colorScheme.surfaceHigh,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Column(
@@ -1249,7 +1234,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             Text(
                               entry['previous_content'] as String,
                               style:
-                                  const TextStyle(color: _P.text, fontSize: 14),
+                                  TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -1262,7 +1247,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             Text(
                               entry['new_content'] as String,
                               style:
-                                  const TextStyle(color: _P.text, fontSize: 14),
+                                  TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
                             ),
                           ],
                         ),
@@ -1308,7 +1293,7 @@ class _ChatScreenState extends State<ChatScreen> {
         isMine && messageAge <= const Duration(hours: 1);
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (isMine)
@@ -1445,7 +1430,7 @@ class _ChatScreenState extends State<ChatScreen> {
     HapticFeedback.selectionClick();
     showModalBottomSheet(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1460,7 +1445,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: _P.muted.withValues(alpha: 0.35),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1507,8 +1492,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   _AttachActionItem(
                     icon: Icons.auto_awesome_rounded,
                     label: 'Stickers',
-                    color: _P.primary,
-                    iconColor: _P.darkOnAccent,
+                    color: Theme.of(context).colorScheme.primary,
+                    iconColor: Theme.of(context).colorScheme.onPrimary,
                     onTap: () {
                       Navigator.pop(context);
                       _showStickerPicker();
@@ -1537,7 +1522,7 @@ class _ChatScreenState extends State<ChatScreen> {
     HapticFeedback.selectionClick();
     showModalBottomSheet(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (_) => SafeArea(
         child: SizedBox(
           height: 300,
@@ -1567,7 +1552,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     await showModalBottomSheet(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (_) => SafeArea(
         child: SizedBox(
           height: 350,
@@ -1664,7 +1649,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1683,7 +1668,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1882,10 +1867,10 @@ class _ChatScreenState extends State<ChatScreen> {
                   children: [
                     Text(
                       _peer?.label ?? 'Chat',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: _P.text),
+                          color: Theme.of(context).colorScheme.onSurface),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1924,7 +1909,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     final results = await showModalBottomSheet<List<Map<String, dynamic>>>(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       isDismissible: true,
       enableDrag: true,
@@ -2131,11 +2116,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: _P.surfaceHigh,
+                                      color: Theme.of(context).colorScheme.surfaceHigh,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color:
-                                            _P.primary.withValues(alpha: 0.4),
+                                            Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                                         width: 1.2,
                                       ),
                                       boxShadow: [
@@ -2147,10 +2132,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                         ),
                                       ],
                                     ),
-                                    child: const Center(
-                                      child: Icon(
+                                    child: Center(
+child: Icon(
                                         Icons.keyboard_arrow_down_rounded,
-                                        color: _P.primary,
+                                        color: Theme.of(context).colorScheme.primary,
                                         size: 26,
                                       ),
                                     ),
@@ -2357,11 +2342,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: _P.surfaceHigh,
+                                      color: Theme.of(context).colorScheme.surfaceHigh,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color:
-                                            _P.primary.withValues(alpha: 0.4),
+                                            Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                                         width: 1.2,
                                       ),
                                       boxShadow: [
@@ -2373,10 +2358,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                         ),
                                       ],
                                     ),
-                                    child: const Center(
-                                      child: Icon(
+                                    child: Center(
+child: Icon(
                                         Icons.keyboard_arrow_down_rounded,
-                                        color: _P.primary,
+                                        color: Theme.of(context).colorScheme.primary,
                                         size: 26,
                                       ),
                                     ),
@@ -2440,20 +2425,20 @@ class _EmptyState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: _P.surface,
+                color: Theme.of(context).colorScheme.surface,
                 shape: BoxShape.circle,
-                border: Border.all(color: _P.border),
+                border: Border.all(color: Theme.of(context).colorScheme.outline),
               ),
-              child: const Center(
-                child: Icon(Icons.waving_hand_outlined,
-                    color: _P.primary, size: 36),
+              child: Center(
+child: Icon(Icons.waving_hand_outlined,
+                    color: Theme.of(context).colorScheme.primary, size: 36),
               ),
             ),
             const SizedBox(height: 16),
             Text(
               peerName != null ? 'Say hello to $peerName!' : 'No messages yet',
-              style: const TextStyle(
-                color: _P.text,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
               ),
@@ -2462,7 +2447,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 6),
             const Text(
               'Break the ice with a message or a quick wave.',
-              style: TextStyle(color: _P.muted, fontSize: 13),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
               textAlign: TextAlign.center,
             ),
             if (onSayHello != null) ...[
@@ -2473,8 +2458,8 @@ class _EmptyState extends StatelessWidget {
                   focusNode?.requestFocus();
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: _P.surfaceHigh,
-                  foregroundColor: _P.text,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceHigh,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
                 ),
                 icon: const Text('👋', style: TextStyle(fontSize: 16)),
                 label: const Text('Wave hello',
@@ -2503,18 +2488,18 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined, color: _P.muted, size: 48),
+            Icon(Icons.cloud_off_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 48),
             const SizedBox(height: 12),
             Text(message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: _P.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
             if (detail != null) ...[
               const SizedBox(height: 6),
               Text(detail!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: _P.muted, fontSize: 13, height: 1.4)),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4)),
             ],
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -2549,9 +2534,9 @@ class _PeerStatusLine extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('typing',
-                    style: TextStyle(fontSize: 12, color: _P.primary)),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                 SizedBox(width: 4),
-                _TypingDots(color: _P.primary, size: 4),
+                _TypingDots(color: Theme.of(context).colorScheme.primary, size: 4),
               ],
             )
           : ValueListenableBuilder<int>(
@@ -2560,7 +2545,7 @@ class _PeerStatusLine extends StatelessWidget {
               builder: (_, __, ___) {
                 final game = Presence.game(peerId)?.playingLabel;
                 if (game != null) {
-                  return GamePresenceTag(label: game, color: _P.primary);
+                  return GamePresenceTag(label: game, color: Theme.of(context).colorScheme.primary);
                 }
                 final presence = Presence.label(peerId) ?? fallback;
                 final online = Presence.isOnline(peerId);
@@ -2568,7 +2553,7 @@ class _PeerStatusLine extends StatelessWidget {
                   presence,
                   style: TextStyle(
                     fontSize: 12,
-                    color: online ? _P.success : _P.muted,
+                    color: online ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -2580,7 +2565,7 @@ class _PeerStatusLine extends StatelessWidget {
 }
 
 class _TypingDots extends StatefulWidget {
-  const _TypingDots({this.color = _P.muted, this.size = 6});
+  const _TypingDots({this.color = Theme.of(context).colorScheme.onSurfaceVariant, this.size = 6});
   final Color color;
   final double size;
 
@@ -2761,16 +2746,16 @@ class _TypingIndicator extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: _P.surfaceHigh,
+            color: Theme.of(context).colorScheme.surfaceHigh,
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(16),
               topRight: Radius.circular(16),
               bottomRight: Radius.circular(16),
               bottomLeft: Radius.circular(4),
             ),
-            border: Border.all(color: _P.border),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
-          child: const _TypingDots(color: _P.muted, size: 7),
+          child: const _TypingDots(color: Theme.of(context).colorScheme.onSurfaceVariant, size: 7),
         ),
       ),
     );
@@ -2873,12 +2858,12 @@ class _MessageRow extends StatelessWidget {
         alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         decoration: BoxDecoration(
-          color: _P.primary.withValues(alpha: 0.15),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Icon(
           Icons.reply_rounded,
-          color: _P.primary,
+          color: Theme.of(context).colorScheme.primary,
           size: 24,
         ),
       ),
@@ -2932,12 +2917,12 @@ class _DateLine extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
-            color: _P.surface,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _P.border),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
           child: Text(label,
-              style: const TextStyle(color: _P.muted, fontSize: 12)),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
         ),
       ),
     );
@@ -2988,7 +2973,7 @@ class _ReactionsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final counts = _counts;
     final uniqueEmojis = counts.keys.toList();
-    final mutedColor = mine ? _P.darkOnAccent.withValues(alpha: 0.5) : _P.muted;
+    final mutedColor = mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurfaceVariant;
     return Wrap(
       spacing: 4,
       runSpacing: 2,
@@ -3003,11 +2988,11 @@ class _ReactionsRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: hasReacted
-                  ? _P.volt.withValues(alpha: 0.15)
-                  : _P.surfaceLow.withValues(alpha: 0.5),
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+                  : Theme.of(context).colorScheme.surfaceLow.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(12),
               border: hasReacted
-                  ? Border.all(color: _P.volt, width: 1)
+                  ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1)
                   : Border.all(
                       color: Colors.white.withValues(alpha: 0.08), width: 0.5),
             ),
@@ -3021,7 +3006,7 @@ class _ReactionsRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: hasReacted ? _P.volt : mutedColor,
+                    color: hasReacted ? Theme.of(context).colorScheme.primary : mutedColor,
                   ),
                 ),
               ],
@@ -3225,9 +3210,9 @@ class _VoiceMessageState extends State<_VoiceMessage> {
 
   @override
   Widget build(BuildContext context) {
-    final barColor = widget.mine ? _P.darkOnAccent : _P.text;
+    final barColor = widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface;
     final mutedColor =
-        widget.mine ? _P.darkOnAccent.withValues(alpha: 0.5) : _P.muted;
+        widget.mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurfaceVariant;
     final progress = _duration.inMilliseconds > 0
         ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
@@ -3240,7 +3225,7 @@ class _VoiceMessageState extends State<_VoiceMessage> {
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [_P.primary, Color(0xFFC7EF00)],
+                colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
               )
             : const LinearGradient(
                 begin: Alignment.topLeft,
@@ -3256,7 +3241,7 @@ class _VoiceMessageState extends State<_VoiceMessage> {
         boxShadow: [
           BoxShadow(
             color: widget.mine
-                ? _P.primary.withValues(alpha: 0.13)
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.13)
                 : Colors.black.withValues(alpha: 0.16),
             blurRadius: 12,
             offset: const Offset(0, 5),
@@ -3270,13 +3255,13 @@ class _VoiceMessageState extends State<_VoiceMessage> {
           Row(
             children: [
               const Icon(Icons.audio_file_outlined,
-                  color: _P.darkOnAccent, size: 18),
+                  color: Theme.of(context).colorScheme.onPrimary, size: 18),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   _filename(),
                   style: TextStyle(
-                      color: widget.mine ? _P.darkOnAccent : _P.text,
+                      color: widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
                       fontSize: 12,
                       fontWeight: FontWeight.w600),
                 ),
@@ -3285,7 +3270,7 @@ class _VoiceMessageState extends State<_VoiceMessage> {
                 icon: Icon(
                   _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                   size: 20,
-                  color: widget.mine ? _P.darkOnAccent : _P.text,
+                  color: widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
                 ),
                 onPressed: _toggle,
                 tooltip: _playing ? 'Pause' : 'Play',
@@ -3496,10 +3481,10 @@ class _PollContentState extends State<_PollContent> {
 
   @override
   Widget build(BuildContext context) {
-    final barColor = widget.mine ? _P.darkOnAccent : _P.text;
+    final barColor = widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface;
     final mutedColor =
-        widget.mine ? _P.darkOnAccent.withValues(alpha: 0.5) : _P.muted;
-    final accentColor = widget.mine ? _P.primary : _P.volt;
+        widget.mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurfaceVariant;
+    final accentColor = widget.mine ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.primary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 420),
@@ -3509,7 +3494,7 @@ class _PollContentState extends State<_PollContent> {
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [_P.primary, Color(0xFFC7EF00)],
+                colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
               )
             : const LinearGradient(
                 begin: Alignment.topLeft,
@@ -3843,7 +3828,7 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
   @override
   Widget build(BuildContext context) {
     return Dialog.fullscreen(
-      backgroundColor: _P.bg,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -3854,14 +3839,14 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
               children: [
                 Text(
                   _recording ? 'Recording $_elapsed / 60 s' : 'Voice note',
-                  style: const TextStyle(fontSize: 20, color: _P.text),
+                  style: TextStyle(fontSize: 20, color: Theme.of(context).colorScheme.onSurface),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   _recording
                       ? 'Tap to stop recording.'
                       : 'Tap to start recording, tap again to stop.',
-                  style: TextStyle(color: _P.muted, height: 1.4),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 10),
@@ -3906,7 +3891,7 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
                     : Center(
                         child: Icon(
                           Icons.mic_outlined,
-                          color: _P.text,
+                          color: Theme.of(context).colorScheme.onSurface,
                           size: 44,
                         ),
                       ),
@@ -4150,7 +4135,7 @@ class _Bubble extends StatelessWidget {
                 ? const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [_P.primary, Color(0xFFC7EF00)],
+                    colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
                   )
                 : const LinearGradient(
                     begin: Alignment.topLeft,
@@ -4166,7 +4151,7 @@ class _Bubble extends StatelessWidget {
             boxShadow: [
               BoxShadow(
                 color: mine
-                    ? _P.primary.withValues(alpha: 0.13)
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.13)
                     : Colors.black.withValues(alpha: 0.16),
                 blurRadius: mine ? 18 : 12,
                 offset: const Offset(0, 5),
@@ -4184,8 +4169,8 @@ class _Bubble extends StatelessWidget {
                     Icon(Icons.forward_rounded,
                         size: 14,
                         color: mine
-                            ? _P.darkOnAccent.withValues(alpha: 0.7)
-                            : _P.muted),
+                            ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
+                            : Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
                       'Forwarded',
@@ -4194,8 +4179,8 @@ class _Bubble extends StatelessWidget {
                         fontStyle: FontStyle.italic,
                         fontWeight: FontWeight.w600,
                         color: mine
-                            ? _P.darkOnAccent.withValues(alpha: 0.8)
-                            : _P.muted,
+                            ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8)
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -4218,7 +4203,7 @@ class _Bubble extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 15,
                         height: 1.3,
-                        color: mine ? _P.darkOnAccent : _P.text)),
+                        color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface)),
               if (msg.reactions.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 _ReactionsRow(
@@ -4235,7 +4220,7 @@ class _Bubble extends StatelessWidget {
                 children: [
                   if (msg.pinnedAt != null) ...[
                     Icon(Icons.push_pin,
-                        size: 11, color: mine ? _P.darkOnAccent : _P.primary),
+                        size: 11, color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 3),
                   ],
                   if (msg.editedAt != null) ...[
@@ -4243,16 +4228,16 @@ class _Bubble extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 10,
                             color: mine
-                                ? _P.darkOnAccent.withValues(alpha: 0.7)
-                                : _P.muted)),
+                                ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
+                                : Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(width: 4),
                   ],
                   Text(_fmtTime(msg.createdAt),
                       style: TextStyle(
                           fontSize: 11,
                           color: mine
-                              ? _P.darkOnAccent.withValues(alpha: 0.7)
-                              : _P.muted)),
+                              ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
+                              : Theme.of(context).colorScheme.onSurfaceVariant)),
                   if (mine) ...[
                     const SizedBox(width: 3),
                     _MessageStatusIndicator(
@@ -4289,7 +4274,7 @@ Future<void> _showAttachmentActions(
   final isVideo = kind == 'video';
   await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _P.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -4302,7 +4287,7 @@ Future<void> _showAttachmentActions(
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: _P.border.withValues(alpha: 0.5),
+                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -4314,7 +4299,7 @@ Future<void> _showAttachmentActions(
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: _P.text,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -4322,7 +4307,7 @@ Future<void> _showAttachmentActions(
             ),
             const SizedBox(height: 20),
             ListTile(
-              leading: Icon(Icons.download_outlined, color: _P.primary),
+              leading: Icon(Icons.download_outlined, color: Theme.of(context).colorScheme.primary),
               title: const Text('Download'),
               subtitle: Text(isImage || isVideo
                   ? 'Save to gallery'
@@ -4333,7 +4318,7 @@ Future<void> _showAttachmentActions(
               },
             ),
             ListTile(
-              leading: Icon(Icons.share_outlined, color: _P.primary),
+              leading: Icon(Icons.share_outlined, color: Theme.of(context).colorScheme.primary),
               title: const Text('Share'),
               onTap: () async {
                 Navigator.pop(ctx);
@@ -4423,7 +4408,7 @@ class _AttachmentContent extends StatelessWidget {
     final objectPath = attachment['path'] as String?;
     final name = attachment['name'] as String? ?? 'Shared file';
     if (objectPath == null) {
-      return Text(name, style: const TextStyle(color: _P.text));
+      return Text(name, style: TextStyle(color: Theme.of(context).colorScheme.onSurface));
     }
     return FutureBuilder<String>(
       future: Supa.attachmentUrl(objectPath),
@@ -4509,7 +4494,7 @@ class _AttachmentContent extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 12, color: mine ? _P.darkOnAccent : _P.text)),
+                        fontSize: 12, color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface)),
               ]);
         }
         return InkWell(
@@ -4520,7 +4505,7 @@ class _AttachmentContent extends StatelessWidget {
                   attachment['kind'] == 'video'
                       ? Icons.video_file_outlined
                       : Icons.insert_drive_file_outlined,
-                  color: mine ? _P.darkOnAccent : _P.primary),
+                  color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Flexible(
                   child: Column(
@@ -4530,14 +4515,14 @@ class _AttachmentContent extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: mine ? _P.darkOnAccent : _P.text,
+                            color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600)),
                     Text('Tap to open',
                         style: TextStyle(
                             fontSize: 11,
                             color: mine
-                                ? _P.darkOnAccent.withValues(alpha: 0.7)
-                                : _P.muted)),
+                                ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
+                                : Theme.of(context).colorScheme.onSurfaceVariant)),
                   ])),
             ]));
       },
@@ -4612,9 +4597,9 @@ class _ComposerState extends State<_Composer> {
         children: [
           Container(
             decoration: BoxDecoration(
-              color: _P.surface,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: _P.border.withValues(alpha: 0.35)),
+              border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.22),
@@ -4634,7 +4619,7 @@ class _ComposerState extends State<_Composer> {
                     child: const Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.add_circle_outline_rounded,
-                          color: _P.primary, size: 24),
+                          color: Theme.of(context).colorScheme.primary, size: 24),
                     ),
                   ),
                 ),
@@ -4646,7 +4631,7 @@ class _ComposerState extends State<_Composer> {
                     child: const Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.emoji_emotions_outlined,
-                          color: _P.muted, size: 22),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
                     ),
                   ),
                 ),
@@ -4658,7 +4643,7 @@ class _ComposerState extends State<_Composer> {
                     child: const Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.schedule_outlined,
-                          color: _P.muted, size: 22),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
                     ),
                   ),
                 ),
@@ -4698,21 +4683,21 @@ class _ComposerState extends State<_Composer> {
                                   width: 36,
                                   height: 36,
                                   decoration: BoxDecoration(
-                                    color: _P.primary,
+                                    color: Theme.of(context).colorScheme.primary,
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
                                         color:
-                                            _P.primary.withValues(alpha: 0.4),
+                                            Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
                                     ],
                                   ),
-                                  child: const Center(
-                                    child: Icon(
+                                  child: Center(
+child: Icon(
                                       Icons.arrow_upward_rounded,
-                                      color: _P.darkOnAccent,
+                                      color: Theme.of(context).colorScheme.onPrimary,
                                       size: 21,
                                     ),
                                   ),
@@ -4726,17 +4711,17 @@ class _ComposerState extends State<_Composer> {
                                   width: 36,
                                   height: 36,
                                   decoration: BoxDecoration(
-                                    color: _P.surfaceHigh,
+                                    color: Theme.of(context).colorScheme.surfaceHigh,
                                     shape: BoxShape.circle,
                                     border: Border.all(
                                       color:
-                                          _P.border.withValues(alpha: 0.35),
+                                          Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
                                     ),
                                   ),
-                                  child: const Center(
-                                    child: Icon(
+                                  child: Center(
+child: Icon(
                                       Icons.mic_none_rounded,
-                                      color: _P.primary,
+                                      color: Theme.of(context).colorScheme.primary,
                                       size: 20,
                                     ),
                                   ),
@@ -4756,12 +4741,12 @@ class _ComposerState extends State<_Composer> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Icon(Icons.keyboard_return_rounded,
-                      size: 13, color: _P.muted.withValues(alpha: 0.7)),
+                      size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
                   const SizedBox(width: 4),
                   Text(
                     'Enter to send  -  Shift+Enter for new line',
                     style: TextStyle(
-                      color: _P.muted.withValues(alpha: 0.75),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
                       fontSize: 11,
                     ),
                   ),
@@ -4783,9 +4768,9 @@ class _ActionBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: tooltip,
-      hoverColor: _P.surfaceHigh,
-      focusColor: _P.surfaceHigh,
-      icon: Icon(icon, color: _P.muted, size: 22),
+      hoverColor: Theme.of(context).colorScheme.surfaceHigh,
+      focusColor: Theme.of(context).colorScheme.surfaceHigh,
+      icon: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
       onPressed: onTap ?? () {},
     );
   }
@@ -4801,8 +4786,8 @@ class _MenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: _P.muted, size: 22),
-      title: Text(label, style: const TextStyle(color: _P.text, fontSize: 15)),
+      leading: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
+      title: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15)),
       onTap: onTap,
     );
   }
@@ -4845,7 +4830,7 @@ class _AttachActionItem extends StatelessWidget {
             child: Center(
               child: Icon(
                 icon,
-                color: color == _P.primary ? iconColor : color,
+                color: color == Theme.of(context).colorScheme.primary ? iconColor : color,
                 size: 24,
               ),
             ),
@@ -4853,8 +4838,8 @@ class _AttachActionItem extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
-            style: const TextStyle(
-              color: _P.text,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
@@ -4981,7 +4966,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: _P.muted.withValues(alpha: 0.35),
+                color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -4989,21 +4974,21 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
           const SizedBox(height: 18),
           Row(
             children: [
-              const Icon(Icons.poll_rounded, color: _P.primary),
+              const Icon(Icons.poll_rounded, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               const Text(
                 'Create a poll',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: _P.text,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const Spacer(),
               IconButton(
                 tooltip: 'Close',
                 icon: const Icon(Icons.close),
-                color: _P.muted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -5017,7 +5002,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               labelText: 'Question',
               hintText: 'Where should we eat?',
               filled: true,
-              fillColor: _P.surfaceHigh,
+              fillColor: Theme.of(context).colorScheme.surfaceHigh,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -5040,7 +5025,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                       decoration: InputDecoration(
                         labelText: 'Option ${index + 1}',
                         filled: true,
-                        fillColor: _P.surfaceHigh,
+                        fillColor: Theme.of(context).colorScheme.surfaceHigh,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide.none,
@@ -5053,7 +5038,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                     IconButton(
                       tooltip: 'Remove option',
                       icon: const Icon(Icons.close),
-                      color: _P.muted,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       onPressed: () => _removeOption(index),
                     ),
                 ],
@@ -5065,7 +5050,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               onPressed: _addOption,
               icon: const Icon(Icons.add),
               label: const Text('Add option'),
-              style: TextButton.styleFrom(foregroundColor: _P.primary),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
             ),
           const SizedBox(height: 8),
           Row(
@@ -5073,14 +5058,14 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               Checkbox(
                 value: _allowsMultiple,
                 onChanged: (v) => setState(() => _allowsMultiple = v ?? false),
-                checkColor: _P.darkOnAccent,
-                activeColor: _P.primary,
+                checkColor: Theme.of(context).colorScheme.onPrimary,
+                activeColor: Theme.of(context).colorScheme.primary,
               ),
               const SizedBox(width: 4),
               const Expanded(
                 child: Text(
                   'Allow multiple answers',
-                  style: TextStyle(color: _P.text, fontSize: 14),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
                 ),
               ),
               PopupMenuButton<String>(
@@ -5094,20 +5079,20 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: _P.surfaceHigh,
+                    color: Theme.of(context).colorScheme.surfaceHigh,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: _P.border),
+                    border: Border.all(color: Theme.of(context).colorScheme.outline),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.schedule, size: 16, color: _P.muted),
+                      const Icon(Icons.schedule, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Text(
                         'Ends: ${_durations[_duration]}',
-                        style: const TextStyle(color: _P.text, fontSize: 13),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                       ),
                       const Icon(Icons.arrow_drop_down,
-                          size: 18, color: _P.muted),
+                          size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ],
                   ),
                 ),
@@ -5120,13 +5105,13 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
             child: FilledButton.icon(
               onPressed: _canCreate && !_sending ? _create : null,
               style: FilledButton.styleFrom(
-                backgroundColor: _P.primary,
-                foregroundColor: _P.darkOnAccent,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 disabledBackgroundColor: Colors.white24,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: _sending
-                  ? const BroSpinner(size: 16, color: _P.darkOnAccent)
+                  ? const BroSpinner(size: 16, color: Theme.of(context).colorScheme.onPrimary)
                   : const Icon(Icons.send),
               label: const Text('Create poll',
                   style: TextStyle(fontWeight: FontWeight.w800)),
@@ -5215,7 +5200,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: _P.muted.withValues(alpha: 0.35),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -5228,7 +5213,7 @@ class _SearchSheetState extends State<_SearchSheet> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Search in this chat',
-                prefixIcon: const Icon(Icons.search_rounded, color: _P.muted),
+                prefixIcon: const Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 suffixIcon: _searching
                     ? const Padding(
                         padding: EdgeInsets.all(12),
@@ -5236,7 +5221,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                       )
                     : _searchCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear, color: _P.muted),
+                            icon: const Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             onPressed: () {
                               _searchCtrl.clear();
                               _onChanged('');
@@ -5244,7 +5229,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                           )
                         : null,
                 filled: true,
-                fillColor: _P.surfaceHigh,
+                fillColor: Theme.of(context).colorScheme.surfaceHigh,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -5262,7 +5247,7 @@ class _SearchSheetState extends State<_SearchSheet> {
               const Padding(
                 padding: EdgeInsets.all(16),
                 child: Text('No messages found.',
-                    style: TextStyle(color: _P.muted)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               )
             else
               Flexible(
@@ -5270,9 +5255,9 @@ class _SearchSheetState extends State<_SearchSheet> {
                   shrinkWrap: true,
                   controller: ScrollController(),
                   itemCount: _results.length,
-                  separatorBuilder: (_, __) => const Divider(
+                  separatorBuilder: (_, __) => Divider(
                     height: 1,
-                    color: _P.border,
+                    color: Theme.of(context).colorScheme.outline,
                   ),
                   itemBuilder: (context, index) {
                     final row = _results[index];
@@ -5285,19 +5270,19 @@ class _SearchSheetState extends State<_SearchSheet> {
                     return ListTile(
                       dense: true,
                       leading: const Icon(Icons.chat_bubble_outline,
-                          size: 20, color: _P.muted),
+                          size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       title: Text(
                         _cleanSnippet(snippet, content, contentFormat),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, color: _P.text),
+                        style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
                       ),
                       subtitle: createdAt == null
                           ? null
                           : Text(
                               _formatSearchTime(createdAt),
-                              style: const TextStyle(
-                                  fontSize: 11, color: _P.muted),
+                              style: TextStyle(
+                                  fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                       onTap: () => Navigator.pop(context, row),
                     );
@@ -5453,7 +5438,7 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: _P.muted.withValues(alpha: 0.35),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -5461,21 +5446,21 @@ class _ForwardSheetState extends State<_ForwardSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(Icons.forward_rounded, color: _P.primary),
+                const Icon(Icons.forward_rounded, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 const Text(
                   'Forward message',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: _P.text,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const Spacer(),
                 IconButton(
                   tooltip: 'Close',
                   icon: const Icon(Icons.close),
-                  color: _P.muted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -5487,9 +5472,9 @@ class _ForwardSheetState extends State<_ForwardSheet> {
               autofocus: true,
               decoration: InputDecoration(
                 hintText: 'Search conversations',
-                prefixIcon: const Icon(Icons.search_rounded, color: _P.muted),
+                prefixIcon: const Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 filled: true,
-                fillColor: _P.surfaceHigh,
+                fillColor: Theme.of(context).colorScheme.surfaceHigh,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -5515,7 +5500,7 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                 padding: EdgeInsets.all(24),
                 child: Center(
                   child: Text('No conversations available.',
-                      style: TextStyle(color: _P.muted)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
               )
             else
@@ -5524,9 +5509,9 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                   shrinkWrap: true,
                   controller: ScrollController(),
                   itemCount: _conversations.length,
-                  separatorBuilder: (_, __) => const Divider(
+                  separatorBuilder: (_, __) => Divider(
                     height: 1,
-                    color: _P.border,
+                    color: Theme.of(context).colorScheme.outline,
                   ),
                   itemBuilder: (context, index) {
                     final conv = _conversations[index];
@@ -5539,12 +5524,12 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                       ),
                       title: Text(
                         conv.peerLabel,
-                        style: const TextStyle(
-                            fontSize: 16, color: _P.text, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                            fontSize: 16, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600),
                       ),
                       subtitle: conv.peerUsername != null
                           ? Text('@${conv.peerUsername}',
-                              style: const TextStyle(fontSize: 12, color: _P.muted))
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))
                           : null,
                       onTap: () => _forwardTo(conv),
                     );
@@ -5572,9 +5557,9 @@ class _ReactionPickerItem extends StatelessWidget {
         duration: const Duration(milliseconds: 100),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: _P.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _P.border),
+          border: Border.all(color: Theme.of(context).colorScheme.outline),
         ),
         child: Text(emoji, style: const TextStyle(fontSize: 28)),
       ),
@@ -5600,13 +5585,13 @@ class _ReplyPreviewBar extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: _P.volt.withValues(alpha: 0.08),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _P.volt.withValues(alpha: 0.3)),
+          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
-            Icon(Icons.reply_outlined, size: 16, color: _P.volt),
+            Icon(Icons.reply_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -5614,21 +5599,21 @@ class _ReplyPreviewBar extends StatelessWidget {
                 children: [
                   Text(
                     'Reply to',
-                    style: TextStyle(color: _P.volt, fontSize: 11),
+                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11),
                   ),
                   Text(
                     _previewText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        color: _P.text.withValues(alpha: 0.7), fontSize: 13),
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 13),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 4),
             IconButton(
-              icon: Icon(Icons.close, size: 18, color: _P.muted),
+              icon: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               onPressed: onCancel,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
@@ -5655,7 +5640,7 @@ class _ReplyPreviewInline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = mine ? _P.darkOnAccent.withValues(alpha: 0.6) : _P.muted;
+    final textColor = mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.6) : Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(
@@ -6121,7 +6106,7 @@ class _EmojiPicker extends StatelessWidget {
         children: [
           Text('Emoji',
               style: TextStyle(
-                  color: _P.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Expanded(
             child: SingleChildScrollView(
@@ -6135,7 +6120,7 @@ class _EmojiPicker extends StatelessWidget {
                             vertical: 4, horizontal: 4),
                         child: Text(entry.key,
                             style: TextStyle(
-                                color: _P.muted,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500)),
                       ),
@@ -6269,17 +6254,17 @@ class _GifPickerState extends State<_GifPicker> {
         children: [
           Text('GIF',
               style: TextStyle(
-                  color: _P.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           TextField(
             controller: _search,
             decoration: InputDecoration(
               hintText: 'Search GIFs...',
-              hintStyle: const TextStyle(color: _P.muted),
-              prefixIcon: const Icon(Icons.search, color: _P.muted),
+              hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              prefixIcon: const Icon(Icons.search, color: Theme.of(context).colorScheme.onSurfaceVariant),
               suffixIcon: _search.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear, color: _P.muted),
+                      icon: const Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       onPressed: () {
                         _search.clear();
                         _loadTrending();
@@ -6288,17 +6273,17 @@ class _GifPickerState extends State<_GifPicker> {
                   : null,
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: _P.border)),
+                  borderSide: BorderSide(color: Theme.of(context).colorScheme.outline)),
               enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: _P.border)),
+                  borderSide: BorderSide(color: Theme.of(context).colorScheme.outline)),
               focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: _P.primary)),
+                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
-            style: const TextStyle(color: _P.text),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
             onSubmitted: (_) => _searchGifs(),
           ),
           const SizedBox(height: 8),
@@ -6306,9 +6291,9 @@ class _GifPickerState extends State<_GifPicker> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _gifs.isEmpty
-                    ? const Center(
-                        child: Text('No GIFs found',
-                            style: TextStyle(color: _P.muted)))
+                    ? Center(
+child: Text('No GIFs found',
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)))
                     : GridView.builder(
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
@@ -6329,9 +6314,9 @@ class _GifPickerState extends State<_GifPicker> {
                                 url,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Container(
-                                  color: _P.surfaceHigh,
+                                  color: Theme.of(context).colorScheme.surfaceHigh,
                                   child: const Icon(Icons.broken_image,
-                                      color: _P.muted),
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                               ),
                             ),
@@ -7063,7 +7048,7 @@ class _StickerPicker extends StatelessWidget {
         children: [
           Text('Stickers',
               style: TextStyle(
-                  color: _P.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Expanded(
             child: SingleChildScrollView(
@@ -7077,7 +7062,7 @@ class _StickerPicker extends StatelessWidget {
                             vertical: 4, horizontal: 4),
                         child: Text(entry.key,
                             style: TextStyle(
-                                color: _P.muted,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500)),
                       ),
@@ -7093,7 +7078,7 @@ class _StickerPicker extends StatelessWidget {
                               height: 56,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: _P.surfaceHigh,
+                                color: Theme.of(context).colorScheme.surfaceHigh,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(sticker,
@@ -7147,17 +7132,17 @@ class _PinnedMessagesBanner extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            color: _P.surface,
+            color: Theme.of(context).colorScheme.surface,
             border: Border(
-              bottom: BorderSide(color: _P.border.withValues(alpha: 0.6)),
-              left: BorderSide(color: _P.primary, width: 3),
+              bottom: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.6)),
+              left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
               // Pin icon
-              Icon(Icons.push_pin, size: 15, color: _P.primary),
+              Icon(Icons.push_pin, size: 15, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 10),
               // Message preview
               Expanded(
@@ -7173,7 +7158,7 @@ class _PinnedMessagesBanner extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: _P.primary,
+                            color: Theme.of(context).colorScheme.primary,
                             letterSpacing: 0.3,
                           ),
                         ),
@@ -7183,7 +7168,7 @@ class _PinnedMessagesBanner extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: _P.primary.withValues(alpha: 0.15),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -7191,7 +7176,7 @@ class _PinnedMessagesBanner extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: _P.primary,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ),
@@ -7205,7 +7190,7 @@ class _PinnedMessagesBanner extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        color: _P.text.withValues(alpha: 0.85),
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85),
                         height: 1.3,
                       ),
                     ),
@@ -7219,7 +7204,7 @@ class _PinnedMessagesBanner extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(left: 8),
                   child: Icon(Icons.close,
-                      size: 16, color: _P.muted.withValues(alpha: 0.7)),
+                      size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
                 ),
               ),
             ],
@@ -7239,9 +7224,9 @@ void _showPinnedMessagesSheet(
 ) {
   showModalBottomSheet(
     context: context,
-    backgroundColor: _P.surface,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
+    shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetCtx) => _PinnedMessagesSheet(
@@ -7285,7 +7270,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: _P.border,
+                color: Theme.of(context).colorScheme.outline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -7294,14 +7279,14 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: Row(
               children: [
-                Icon(Icons.push_pin, size: 18, color: _P.primary),
+                Icon(Icons.push_pin, size: 18, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   'Pinned messages',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: _P.text,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const Spacer(),
@@ -7309,7 +7294,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: _P.primary.withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -7317,14 +7302,14 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: _P.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: _P.border),
+          Divider(height: 1, color: Theme.of(context).colorScheme.outline),
           // Message list – show most recent first
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 360),
@@ -7333,7 +7318,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               itemCount: msgs.length,
               separatorBuilder: (_, __) =>
-                  const Divider(height: 1, color: _P.border),
+                  Divider(height: 1, color: Theme.of(context).colorScheme.outline),
               itemBuilder: (_, i) {
                 final msg = msgs[i];
                 final isUnpinning = _unpinning.contains(msg.id);
@@ -7344,7 +7329,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: _P.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
@@ -7353,7 +7338,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: _P.primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -7362,16 +7347,16 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                     msg.content.replaceAll('\n', ' '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: _P.text),
+                    style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
                   ),
                   subtitle: Text(
                     _fmtBannerTime(msg.pinnedAt ?? msg.createdAt),
-                    style: TextStyle(fontSize: 11, color: _P.muted),
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   trailing: isUnpinning
-                      ? const BroSpinner(size: 18, color: _P.muted)
+                      ? const BroSpinner(size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant)
                       : IconButton(
-                          icon: Icon(Icons.push_pin, size: 18, color: _P.muted),
+                          icon: Icon(Icons.push_pin, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           tooltip: 'Unpin',
                           onPressed: () async {
                             setState(() => _unpinning.add(msg.id));

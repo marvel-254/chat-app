@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../ui/errors.dart';
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/search_safety.dart';
 import '../../services/supabase.dart';
 import '../../services/people_search_history.dart';
@@ -22,18 +21,6 @@ import '../../services/push_notifications.dart';
 import '../../ui/motion.dart';
 import '../../widgets/search_highlight.dart';
 
-class _P {
-  static const surface = app_colors.surface;
-  static const surfaceHigh = app_colors.surfaceHigh;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-  static const primary = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-  static const success = app_colors.success;
-  static const bg = app_colors.bg;
-}
-
 class _ErrorState extends StatelessWidget {
   const _ErrorState(
       {required this.message, this.detail, required this.onRetry});
@@ -49,24 +36,24 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined, color: _P.muted, size: 48),
-            const SizedBox(height: 12),
+            Icon(Icons.cloud_off_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 48),
+            SizedBox(height: 12),
             Text(message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: _P.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
             if (detail != null) ...[
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(detail!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: _P.muted, fontSize: 13, height: 1.4)),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4)),
             ],
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              icon: Icon(Icons.refresh),
+              label: Text('Try again'),
             ),
           ],
         ),
@@ -102,7 +89,7 @@ class ConversationListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final actions = <Widget>[
       PopupMenuButton<String>(
-        icon: const Icon(Icons.explore_outlined),
+        icon: Icon(Icons.explore_outlined),
         tooltip: 'Explore',
         onSelected: (route) => context.go(route),
         itemBuilder: (context) => const [
@@ -120,12 +107,12 @@ class ConversationListScreen extends StatelessWidget {
         ],
       ),
       IconButton(
-        icon: const Icon(Icons.settings_outlined),
+        icon: Icon(Icons.settings_outlined),
         tooltip: 'Settings',
         onPressed: () => context.push('/settings'),
       ),
       IconButton(
-        icon: const Icon(Icons.logout),
+        icon: Icon(Icons.logout),
         tooltip: 'Sign out',
         onPressed: () => _signOutFromShell(context),
       ),
@@ -154,12 +141,12 @@ class ConversationListScreen extends StatelessWidget {
         body: ConversationListPane(key: paneKey),
         actions: actions,
         floatingActionButton: FloatingActionButton(
-          backgroundColor: _P.primary,
-          foregroundColor: _P.darkOnAccent,
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           tooltip: 'New message',
           elevation: 4,
           onPressed: () => paneKey.currentState?.focusSearch(),
-          child: const Icon(Icons.edit_outlined, size: 22),
+          child: Icon(Icons.edit_outlined, size: 22),
         ),
       );
     });
@@ -216,14 +203,14 @@ class _MessageRequestTile extends StatelessWidget {
       title: Text(label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _P.text, fontWeight: FontWeight.w600)),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
       subtitle: Text(
         (request['last_message'] as String?)?.trim().isNotEmpty == true
             ? request['last_message'] as String
             : 'Wants to start a conversation',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: _P.muted, fontSize: 12),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
       ),
       trailing: Wrap(
         spacing: 2,
@@ -231,13 +218,13 @@ class _MessageRequestTile extends StatelessWidget {
           IconButton(
             tooltip: 'Decline',
             onPressed: () => onDecline(),
-            icon: const Icon(Icons.close, color: _P.muted, size: 20),
+            icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
           ),
           IconButton(
             tooltip: 'Accept',
             onPressed: () => onAccept(),
-            icon: const Icon(Icons.check_circle_outline,
-                color: _P.primary, size: 22),
+            icon: Icon(Icons.check_circle_outline,
+                color: Theme.of(context).colorScheme.primary, size: 22),
           ),
         ],
       ),
@@ -414,18 +401,18 @@ class ConversationListPaneState extends State<ConversationListPane> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: _P.surface,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _P.primary.withValues(alpha: 0.28)),
+              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.28)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
                   child: Text('Message requests',
                       style: TextStyle(
-                          color: _P.text,
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontWeight: FontWeight.w700,
                           fontSize: 14)),
                 ),
@@ -554,11 +541,11 @@ class ConversationListPaneState extends State<ConversationListPane> {
       padding: const EdgeInsets.only(bottom: 8),
       itemBuilder: (context, index) {
         if (index == 0) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Text('People',
                 style: TextStyle(
-                  color: _P.muted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.4,
@@ -595,12 +582,12 @@ class ConversationListPaneState extends State<ConversationListPane> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
-              color: _P.surface,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: _searchFocusNode.hasFocus
-                    ? _P.primary.withValues(alpha: 0.6)
-                    : _P.border.withValues(alpha: 0.35),
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
+                    : Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
                 width: 1.2,
               ),
               boxShadow: [
@@ -614,21 +601,21 @@ class ConversationListPaneState extends State<ConversationListPane> {
             child: TextField(
               controller: _search,
               focusNode: _searchFocusNode,
-              style: const TextStyle(color: _P.text, fontSize: 14),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Search people or @username...',
                 hintStyle: TextStyle(
-                    color: _P.muted.withValues(alpha: 0.7), fontSize: 14),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: _P.primary, size: 22),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 14),
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 22),
                 filled: false,
                 border: InputBorder.none,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 suffixIcon: _search.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear_rounded,
-                            color: _P.muted, size: 20),
+                        icon: Icon(Icons.clear_rounded,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
                         onPressed: _clearSearch,
                         tooltip: 'Clear search',
                       )
@@ -667,23 +654,23 @@ class ConversationListPaneState extends State<ConversationListPane> {
                           Text(
                             'People you may know',
                             style: TextStyle(
-                              color: _P.muted,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               letterSpacing: 0.3,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          SizedBox(width: 8),
                           Icon(Icons.psychology_outlined,
-                              size: 13, color: _P.muted.withValues(alpha: 0.6)),
+                              size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
                           const Spacer(),
                           TextButton.icon(
                             onPressed: () => context.push('/suggest-friends'),
                             icon: Icon(Icons.chevron_right,
-                                size: 16, color: _P.primary),
+                                size: 16, color: Theme.of(context).colorScheme.primary),
                             label: Text('See all',
                                 style: TextStyle(
-                                  color: _P.primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 )),
@@ -730,14 +717,14 @@ class ConversationListPaneState extends State<ConversationListPane> {
             children: [
               Text('Chats',
                   style: TextStyle(
-                      color: _P.muted,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                       fontWeight: FontWeight.w600)),
               const Spacer(),
               StreamBuilder<AuthState>(
                 stream: Supa.authStateChanges,
                 builder: (_, __) => Text(Supa.currentUser?.email ?? '',
-                    style: TextStyle(color: _P.muted, fontSize: 11)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
               ),
             ],
           ),
@@ -746,8 +733,8 @@ class ConversationListPaneState extends State<ConversationListPane> {
           child: RefreshIndicator(
             key: _refreshKey,
             onRefresh: _onRefresh,
-            color: _P.primary,
-            backgroundColor: _P.primary.withValues(alpha: 0.12),
+            color: Theme.of(context).colorScheme.primary,
+            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             child: StreamBuilder<List<Conversation>>(
               stream: _conversations,
               builder: (context, snapshot) {
@@ -791,23 +778,23 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.search_off_rounded,
-                              color: _P.muted, size: 40),
-                          const SizedBox(height: 14),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant, size: 40),
+                          SizedBox(height: 14),
                           Text(
                             'No chats match\n"${_search.text.trim()}"',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                color: _P.text,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurface,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
                                 height: 1.4),
                           ),
-                          const SizedBox(height: 6),
-                          const Text(
+                          SizedBox(height: 6),
+                          Text(
                             'Try searching by username above to find them.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                color: _P.muted, fontSize: 13, height: 1.4),
+                                color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
                           ),
                         ],
                       ),
@@ -825,37 +812,37 @@ class ConversationListPaneState extends State<ConversationListPane> {
                             width: 72,
                             height: 72,
                             decoration: BoxDecoration(
-                              color: _P.surfaceHigh,
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
                               shape: BoxShape.circle,
-                              border: Border.all(color: _P.border),
+                              border: Border.all(color: Theme.of(context).colorScheme.outline),
                             ),
-                            child: const Center(
+                            child: Center(
                               child: Icon(Icons.forum_outlined,
-                                  color: _P.primary, size: 36),
+                                  color: Theme.of(context).colorScheme.primary, size: 36),
                             ),
                           ),
-                          const SizedBox(height: 18),
-                          const Text('No chats yet',
+                          SizedBox(height: 18),
+                          Text('No chats yet',
                               style: TextStyle(
-                                  color: _P.text,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 6),
-                          const Text(
+                          SizedBox(height: 6),
+                          Text(
                               'Search for users or pick from suggestions above to start messaging.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                  color: _P.muted, fontSize: 13, height: 1.4)),
-                          const SizedBox(height: 16),
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4)),
+                          SizedBox(height: 16),
                           FilledButton.tonalIcon(
                             onPressed: () => _searchFocusNode.requestFocus(),
                             style: FilledButton.styleFrom(
-                              backgroundColor: _P.surface,
-                              foregroundColor: _P.primary,
+                              backgroundColor: Theme.of(context).colorScheme.surface,
+                              foregroundColor: Theme.of(context).colorScheme.primary,
                             ),
-                            icon: const Icon(Icons.person_search_outlined,
+                            icon: Icon(Icons.person_search_outlined,
                                 size: 18),
-                            label: const Text('Find someone',
+                            label: Text('Find someone',
                                 style: TextStyle(fontWeight: FontWeight.w600)),
                           ),
                         ],
@@ -892,14 +879,14 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                         text: conv.peerLabel,
                                         query: normalizedQuery,
                                         style: TextStyle(
-                                          color: _P.text,
+                                          color: Theme.of(context).colorScheme.onSurface,
                                           fontWeight: unread
                                               ? FontWeight.w700
                                               : FontWeight.w600,
                                           fontSize: 15,
                                         ),
-                                        highlightStyle: const TextStyle(
-                                          color: _P.primary,
+                                        highlightStyle: TextStyle(
+                                          color: Theme.of(context).colorScheme.primary,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 15,
                                         ),
@@ -912,7 +899,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                         _formatConversationTimestamp(
                                             lastMessageAt),
                                         style: TextStyle(
-                                          color: unread ? _P.primary : _P.muted,
+                                          color: unread ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
                                           fontWeight: unread
                                               ? FontWeight.w600
                                               : FontWeight.normal,
@@ -938,7 +925,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                            color: _P.primary
+                                            color: Theme.of(context).colorScheme.primary
                                                 .withValues(alpha: 0.9),
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
@@ -952,7 +939,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                         '@${conv.peerUsername}',
                                         style: TextStyle(
                                           color:
-                                              _P.muted.withValues(alpha: 0.8),
+                                              Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
                                           fontSize: 11,
                                         ),
                                       ),
@@ -967,7 +954,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                                   ? '🎤 Voice note'
                                                   : lastMessage),
                                           style: TextStyle(
-                                            color: unread ? _P.text : _P.muted,
+                                            color: unread ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
                                             fontWeight: unread
                                                 ? FontWeight.w500
                                                 : FontWeight.normal,
@@ -988,7 +975,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                         padding:
                                             const EdgeInsets.only(bottom: 4),
                                         child: Icon(Icons.lock_outline_rounded,
-                                            size: 15, color: _P.muted),
+                                            size: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                       ),
                                     if (conv.missedCallCount > 0)
                                       Padding(
@@ -1008,12 +995,12 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                           constraints: const BoxConstraints(
                                               minWidth: 20, minHeight: 20),
                                           decoration: BoxDecoration(
-                                            color: _P.primary,
+                                            color: Theme.of(context).colorScheme.primary,
                                             borderRadius:
                                                 BorderRadius.circular(10),
                                             boxShadow: [
                                               BoxShadow(
-                                                color: _P.primary
+                                                color: Theme.of(context).colorScheme.primary
                                                     .withValues(alpha: 0.4),
                                                 blurRadius: 8,
                                                 offset: const Offset(0, 1),
@@ -1024,8 +1011,8 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                             conv.unreadCount > 99
                                                 ? '99+'
                                                 : '${conv.unreadCount}',
-                                            style: const TextStyle(
-                                                color: _P.darkOnAccent,
+                                            style: TextStyle(
+                                                color: Theme.of(context).colorScheme.onPrimary,
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w800),
                                             textAlign: TextAlign.center,
@@ -1038,18 +1025,18 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 tileColor: unread
-                                    ? _P.primary.withValues(alpha: 0.04)
+                                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.04)
                                     : Colors.transparent,
                                 contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 4),
                                 onTap: () => _openConversation(conv),
                                 hoverColor:
-                                    _P.surfaceHigh.withValues(alpha: 0.7),
+                                    Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
                                 focusColor:
-                                    _P.surfaceHigh.withValues(alpha: 0.7),
+                                    Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
                                 selected: widget.selectedId == conv.id,
                                 selectedTileColor:
-                                    _P.primary.withValues(alpha: 0.08),
+                                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                                 onLongPress: conv.peerId != null
                                     ? () =>
                                         context.push('/profile/${conv.peerId}')
@@ -1100,7 +1087,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   decoration:
                       BoxDecoration(color: block, shape: BoxShape.circle),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1113,7 +1100,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Container(
                         width: 100,
                         height: 12,
@@ -1139,27 +1126,27 @@ class ConversationListPaneState extends State<ConversationListPane> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _P.muted.withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _P.muted.withValues(alpha: 0.2)),
+        border: Border.all(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_rounded, color: _P.muted, size: 20),
-          const SizedBox(width: 10),
+          Icon(Icons.cloud_off_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
+          SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: _P.muted, fontSize: 13, height: 1.4),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
             ),
           ),
           TextButton(
             onPressed: onRetry,
             style: TextButton.styleFrom(
-              foregroundColor: _P.primary,
+              foregroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
-            child: const Text('Retry',
+            child: Text('Retry',
                 style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
@@ -1178,38 +1165,38 @@ class ConversationListPaneState extends State<ConversationListPane> {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: _P.surfaceHigh,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
               shape: BoxShape.circle,
-              border: Border.all(color: _P.border.withValues(alpha: 0.3)),
+              border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
             ),
-            child: Icon(Icons.person_search_rounded, color: _P.muted, size: 32),
+            child: Icon(Icons.person_search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 32),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           Text(
             'No results for "$query"',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _P.text,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.w600,
               fontSize: 16,
               height: 1.3,
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             'Try a different name or @username',
             textAlign: TextAlign.center,
-            style: TextStyle(color: _P.muted, fontSize: 13, height: 1.4),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onClear,
-            icon: const Icon(Icons.clear_rounded, size: 18),
-            label: const Text('Clear search',
+            icon: Icon(Icons.clear_rounded, size: 18),
+            label: Text('Clear search',
                 style: TextStyle(fontWeight: FontWeight.w600)),
             style: OutlinedButton.styleFrom(
-              foregroundColor: _P.primary,
-              side: BorderSide(color: _P.primary.withValues(alpha: 0.5)),
+              foregroundColor: Theme.of(context).colorScheme.primary,
+              side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24)),
@@ -1234,9 +1221,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: _P.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _P.border.withValues(alpha: 0.25)),
+          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.25)),
         ),
         child: Material(
           color: Colors.transparent,
@@ -1266,12 +1253,12 @@ class ConversationListPaneState extends State<ConversationListPane> {
                               width: 14,
                               height: 14,
                               decoration: BoxDecoration(
-                                color: _P.success,
+                                color: Theme.of(context).colorScheme.tertiary,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: _P.bg, width: 2),
+                                border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: _P.success.withValues(alpha: 0.4),
+                                    color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
                                   ),
@@ -1282,7 +1269,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   // Name and username
                   Expanded(
                     child: Column(
@@ -1291,26 +1278,26 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         SearchHighlightText(
                           text: user.label,
                           query: query,
-                          style: const TextStyle(
-                            color: _P.text,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                             fontSize: 15.5,
                           ),
-                          highlightStyle: const TextStyle(
-                            color: _P.primary,
+                          highlightStyle: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w700,
                             fontSize: 15.5,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 3),
+                        SizedBox(height: 3),
                         SearchHighlightText(
                           text: '@${user.username}',
                           query: query,
-                          style: TextStyle(color: _P.muted, fontSize: 12.5),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5),
                           highlightStyle: TextStyle(
-                            color: _P.primary.withValues(alpha: 0.85),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
                             fontSize: 12.5,
                           ),
                           maxLines: 1,
@@ -1328,22 +1315,22 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
-                        color: _P.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color: _P.primary.withValues(alpha: 0.3),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.chat_bubble_outline_rounded,
-                              size: 16, color: _P.primary),
-                          const SizedBox(width: 6),
-                          const Text(
+                              size: 16, color: Theme.of(context).colorScheme.primary),
+                          SizedBox(width: 6),
+                          Text(
                             'Message',
                             style: TextStyle(
-                              color: _P.primary,
+                              color: Theme.of(context).colorScheme.primary,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1385,7 +1372,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: _P.primary.withValues(alpha: 0.3),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                       width: 1.5,
                     ),
                   ),
@@ -1403,21 +1390,21 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       width: 12,
                       height: 12,
                       decoration: BoxDecoration(
-                        color: _P.success,
+                        color: Theme.of(context).colorScheme.tertiary,
                         shape: BoxShape.circle,
-                        border: Border.all(color: _P.bg, width: 2),
+                        border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               '@${user.username}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _P.text,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
               ),
@@ -1448,49 +1435,49 @@ class _DetailEmptyState extends StatelessWidget {
                 width: 88,
                 height: 88,
                 decoration: BoxDecoration(
-                  color: _P.surfaceHigh,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
-                  border: Border.all(color: _P.border),
+                  border: Border.all(color: Theme.of(context).colorScheme.outline),
                 ),
-                child: const Center(
+                child: Center(
                   child: Icon(Icons.forum_outlined,
-                      color: _P.primary, size: 44),
+                      color: Theme.of(context).colorScheme.primary, size: 44),
                 ),
               ),
-              const SizedBox(height: 22),
-              const Text(
+              SizedBox(height: 22),
+              Text(
                 'Your conversations start here',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: _P.text,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 19,
                   fontWeight: FontWeight.w700,
                   height: 1.3,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
+              SizedBox(height: 8),
+              Text(
                 'Pick a chat from the list, or find someone new to talk to.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: _P.muted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 14,
                   height: 1.5,
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: FilledButton.icon(
                   onPressed: () => context.go('/conversations'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: _P.primary,
-                    foregroundColor: _P.darkOnAccent,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     shape: const StadiumBorder(),
                   ),
-                  icon: const Icon(Icons.person_search_outlined, size: 20),
-                  label: const Text('Find people',
+                  icon: Icon(Icons.person_search_outlined, size: 20),
+                  label: Text('Find people',
                       style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ),

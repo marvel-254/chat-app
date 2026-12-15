@@ -1,18 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../models/profile.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../ui/states.dart';
-
-class _P {
-  static const muted = app_colors.muted;
-  static const primary = app_colors.volt;
-  static const darkOnAccent = app_colors.darkOnVolt;
-}
 
 class PrivacySettingsScreen extends StatefulWidget {
   const PrivacySettingsScreen({super.key, this.loadProfile});
@@ -141,7 +134,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                         children: [
                           Text('Profile visibility',
                               style: TextStyle(
-                                  color: _P.muted,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 10),
                           DropdownButtonFormField<String>(
@@ -209,7 +202,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                           const SizedBox(height: 24),
                           Text('Messages',
                               style: TextStyle(
-                                  color: _P.muted,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 10),
                           SwitchListTile(
@@ -217,7 +210,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                             title: const Text('Read receipts'),
                             subtitle: Text(
                               'Let others know when you have read their messages',
-                              style: TextStyle(color: _P.muted, fontSize: 12),
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                             ),
                             value: _readReceiptsEnabled,
                             onChanged: (v) =>
@@ -243,8 +236,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                           FilledButton(
                               onPressed: _saving ? null : _save,
                               style: FilledButton.styleFrom(
-                                backgroundColor: _P.primary,
-                                foregroundColor: _P.darkOnAccent,
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                 minimumSize: const Size.fromHeight(50),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14)),
@@ -253,7 +246,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                               ),
                               child: _saving
                                   ? const BroSpinner(
-                                      size: 20, color: _P.darkOnAccent)
+                                      size: 20, color: Theme.of(context).colorScheme.onPrimary)
                                   : const Text('Save changes')),
                         ],
                       ),

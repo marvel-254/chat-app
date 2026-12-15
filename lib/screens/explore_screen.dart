@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../navigation/app_destinations.dart';
-import '../../theme/app_colors.dart' as app_colors;
 import '../../widgets/responsive_app_shell.dart';
 
 class ExploreScreen extends StatelessWidget {
@@ -26,7 +25,7 @@ class ExploreScreen extends StatelessWidget {
                   label: 'Bestie',
                   description: 'AI chat assistant. Ask questions, get help, brainstorm ideas.',
                   route: '/bestie',
-                  color: app_colors.volt,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(height: 16),
                 _FeatureCard(
@@ -35,13 +34,13 @@ class ExploreScreen extends StatelessWidget {
                   label: 'Music',
                   description: 'Discover and play music. Search tracks, create playlists.',
                   route: '/music',
-                  color: app_colors.volt,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(height: 32),
                 Text(
                   'More coming soon',
                   style: TextStyle(
-                    color: app_colors.muted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -98,9 +97,9 @@ class _FeatureCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: _P.surface,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _P.border.withValues(alpha: 0.3)),
+            border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -121,7 +120,7 @@ class _FeatureCard extends StatelessWidget {
                     Text(
                       label,
                       style: TextStyle(
-                        color: _P.text,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
@@ -131,7 +130,7 @@ class _FeatureCard extends StatelessWidget {
                     Text(
                       description,
                       style: TextStyle(
-                        color: _P.muted,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 14,
                         height: 1.4,
                       ),
@@ -139,7 +138,7 @@ class _FeatureCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: _P.muted, size: 24),
+              Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 24),
             ],
           ),
         ),
@@ -158,19 +157,19 @@ class _ComingSoonChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: _P.surfaceHigh,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _P.border.withValues(alpha: 0.3)),
+        border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: _P.muted, size: 18),
+          Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 18),
           const SizedBox(width: 8),
           Text(
             label,
             style: TextStyle(
-              color: _P.muted,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -180,10 +179,3 @@ class _ComingSoonChip extends StatelessWidget {
   }
 }
 
-class _P {
-  static const surface = app_colors.surface;
-  static const surfaceHigh = app_colors.surfaceHigh;
-  static const border = app_colors.border;
-  static const text = app_colors.text;
-  static const muted = app_colors.muted;
-}

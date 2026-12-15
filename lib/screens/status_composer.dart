@@ -10,7 +10,6 @@ import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../theme/app_colors.dart' as app_colors;
 import '../services/status_feed.dart';
 import '../services/supabase.dart';
 import '../services/voice_note.dart';
@@ -420,15 +419,15 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                           () => _mood = _mood == mood ? null : mood,
                         ),
                         customBorder: const CircleBorder(),
-                        hoverColor: app_colors.volt.withValues(alpha: 0.12),
-                        focusColor: app_colors.volt.withValues(alpha: 0.16),
+                        hoverColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        focusColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
                         child: Container(
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: _mood == mood
-                                  ? app_colors.volt
+                                  ? Theme.of(context).colorScheme.primary
                                   : Colors.transparent,
                               width: 2,
                             ),
@@ -436,7 +435,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                           child: CircleAvatar(
                             radius: 20,
                             backgroundColor: _mood == mood
-                                ? app_colors.volt.withValues(alpha: 0.35)
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)
                                 : Colors.black38,
                             child: Text(
                               mood,
@@ -455,14 +454,14 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                   child: TextField(
                     controller: _caption,
                     maxLength: 140,
-                    style: const TextStyle(color: app_colors.P.text),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       counterText: '',
                       hintText: 'Add a caption',
-                      hintStyle: const TextStyle(color: app_colors.P.muted),
+                      hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       filled: true,
-                      fillColor: app_colors.P.surface.withValues(alpha: 0.92),
+                      fillColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
                         borderSide: BorderSide.none,
@@ -476,14 +475,14 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                   child: TextField(
                     controller: _imageDescription,
                     maxLength: 200,
-                    style: const TextStyle(color: app_colors.P.text),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       counterText: '',
                       hintText: 'Image description (for accessibility)',
-                      hintStyle: const TextStyle(color: app_colors.P.muted),
+                      hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       filled: true,
-                      fillColor: app_colors.P.surface.withValues(alpha: 0.92),
+                      fillColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
                         borderSide: BorderSide.none,
@@ -545,14 +544,14 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                     FilledButton.icon(
                       onPressed: _canPost ? _post : null,
                       style: FilledButton.styleFrom(
-                        backgroundColor: app_colors.P.primary,
-                        foregroundColor: app_colors.P.darkOnAccent,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         disabledBackgroundColor: Colors.white24,
                       ),
                       icon: _posting
                           ? const BroSpinner(
                               size: 16,
-                              color: app_colors.P.darkOnAccent,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             )
                           : const Icon(Icons.send),
                       label: const Text(
@@ -599,7 +598,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     border: Border.all(
-                      color: app_colors.border.withValues(alpha: 0.5),
+                      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5),
                     ),
                   ),
                   child: composer,

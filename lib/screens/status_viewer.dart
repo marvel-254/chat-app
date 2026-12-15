@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 import 'package:audioplayers/audioplayers.dart';
 
-import '../theme/app_colors.dart' as app_colors;
 import '../models/profile.dart';
 import '../services/status_feed.dart';
 import '../services/supabase.dart';
@@ -268,7 +267,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: app_colors.P.surface.withValues(alpha: 0.95),
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
                   borderRadius: BorderRadius.circular(28),
                   border: Border.all(color: Colors.white24),
                   boxShadow: [
@@ -403,7 +402,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                         padding: const EdgeInsets.all(24),
                         child: Text(_error!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: app_colors.P.muted, fontSize: 16)),
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16)),
                       ),
                     )
                   : GestureDetector(
@@ -499,22 +498,22 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                         (post.userAvatarUrl ?? '').isEmpty
                                             ? null
                                             : NetworkImage(post.userAvatarUrl!),
-                                    backgroundColor: app_colors.surfaceHigh,
+                                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                                     child: (post.userAvatarUrl ?? '').isEmpty
                                         ? Text(post.userInitial,
                                             style: const TextStyle(
-                                                color: app_colors.P.text,
+                                                color: Theme.of(context).colorScheme.onSurface,
                                                 fontWeight: FontWeight.w700))
                                         : null,
                                   ),
                                   title: Text(post.userLabel,
                                       style: const TextStyle(
-                                          color: app_colors.P.text,
+                                          color: Theme.of(context).colorScheme.onSurface,
                                           fontWeight: FontWeight.w700)),
                                   subtitle: Text(
                                     '${statusTimeAgo(post.createdAt, DateTime.now())} · ${statusTimeLeft(post.expiresAt, DateTime.now())}',
                                     style: const TextStyle(
-                                        color: app_colors.P.muted, fontSize: 12),
+                                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                                   ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -563,7 +562,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                           style: FilledButton.styleFrom(
                                             backgroundColor:
                                                 Colors.white.withValues(alpha: 0.12),
-                                            foregroundColor: app_colors.P.text,
+                                            foregroundColor: Theme.of(context).colorScheme.onSurface,
                                             minimumSize: const Size.fromHeight(48),
                                           ),
                                         ),
@@ -573,7 +572,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                             child: Text(
                                               'Auto-advance disabled (reduced motion)',
                                               style: TextStyle(
-                                                color: app_colors.P.muted,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                                 fontSize: 11,
                                               ),
                                             ),
@@ -589,7 +588,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                               style: IconButton.styleFrom(
                                                 backgroundColor:
                                                     Colors.white.withValues(alpha: 0.12),
-                                                foregroundColor: app_colors.P.text,
+                                                foregroundColor: Theme.of(context).colorScheme.onSurface,
                                               ),
                                             ),
                                             const SizedBox(width: 8),

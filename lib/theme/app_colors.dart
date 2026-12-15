@@ -61,6 +61,7 @@ const chatBackgroundOptions = <(String, String, List<Color>)>[
 ];
 
 class P {
+  // Dark theme (default) - existing values
   static const bg = Color(0xFF121318);
   static const surface = Color(0xFF1E1F25);
   static const surfaceHigh = Color(0xFF292A2F);
@@ -73,9 +74,24 @@ class P {
   static const volt = Color(0xFFD4FF00);
   static const darkOnAccent = Color(0xFF000000); // WCAG AA: 14.9:1 on volt
   static const error = Color(0xFFFF5252); // standard red for error states
+
   // #283: Semantic colour tokens
   static const warning = Color(0xFFF59E0B); // amber-500
   static const info = Color(0xFF3B82F6);    // blue-500
+
+  // Light theme palette
+  static const lightBg = Color(0xFFF8F9FA);
+  static const lightSurface = Color(0xFFFFFFFF);
+  static const lightSurfaceHigh = Color(0xFFF1F3F5);
+  static const lightSurfaceLow = Color(0xFFE9ECEF);
+  static const lightBorder = Color(0xFFDEE2E6);
+  static const lightText = Color(0xFF1A1A2E);
+  static const lightMuted = Color(0xFF6C757D);
+  static const lightSuccess = Color(0xFF198754);
+  static const lightPrimary = Color(0xFFD4FF00);
+  static const lightVolt = Color(0xFFD4FF00);
+  static const lightOnVolt = Color(0xFF000000); // pure black on volt for contrast
+  static const lightError = Color(0xFFDC3545);
 }
 
 BoxDecoration chatCanvas(String name, {String? imageUrl}) {

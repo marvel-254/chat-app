@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/push_notifications.dart';
 import '../../services/app_lock.dart';
@@ -9,10 +8,6 @@ import '../../ui/errors.dart';
 import '../auth/widgets/reauth_dialog.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../ui/states.dart';
-
-class _P {
-  static const muted = app_colors.muted;
-}
 
 Future<bool> confirmPermanentAccountDeletion(BuildContext context) async {
   final firstConfirmation = await showDialog<bool>(
@@ -211,7 +206,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                             const SizedBox(height: 8),
                             const Text(
                               'Permanently delete your BRO account and associated data from this device or the web.',
-                              style: TextStyle(color: _P.muted, fontSize: 12),
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                             ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(

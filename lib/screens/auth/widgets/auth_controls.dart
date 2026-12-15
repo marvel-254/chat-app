@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart' as app_colors;
 import '../../../theme/app_text.dart';
 import '../../../ui/states.dart' show BroSpinner;
 
@@ -35,7 +34,7 @@ class AuthPrimaryButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(height / 2),
         boxShadow: [
           BoxShadow(
-            color: app_colors.P.primary.withValues(alpha: 0.32),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.32),
             blurRadius: 22,
             spreadRadius: 1,
           ),
@@ -44,10 +43,10 @@ class AuthPrimaryButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: enabled ? onPressed : null,
         style: ElevatedButton.styleFrom(
-          backgroundColor: app_colors.P.primary,
-          foregroundColor: app_colors.P.darkOnAccent,
-          disabledBackgroundColor: app_colors.P.primary.withValues(alpha: 0.65),
-          disabledForegroundColor: app_colors.P.darkOnAccent,
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          disabledBackgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65),
+          disabledForegroundColor: Theme.of(context).colorScheme.onPrimary,
           shape: const StadiumBorder(),
           elevation: 0,
           padding: EdgeInsets.zero,
@@ -58,7 +57,7 @@ class AuthPrimaryButton extends StatelessWidget {
                 child: BroSpinner(
                   size: 22,
                   strokeWidth: 2.5,
-                  color: app_colors.P.darkOnAccent,
+                  color: Theme.of(context).colorScheme.onPrimary,
                 ),
               )
             : Text(label, style: AppText.button),
@@ -86,9 +85,9 @@ class AuthModeToggle extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: app_colors.P.surfaceLow,
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(40),
-        border: Border.all(color: app_colors.P.border),
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
       child: Row(
         children: [
@@ -101,22 +100,22 @@ class AuthModeToggle extends StatelessWidget {
                 child: InkWell(
                   onTap: enabled ? () => onChanged(value) : null,
                   borderRadius: BorderRadius.circular(36),
-                  focusColor: app_colors.P.primary.withValues(alpha: 0.18),
-                  hoverColor: app_colors.P.primary.withValues(alpha: 0.06),
+                  focusColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                  hoverColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
                       color: isSignUp == value
-                          ? app_colors.P.primary
+                          ? Theme.of(context).colorScheme.primary
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(36),
                       boxShadow: isSignUp == value
                           ? [
                               BoxShadow(
                                 color:
-                                    app_colors.P.primary.withValues(alpha: 0.3),
+                                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                                 blurRadius: 16,
                               ),
                             ]
@@ -129,8 +128,8 @@ class AuthModeToggle extends StatelessWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: isSignUp == value
-                            ? app_colors.P.darkOnAccent
-                            : app_colors.P.muted,
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -164,20 +163,20 @@ class AuthErrorSummary extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          color: app_colors.P.error.withValues(alpha: 0.10),
-          border: Border.all(color: app_colors.P.error.withValues(alpha: 0.35)),
+          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.10),
+          border: Border.all(color: Theme.of(context).colorScheme.error.withValues(alpha: 0.35)),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.error_outline, color: app_colors.P.error, size: 20),
+            Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 message,
                 style: TextStyle(
-                  color: app_colors.P.error,
+                  color: Theme.of(context).colorScheme.error,
                   fontSize: 13,
                   height: 1.35,
                 ),
@@ -253,7 +252,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
   Widget build(BuildContext context) {
     final hasError = widget.errorText != null;
     final highlight = widget.isGuideTarget || hasError;
-    final accent = hasError ? _errorColor : app_colors.P.primary;
+    final accent = hasError ? _errorColor : Theme.of(context).colorScheme.primary;
 
     // Build a semantic label that includes the field label and error state.
     // Screen readers will announce the label + error when the field focuses.
@@ -280,10 +279,10 @@ class _AuthTextFieldState extends State<AuthTextField> {
           Container(
             height: 54,
             decoration: BoxDecoration(
-              color: app_colors.P.surfaceLow,
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color: highlight ? accent : app_colors.P.border,
+                color: highlight ? accent : Theme.of(context).colorScheme.outline,
                 width: highlight ? 1.5 : 1,
               ),
               boxShadow: highlight
@@ -307,18 +306,18 @@ class _AuthTextFieldState extends State<AuthTextField> {
               textCapitalization: widget.textCapitalization,
               autocorrect: widget.autocorrect,
               enableSuggestions: false,
-              style: const TextStyle(color: app_colors.P.text, fontSize: 15),
+              style: const TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15),
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 prefixIcon:
-                    Icon(widget.prefix, color: app_colors.P.muted, size: 20),
+                    Icon(widget.prefix, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
                 prefixIconConstraints:
                     const BoxConstraints(minWidth: 48, minHeight: 48),
                 hintText: widget.placeholder,
                 hintStyle:
-                    TextStyle(color: app_colors.P.muted.withValues(alpha: 0.6)),
+                    TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: OutlineInputBorder(
@@ -337,7 +336,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
                           _obscured
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
-                          color: app_colors.P.muted,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           size: 20,
                         ),
                         tooltip: _obscured ? 'Show password' : 'Hide password',
@@ -345,7 +344,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
                       )
                     : (widget.suffix != null
                         ? Icon(widget.suffix,
-                            color: widget.suffixColor ?? app_colors.P.muted,
+                            color: widget.suffixColor ?? Theme.of(context).colorScheme.onSurfaceVariant,
                             size: 20)
                         : null),
               ),
@@ -369,7 +368,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
                 widget.helperText!,
                 style: const TextStyle(
                   fontSize: 12,
-                  color: app_colors.P.muted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -398,20 +397,20 @@ class AuthNoticeBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: app_colors.P.success.withValues(alpha: 0.10),
-        border: Border.all(color: app_colors.P.success.withValues(alpha: 0.35)),
+        color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.10),
+        border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.35)),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: app_colors.P.success, size: 20),
+          Icon(icon, color: Theme.of(context).colorScheme.tertiary, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
-                color: app_colors.P.text,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 13,
                 height: 1.35,
               ),
