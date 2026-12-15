@@ -245,7 +245,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                                     fontSize: 16, fontWeight: FontWeight.w700),
                               ),
                               child: _saving
-                                  ? const BroSpinner(
+                                  ? BroSpinner(
                                       size: 20, color: Theme.of(context).colorScheme.onPrimary)
                                   : const Text('Save changes')),
                         ],

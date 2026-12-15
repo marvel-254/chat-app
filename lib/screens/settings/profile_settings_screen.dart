@@ -458,7 +458,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                   backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                                   side: BorderSide(
                                       color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
-                                  labelStyle: const TextStyle(
+                                  labelStyle: TextStyle(
                                       color: Theme.of(context).colorScheme.onSurface,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500),
@@ -503,7 +503,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                           controller: _profileColor,
                           textCapitalization: TextCapitalization.characters,
                           maxLength: 7,
-                          style: const TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                           decoration: InputDecoration(
                             labelText: 'Profile color',
                             hintText: '#D4FF00',
@@ -523,7 +523,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         TextField(
                           controller: _profileStatus,
                           maxLength: 80,
-                          style: const TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                           decoration: const InputDecoration(
                             labelText: 'Profile status message',
                             hintText: 'What are you up to?',
@@ -549,7 +549,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                     ),
                             ),
                             child: _coverImageUrl == null
-                                ? const Column(
+                                ? Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(Icons.panorama_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -629,7 +629,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                 ? 'Shown on your profile'
                                 : 'Build a customizable avatar with reactions',
                             style:
-                                const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                                TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push('/settings/digital-avatar'),
@@ -654,7 +654,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                   fontSize: 16, fontWeight: FontWeight.w700),
                             ),
                             child: _saving
-                                ? const BroSpinner(size: 20, color: Theme.of(context).colorScheme.onPrimary)
+                                ? BroSpinner(size: 20, color: Theme.of(context).colorScheme.onPrimary)
                                 : const Text('Save changes')),
                       ],
                     ),
@@ -687,10 +687,10 @@ class _SettingsFieldState extends State<_SettingsField> {
         obscureText: false,
         enabled: widget.enabled,
         maxLength: widget.maxLength,
-        style: const TextStyle(color: Theme.of(context).colorScheme.onSurface),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           labelText: widget.label,
-          labelStyle: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           prefixIcon: Icon(widget.icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
           filled: true,
           fillColor: Theme.of(context).colorScheme.surface,
@@ -699,7 +699,7 @@ class _SettingsFieldState extends State<_SettingsField> {
               borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
         ),
       );
 }

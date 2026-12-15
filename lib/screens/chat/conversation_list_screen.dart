@@ -12,6 +12,7 @@ import '../../services/presence.dart';
 import '../../models/profile.dart';
 import '../../ui/states.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
+import '../../theme/app_colors.dart' as app_colors;
 import 'widgets/avatar.dart';
 import '../../widgets/status_ring_avatar.dart';
 import '../../widgets/responsive_app_shell.dart';

@@ -11,6 +11,7 @@ import '../ui/feature_nudge.dart';
 import '../models/circle.dart';
 import '../services/circles.dart';
 import '../widgets/circle_invite_tile.dart';
+import '../../theme/app_colors.dart' as app_colors;
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/desktop_workspace_shell.dart';
 import '../services/onboarding_flags.dart';
@@ -331,7 +332,7 @@ class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
               : null,
           detailSubtitle: 'Pick a circle from the list to see its members',
           detailPane: _selectedCircleId == null
-              ? const Center(
+              ? Center(
                   child: Icon(Icons.groups_outlined,
                       color: Theme.of(context).colorScheme.onSurfaceVariant, size: 56))
               : CircleDetailScreen(
@@ -683,7 +684,7 @@ class _CirclesCard extends StatelessWidget {
               child: Center(
                 child: Text(
                   getInitials(circle.name),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w700,
                     fontSize: 18,
@@ -698,7 +699,7 @@ class _CirclesCard extends StatelessWidget {
                 children: [
                   Text(
                     circle.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -709,7 +710,7 @@ class _CirclesCard extends StatelessWidget {
                   if (circle.description?.isNotEmpty == true)
                     Text(
                       circle.description ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -717,12 +718,12 @@ class _CirclesCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.people,
+                      Icon(Icons.people,
                           size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 4),
                       Text(
                         '${circle.memberCount} members',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                       const SizedBox(width: 8),
@@ -734,7 +735,7 @@ class _CirclesCard extends StatelessWidget {
                             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Not a member',
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.primary,

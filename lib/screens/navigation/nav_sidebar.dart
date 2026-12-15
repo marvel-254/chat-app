@@ -79,7 +79,7 @@ class NavSidebar extends StatelessWidget {
 
     return Container(
       width: compact ? 76 : 240,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         border: Border(
           right: BorderSide(color: Theme.of(context).colorScheme.outline, width: 1),
@@ -111,7 +111,7 @@ class NavSidebar extends StatelessWidget {
                       width: 28,
                       height: 28,
                       gaplessPlayback: true,
-                      errorBuilder: (_, __, ___) => const Icon(
+                      errorBuilder: (_, __, ___) => Icon(
                         Icons.flash_on,
                         color: Theme.of(context).colorScheme.primary,
                         size: 22,
@@ -120,7 +120,7 @@ class NavSidebar extends StatelessWidget {
                   ),
                   if (!compact) ...[
                     const SizedBox(width: 10),
-                    const Text(
+                    Text(
                       'BRO',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
@@ -133,7 +133,7 @@ class NavSidebar extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(color: Theme.of(context).colorScheme.outline, height: 1),
+            Divider(color: Theme.of(context).colorScheme.outline, height: 1),
             const SizedBox(height: 8),
             Expanded(
               child: ListView(
@@ -153,7 +153,7 @@ class NavSidebar extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(color: Theme.of(context).colorScheme.outline, height: 1),
+            Divider(color: Theme.of(context).colorScheme.outline, height: 1),
             Padding(
               padding: EdgeInsets.all(compact ? 10 : 12),
               child: Container(
@@ -182,7 +182,7 @@ class NavSidebar extends StatelessWidget {
                       child: Center(
                         child: Text(
                           initial,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
@@ -195,7 +195,7 @@ class NavSidebar extends StatelessWidget {
                       Expanded(
                         child: Text(
                           email,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,

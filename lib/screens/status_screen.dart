@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart' as app_colors;
 
 import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
@@ -142,7 +143,7 @@ class _StatusScreenState extends State<StatusScreen> {
               children: [
                 tiles[0],
                 if (others.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(28, 48, 28, 24),
                     child: Column(
                       children: [
@@ -168,7 +169,7 @@ class _StatusScreenState extends State<StatusScreen> {
                     ),
                   )
                 else ...[
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
                     child: Text('Recent updates',
                         style: TextStyle(
@@ -224,7 +225,7 @@ class _MyStatusTile extends StatelessWidget {
           size: 52,
         ),
       ),
-      title: const Text('My status',
+      title: Text('My status',
           style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
       subtitle: Text(
         has
@@ -241,13 +242,13 @@ class _MyStatusTile extends StatelessWidget {
               onPressed: () => context.push(
                 '/status/insights/${post!.id}?owner=${Uri.encodeComponent(Supa.currentUser!.id)}',
               ),
-              icon: const Icon(Icons.analytics_outlined,
+              icon: Icon(Icons.analytics_outlined,
                   color: Theme.of(context).colorScheme.primary),
             ),
           IconButton(
             tooltip: 'New status',
             onPressed: () => context.push('/status/new?source=text'),
-            icon: const Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary),
+            icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -298,7 +299,7 @@ class _MiniAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         shape: BoxShape.circle,
       ),

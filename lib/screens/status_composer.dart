@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart' as app_colors;
 import 'package:video_player/video_player.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:path_provider/path_provider.dart';
@@ -549,7 +550,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                         disabledBackgroundColor: Colors.white24,
                       ),
                       icon: _posting
-                          ? const BroSpinner(
+                          ? BroSpinner(
                               size: 16,
                               color: Theme.of(context).colorScheme.onPrimary,
                             )

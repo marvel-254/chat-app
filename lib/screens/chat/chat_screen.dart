@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:math' as math;
+import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/attachment_media.dart';
 import '../../services/presence.dart';
@@ -828,7 +829,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('Message outbox',
+                    Text('Message outbox',
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 17,
@@ -1016,7 +1017,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Why are you reporting this person?',
+                  Text('Why are you reporting this person?',
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                   const SizedBox(height: 8),
                   RadioGroup<String>(
@@ -1094,7 +1095,7 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text('Block @${peer.username}?',
             style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
-        content: const Text(
+        content: Text(
             'You will no longer receive messages or calls from this person.',
             style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         actions: [
@@ -1218,7 +1219,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceHigh,
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Column(
@@ -1792,14 +1793,14 @@ class _ChatScreenState extends State<ChatScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(action,
-                          style: const TextStyle(color: _P.muted)),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: _P.surfaceHigh,
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: _P.border),
+                          border: Border.all(color: Theme.of(context).colorScheme.outline),
                         ),
                         child: Text(key,
                             style: const TextStyle(
@@ -2116,7 +2117,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.surfaceHigh,
+                                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color:
@@ -2342,7 +2343,7 @@ child: Icon(
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.surfaceHigh,
+                                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color:
@@ -2445,7 +2446,7 @@ child: Icon(Icons.waving_hand_outlined,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Break the ice with a message or a quick wave.',
               style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
               textAlign: TextAlign.center,
@@ -2458,7 +2459,7 @@ child: Icon(Icons.waving_hand_outlined,
                   focusNode?.requestFocus();
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.surfaceHigh,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                   foregroundColor: Theme.of(context).colorScheme.onSurface,
                 ),
                 icon: const Text('👋', style: TextStyle(fontSize: 16)),
@@ -2529,7 +2530,7 @@ class _PeerStatusLine extends StatelessWidget {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 180),
       child: typing
-          ? const Row(
+          ? Row(
               key: ValueKey('typing'),
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2565,8 +2566,8 @@ class _PeerStatusLine extends StatelessWidget {
 }
 
 class _TypingDots extends StatefulWidget {
-  const _TypingDots({this.color = Theme.of(context).colorScheme.onSurfaceVariant, this.size = 6});
-  final Color color;
+  const _TypingDots({this.color, this.size = 6});
+  final Color? color;
   final double size;
 
   @override
@@ -2576,6 +2577,7 @@ class _TypingDots extends StatefulWidget {
 class _TypingDotsState extends State<_TypingDots>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
+  Color get dotColor => dotColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
 
   @override
   void initState() {
@@ -2620,7 +2622,7 @@ class _TypingDotsState extends State<_TypingDots>
         width: widget.size,
         height: widget.size,
         decoration: BoxDecoration(
-          color: widget.color.withValues(alpha: opacity),
+          color: dotColor.withValues(alpha: opacity),
           shape: BoxShape.circle,
         ),
       ),
@@ -2704,12 +2706,12 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
         height: 10,
         child: CircularProgressIndicator(
           strokeWidth: 1.5,
-          color: _P.darkOnAccent.withValues(alpha: 0.6),
+          color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.6),
         ),
       );
     } else if (isQueued) {
       icon = Icon(Icons.schedule_rounded, size: 13,
-          color: _P.darkOnAccent.withValues(alpha: 0.7));
+          color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7));
     } else if (isFailed) {
       icon = Icon(Icons.error_outline_rounded, size: 13,
           color: Colors.red.shade900);
@@ -2719,7 +2721,7 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
         size: 13,
         color: widget.readByPeer
             ? const Color(0xFF0D5E2F)
-            : _P.darkOnAccent.withValues(alpha: 0.7),
+            : Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7),
       );
     }
 
@@ -2746,7 +2748,7 @@ class _TypingIndicator extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceHigh,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(16),
               topRight: Radius.circular(16),
@@ -2755,7 +2757,7 @@ class _TypingIndicator extends StatelessWidget {
             ),
             border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
-          child: const _TypingDots(color: Theme.of(context).colorScheme.onSurfaceVariant, size: 7),
+          child: _TypingDots(color: Theme.of(context).colorScheme.onSurfaceVariant, size: 7),
         ),
       ),
     );
@@ -2989,7 +2991,7 @@ class _ReactionsRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: hasReacted
                   ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
-                  : Theme.of(context).colorScheme.surfaceLow.withValues(alpha: 0.5),
+                  : Theme.of(context).colorScheme.surfaceContainerLowest.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(12),
               border: hasReacted
                   ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1)
@@ -3222,12 +3224,12 @@ class _VoiceMessageState extends State<_VoiceMessage> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         gradient: widget.mine
-            ? const LinearGradient(
+            ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
               )
-            : const LinearGradient(
+            : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF292B32), Color(0xFF202127)],
@@ -3254,7 +3256,7 @@ class _VoiceMessageState extends State<_VoiceMessage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.audio_file_outlined,
+              Icon(Icons.audio_file_outlined,
                   color: Theme.of(context).colorScheme.onPrimary, size: 18),
               const SizedBox(width: 6),
               Expanded(
@@ -3491,12 +3493,12 @@ class _PollContentState extends State<_PollContent> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: widget.mine
-            ? const LinearGradient(
+            ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
               )
-            : const LinearGradient(
+            : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF292B32), Color(0xFF202127)],
@@ -3674,9 +3676,9 @@ class _VoiceLevelMeter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (reduceMotion) {
-      return const Center(
-        child: Text('Recording',
-            style: TextStyle(color: _P.darkOnAccent, fontSize: 16)),
+      return Center(
+child: Text('Recording',
+            style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 16)),
       );
     }
     return AnimatedBuilder(
@@ -3686,8 +3688,8 @@ class _VoiceLevelMeter extends StatelessWidget {
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('Recording',
-                style: TextStyle(color: _P.darkOnAccent, fontSize: 16)),
+            Text('Recording',
+                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 16)),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -3703,7 +3705,7 @@ class _VoiceLevelMeter extends StatelessWidget {
                     width: 6,
                     height: height,
                     decoration: BoxDecoration(
-                      color: _P.darkOnAccent,
+                      color: Theme.of(context).colorScheme.onPrimary,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -3981,7 +3983,7 @@ class _LongPressVisualState extends State<_LongPressVisual>
                 boxShadow: _ctrl.isAnimating || _ctrl.value > 0
                     ? [
                         BoxShadow(
-                          color: _P.primary.withValues(alpha: 0.3 * _scaleAnim.value),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3 * _scaleAnim.value),
                           blurRadius: 16 * _scaleAnim.value,
                           spreadRadius: 2 * _scaleAnim.value,
                         )
@@ -4059,7 +4061,7 @@ class _SearchHighlightState extends State<_SearchHighlight>
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: _P.primary.withValues(alpha: glowOpacity),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: glowOpacity),
                       blurRadius: 16 + 8 * _pulseAnim.value,
                       spreadRadius: 2 + 2 * _pulseAnim.value,
                     )
@@ -4132,7 +4134,7 @@ class _Bubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             gradient: mine
-                ? const LinearGradient(
+                ? LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
@@ -4616,7 +4618,7 @@ class _ComposerState extends State<_Composer> {
                   child: PressScale(
                     scaleFactor: 0.88,
                     onTap: widget.onAttach,
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.add_circle_outline_rounded,
                           color: Theme.of(context).colorScheme.primary, size: 24),
@@ -4628,7 +4630,7 @@ class _ComposerState extends State<_Composer> {
                   child: PressScale(
                     scaleFactor: 0.88,
                     onTap: widget.onEmoji,
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.emoji_emotions_outlined,
                           color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
@@ -4640,7 +4642,7 @@ class _ComposerState extends State<_Composer> {
                   child: PressScale(
                     scaleFactor: 0.88,
                     onTap: widget.onSchedule,
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.schedule_outlined,
                           color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
@@ -4711,7 +4713,7 @@ child: Icon(
                                   width: 36,
                                   height: 36,
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.surfaceHigh,
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                     shape: BoxShape.circle,
                                     border: Border.all(
                                       color:
@@ -4768,8 +4770,8 @@ class _ActionBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: tooltip,
-      hoverColor: Theme.of(context).colorScheme.surfaceHigh,
-      focusColor: Theme.of(context).colorScheme.surfaceHigh,
+      hoverColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+      focusColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       icon: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
       onPressed: onTap ?? () {},
     );
@@ -4974,9 +4976,9 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
           const SizedBox(height: 18),
           Row(
             children: [
-              const Icon(Icons.poll_rounded, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.poll_rounded, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Create a poll',
                 style: TextStyle(
                   fontSize: 18,
@@ -5002,7 +5004,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               labelText: 'Question',
               hintText: 'Where should we eat?',
               filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceHigh,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -5025,7 +5027,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                       decoration: InputDecoration(
                         labelText: 'Option ${index + 1}',
                         filled: true,
-                        fillColor: Theme.of(context).colorScheme.surfaceHigh,
+                        fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide.none,
@@ -5062,7 +5064,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                 activeColor: Theme.of(context).colorScheme.primary,
               ),
               const SizedBox(width: 4),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Allow multiple answers',
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
@@ -5079,19 +5081,19 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceHigh,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Theme.of(context).colorScheme.outline),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.schedule, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      Icon(Icons.schedule, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Text(
                         'Ends: ${_durations[_duration]}',
                         style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                       ),
-                      const Icon(Icons.arrow_drop_down,
+                      Icon(Icons.arrow_drop_down,
                           size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ],
                   ),
@@ -5111,7 +5113,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: _sending
-                  ? const BroSpinner(size: 16, color: Theme.of(context).colorScheme.onPrimary)
+                  ? BroSpinner(size: 16, color: Theme.of(context).colorScheme.onPrimary)
                   : const Icon(Icons.send),
               label: const Text('Create poll',
                   style: TextStyle(fontWeight: FontWeight.w800)),
@@ -5213,7 +5215,7 @@ class _SearchSheetState extends State<_SearchSheet> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Search in this chat',
-                prefixIcon: const Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 suffixIcon: _searching
                     ? const Padding(
                         padding: EdgeInsets.all(12),
@@ -5221,7 +5223,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                       )
                     : _searchCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                            icon: Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             onPressed: () {
                               _searchCtrl.clear();
                               _onChanged('');
@@ -5229,7 +5231,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                           )
                         : null,
                 filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceHigh,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -5244,7 +5246,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                     style: const TextStyle(color: Colors.redAccent)),
               )
             else if (_results.isEmpty && !_searching && _searchCtrl.text.trim().isNotEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(16),
                 child: Text('No messages found.',
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
@@ -5269,7 +5271,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                         DateTime.tryParse(row['created_at'] as String? ?? '');
                     return ListTile(
                       dense: true,
-                      leading: const Icon(Icons.chat_bubble_outline,
+                      leading: Icon(Icons.chat_bubble_outline,
                           size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       title: Text(
                         _cleanSnippet(snippet, content, contentFormat),
@@ -5446,9 +5448,9 @@ class _ForwardSheetState extends State<_ForwardSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(Icons.forward_rounded, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.forward_rounded, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   'Forward message',
                   style: TextStyle(
                     fontSize: 18,
@@ -5472,9 +5474,9 @@ class _ForwardSheetState extends State<_ForwardSheet> {
               autofocus: true,
               decoration: InputDecoration(
                 hintText: 'Search conversations',
-                prefixIcon: const Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceHigh,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -5496,7 +5498,7 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                 ),
               )
             else if (_conversations.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(24),
                 child: Center(
                   child: Text('No conversations available.',
@@ -6261,10 +6263,10 @@ class _GifPickerState extends State<_GifPicker> {
             decoration: InputDecoration(
               hintText: 'Search GIFs...',
               hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              prefixIcon: const Icon(Icons.search, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurfaceVariant),
               suffixIcon: _search.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      icon: Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       onPressed: () {
                         _search.clear();
                         _loadTrending();
@@ -6314,8 +6316,8 @@ child: Text('No GIFs found',
                                 url,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Container(
-                                  color: Theme.of(context).colorScheme.surfaceHigh,
-                                  child: const Icon(Icons.broken_image,
+                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                  child: Icon(Icons.broken_image,
                                       color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                               ),
@@ -7078,7 +7080,7 @@ class _StickerPicker extends StatelessWidget {
                               height: 56,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.surfaceHigh,
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(sticker,
@@ -7354,7 +7356,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                     style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   trailing: isUnpinning
-                      ? const BroSpinner(size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant)
+                      ? BroSpinner(size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant)
                       : IconButton(
                           icon: Icon(Icons.push_pin, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           tooltip: 'Unpin',

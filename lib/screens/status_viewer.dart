@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart' as app_colors;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
@@ -393,7 +394,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
-          backgroundColor: app_colors.P.bg,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           body: _loading
               ? const AppLoader()
               : _error != null
@@ -501,18 +502,18 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                     backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                                     child: (post.userAvatarUrl ?? '').isEmpty
                                         ? Text(post.userInitial,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 color: Theme.of(context).colorScheme.onSurface,
                                                 fontWeight: FontWeight.w700))
                                         : null,
                                   ),
                                   title: Text(post.userLabel,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           color: Theme.of(context).colorScheme.onSurface,
                                           fontWeight: FontWeight.w700)),
                                   subtitle: Text(
                                     '${statusTimeAgo(post.createdAt, DateTime.now())} · ${statusTimeLeft(post.expiresAt, DateTime.now())}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                                   ),
                                   trailing: Row(

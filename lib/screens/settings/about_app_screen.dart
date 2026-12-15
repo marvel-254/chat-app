@@ -194,7 +194,7 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.chat_bubble_outline_rounded,
                           color: Theme.of(context).colorScheme.primary,
                           size: 48,

@@ -204,7 +204,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                               ],
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'Permanently delete your BRO account and associated data from this device or the web.',
                               style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                             ),

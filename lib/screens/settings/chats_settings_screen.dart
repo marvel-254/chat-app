@@ -24,6 +24,14 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
   String _chatBackground = 'default';
   String? _chatBackgroundImagePath;
   String? _chatBackgroundImageUrl;
+  final List<(String, String, List<Color>)> _chatBackgroundOptions = [
+    ('default', 'Default', [Color(0xFF1A1A2E), Color(0xFF1A1A2E)]),
+    ('solid_dark', 'Solid Dark', [Color(0xFF121212), Color(0xFF121212)]),
+    ('solid_light', 'Solid Light', [Color(0xFFF8F9FA), Color(0xFFF8F9FA)]),
+    ('gradient_volt', 'Volt Gradient', [Color(0xFFD4FF00), Color(0xFF9BFF00)]),
+    ('gradient_blue', 'Blue Gradient', [Color(0xFF3B82F6), Color(0xFF06B6D4)]),
+    ('gradient_purple', 'Purple Gradient', [Color(0xFF8B5CF6), Color(0xFFEC4899)]),
+  ];
   Duration? _defaultMessageExpiry;
   bool _saving = false;
 
@@ -251,7 +259,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                                 option.$2,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   color: Theme.of(context).colorScheme.onSurface,
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w500,
@@ -259,7 +267,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                               ),
                                             ),
                                             if (_chatBackground == option.$1)
-                                              const Icon(
+                                              Icon(
                                                   Icons.check_circle_rounded,
                                                   color: Theme.of(context).colorScheme.primary,
                                                   size: 14),
@@ -302,7 +310,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                                   fit: BoxFit.cover),
                                         ),
                                         child: _chatBackgroundImageUrl == null
-                                            ? const Center(
+                                            ? Center(
                                                 child: Icon(
                                                     Icons
                                                         .add_photo_alternate_outlined,
@@ -321,7 +329,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                                   : 'My image',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 color: Theme.of(context).colorScheme.onSurface,
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w500,
@@ -329,7 +337,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                             ),
                                           ),
                                           if (_chatBackground == 'custom')
-                                            const Icon(
+                                            Icon(
                                                 Icons.check_circle_rounded,
                                                 color: Theme.of(context).colorScheme.primary,
                                                 size: 14),
@@ -357,7 +365,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                     fontSize: 16, fontWeight: FontWeight.w700),
                               ),
                               child: _saving
-                                  ? const BroSpinner(
+                                  ? BroSpinner(
                                       size: 20, color: Theme.of(context).colorScheme.onPrimary)
                                   : const Text('Save changes')),
                         ],

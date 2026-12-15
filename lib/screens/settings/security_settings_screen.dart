@@ -369,7 +369,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                 Icon(Icons.devices_other_outlined,
                                     color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
                                 const SizedBox(width: 12),
-                                const Expanded(
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -441,7 +441,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                 fontSize: 16, fontWeight: FontWeight.w700),
                           ),
                           child: _saving
-                              ? const BroSpinner(size: 20, color: Theme.of(context).colorScheme.onPrimary)
+                              ? BroSpinner(size: 20, color: Theme.of(context).colorScheme.onPrimary)
                               : const Text('Save changes')),
                     ]),
                   )),
@@ -471,10 +471,10 @@ class _SettingsFieldState extends State<_SettingsField> {
   Widget build(BuildContext context) => TextField(
         controller: widget.controller,
         obscureText: _obscured,
-        style: const TextStyle(color: Theme.of(context).colorScheme.onSurface),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           labelText: widget.label,
-          labelStyle: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           prefixIcon: Icon(widget.icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
           suffixIcon: widget.obscure
               ? IconButton(
@@ -495,7 +495,7 @@ class _SettingsFieldState extends State<_SettingsField> {
               borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
         ),
       );
 }

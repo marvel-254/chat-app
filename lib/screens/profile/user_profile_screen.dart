@@ -15,7 +15,7 @@ import '../../ui/states.dart';
 
 Color _profileThemeColor(ProfileTheme theme) {
   final value = theme.colorHex;
-  if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) return Theme.of(context).colorScheme.primary;
+  if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) return const Color(0xFFD4FF00);
   return Color(int.parse('FF${value.substring(1)}', radix: 16));
 }
 
@@ -203,12 +203,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
-        leading: const BackButton(color: Theme.of(context).colorScheme.onSurface),
+        leading: BackButton(color: Theme.of(context).colorScheme.onSurface),
         title: (_profileNotFound || _error != null || _profile == null)
             ? null
             : Text(
                 _profile!.label,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700, fontSize: 17),
               ),
       ),
@@ -222,7 +222,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       Icon(Icons.person_off_outlined,
                           size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(height: 12),
-                      const Text('Profile not found',
+                      Text('Profile not found',
                           style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15)),
                       const SizedBox(height: 16),
                       FilledButton(
@@ -320,7 +320,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           const SizedBox(height: 16),
           Text(
             profile.label,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface, fontSize: 22, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
@@ -439,7 +439,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.onSurface,
-                        side: const BorderSide(color: Theme.of(context).colorScheme.outline),
+                        side: BorderSide(color: Theme.of(context).colorScheme.outline),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),

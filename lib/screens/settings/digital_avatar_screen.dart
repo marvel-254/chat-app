@@ -125,7 +125,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                         _config.enabled
                             ? 'This is how your profile avatar looks'
                             : 'Turn on "Show on my profile" to use it',
-                        style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -135,7 +135,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       subtitle: Text(
                         'Replaces your photo avatar with this one',
                         style:
-                            const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                            TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                       value: _config.enabled,
                       onChanged: (v) => _update(_config.copyWith(enabled: v)),
@@ -146,7 +146,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       subtitle: Text(
                         'Bob, breathing and blinking',
                         style:
-                            const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                            TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                       value: _config.animationsEnabled,
                       onChanged: (v) => _update(
@@ -214,7 +214,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                             label: const Text('Surprise me'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Theme.of(context).colorScheme.onSurface,
-                              side: const BorderSide(color: Theme.of(context).colorScheme.outline),
+                              side: BorderSide(color: Theme.of(context).colorScheme.outline),
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                           ),
@@ -224,7 +224,7 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                           child: FilledButton.icon(
                             onPressed: _saving ? null : _save,
                             icon: _saving
-                                ? const BroSpinner(
+                                ? BroSpinner(
                                     size: 16, color: Theme.of(context).colorScheme.onPrimary)
                                 : const Icon(Icons.check, size: 18),
                             label: const Text('Save avatar'),
@@ -254,7 +254,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -292,7 +292,7 @@ class _ChoiceRow extends StatelessWidget {
             ),
             selectedColor: Theme.of(context).colorScheme.primary,
             backgroundColor: Theme.of(context).colorScheme.surface,
-            side: const BorderSide(color: Theme.of(context).colorScheme.outline),
+            side: BorderSide(color: Theme.of(context).colorScheme.outline),
             showCheckmark: false,
           ),
       ],
@@ -341,6 +341,6 @@ class _SwatchRow extends StatelessWidget {
 
   static Color _hexColor(String value) {
     final parsed = int.tryParse('FF${value.substring(1)}', radix: 16);
-    return parsed == null ? Theme.of(context).colorScheme.primary : Color(parsed);
+    return parsed == null ? const Color(0xFFD4FF00) : Color(parsed);
   }
 }

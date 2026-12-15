@@ -306,7 +306,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
               textCapitalization: widget.textCapitalization,
               autocorrect: widget.autocorrect,
               enableSuggestions: false,
-              style: const TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15),
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding:
@@ -366,7 +366,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Text(
                 widget.helperText!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -409,7 +409,7 @@ class AuthNoticeBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 13,
                 height: 1.35,
