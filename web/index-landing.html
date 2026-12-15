@@ -122,14 +122,20 @@
 
       <nav class="nav-desktop" aria-label="Primary navigation">
         <a href="#how-it-works" class="nav-link">How it works</a>
-        <a href="#features" class="nav-link">Messaging</a>
-        <a href="#circles" class="nav-link">Circles</a>
-        <a href="#calls" class="nav-link">Voice &amp; video</a>
-        <a href="#discover" class="nav-link">Discover</a>
+        <details class="nav-dropdown nav-products">
+          <summary class="nav-link">Product</summary>
+          <div class="nav-dropdown-menu">
+            <a href="#features">Messaging</a>
+            <a href="#circles">Circles</a>
+            <a href="#calls">Voice &amp; video</a>
+            <a href="#discover">Discover</a>
+            <a href="#ai">Connected AI</a>
+          </div>
+        </details>
         <a href="#about" class="nav-link">About</a>
-        <details class="nav-resources">
+        <details class="nav-dropdown nav-resources">
           <summary class="nav-link">Resources</summary>
-          <div class="nav-resources-menu">
+          <div class="nav-dropdown-menu">
             <a href="/blog/">Blog</a>
             <a href="/faq.html">FAQ</a>
             <a href="/contact.html">Contact</a>
@@ -1071,11 +1077,25 @@
           if (index === nextIndex) link.setAttribute('aria-current', 'step');
           else link.removeAttribute('aria-current');
         });
+        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
+        const activePanel = journeyPanels[nextIndex];
+        const activeNavLink = activePanel && Array.from(document.querySelectorAll('.nav-desktop a[href^="#"]')).find(link => link.getAttribute('href') === `#${activePanel.id}`);
+        if (activeNavLink) {
+          activeNavLink.setAttribute('aria-current', 'location');
+          activeNavLink.closest('.nav-dropdown')?.classList.add('is-current');
+        }
         currentJourneyIndex = nextIndex;
       }
       const inStage = window.scrollY >= stageTop - 1 && window.scrollY <= stageTop + journeyStage.offsetHeight - window.innerHeight + 1;
       document.documentElement.classList.toggle('journey-in-range', inStage);
       document.documentElement.classList.toggle('journey-progressed', progress > 0.015);
+      if (!inStage && currentJourneyIndex !== -1) {
+        journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
+        currentJourneyIndex = -1;
+      }
     }
 
     function requestJourneyUpdate() {
@@ -1106,6 +1126,10 @@
           panel.style.removeProperty('--journey-scale');
         });
         document.documentElement.classList.remove('journey-in-range', 'journey-progressed');
+        document.querySelectorAll('.nav-desktop a[aria-current="location"]').forEach(link => link.removeAttribute('aria-current'));
+        document.querySelectorAll('.nav-dropdown.is-current').forEach(dropdown => dropdown.classList.remove('is-current'));
+        journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
+        currentJourneyIndex = -1;
       }
     }
 
@@ -1141,8 +1165,27 @@
       const target = document.getElementById(decodeURIComponent(rawHash.slice(1)));
       if (!target) return;
       event.preventDefault();
-      document.querySelector('.nav-resources[open]')?.removeAttribute('open');
+      document.querySelectorAll('.nav-dropdown[open]').forEach(dropdown => dropdown.removeAttribute('open'));
       navigateToTarget(target);
+    });
+    document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
+      dropdown.addEventListener('toggle', () => {
+        if (!dropdown.open) return;
+        document.querySelectorAll('.nav-dropdown[open]').forEach(other => {
+          if (other !== dropdown) other.removeAttribute('open');
+        });
+      });
+    });
+    document.addEventListener('click', event => {
+      document.querySelectorAll('.nav-dropdown[open]').forEach(dropdown => {
+        if (!dropdown.contains(event.target)) dropdown.removeAttribute('open');
+      });
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const openDropdowns = Array.from(document.querySelectorAll('.nav-dropdown[open]'));
+      openDropdowns.forEach(dropdown => dropdown.removeAttribute('open'));
+      openDropdowns[0]?.querySelector('summary')?.focus();
     });
     window.addEventListener('popstate', () => {
       if (!location.hash) return;
