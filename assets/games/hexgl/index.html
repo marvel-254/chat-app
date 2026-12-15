@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>HexGL</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0f14;overflow:hidden;font-family:system-ui,sans-serif}
+  #wrap{position:relative;width:100vw;height:100vh}
+  canvas{display:block;width:100%;height:100%}
+  #overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e7e9ee;text-align:center;padding:24px;box-sizing:border-box}
+  #overlay h1{margin:0 0 8px;font-size:22px}
+  #overlay p{margin:0 0 16px;opacity:.8;font-size:14px}
+  #overlay button{padding:12px 22px;border:0;border-radius:10px;background:#4f8cff;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="overlay">
+    <h1>HexGL</h1>
+    <p>Collect the glowing orbs. Avoid the red hazards. Tap / press a key to fly.</p>
+    <button id="start">Play</button>
+  </div>
+</div>
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('start');
+let W,H, player, orbs, hazards, score, over, spawnTimer, lastT, t;
+
+function resize() { W = cv.clientWidth; H = cv.clientHeight; cv.width = W; cv.height = H; }
+function reset() {
+  player = {x: W/2, y: H-70, vy:0, vx:0, r:14};
+  orbs = []; hazards = []; score = 0; over = false; spawnTimer = 0; t = 0;
+}
+function spawn() {
+  if (Math.random() < 0.6) orbs.push({x: Math.random()*W, y: -20, r:8, s: 2.5+Math.random()*1.5});
+  else hazards.push({x: Math.random()*W, y: -20, r:10, s: 3+Math.random()*2});
+}
+function frame(now) {
+  if (!lastT) lastT = now;
+  const dt = Math.min(50, now - lastT)/16.67; lastT = now;
+  if (!over) {
+    t += dt;
+    // gentle autopilot lift; player steers with tilt via touch/keyboard
+    player.vy += 0.05*dt;
+    player.y += player.vy*dt;
+    if (player.y > H-40) { player.y = H-40; player.vy = 0; }
+    spawnTimer += dt;
+    if (spawnTimer > 22) { spawnTimer = 0; spawn(); }
+    for (const o of orbs) { o.y += o.s*dt; }
+    for (const h of hazards) { h.y += h.s*dt; }
+    orbs = orbs.filter(o => o.y < H+20);
+    hazards = hazards.filter(h => h.y < H+20);
+    for (const o of orbs) {
+      const dx = o.x-player.x, dy = o.y-player.y;
+      if (dx*dx+dy*dy < (o.r+player.r)**2) { score += 10; o.dead = true; }
+    }
+    orbs = orbs.filter(o => !o.dead);
+    for (const h of hazards) {
+      const dx = h.x-player.x, dy = h.y-player.y;
+      if (dx*dx+dy*dy < (h.r+player.r)**2) { over = true; report(); return; }
+    }
+    draw();
+  }
+  requestAnimationFrame(frame);
+}
+function draw() {
+  ctx.fillStyle = '#0d0f14'; ctx.fillRect(0,0,W,H);
+  // orbs
+  ctx.fillStyle = '#4f8cff';
+  for (const o of orbs) { ctx.beginPath(); ctx.arc(o.x,o.y,o.r,0,7); ctx.fill(); }
+  // hazards
+  ctx.fillStyle = '#ff5d6c';
+  for (const h of hazards) { ctx.beginPath(); ctx.arc(h.x,h.y,h.r,0,7); ctx.fill(); }
+  // player
+  ctx.fillStyle = '#e7e9ee';
+  ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, 7); ctx.fill();
+}
+function report() {
+  window.BroAppResult = {score: score};
+  if (window.BroApp && window.BroApp.onGameResult) window.BroApp.onGameResult(score);
+}
+window.addEventListener('keydown', e=>{ if(!over && (e.key==='ArrowLeft'||e.key==='a')) player.vx=-0.4; if(!over && (e.key==='ArrowRight'||e.key==='d')) player.vx=0.4; });
+window.addEventListener('keyup', ()=>{ player.vx=0; });
+let touchX=null;
+cv.addEventListener('touchstart', e=>{ touchX=e.touches[0].clientX; }, {passive:true});
+cv.addEventListener('touchmove', e=>{ if(touchX!=null) player.vx = (e.touches[0].clientX - touchX)*0.02; }, {passive:true});
+cv.addEventListener('touchend', ()=>{ touchX=null; player.vx=0; });
+startBtn.addEventListener('click', () => { overlay.style.display='none'; resize(); reset(); });
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

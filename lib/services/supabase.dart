@@ -13,6 +13,7 @@ import '../models/music_track.dart';
 import '../models/profile_theme.dart';
 import 'avatar_upload.dart';
 import '../models/avatar_config.dart';
+import '../models/mini_app.dart';
 import 'search_safety.dart';
 import 'conversation_realtime.dart';
 import 'reactions.dart' as reactions;
@@ -1406,6 +1407,8 @@ class Supa {
         LegacyMessageCodec.signal =>
           '[Encrypted message from before encryption was disabled]',
         LegacyMessageCodec.poll => '📊 Poll',
+        LegacyMessageCodec.gameChallenge => 'Game challenge',
+        LegacyMessageCodec.watchParty => 'Watch party',
         _ => 'Unsupported message format',
       };
 
@@ -2303,6 +2306,84 @@ class Supa {
     if (raw is! String) throw StateError('Unexpected poll result shape.');
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     return Poll.fromJson(decoded);
+  }
+
+  // ===== Apps & Bots (#241 games, #242 watch parties) =====
+  //
+  // Every write goes through a SECURITY DEFINER RPC (no direct insert/update
+  // policies on the session tables). Reads use dedicated get_* RPCs so the
+  // session row is returned with a stable shape. All RPCs require the caller
+  // to be a member of the session's conversation (via is_conversation_member).
+
+  static Future<GameSession> createGameSession({
+    required String chatId,
+    required String gameId,
+  }) async {
+    final res = await client.rpc('create_game_session', params: {
+      'p_chat_id': chatId,
+      'p_game_id': gameId,
+    });
+    return GameSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Future<GameSession> joinGameSession(String sessionId) async {
+    final res = await client.rpc('join_game_session', params: {'p_session_id': sessionId});
+    return GameSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Future<GameSession> submitGameTurn(String sessionId, int score) async {
+    final res = await client.rpc('submit_game_turn', params: {
+      'p_session_id': sessionId,
+      'p_score': score,
+    });
+    return GameSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Future<GameSession> finishGameSession(String sessionId, String? winnerId) async {
+    final res = await client.rpc('finish_game_session', params: {
+      'p_session_id': sessionId,
+      'p_winner_id': winnerId,
+    });
+    return GameSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Future<GameSession> getGameSession(String sessionId) async {
+    final res = await client.rpc('get_game_session', params: {'p_session_id': sessionId});
+    return GameSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Future<WatchSession> createWatchSession({
+    required String chatId,
+    required String mediaId,
+    required String title,
+    String? thumbnailUrl,
+  }) async {
+    final res = await client.rpc('create_watch_session', params: {
+      'p_chat_id': chatId,
+      'p_media_id': mediaId,
+      'p_title': title,
+      'p_thumbnail': thumbnailUrl,
+    });
+    return WatchSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Future<WatchSession> setWatchPlayback(String sessionId, double position, bool isPlaying) async {
+    final res = await client.rpc('set_watch_playback', params: {
+      'p_session_id': sessionId,
+      'p_position': position,
+      'p_is_playing': isPlaying,
+    });
+    return WatchSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Future<WatchSession> getWatchSession(String sessionId) async {
+    final res = await client.rpc('get_watch_session', params: {'p_session_id': sessionId});
+    return WatchSession.fromJson(_miniRequireMap(res));
+  }
+
+  static Map<String, dynamic> _miniRequireMap(dynamic res) {
+    if (res is! Map) throw StateError('Expected a session object, got ${res.runtimeType}.');
+    return Map<String, dynamic>.from(res);
   }
 
   // ===== In-chat message search =====

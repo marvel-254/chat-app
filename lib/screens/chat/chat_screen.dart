@@ -27,6 +27,8 @@ import '../../services/voice_note_codec.dart';
 import '../../services/voice_note_send.dart';
 import '../../services/scheduled_messages.dart' as scheduled;
 import '../../services/legacy_message_codec.dart';
+import '../../models/mini_app.dart';
+import 'mini_app_cards.dart';
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
 import '../../models/pending_message.dart';
@@ -1498,6 +1500,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     onTap: () {
                       Navigator.pop(context);
                       _showStickerPicker();
+                    },
+                  ),
+                  _AttachActionItem(
+                    icon: Icons.developer_mode_rounded,
+                    label: 'Apps & Bots',
+                    color: const Color(0xFF8B5CF6),
+                    onTap: () {
+                      Navigator.pop(context);
+                      showAppsBotsHub(
+                          context, conversationId: widget.conversationId);
                     },
                   ),
                   _AttachActionItem(
@@ -4200,6 +4212,9 @@ class _Bubble extends StatelessWidget {
                 _VoiceMessage(content: msg.content, mine: mine)
               else if (attachment != null)
                 _AttachmentContent(attachment: attachment, mine: mine)
+              else if (msg.contentFormat == LegacyMessageCodec.gameChallenge ||
+                  msg.contentFormat == LegacyMessageCodec.watchParty)
+                _miniAppContentOrText(msg)
               else
                 Text(msg.content,
                     style: TextStyle(
@@ -7398,4 +7413,14 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
     if (diff.inDays < 7) return 'Pinned ${diff.inDays} days ago';
     return 'Pinned ${t.day}/${t.month}/${t.year}';
   }
+}
+
+/// Renders a mini-app card for [msg], or a plain text fallback if the
+/// embedded payload can't be decoded.
+Widget _miniAppContentOrText(Message msg) {
+  final game = GameChallengeContent.parse(msg.content, msg.contentFormat);
+  if (game != null) return GameChallengeCard(content: game);
+  final watch = WatchPartyContent.parse(msg.content, msg.contentFormat);
+  if (watch != null) return WatchPartyCard(content: watch);
+  return Text(msg.content);
 }
