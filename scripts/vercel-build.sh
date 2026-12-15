@@ -26,6 +26,9 @@ fi
 # static JSON instead of repeatedly consuming GitHub's anonymous API quota).
 python3 scripts/generate_sitemap.py
 
+# ── Render the shared site header into pages (idempotent) ────────────────
+node scripts/build-nav.mjs
+
 # ── Always ensure the landing page and assets are in the output ──────────
 mkdir -p build/web/assets build/web/css build/web/icons build/web/legal build/web/js build/web/blog
 cp web/index-landing.html build/web/index.html

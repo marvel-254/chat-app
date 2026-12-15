@@ -8,9 +8,9 @@
   <title>Try BRO free — BRO</title>
   <meta name="description" content="Download BRO for Android or open the web app. Join the beta waitlist for early access to new features. Private messaging, voice notes, group spaces.">
   <link rel="canonical" href="https://bro.omixsystems.store/beta.html">
-  <link rel="icon" type="image/svg+xml" href="assets/branding/bro/logo.svg">
+  <link rel="icon" type="image/svg+xml" href="/assets/branding/bro/logo.svg">
   <link rel="alternate icon" type="image/png" href="favicon.png">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/Icon-192.png">
   <meta property="og:site_name" content="BRO">
   <meta property="og:title" content="Try BRO free — BRO">
   <meta property="og:description" content="Download BRO for Android or open the web app. Join the beta waitlist for early access.">
@@ -28,11 +28,11 @@
   <meta name="twitter:description" content="Download BRO for Android or open the web app. Join the beta waitlist for early access.">
   <meta name="twitter:image" content="https://bro.omixsystems.store/assets/og/bro-social-preview.png">
   <meta name="twitter:image:alt" content="BRO — Less noise. More you. A calmer place for private conversations.">
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="/manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,800;1,400&family=Ranchers&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/landing.css">
+  <link rel="stylesheet" href="/css/landing.css">
   <style>
     /* ===== DISRUPTOR NEO-BRUTALIST OVERRIDES FOR beta.html ===== */
     :root {
@@ -314,8 +314,12 @@
     .dis-form-fused input:invalid:not(:placeholder-shown)::placeholder,
     .dis-waitlist__form input:invalid:not(:placeholder-shown)::placeholder { color: #ff3c3c; opacity: 0.6; }
   </style>
+  <!-- bro:head:begin -->
+  <link rel="stylesheet" href="/css/nav.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap">
+  <!-- bro:head:end -->
 </head>
-<body>
+<body class="bro-page bro-page--interior">
   <div class="dis-page">
     <!-- Structural Sidebar -->
     <aside class="dis-sidebar" aria-hidden="true">
@@ -326,23 +330,111 @@
       <div class="dis-sidebar__strip">SCALE</div>
     </aside>
 
-    <main class="dis-main">
+    <main id="main" class="dis-main">
       <!-- Header Navigation -->
-      <header class="dis-header" role="banner">
-        <a href="/" class="dis-header__brand" aria-label="BRO home">
-          <div class="dis-header__logo" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <rect width="24" height="24" rx="4" fill="currentColor"/>
-              <path d="M7 12h10M12 7v10" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>
+        <!-- bro:header:begin --><!--
+  BRO shared site header — single source of truth for the site navigation.
+  Rendered into pages by scripts/build-nav.mjs between bro:* markers.
+  To change the navigation, edit THIS file (and web/css/nav.css / web/js/site-nav.js),
+  then run: node scripts/build-nav.mjs
+-->
+<a class="bro-skip" href="#main">Skip to content</a>
+<header class="bro-header" id="siteHeader">
+  <div class="bro-header__inner">
+    <a class="bro-brand" href="/" aria-label="BRO — home">
+      <img class="bro-brand__mark" src="/assets/branding/bro/logo.svg" alt="" width="34" height="34">
+      <span class="bro-brand__name">Bro</span>
+    </a>
+
+    <nav class="bro-nav" aria-label="Primary navigation">
+      <ul class="bro-nav__list">
+        <li class="bro-nav__item">
+          <a class="bro-nav__link" href="/#how-it-works" data-bro-hash>How it works</a>
+        </li>
+        <li class="bro-nav__item">
+          <details class="bro-menu" data-bro-menu>
+            <summary class="bro-nav__link">Product<svg class="bro-nav__chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+            <div class="bro-menu__panel bro-menu__panel--product">
+              <a class="bro-menu__feature" href="/#features" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+                <span class="bro-menu__copy"><strong>Messaging</strong><span>Chats, voice notes &amp; reactions</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#circles" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                <span class="bro-menu__copy"><strong>Circles</strong><span>Group chats for your people</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#calls" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Private calls that just work</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#discover" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></span>
+                <span class="bro-menu__copy"><strong>Discover</strong><span>Find your people, near or far</span></span>
+              </a>
+              <a class="bro-menu__feature" href="/#ai" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg></span>
+                <span class="bro-menu__copy"><strong>Connected AI</strong><span>Helpful, right in the chat</span></span>
+              </a>
+            </div>
+          </details>
+        </li>
+        <li class="bro-nav__item">
+          <a class="bro-nav__link" href="/#about" data-bro-hash>About</a>
+        </li>
+        <li class="bro-nav__item">
+          <details class="bro-menu" data-bro-menu>
+            <summary class="bro-nav__link">Resources<svg class="bro-nav__chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+            <div class="bro-menu__panel">
+              <a class="bro-menu__link" href="/blog/">Blog</a>
+              <a class="bro-menu__link" href="/faq.html">FAQ</a>
+              <a class="bro-menu__link" href="/contact.html">Contact</a>
+            </div>
+          </details>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="bro-header__actions">
+      <a class="bro-btn bro-btn--primary bro-header__cta" href="/#download" data-bro-hash>Download</a>
+      <button class="bro-burger" type="button" aria-expanded="false" aria-controls="bro-drawer" aria-label="Open navigation menu">
+        <span class="bro-burger__box" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Drawer + backdrop live OUTSIDE <header>: the header's backdrop-filter
+     would otherwise become their containing block and trap them in a
+     68px-tall strip. nav.css stacks them just under the header. -->
+<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true">
+    <ul class="bro-drawer__list">
+      <li><a class="bro-drawer__link" href="/#how-it-works" data-bro-hash>How it works</a></li>
+      <li>
+        <details class="bro-drawer__group" data-bro-menu>
+          <summary class="bro-drawer__link">Product<svg class="bro-nav__chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <div class="bro-drawer__sub">
+            <a href="/#features" data-bro-hash>Messaging</a>
+            <a href="/#circles" data-bro-hash>Circles</a>
+            <a href="/#calls" data-bro-hash>Voice &amp; video</a>
+            <a href="/#discover" data-bro-hash>Discover</a>
+            <a href="/#ai" data-bro-hash>Connected AI</a>
           </div>
-          <span class="dis-header__text">BRO</span>
-        </a>
-        <div class="dis-header__actions">
-          <span class="dis-badge">BETA v1.7</span>
-          <a href="#waitlist" class="dis-btn dis-btn--black">Join Beta</a>
-        </div>
-      </header>
+        </details>
+      </li>
+      <li><a class="bro-drawer__link" href="/#about" data-bro-hash>About</a></li>
+      <li class="bro-drawer__divider" role="separator"><span>Resources</span></li>
+      <li><a class="bro-drawer__link" href="/blog/">Blog</a></li>
+      <li><a class="bro-drawer__link" href="/faq.html">FAQ</a></li>
+      <li><a class="bro-drawer__link" href="/contact.html">Contact</a></li>
+    </ul>
+    <div class="bro-drawer__cta">
+      <a class="bro-btn bro-btn--primary" href="/#download" data-bro-hash>Download for Android</a>
+      <a class="bro-btn bro-btn--ghost" href="/app/">Open web app</a>
+    </div>
+</nav>
+<div class="bro-backdrop" data-bro-backdrop></div>
+<!-- bro:header:end -->
+
 
       <!-- Hero Section -->
       <section class="dis-hero" aria-labelledby="hero-title">
@@ -512,7 +604,7 @@
       <!-- QR Code Section -->
       <section class="dis-qr" aria-labelledby="qr-title">
         <h3 id="qr-title" class="dis-qr__caption">SCAN TO OPEN ON MOBILE</h3>
-        <img class="dis-qr__img" src="assets/branding/bro/qr-beta.png" alt="QR code linking to https://bro.omixsystems.store/beta.html" width="200" height="200" loading="lazy">
+        <img class="dis-qr__img" src="/assets/branding/bro/qr-beta.png" alt="QR code linking to https://bro.omixsystems.store/beta.html" width="200" height="200" loading="lazy">
         <p class="dis-qr__sub">Opens this page on your phone for quick APK download</p>
       </section>
 
@@ -523,8 +615,8 @@
     </footer>
   </div>
 
-  <script src="js/landing.js"></script>
-  <script src="js/forms.js"></script>
+  <script src="/js/landing.js"></script>
+  <script src="/js/forms.js"></script>
   <script>
     // Brutalist Countdown Timer — counts down to next Friday 18:00 UTC (weekly release cadence)
     (function() {
@@ -564,5 +656,8 @@
       setInterval(update, 1000);
     })();
   </script>
+  <!-- bro:scripts:begin -->
+  <script defer src="/js/site-nav.js"></script>
+  <!-- bro:scripts:end -->
 </body>
 </html>
