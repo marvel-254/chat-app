@@ -50,10 +50,48 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   int _wash = 0;
   bool _picking = false;
   String _backgroundStyle = 'solid';
+  String? _backgroundColor;
   String _textAlign = 'center';
   bool _editingPhoto = false;
 
+  /// Selectable text-status backgrounds (#251). The chosen value is stored as
+  /// `background_color` and rendered by the viewer with the same rules.
+  static const _backgroundPresets = <String>[
+    '#1E1E1E',
+    '#7C3AED',
+    '#DB2777',
+    '#EA580C',
+    '#0EA5E9',
+    '#16A34A',
+  ];
+
   bool get _canPost => !_posting && ((_text.text.trim().isNotEmpty) || _caption.text.trim().isNotEmpty || _photo != null || _video != null || _voiceBytes != null || _mood != null);
+
+  /// Preview decoration for the selected text-status appearance. Mirrors the
+  /// viewer's `_wash` rules so what the creator sees matches what viewers get.
+  BoxDecoration _previewDecoration(List<Color> wash) {
+    final hex = _photo == null ? _backgroundColor : null;
+    if (_backgroundStyle == 'none' || hex == null) {
+      return BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: wash,
+        ),
+      );
+    }
+    final base = Color(int.parse('FF${hex.substring(1)}', radix: 16));
+    if (_backgroundStyle == 'gradient') {
+      return BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [base, base.withValues(alpha: 0.6)],
+        ),
+      );
+    }
+    return BoxDecoration(color: base);
+  }
 
   @override
   void initState() {
@@ -232,6 +270,9 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         privacy: _privacy,
         imageDescription: (desc != null && desc.isNotEmpty) ? desc : null,
         backgroundStyle: _backgroundStyle == 'none' ? null : _backgroundStyle,
+        backgroundColor: _photo == null && _backgroundStyle != 'none'
+            ? _backgroundColor
+            : null,
         textAlign: _textAlign == 'center' ? null : _textAlign,
       );
       if (!mounted) return;
@@ -314,13 +355,8 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
             ],
           ),
           DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: colors,
-              ),
-            ),
+            key: const ValueKey('status-preview-background'),
+            decoration: _previewDecoration(colors),
           ),
         Container(color: Colors.black.withValues(alpha: 0.18)),
         SafeArea(
@@ -412,6 +448,34 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                       ),
                     ),
                   ),
+                  if (_photo == null)
+                    for (final hex in _backgroundPresets)
+                      Tooltip(
+                        message: 'Background $hex',
+                        child: GestureDetector(
+                          key: ValueKey('status-bg-$hex'),
+                          onTap: () => setState(
+                            () => _backgroundColor =
+                                _backgroundColor == hex ? null : hex,
+                          ),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: Color(
+                                int.parse('FF${hex.substring(1)}', radix: 16),
+                              ),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _backgroundColor == hex
+                                    ? Colors.white
+                                    : Colors.white30,
+                                width: _backgroundColor == hex ? 3 : 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   for (final mood in _moods)
                     Tooltip(
                       message: 'Add mood',
