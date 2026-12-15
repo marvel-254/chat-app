@@ -2659,12 +2659,10 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _scaleAnim;
-  String? _prevStatus;
 
   @override
   void initState() {
     super.initState();
-    _prevStatus = widget.pendingStatus;
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -2697,7 +2695,6 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
         _ctrl.forward(from: 0.0);
       }
     }
-    _prevStatus = widget.pendingStatus;
   }
 
   @override

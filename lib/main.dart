@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'services/call_feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -8,11 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'package:go_router/go_router.dart';
 import 'services/logfire_telemetry.dart';
 import 'services/app_lock.dart';
-import 'services/app_update.dart';
 import 'screens/call_screen.dart';
 import 'screens/recent_calls_screen.dart';
-import 'services/calls.dart';
-import 'models/call_record.dart';
 import 'services/push_message_target.dart';
 import 'screens/circles_screen.dart';
 import 'screens/lock_gate.dart';
@@ -25,7 +21,6 @@ import 'services/presence.dart';
 import 'services/theme_mode.dart';
 import 'services/push_notifications.dart';
 import 'services/connection_monitor.dart';
-import 'services/push_navigation.dart';
 import 'services/incoming_call_poller.dart';
 import 'models/profile.dart';
 import 'ui/states.dart';
@@ -386,16 +381,10 @@ class BroApp extends StatefulWidget {
 }
 
 class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
-  final CallFeedback _incomingFeedback = CallFeedback();
   bool _appLocked = false;
   DateTime? _pausedAt;
   StreamSubscription<AuthState>? _authSub;
   bool _foreground = true;
-  String get _activeLocation {
-    final matches = _router.routerDelegate.currentConfiguration;
-    return matches.isEmpty ? '/' : matches.last.matchedLocation;
-  }
-
   void _onLockPref() {
     if (!mounted) return;
     if (AppLock.enabled.value) {
@@ -406,38 +395,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _maybePromptUpdate() async {
-    await Future<void>.delayed(const Duration(seconds: 2));
-    final ctx = _rootNav.currentContext;
-    if (ctx == null || !ctx.mounted) return;
-    await AppUpdate.promptIfNeeded(context: ctx, currentVersion: appVersion);
-  }
 
-  /// Start periodic background update checks (every 6 hours).
-  void _startBackgroundUpdateChecks() {
-    unawaited(_periodicUpdateCheck());
-  }
-
-  Future<void> _periodicUpdateCheck() async {
-    // Check immediately in the background, then every 6 hours
-    while (mounted) {
-      await Future<void>.delayed(AppUpdate.checkInterval);
-      if (!mounted) break;
-      try {
-        final update = await AppUpdate.backgroundCheck(appVersion);
-        if (update == null || !mounted || !_foreground) continue;
-        final ctx = _rootNav.currentContext;
-        if (ctx == null || !ctx.mounted) continue;
-        await AppUpdate.promptIfNeeded(
-          context: ctx,
-          currentVersion: appVersion,
-          latest: update,
-        );
-      } catch (_) {
-        // Silently ignore background check failures
-      }
-    }
-  }
 
   @override
   void dispose() {
