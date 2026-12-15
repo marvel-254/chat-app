@@ -1206,6 +1206,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   /// Send a chat message during an active call.
+  // ignore: unused_element
   Future<void> _sendCallChatMessage() async {
     final text = _callChatController.text.trim();
     if (text.isEmpty || !_everConnected || _finished || _channel == null) return;
@@ -1227,6 +1228,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   /// Toggle call chat panel during active calls.
+  // ignore: unused_element
   void _toggleCallChat() {
     if (!_everConnected || _finished) return;
     setState(() {
@@ -1266,6 +1268,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   /// Toggle quick replies panel for incoming calls.
+  // ignore: unused_element
   void _toggleQuickReplies() {
     if (widget.outgoing || _everConnected || _finished) return;
     setState(() => _showingQuickReplies = !_showingQuickReplies);

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'services/call_feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -11,8 +10,6 @@ import 'services/app_lock.dart';
 import 'services/app_update.dart';
 import 'screens/call_screen.dart';
 import 'screens/recent_calls_screen.dart';
-import 'services/calls.dart';
-import 'models/call_record.dart';
 import 'services/push_message_target.dart';
 import 'screens/circles_screen.dart';
 import 'screens/lock_gate.dart';
@@ -386,14 +383,40 @@ class BroApp extends StatefulWidget {
 }
 
 class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
-  final CallFeedback _incomingFeedback = CallFeedback();
   bool _appLocked = false;
   DateTime? _pausedAt;
   StreamSubscription<AuthState>? _authSub;
   bool _foreground = true;
-  String get _activeLocation {
-    final matches = _router.routerDelegate.currentConfiguration;
-    return matches.isEmpty ? '/' : matches.last.matchedLocation;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ConnectionMonitor.start();
+    Presence.bind();
+    IncomingCallPoller.start(
+      navigatorKey: _rootNav,
+      router: _router,
+      appLockEnabled: AppLock.enabled,
+    );
+    _authSub = Supa.authStateChanges.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        Supa.passwordRecoveryPending.value = true;
+        Presence.resume();
+        _router.go('/reset-password');
+      } else if (state.session != null) {
+        Presence.resume();
+      } else {
+        Supa.passwordRecoveryPending.value = false;
+        Presence.unbind();
+        IncomingCallPoller.closeIncoming();
+      }
+    });
+    PushNavigation.initialize(_router);
+    AppLock.enabled.addListener(_onLockPref);
+    unawaited(AppLock.bootstrap());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpdate());
+    _startBackgroundUpdateChecks();
   }
 
   void _onLockPref() {

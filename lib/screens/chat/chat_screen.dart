@@ -2577,7 +2577,7 @@ class _TypingDots extends StatefulWidget {
 class _TypingDotsState extends State<_TypingDots>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
-  Color get dotColor => dotColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get dotColor => widget.color ?? Theme.of(context).colorScheme.onSurfaceVariant;
 
   @override
   void initState() {
@@ -2646,13 +2646,11 @@ class _MessageStatusIndicator extends StatefulWidget {
 class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
-  late final Animation<double> _scaleAnim;
-  String? _prevStatus;
+  late   final Animation<double> _scaleAnim;
 
   @override
   void initState() {
     super.initState();
-    _prevStatus = widget.pendingStatus;
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -2685,7 +2683,6 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
         _ctrl.forward(from: 0.0);
       }
     }
-    _prevStatus = widget.pendingStatus;
   }
 
   @override

@@ -23,12 +23,11 @@ void main() {
     );
 
     expect(find.text('Chats'), findsOneWidget);
-    expect(find.text('Bestie'), findsOneWidget);
     expect(find.text('Circles'), findsOneWidget);
     expect(find.text('Calls'), findsOneWidget);
     expect(find.text('Updates'), findsOneWidget);
-    expect(find.text('Music'), findsOneWidget);
     expect(find.text('Explore'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
   });
 
   test('Calls classifies JWT expired and timeout errors as transient', () {
