@@ -44,6 +44,10 @@ jobs:
           # settings from the base branch, which may not have the config file yet.
           CONFIG__MODEL: "openrouter/free"
           CONFIG__FALLBACK_MODELS: "[]"
+          # Bound slow free-model calls so a hung review fails fast instead of hanging the job.
+          CONFIG__AI_TIMEOUT: "90"
+          CONFIG__NUM_RETRIES: "2"
+          CONFIG__RETRY_SAME_MODEL_ON_TIMEOUT: "false"
           # Gated auto-approval (host-only; cannot be set from .pr_agent.toml).
           CONFIG__ENABLE_AUTO_APPROVAL: "true"
           PR_REVIEWER__REQUIRE_MERGE_RECOMMENDATION: "true"

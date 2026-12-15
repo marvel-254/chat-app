@@ -6,7 +6,9 @@
 [config]
 model = "openrouter/free"
 fallback_models = []
-num_retries = 3
+num_retries = 2
+ai_timeout = 90 # bound slow free-model calls
+retry_same_model_on_timeout = false
 reasoning_effort = "none" # free router models generally do not expose reasoning controls
 verbosity_level = 2
 
