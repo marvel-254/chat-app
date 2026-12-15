@@ -1,6 +1,7 @@
 # PR-Agent configuration for the chat-app repository.
 # Docs: https://docs.pr-agent.ai/configuration/
 # Model and API key: OpenRouter free router, key stored in OPENROUTER_API_KEY secret.
+# Auto-approval is host-only and enabled in .github/workflows/pr_agent.yml.
 
 [config]
 model = "openrouter/free"
@@ -10,9 +11,14 @@ reasoning_effort = "none" # free router models generally do not expose reasoning
 verbosity_level = 2
 
 # Flutter/Dart + Supabase chat app: keep reviews focused and actionable.
+# The three verdict settings below feed PR-Agent's gated auto-approval: it only
+# approves when the verdict is no_concerns_found and the whole diff was reviewed.
 [pr_reviewer]
 require_tests_review = false
 num_max_findings = 5
+require_merge_recommendation = true
+require_risk_assessment = true
+publish_merge_recommendation_status = true
 extra_instructions = "Focus on Dart/Flutter best practices, state management, async/null-safety correctness, and security (auth flows, Supabase RLS, exposed credentials). Flag breaking API changes and unhandled error paths."
 
 [github_action_config]
