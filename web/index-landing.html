@@ -199,42 +199,50 @@
     <section id="features" class="section messaging" aria-labelledby="messaging-title" data-background-image="/assets/photography/messaging_showcase.webp">
       <div class="container">
         <div class="messaging-grid">
-          <div class="messaging-visual">
+          <div class="messaging-visual" aria-hidden="true">
             <div class="messaging-phone-frame">
               <div class="phone-screen">
                 <div class="chat-header">
-                  <div class="chat-avatar-lg" aria-hidden="true"></div>
+                  <div class="chat-avatar-lg"></div>
                   <div>
                     <div class="chat-title">Sarah Chen</div>
                     <div class="chat-status">Online</div>
                   </div>
                 </div>
-                <div class="chat-messages" role="log" aria-label="Conversation preview">
+                <div class="chat-messages">
                   <div class="message incoming">
-                    <div class="message-bubble">Hey! Saw the new Bro update 🎉</div>
+                    <div class="message-bubble">Hey! Saw the new BRO update 🎉</div>
                     <div class="message-time">10:23 AM</div>
                   </div>
                   <div class="message outgoing">
-                    <div class="message-bubble">Yeah, the voice notes are so much better now</div>
+                    <div class="message-bubble">
+                      <span>That voice note made my day</span>
+                      <span class="voice-note-preview">
+                        <span class="voice-note-play">▶</span>
+                        <span class="voice-note-waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                        <span class="voice-note-duration">0:08</span>
+                      </span>
+                    </div>
                     <div class="message-time">10:24 AM</div>
                   </div>
                   <div class="message incoming">
-                    <div class="message-bubble">Totally. And reactions make group chats way more fun</div>
+                    <div>
+                      <div class="message-bubble">That’s so good 😂</div>
+                      <div class="message-reactions"><span>❤️ 2</span><span>😂 1</span></div>
+                    </div>
                     <div class="message-time">10:24 AM</div>
                   </div>
                   <div class="message outgoing">
-                    <div class="message-bubble">📸 <em>Shared a photo</em></div>
+                    <div class="message-bubble message-photo-bubble">
+                      <img src="/assets/photography/everyday_moments_1.webp" alt="" loading="lazy" decoding="async">
+                      <span>Shared a photo</span>
+                    </div>
                     <div class="message-time">10:25 AM</div>
                   </div>
                 </div>
-                <div class="chat-input">
-                  <input type="text" class="chat-input-field" placeholder="Message" aria-label="Type a message" readonly>
-                  <button class="chat-input-btn" aria-label="Send">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                      <line x1="22" y1="2" x2="11" y2="13"></line>
-                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                  </button>
+                <div class="chat-security-note">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 1 1 8 0v3"></path></svg>
+                  <span>End-to-end encrypted</span>
                 </div>
               </div>
             </div>
@@ -243,37 +251,42 @@
           <div class="messaging-content reveal">
             <span class="section-badge">Messaging</span>
             <h2 id="messaging-title" class="section-title text-display messaging-title">Conversations that feel closer</h2>
-            <p class="messaging-description text-body-lg">Private chats that respect your attention. Voice messages, reactions, GIFs, media sharing — all designed to feel natural, not noisy.</p>
+            <p class="messaging-description text-body-lg">A quieter place to stay close. Share voice notes, reactions, and everyday moments in private chats—without the noise.</p>
 
             <div class="messaging-features">
               <div class="messaging-feature reveal reveal-1">
                 <span class="feature-number">01</span>
                 <div class="feature-content">
-                  <h4>Voice Messages</h4>
-                  <p>Record and send voice notes with a single tap. Variable speed playback, waveform visualization, and hands-free listening.</p>
+                  <h3>Voice messages</h3>
+                  <p>Capture a thought in one tap, then listen at your pace with a waveform and variable-speed playback.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-2">
                 <span class="feature-number">02</span>
                 <div class="feature-content">
-                  <h4>Rich Reactions</h4>
-                  <p>Express yourself instantly with emoji reactions on any message. See who reacted at a glance.</p>
+                  <h3>Reactions</h3>
+                  <p>Reply with an emoji and keep the conversation flowing.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-3">
                 <span class="feature-number">03</span>
                 <div class="feature-content">
-                  <h4>Media Sharing</h4>
-                  <p>Share photos, videos, documents, and GIFs. Inline previews, gallery view, and save to device.</p>
+                  <h3>Photos &amp; files</h3>
+                  <p>Share photos, videos, documents, and GIFs with clear in-chat previews.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-4">
                 <span class="feature-number">04</span>
                 <div class="feature-content">
-                  <h4>End-to-End Encryption</h4>
-                  <p>Your conversations stay private. Messages are encrypted on your device before they leave it.</p>
+                  <h3>End-to-end encryption</h3>
+                  <p>Message contents are encrypted on your device before they leave it.</p>
+                  <a class="messaging-privacy-link" href="/legal/privacy.html">Read our privacy policy</a>
                 </div>
               </div>
+            </div>
+            <div class="messaging-cta">
+              <a href="#download" class="btn btn-primary">Get BRO</a>
+              <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary" target="_blank" rel="noopener">Open Web App</a>
             </div>
           </div>
         </div>
