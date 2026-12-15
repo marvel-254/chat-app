@@ -2338,6 +2338,9 @@ ul, ol { list-style: none; }
 /* ==========================================================================
    Page Guide — Floating tour with tooltips
    ========================================================================== */
+/* NOTE: .page-guide-* .visible states below are toggled at runtime by
+   js/page-guide.js (and .reveal.visible by inline observers) — they do not
+   appear in static HTML and must survive dead-class CSS cleanups. */
 .page-guide-fab {
   position: fixed;
   bottom: var(--space-6);
@@ -2361,6 +2364,11 @@ ul, ol { list-style: none; }
               visibility 0.3s,
               transform 0.3s var(--ease-decelerate),
               box-shadow 0.3s;
+}
+.page-guide-fab.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
 }
 
 .page-guide-fab:hover {
@@ -2397,6 +2405,10 @@ ul, ol { list-style: none; }
   transition: opacity 0.3s var(--ease-decelerate),
               visibility 0.3s;
 }
+.page-guide-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+}
 
 .page-guide-highlight {
   position: absolute;
@@ -2414,6 +2426,10 @@ ul, ol { list-style: none; }
               left 0.4s var(--ease-decelerate),
               width 0.4s var(--ease-decelerate),
               height 0.4s var(--ease-decelerate);
+}
+.page-guide-highlight.visible {
+  opacity: 1;
+  visibility: visible;
 }
 
 .page-guide-tooltip {
@@ -2433,6 +2449,11 @@ ul, ol { list-style: none; }
               visibility 0.25s,
               transform 0.25s var(--ease-decelerate);
 }
+.page-guide-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
 
 .page-guide-tooltip.bottom-sheet {
   left: var(--space-4) !important;
@@ -2442,6 +2463,9 @@ ul, ol { list-style: none; }
   transform: translateY(100%) !important;
   max-width: none;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+.page-guide-tooltip.bottom-sheet.visible {
+  transform: translateY(0) !important;
 }
 
 .tooltip-header {

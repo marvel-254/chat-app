@@ -72,10 +72,11 @@
     });
 
     summary?.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' && menu.open) {
-        event.preventDefault();
-        menu.querySelector('.bro-menu__panel a, .bro-menu__link')?.focus();
-      }
+      if (event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      // ArrowDown opens a closed menu, then moves into the first item.
+      if (!menu.open) menu.open = true;
+      menu.querySelector('.bro-menu__panel a, .bro-menu__link')?.focus();
     });
   });
 
@@ -166,8 +167,10 @@
    * In-page hash navigation: /#features stays on the page (journey-aware
    * when the landing page exposes window.broNavigateToTarget).
    * ------------------------------------------------------------------ */
-  header.addEventListener('click', event => {
-    const link = event.target.closest('a[data-bro-hash]');
+  // document-scoped: the drawer lives outside <header> (see site-header.html),
+  // and its links must get the same journey-aware hash navigation.
+  document.addEventListener('click', event => {
+    const link = event.target?.closest?.('a[data-bro-hash]');
     if (!link) return;
     let url;
     try { url = new URL(link.href, location.href); } catch { return; }
@@ -193,19 +196,20 @@
    * aria-current="location" for in-page targets (landing journey).
    * ------------------------------------------------------------------ */
   const path = currentPath();
-  const pageLinks = [];
   const hashLinks = [];
 
-  header.querySelectorAll('a[href]').forEach(link => {
-    let url;
-    try { url = new URL(link.href, location.href); } catch { return; }
-    const linkPath = normalizePath(url.pathname);
-    if (url.hash && linkPath === path) {
-      hashLinks.push(link);
-    } else if (!url.hash && linkPath !== '/' && (path === linkPath || path.startsWith(`${linkPath}/`))) {
-      link.setAttribute('aria-current', 'page');
-      pageLinks.push(link);
-    }
+  // Cover the desktop nav AND the drawer (the drawer lives outside <header>).
+  [header, drawer].filter(Boolean).forEach(root => {
+    root.querySelectorAll('a[href]').forEach(link => {
+      let url;
+      try { url = new URL(link.href, location.href); } catch { return; }
+      const linkPath = normalizePath(url.pathname);
+      if (url.hash && linkPath === path) {
+        hashLinks.push(link);
+      } else if (!url.hash && linkPath !== '/' && (path === linkPath || path.startsWith(`${linkPath}/`))) {
+        link.setAttribute('aria-current', 'page');
+      }
+    });
   });
 
   const spyTargets = [];

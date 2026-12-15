@@ -300,6 +300,17 @@ html {
 .bro-menu__link:focus-visible { outline: 2px solid var(--bro-lime); outline-offset: -2px; }
 .bro-menu__link[aria-current] { color: var(--bro-lime); font-weight: 600; }
 
+/* Scroll-spy: current landing section inside the Product panel, plus a
+   matching state on the dropdown trigger itself. */
+.bro-menu__feature[aria-current] { background: var(--bro-bg-hover); }
+.bro-menu__feature[aria-current] .bro-menu__copy strong { color: #fff; }
+.bro-menu__feature[aria-current] .bro-menu__icon { background: rgba(212, 255, 0, 0.2); }
+.bro-menu.is-current > .bro-nav__link {
+  color: var(--bro-text);
+  background: var(--bro-bg-hover);
+  font-weight: 600;
+}
+
 /* --------------------------------------------------------------------------
    Burger + mobile drawer
    -------------------------------------------------------------------------- */
