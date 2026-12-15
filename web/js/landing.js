@@ -1,12 +1,10 @@
 /**
- * BRO Landing — GitHub releases fetcher + changelog + 3D carousel
- * Updates download buttons with latest release assets & builds changelog from commits.
+ * BRO Landing — cached release metadata, download links, and changelog rendering.
  * Expected element IDs:
  *   main-download-btn, main-download-main, main-download-meta
  *   hero-download-btn, hero-download-label
  *   release-info, arch-arm64, arch-v7a, arch-x86
  *   changelog-list, changelog-version, changelog-expand
- *   carouselTrack, carouselPrev, carouselNext, carouselCurrent, carouselTotal
  */
 
 (function() {
@@ -29,21 +27,6 @@
   const changelogList = document.getElementById('changelog-list');
   const changelogVersion = document.getElementById('changelog-version');
   const changelogExpand = document.getElementById('changelog-expand');
-
-  // DOM elements — 3D Carousel
-  let carouselTrack = null;
-  let carouselPrev = null;
-  let carouselNext = null;
-  let currentLabel = null;
-  let totalLabel = null;
-  let carouselSlides = [];
-  let totalSlides = 0;
-  let currentSlide = 0;
-  let isAnimating = false;
-  let autoPlayInterval = null;
-  let indicatorsContainer = null;
-  let carouselPause = null;
-  let autoPlayPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const formatBytes = (bytes) => bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : '';
   const latestAssetDownloadUrl = (asset) => asset.url || `https://github.com/${repo}/releases/latest/download/${encodeURIComponent(asset.name)}`;
@@ -254,157 +237,6 @@
     } catch (error) { console.warn('Changelog schema update failed:', error); }
   }
 
-  // 3D Carousel Logic — cascading/cascading rotation
-  // Slides arranged in a cylinder; track rotates smoothly. Handles
-  // wrap-around by choosing nearest equivalent angle so rotation
-  // is always continuous (never spins backwards the long way).
-  let carouselAbsAngle = 0;
-  function initCarousel() {
-    carouselTrack = document.getElementById('carouselTrack');
-    carouselPrev = document.getElementById('carouselPrev');
-    carouselNext = document.getElementById('carouselNext');
-    carouselPause = document.getElementById('carouselPause');
-    currentLabel = document.getElementById('carouselCurrent');
-    totalLabel = document.getElementById('carouselTotal');
-    indicatorsContainer = document.querySelector('.carousel-3d-indicators');
-    carouselSlides = Array.from(document.querySelectorAll('.carousel-3d-slide'));
-    totalSlides = carouselSlides.length;
-    if (!carouselTrack || totalSlides === 0) return;
-
-    const anglePerSlide = 360 / totalSlides;
-    const radius = 340;
-    let carouselHovered = false;
-    let carouselFocused = false;
-    currentSlide = 0;
-    carouselAbsAngle = 0;
-
-    function layoutSlides() {
-      carouselSlides.forEach((slide, index) => {
-        const angle = index * anglePerSlide;
-        slide.style.transform = `rotateY(${angle}deg) translateZ(${radius}px)`;
-      });
-    }
-
-    function updateCarousel() {
-      // Target angle for currentSlide, nearest equivalent to current abs angle
-      const base = -currentSlide * anglePerSlide;
-      const k = Math.round((carouselAbsAngle - base) / 360);
-      carouselAbsAngle = base + k * 360;
-      carouselTrack.style.transform = `rotateY(${carouselAbsAngle}deg)`;
-      carouselSlides.forEach((slide, index) => slide.classList.toggle('active', index === currentSlide));
-      document.querySelectorAll('.carousel-3d-indicator').forEach((ind, index) => {
-        ind.classList.toggle('active', index === currentSlide);
-        ind.setAttribute('aria-current', index === currentSlide ? 'true' : 'false');
-      });
-      if (currentLabel) currentLabel.textContent = String(currentSlide + 1).padStart(2, '0');
-      if (totalLabel) totalLabel.textContent = String(totalSlides).padStart(2, '0');
-    }
-
-    function goToSlide(index) {
-      currentSlide = ((index % totalSlides) + totalSlides) % totalSlides;
-      updateCarousel();
-      restartAutoPlay();
-    }
-
-    function restartAutoPlay() {
-      clearInterval(autoPlayInterval);
-      autoPlayInterval = null;
-      if (autoPlayPaused || document.hidden || carouselHovered || carouselFocused) return;
-      autoPlayInterval = setInterval(() => {
-        currentSlide = (currentSlide + 1) % totalSlides;
-        updateCarousel();
-      }, 5000);
-    }
-
-    if (carouselPause) {
-      const syncPauseButton = () => {
-        carouselPause.textContent = autoPlayPaused ? 'Play' : 'Pause';
-        carouselPause.setAttribute('aria-pressed', String(autoPlayPaused));
-        carouselPause.setAttribute('aria-label', autoPlayPaused ? 'Start automatic carousel' : 'Pause automatic carousel');
-      };
-      syncPauseButton();
-      carouselPause.addEventListener('click', () => {
-        autoPlayPaused = !autoPlayPaused;
-        syncPauseButton();
-        restartAutoPlay();
-      });
-    }
-
-    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    motionPreference.addEventListener?.('change', event => {
-      if (event.matches) autoPlayPaused = true;
-      if (carouselPause) {
-        carouselPause.textContent = autoPlayPaused ? 'Play' : 'Pause';
-        carouselPause.setAttribute('aria-pressed', String(autoPlayPaused));
-        carouselPause.setAttribute('aria-label', autoPlayPaused ? 'Start automatic carousel' : 'Pause automatic carousel');
-      }
-      restartAutoPlay();
-    });
-
-    // Generate indicators
-    if (indicatorsContainer) {
-      indicatorsContainer.innerHTML = '';
-      for (let i = 0; i < totalSlides; i++) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'carousel-3d-indicator' + (i === 0 ? ' active' : '');
-        btn.setAttribute('aria-label', 'Go to slide ' + (i + 1));
-        btn.setAttribute('aria-current', i === 0 ? 'true' : 'false');
-        btn.addEventListener('click', (e) => { e.preventDefault(); goToSlide(i); });
-        indicatorsContainer.appendChild(btn);
-      }
-    }
-
-    layoutSlides();
-    updateCarousel();
-    restartAutoPlay();
-
-    if (carouselPrev) carouselPrev.addEventListener('click', (e) => { e.preventDefault(); goToSlide(currentSlide - 1); });
-    if (carouselNext) carouselNext.addEventListener('click', (e) => { e.preventDefault(); goToSlide(currentSlide + 1); });
-
-    // Clicking a visible side slide cascades to it
-    carouselSlides.forEach((slide, index) => {
-      slide.addEventListener('click', () => { if (index !== currentSlide) goToSlide(index); });
-    });
-
-    const carouselContainer = document.querySelector('.carousel-3d');
-    if (carouselContainer) {
-      carouselContainer.addEventListener('mouseenter', () => {
-        carouselHovered = true;
-        clearInterval(autoPlayInterval);
-      });
-      carouselContainer.addEventListener('mouseleave', () => {
-        carouselHovered = false;
-        restartAutoPlay();
-      });
-      carouselContainer.addEventListener('focusin', () => {
-        carouselFocused = true;
-        clearInterval(autoPlayInterval);
-      });
-      carouselContainer.addEventListener('focusout', event => {
-        if (!carouselContainer.contains(event.relatedTarget)) {
-          carouselFocused = false;
-          restartAutoPlay();
-        }
-      });
-
-      let touchStartX = 0;
-      carouselContainer.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
-      carouselContainer.addEventListener('touchend', e => {
-        const touchEndX = e.changedTouches[0].screenX;
-        const diff = touchStartX - touchEndX;
-        if (Math.abs(diff) > 50) {
-          if (diff > 0) goToSlide(currentSlide + 1); else goToSlide(currentSlide - 1);
-        }
-      }, { passive: true });
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) clearInterval(autoPlayInterval);
-      else restartAutoPlay();
-    });
-  }
-
   function initLazyAssets() {
     const deferredBackgrounds = document.querySelectorAll('[data-background-image]');
     if ('IntersectionObserver' in window) {
@@ -450,7 +282,6 @@
   // Initialize on DOM ready
   function init() {
     fetchLatestRelease();
-    initCarousel();
     initLazyAssets();
   }
 
