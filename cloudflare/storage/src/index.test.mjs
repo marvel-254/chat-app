@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
+import worker, {
   authorizedKey,
   constantTimeEqual,
   isSafeKey,
@@ -51,6 +51,58 @@ test('background keys are owner-only; chat keys allow any conversation member', 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('public release routes only serve the fixed APK allowlist', async () => {
+  const requested = [];
+  const publicEnv = {
+    PUBLIC_DOWNLOADS: {
+      head: async (key) => ({ key, size: 3, httpEtag: '"release-etag"' }),
+      get: async (key, options) => {
+        requested.push(key);
+        const data = new TextEncoder().encode('apk');
+        const bytes = options?.range
+          ? data.slice(options.range.offset, options.range.offset + options.range.length)
+          : data;
+        return {
+          body: new ReadableStream({ start(controller) { controller.enqueue(bytes); controller.close(); } }),
+          size: 3,
+          httpEtag: '"release-etag"',
+        };
+      },
+    },
+  };
+
+  const apk = await worker.fetch(new Request('https://worker.example/downloads/arm64.apk'), publicEnv);
+  assert.equal(apk.status, 200);
+  assert.equal(apk.headers.get('content-type'), 'application/vnd.android.package-archive');
+  assert.equal(apk.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(apk.headers.get('etag'), '"release-etag"');
+  assert.equal(await apk.text(), 'apk');
+  assert.deepEqual(requested, ['releases/app-arm64-v8a-release.apk']);
+
+  const partial = await worker.fetch(new Request('https://worker.example/downloads/arm64.apk', { headers: { Range: 'bytes=1-2' } }), publicEnv);
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get('content-range'), 'bytes 1-2/3');
+  assert.equal(partial.headers.get('content-length'), '2');
+  assert.equal(await partial.text(), 'pk');
+
+  const unsatisfiable = await worker.fetch(new Request('https://worker.example/downloads/arm64.apk', { headers: { Range: 'bytes=9-' } }), publicEnv);
+  assert.equal(unsatisfiable.status, 416);
+  const staleResume = await worker.fetch(new Request('https://worker.example/downloads/arm64.apk', { headers: { Range: 'bytes=1-', 'If-Range': '"stale-etag"' } }), publicEnv);
+  assert.equal(staleResume.status, 200);
+  assert.equal(await staleResume.text(), 'apk');
+
+  const unknown = await worker.fetch(new Request('https://worker.example/downloads/not-real.apk'), publicEnv);
+  assert.equal(unknown.status, 404);
+  const method = await worker.fetch(new Request('https://worker.example/downloads/arm64.apk', { method: 'POST' }), publicEnv);
+  assert.equal(method.status, 405);
+  assert.equal(requested.length, 3);
+});
+
+test('release download service reports unconfigured R2 binding', async () => {
+  const response = await worker.fetch(new Request('https://worker.example/downloads/latest.json'), {});
+  assert.equal(response.status, 503);
 });
 
 test('signed links are deterministic and compared safely', async () => {

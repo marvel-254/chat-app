@@ -1,16 +1,223 @@
 {
+  "public_downloads_enabled": false,
   "repo": "https://github.com/marvel-254/chat-app",
   "releases_page": "https://github.com/marvel-254/chat-app/releases",
   "latest": {
-    "tag": "v1.8.2",
-    "name": "BRO v1.8.2",
-    "published_at": "2026-12-11T11:02:45Z",
-    "body": "BRO v1.8.2 (build 132)\n- app-arm64-v8a-release.apk\n- app-armeabi-v7a-release.apk\n- app-x86_64-release.apk\n",
+    "tag": "v1.8.5",
+    "name": "BRO v1.8.5",
+    "published_at": "2026-12-12T15:07:27Z",
+    "body": "BRO v1.8.5 (build 136)\n- app-arm64-v8a-release.apk\n- app-armeabi-v7a-release.apk\n- app-x86_64-release.apk\n",
+    "url": "https://github.com/marvel-254/chat-app/releases/tag/v1.8.5",
     "assets": {
-      "app-arm64-v8a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.2/app-arm64-v8a-release.apk",
-      "app-armeabi-v7a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.2/app-armeabi-v7a-release.apk",
-      "app-x86_64-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.2/app-x86_64-release.apk"
-    }
+      "app-arm64-v8a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-arm64-v8a-release.apk",
+      "app-armeabi-v7a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-armeabi-v7a-release.apk",
+      "app-x86_64-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-x86_64-release.apk"
+    },
+    "asset_details": [
+      {
+        "name": "app-arm64-v8a-release.apk",
+        "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-arm64-v8a-release.apk",
+        "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-arm64-v8a-release.apk",
+        "size": 43880193,
+        "sha256": "7a6939a836b1a6acd7c4b5d3cbf389adc768f4e99c3373fb17e3e393cd0fb952"
+      },
+      {
+        "name": "app-armeabi-v7a-release.apk",
+        "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-armeabi-v7a-release.apk",
+        "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-armeabi-v7a-release.apk",
+        "size": 35461077,
+        "sha256": "1680c9d7da676449020061562ca0b6c69e51de490b943adef5b6e60947177b9c"
+      },
+      {
+        "name": "app-x86_64-release.apk",
+        "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-x86_64-release.apk",
+        "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-x86_64-release.apk",
+        "size": 50139681,
+        "sha256": "ea092b77d48400765ec5f0c05c21d13def8b4ebeb1d4ac1da2b567772807a13a"
+      }
+    ]
   },
-  "generated_at": "2026-12-11T11:35:22.547181+00:00"
+  "releases": [
+    {
+      "tag": "v1.8.5",
+      "name": "BRO v1.8.5",
+      "published_at": "2026-12-12T15:07:27Z",
+      "body": "BRO v1.8.5 (build 136)\n- app-arm64-v8a-release.apk\n- app-armeabi-v7a-release.apk\n- app-x86_64-release.apk\n",
+      "url": "https://github.com/marvel-254/chat-app/releases/tag/v1.8.5",
+      "assets": {
+        "app-arm64-v8a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-arm64-v8a-release.apk",
+        "app-armeabi-v7a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-armeabi-v7a-release.apk",
+        "app-x86_64-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-x86_64-release.apk"
+      },
+      "asset_details": [
+        {
+          "name": "app-arm64-v8a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-arm64-v8a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-arm64-v8a-release.apk",
+          "size": 43880193,
+          "sha256": "7a6939a836b1a6acd7c4b5d3cbf389adc768f4e99c3373fb17e3e393cd0fb952"
+        },
+        {
+          "name": "app-armeabi-v7a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-armeabi-v7a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-armeabi-v7a-release.apk",
+          "size": 35461077,
+          "sha256": "1680c9d7da676449020061562ca0b6c69e51de490b943adef5b6e60947177b9c"
+        },
+        {
+          "name": "app-x86_64-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-x86_64-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.5/app-x86_64-release.apk",
+          "size": 50139681,
+          "sha256": "ea092b77d48400765ec5f0c05c21d13def8b4ebeb1d4ac1da2b567772807a13a"
+        }
+      ]
+    },
+    {
+      "tag": "v1.8.4",
+      "name": "BRO v1.8.4",
+      "published_at": "2026-12-12T15:06:26Z",
+      "body": "BRO v1.8.4 (build 135)\n- app-arm64-v8a-release.apk\n- app-armeabi-v7a-release.apk\n- app-x86_64-release.apk\n",
+      "url": "https://github.com/marvel-254/chat-app/releases/tag/v1.8.4",
+      "assets": {
+        "app-arm64-v8a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-arm64-v8a-release.apk",
+        "app-armeabi-v7a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-armeabi-v7a-release.apk",
+        "app-x86_64-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-x86_64-release.apk"
+      },
+      "asset_details": [
+        {
+          "name": "app-arm64-v8a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-arm64-v8a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-arm64-v8a-release.apk",
+          "size": 43880153,
+          "sha256": "00d4937ffab8b6fcfab31580a94bd99ebb054609b9c986c6a0b6bd7d39b81c85"
+        },
+        {
+          "name": "app-armeabi-v7a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-armeabi-v7a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-armeabi-v7a-release.apk",
+          "size": 35461037,
+          "sha256": "4b31087cd644fe2a010451499de92d77be384f05508e7c932fbf7c792ced006b"
+        },
+        {
+          "name": "app-x86_64-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-x86_64-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.4/app-x86_64-release.apk",
+          "size": 50139641,
+          "sha256": "998fdf9b895654cbe5b1f7029d4d6266de96349f264064abcd6dceccceaadffb"
+        }
+      ]
+    },
+    {
+      "tag": "v1.8.3",
+      "name": "BRO v1.8.3",
+      "published_at": "2026-12-11T11:46:43Z",
+      "body": "BRO v1.8.3 (build 134)\n- app-arm64-v8a-release.apk\n- app-armeabi-v7a-release.apk\n- app-x86_64-release.apk\n",
+      "url": "https://github.com/marvel-254/chat-app/releases/tag/v1.8.3",
+      "assets": {
+        "app-arm64-v8a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-arm64-v8a-release.apk",
+        "app-armeabi-v7a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-armeabi-v7a-release.apk",
+        "app-x86_64-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-x86_64-release.apk"
+      },
+      "asset_details": [
+        {
+          "name": "app-arm64-v8a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-arm64-v8a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-arm64-v8a-release.apk",
+          "size": 43553085,
+          "sha256": "7493a1d42c969ba9d5d9dd8e5fb92f60013362b25c6634a9670a3ae08f0a0b8a"
+        },
+        {
+          "name": "app-armeabi-v7a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-armeabi-v7a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-armeabi-v7a-release.apk",
+          "size": 35019281,
+          "sha256": "ea09690a85586c5eb7e569b74dc6c6efe35a892013b3b27498fcdd709f6506d1"
+        },
+        {
+          "name": "app-x86_64-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-x86_64-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.3/app-x86_64-release.apk",
+          "size": 49747033,
+          "sha256": "b965fa4714daeba0058ef3064045d73820c0a986e4a4cc21d8101c4bdcc4b025"
+        }
+      ]
+    },
+    {
+      "tag": "v1.8.1",
+      "name": "BRO v1.8.1",
+      "published_at": "2026-12-11T05:09:12Z",
+      "body": "BRO v1.8.1 (build 129)\n- app-arm64-v8a-release.apk\n- app-armeabi-v7a-release.apk\n- app-x86_64-release.apk\n",
+      "url": "https://github.com/marvel-254/chat-app/releases/tag/v1.8.1",
+      "assets": {
+        "app-arm64-v8a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-arm64-v8a-release.apk",
+        "app-armeabi-v7a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-armeabi-v7a-release.apk",
+        "app-x86_64-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-x86_64-release.apk"
+      },
+      "asset_details": [
+        {
+          "name": "app-arm64-v8a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-arm64-v8a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-arm64-v8a-release.apk",
+          "size": 43487349,
+          "sha256": "a47f604f39fb4b9f7f8158fa918e3a75808f9c82973074a7a5781b8e724bfe61"
+        },
+        {
+          "name": "app-armeabi-v7a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-armeabi-v7a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-armeabi-v7a-release.apk",
+          "size": 34986313,
+          "sha256": "7d77d2c9ea262fbf8b494ab9aad3e38aa2e690970fa759ac617bb7a994104166"
+        },
+        {
+          "name": "app-x86_64-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-x86_64-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.8.1/app-x86_64-release.apk",
+          "size": 49746837,
+          "sha256": "26da4b834bb8424309db4866a0b9809089b266f3f87de51455c07b39fc5e08a0"
+        }
+      ]
+    },
+    {
+      "tag": "v1.7.0",
+      "name": "BRO v1.7.0",
+      "published_at": "2026-12-06T09:51:45Z",
+      "body": "BRO v1.7.0 (build 125)\n- app-arm64-v8a-release.apk\n- app-armeabi-v7a-release.apk\n- app-x86_64-release.apk\n",
+      "url": "https://github.com/marvel-254/chat-app/releases/tag/v1.7.0",
+      "assets": {
+        "app-arm64-v8a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-arm64-v8a-release.apk",
+        "app-armeabi-v7a-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-armeabi-v7a-release.apk",
+        "app-x86_64-release.apk": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-x86_64-release.apk"
+      },
+      "asset_details": [
+        {
+          "name": "app-arm64-v8a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-arm64-v8a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-arm64-v8a-release.apk",
+          "size": 41751729,
+          "sha256": "20967c067db98b8195385f523932ad20821e1fbc4df57f7ae0df5b214ead0484"
+        },
+        {
+          "name": "app-armeabi-v7a-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-armeabi-v7a-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-armeabi-v7a-release.apk",
+          "size": 33037701,
+          "sha256": "767bc6fc1a5134ef39a0339d78c14333c5635723b941e738c7ca68c10d92b8c7"
+        },
+        {
+          "name": "app-x86_64-release.apk",
+          "url": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-x86_64-release.apk",
+          "fallback_url": "https://github.com/marvel-254/chat-app/releases/download/v1.7.0/app-x86_64-release.apk",
+          "size": 47945681,
+          "sha256": "f754bb9d61051cad39a8994a90ed7fa15523cf01bca5b541e0aa01a0b56db6f1"
+        }
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "message": "feat: v1.8.5+47 — call reliability, review updates, testimonials, music proxy fix"
+    }
+  ],
+  "generated_at": "2026-12-15T10:31:00.266377+00:00"
 }

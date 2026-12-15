@@ -91,7 +91,7 @@
   <link rel="stylesheet" href="/css/bro-brand.css">
 
   <!-- Hero image preload -->
-  <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.avif" imagesrcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" imagesizes="100vw" type="image/avif" fetchpriority="high">
 
   <!-- Landing JS -->
   <script defer src="/js/landing.js"></script>
@@ -143,12 +143,16 @@
     <!-- Hero Section -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-bg">
-        <img
-          class="hero-image"
-          src="/assets/photography/hero_lifestyle_1.jpg"
-          alt="Friends sharing a moment together in an urban setting, laughing and connecting"
-          fetchpriority="high"
-        >
+        <picture>
+          <source type="image/avif" srcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" sizes="100vw">
+          <source type="image/webp" srcset="/assets/photography/hero_lifestyle_1-640.webp 640w, /assets/photography/hero_lifestyle_1-1200.webp 1200w, /assets/photography/hero_lifestyle_1.webp 1920w" sizes="100vw">
+          <img
+            class="hero-image"
+            src="/assets/photography/hero_lifestyle_1.webp"
+            alt="Friends sharing a moment together in an urban setting, laughing and connecting"
+            fetchpriority="high"
+          >
+        </picture>
         <div class="hero-overlay"></div>
         <div class="hero-vignette"></div>
       </div>
@@ -192,7 +196,7 @@
     </section>
 
     <!-- Messaging Showcase -->
-    <section id="features" class="section messaging" aria-labelledby="messaging-title" style="background-image: url('/assets/photography/messaging_showcase.jpg');">
+    <section id="features" class="section messaging" aria-labelledby="messaging-title" data-background-image="/assets/photography/messaging_showcase.webp">
       <div class="container">
         <div class="messaging-grid">
           <div class="messaging-visual">
@@ -277,7 +281,7 @@
     </section>
 
     <!-- Circles Showcase -->
-    <section id="circles" class="section circles" aria-labelledby="circles-title" style="background-image: url('/assets/photography/circles_group.jpg');">
+    <section id="circles" class="section circles" aria-labelledby="circles-title" data-background-image="/assets/photography/circles_group.webp">
       <div class="container">
         <div class="section-header reveal">
           <span class="section-badge">Circles</span>
@@ -349,7 +353,7 @@
     </section>
 
     <!-- Voice & Video Showcase -->
-    <section id="calls" class="section calls" aria-labelledby="calls-title" style="background-image: url('/assets/photography/calls_video.jpg');">
+    <section id="calls" class="section calls" aria-labelledby="calls-title" data-background-image="/assets/photography/calls_video.webp">
       <div class="container">
         <div class="calls-grid">
           <div class="calls-visual reveal">
@@ -427,7 +431,7 @@
     </section>
 
     <!-- Discover Showcase -->
-    <section id="discover" class="section discover" aria-labelledby="discover-title" style="background-image: url('/assets/photography/discover_music.jpg');">
+    <section id="discover" class="section discover" aria-labelledby="discover-title" data-background-image="/assets/photography/discover_music.webp">
       <div class="container">
         <div class="discover-grid">
           <div class="discover-visual reveal">
@@ -512,7 +516,7 @@
     </section>
 
     <!-- Connected AI Section -->
-    <section id="ai" class="section connected-ai" aria-labelledby="ai-title" style="background-image: url('/assets/photography/ai_connected.jpg');">
+    <section id="ai" class="section connected-ai" aria-labelledby="ai-title" data-background-image="/assets/photography/ai_connected.webp">
       <div class="container">
         <div class="ai-grid">
           <div class="ai-visual reveal">
@@ -584,7 +588,7 @@
     </section>
 
     <!-- About Section -->
-    <section id="about" class="section about" aria-labelledby="about-title" style="background-image: url('/assets/photography/cinematic_portrait.jpg');">
+    <section id="about" class="section about" aria-labelledby="about-title" data-background-image="/assets/photography/cinematic_portrait.webp">
       <div class="container">
         <div class="about-grid">
           <div class="about-visual reveal">
@@ -596,7 +600,7 @@
                       <div class="platform-icon facebook" aria-hidden="true">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
                       </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/urban_friends_1.jpg');"></div>
+                      <div class="platform-preview" data-background-image="/assets/photography/urban_friends_1.webp"></div>
                     </div>
                     <div class="slide-content">
                       <h3>Facebook</h3>
@@ -611,7 +615,7 @@
                       <div class="platform-icon instagram" aria-hidden="true">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="2" width="20" height="20" rx="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
                       </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/urban_friends_2.jpg');"></div>
+                      <div class="platform-preview" data-background-image="/assets/photography/urban_friends_2.webp"></div>
                     </div>
                     <div class="slide-content">
                       <h3>Instagram</h3>
@@ -626,7 +630,7 @@
                       <div class="platform-icon tiktok" aria-hidden="true">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69A4.83 4.83 0 0 1 14.13 4.03V2h-3.07v12.26a2.53 2.53 0 1 1-2.53-2.53c.12 0 .25.01.37.03v-3.1a5.64 5.64 0 0 0-.37-.01 5.63 5.63 0 1 0 5.63 5.63V9.09a7.87 7.87 0 0 0 4.54 1.46v-3.07a4.83 4.83 0 0 1-.11-.79z"></path></svg>
                       </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/everyday_moments_1.jpg');"></div>
+                      <div class="platform-preview" data-background-image="/assets/photography/everyday_moments_1.webp"></div>
                     </div>
                     <div class="slide-content">
                       <h3>TikTok</h3>
@@ -641,7 +645,7 @@
                       <div class="platform-icon youtube" aria-hidden="true">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.54 12 3.54 12 3.54s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.54 15.56V8.44L15.82 12l-6.28 3.56z"></path></svg>
                       </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/messaging_showcase.jpg');"></div>
+                      <div class="platform-preview" data-background-image="/assets/photography/messaging_showcase.webp"></div>
                     </div>
                     <div class="slide-content">
                       <h3>YouTube</h3>
@@ -656,7 +660,7 @@
                       <div class="platform-icon linkedin" aria-hidden="true">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05a3.74 3.74 0 0 1 3.37-1.85c3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .78 0 1.75v20.5C0 23.22.79 24 1.77 24h20.45c.98 0 1.78-.78 1.78-1.75V1.75C24 .78 23.2 0 22.22 0z"></path></svg>
                       </div>
-                      <div class="platform-preview" style="background-image: url('/assets/photography/calls_video.jpg');"></div>
+                      <div class="platform-preview" data-background-image="/assets/photography/calls_video.webp"></div>
                     </div>
                     <div class="slide-content">
                       <h3>LinkedIn</h3>
@@ -666,14 +670,15 @@
                   </div>
                 </div>
               </div>
-              <div class="carousel-3d-nav" aria-label="Carousel navigation">
-                <button class="carousel-3d-btn prev" id="carouselPrev" aria-label="Previous platform">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                </button>
+              <div class="carousel-3d-nav" role="group" aria-label="Carousel navigation">
+                <button class="carousel-3d-btn carousel-pause" id="carouselPause" type="button" aria-pressed="false" aria-label="Pause automatic carousel">Pause</button>
                 <span class="carousel-3d-counter" aria-label="Current slide"><span id="carouselCurrent">01</span> / <span id="carouselTotal">05</span></span>
                 <div class="carousel-3d-indicators" id="carouselIndicators" aria-label="Platform indicators"></div>
+                <button class="carousel-3d-btn prev" id="carouselPrev" aria-label="Previous platform">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
                 <button class="carousel-3d-btn next" id="carouselNext" aria-label="Next platform">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </button>
               </div>
               <p class="carousel-3d-label">Follow OMIX Systems</p>
@@ -722,8 +727,7 @@
 
     <!-- Download CTA Section -->
     <section id="download" class="section download" aria-labelledby="download-title">
-      <video class="download-bg-video" autoplay loop muted playsinline preload="metadata" aria-hidden="true">
-        <source src="/assets/video/bro-logo-spin.mp4" type="video/mp4">
+      <video class="download-bg-video" autoplay loop muted playsinline preload="none" poster="/assets/photography/hero_lifestyle_2.webp" aria-hidden="true" data-src="/assets/video/bro-logo-spin.mp4">
       </video>
       <div class="download-bg-scrim" aria-hidden="true"></div>
 
@@ -770,6 +774,23 @@
             </a>
             <a href="https://help.omixsystems.store" class="download-link" target="_blank" rel="noopener noreferrer">Help Center</a>
           </div>
+          <p id="apk-checksum" class="apk-checksum">Published SHA-256 checksums (match the APK filename):</p>
+          <ul id="apk-checksum-list" class="apk-checksum-list" aria-label="Published APK SHA-256 checksums"><li>Loading checksums…</li></ul>
+          <form id="apk-verify-form" class="apk-verify-form">
+            <label for="apk-verify-file">Verify a downloaded APK on this device</label>
+            <input id="apk-verify-file" type="file" accept=".apk,application/vnd.android.package-archive">
+            <button class="btn btn-secondary btn-sm" type="submit">Check SHA-256</button>
+            <p id="apk-verify-result" role="status" aria-live="polite"></p>
+          </form>
+          <details class="install-guidance">
+            <summary>How to install the Android APK</summary>
+            <ol>
+              <li>Download the APK that matches your device (most Android phones use arm64-v8a).</li>
+              <li>Optionally use the SHA-256 checker above, or compare the displayed digest with a trusted checksum utility on your device.</li>
+              <li>Open the downloaded APK. If prompted, allow your browser or file manager to install unknown apps, then review and install BRO.</li>
+              <li>For safety, turn off that install permission again afterward. Only install APKs from sources you trust.</li>
+            </ol>
+          </details>
           <div class="download-arch" aria-label="Architecture-specific downloads">
             <a id="arch-arm64" class="download-arch-link" href="#" hidden>arm64-v8a</a>
             <a id="arch-v7a" class="download-arch-link" href="#" hidden>armeabi-v7a</a>

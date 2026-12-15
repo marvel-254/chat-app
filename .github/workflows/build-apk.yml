@@ -75,10 +75,17 @@ jobs:
             --dart-define=APP_RELEASE="bro@${{ steps.version.outputs.version }}" \
             --dart-define=APP_VERSION="${{ steps.version.outputs.version }}" \
             --dart-define=BUILD_NUMBER="${{ github.run_number }}"
+      - name: Generate APK SHA-256 checksums
+        run: |
+          set -euo pipefail
+          sha256sum build/app/outputs/flutter-apk/*-release.apk > build/app/outputs/flutter-apk/checksums.txt
       - uses: actions/upload-artifact@v4
         with:
           name: chat-app-apk
-          path: build/app/outputs/flutter-apk/*-release.apk
+          path: |
+            build/app/outputs/flutter-apk/*-release.apk
+            build/app/outputs/flutter-apk/checksums.txt
+          if-no-files-found: error
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
@@ -90,8 +97,72 @@ jobs:
             - app-arm64-v8a-release.apk
             - app-armeabi-v7a-release.apk
             - app-x86_64-release.apk
-          files: build/app/outputs/flutter-apk/*-release.apk
+            - checksums.txt (SHA-256)
+          files: |
+            build/app/outputs/flutter-apk/*-release.apk
+            build/app/outputs/flutter-apk/checksums.txt
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish APKs to the first-party download bucket
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUBLIC_DOWNLOAD_BASE_URL: ${{ vars.PUBLIC_DOWNLOAD_BASE_URL }}
+          RELEASE_TAG: v${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::notice::Cloudflare R2 upload skipped. Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID after provisioning the public releases bucket."
+            exit 0
+          fi
+          if [[ -z "$PUBLIC_DOWNLOAD_BASE_URL" ]]; then
+            echo "::error::Set the repository variable PUBLIC_DOWNLOAD_BASE_URL to the site's /downloads path before enabling R2 uploads."
+            exit 1
+          fi
+          npx --yes wrangler@4 r2 object put bro-public-releases/releases/app-arm64-v8a-release.apk --file build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --remote
+          npx --yes wrangler@4 r2 object put bro-public-releases/releases/app-armeabi-v7a-release.apk --file build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk --remote
+          npx --yes wrangler@4 r2 object put bro-public-releases/releases/app-x86_64-release.apk --file build/app/outputs/flutter-apk/app-x86_64-release.apk --remote
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path('build/app/outputs/flutter-apk')
+          names = {
+              'arm64': 'app-arm64-v8a-release.apk',
+              'armv7': 'app-armeabi-v7a-release.apk',
+              'x86_64': 'app-x86_64-release.apk',
+          }
+          base = os.environ['PUBLIC_DOWNLOAD_BASE_URL'].rstrip('/')
+          tag = os.environ['RELEASE_TAG']
+          assets = {}
+          asset_details = []
+          for abi, filename in names.items():
+              data = (root / filename).read_bytes()
+              asset = {
+                  'name': filename,
+                  'url': f'{base}/{abi}.apk',
+                  'fallback_url': f'https://github.com/marvel-254/chat-app/releases/download/{tag}/{filename}',
+                  'size': len(data),
+                  'sha256': hashlib.sha256(data).hexdigest(),
+              }
+              assets[filename] = asset['url']
+              asset_details.append(asset)
+          release = {
+              'tag': tag,
+              'name': f'BRO {tag}',
+              'published_at': None,
+              'body': f'BRO {tag} Android release.',
+              'url': f'https://github.com/marvel-254/chat-app/releases/tag/{tag}',
+              'assets': assets,
+              'asset_details': asset_details,
+          }
+          metadata = {
+              'latest': release,
+              'releases': [release],
+              'changes': [{'message': f'feat: Android release {tag}'}],
+          }
+          pathlib.Path('/tmp/latest.json').write_text(json.dumps(metadata, indent=2))
+          PY
+          npx --yes wrangler@4 r2 object put bro-public-releases/releases/latest.json --file /tmp/latest.json --content-type application/json --remote
+          npx --yes wrangler@4 deploy --config cloudflare/storage/wrangler.jsonc

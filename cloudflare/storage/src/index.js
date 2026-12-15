@@ -4,6 +4,12 @@ const MAX_KEY_LENGTH = 512;
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const INLINE_TYPES = new Set([...IMAGE_TYPES, 'video/mp4', 'video/webm', 'video/quicktime', 'application/pdf']);
 const DANGEROUS_TYPES = new Set(['text/html', 'image/svg+xml', 'application/xhtml+xml', 'text/xml', 'application/xml']);
+const RELEASE_INDEX_KEY = 'releases/latest.json';
+const RELEASE_ASSETS = Object.freeze({
+  arm64: 'app-arm64-v8a-release.apk',
+  armv7: 'app-armeabi-v7a-release.apk',
+  x86_64: 'app-x86_64-release.apk',
+});
 
 function cors(headers = {}) {
   return {
@@ -118,9 +124,91 @@ async function constantTimeEqual(a, b) {
   return mismatch === 0;
 }
 
+async function handlePublicRelease(request, env, url) {
+  if (!env.PUBLIC_DOWNLOADS) return new Response('Downloads unavailable', { status: 503 });
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+
+  const routes = {
+    '/downloads/latest.json': RELEASE_INDEX_KEY,
+    '/downloads/arm64.apk': `releases/${RELEASE_ASSETS.arm64}`,
+    '/downloads/armv7.apk': `releases/${RELEASE_ASSETS.armv7}`,
+    '/downloads/x86_64.apk': `releases/${RELEASE_ASSETS.x86_64}`,
+  };
+  const objectKey = routes[url.pathname];
+  if (!objectKey) return new Response('Not found', { status: 404 });
+  const isIndex = objectKey === RELEASE_INDEX_KEY;
+  const filename = objectKey.split('/').pop();
+  let object;
+  let partial = null;
+  if (!isIndex && request.method === 'GET' && request.headers.has('Range')) {
+    const rangeHeader = request.headers.get('Range');
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+    if (!match || (!match[1] && !match[2])) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */*' } });
+    const startValue = match[1] ? Number(match[1]) : null;
+    const endValue = match[2] ? Number(match[2]) : null;
+    if ((startValue != null && !Number.isSafeInteger(startValue)) || (endValue != null && !Number.isSafeInteger(endValue)) || (startValue == null && endValue === 0) || (startValue != null && endValue != null && endValue < startValue)) {
+      return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */*' } });
+    }
+    const metadata = await env.PUBLIC_DOWNLOADS.head(objectKey);
+    if (!metadata) return new Response('Not found', { status: 404 });
+    const total = metadata.size;
+    const lastModified = metadata.uploaded?.toUTCString();
+    const ifRange = request.headers.get('If-Range');
+    if (ifRange && ifRange !== metadata.httpEtag && ifRange !== lastModified) {
+      // Do not splice bytes from a newer APK into a stale partial download.
+      object = await env.PUBLIC_DOWNLOADS.get(objectKey);
+    } else {
+      const start = startValue == null ? Math.max(total - endValue, 0) : startValue;
+      if (start >= total) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
+      const end = Math.min(total - 1, startValue == null || endValue == null ? total - 1 : endValue);
+      object = await env.PUBLIC_DOWNLOADS.get(objectKey, { range: { offset: start, length: end - start + 1 } });
+      if (!object) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
+      if (metadata.httpEtag && object.httpEtag && metadata.httpEtag !== object.httpEtag) {
+        object = await env.PUBLIC_DOWNLOADS.get(objectKey);
+      } else {
+        partial = { start, end, total };
+      }
+    }
+  } else {
+    object = request.method === 'HEAD'
+      ? await env.PUBLIC_DOWNLOADS.head(objectKey)
+      : await env.PUBLIC_DOWNLOADS.get(objectKey);
+  }
+  if (!object) return new Response('Not found', { status: 404 });
+
+
+  const headers = new Headers({
+    'Cache-Control': 'public, max-age=300, s-maxage=300',
+    'Content-Type': isIndex ? 'application/json; charset=utf-8' : 'application/vnd.android.package-archive',
+    'Content-Disposition': isIndex ? 'inline' : `attachment; filename="${filename}"`,
+    'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*',
+  });
+  if (!isIndex) headers.set('Accept-Ranges', 'bytes');
+  if (partial) {
+    headers.set('Content-Range', `bytes ${partial.start}-${partial.end}/${partial.total}`);
+    headers.set('Content-Length', String(partial.end - partial.start + 1));
+  } else if (object.size != null) {
+    headers.set('Content-Length', String(object.size));
+  }
+  if (object.httpEtag) headers.set('ETag', object.httpEtag);
+  if (object.uploaded) headers.set('Last-Modified', object.uploaded.toUTCString());
+  return new Response(request.method === 'HEAD' ? null : object.body, { status: partial ? 206 : 200, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/downloads/')) {
+      try {
+        return await handlePublicRelease(request, env, url);
+      } catch (error) {
+        console.error('Public release request failed', error);
+        return new Response('Download service unavailable', { status: 503 });
+      }
+    }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
 
     try {
