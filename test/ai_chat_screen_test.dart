@@ -206,7 +206,9 @@ void main() {
     expect(find.textContaining('Only this Bestie response will be shared'),
         findsOneWidget);
     expect(find.text(responseText), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bestie-copy-message-action')));
+    final copyAction = find.byKey(const Key('bestie-copy-message-action'));
+    await tester.ensureVisible(copyAction);
+    await tester.tap(copyAction);
     await tester.pumpAndSettle();
     expect(copied, [responseText]);
     expect(shared, isEmpty);
@@ -214,7 +216,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bestie-share-message-action')));
+    final shareAction = find.byKey(const Key('bestie-share-message-action'));
+    await tester.ensureVisible(shareAction);
+    await tester.tap(shareAction);
     await tester.pumpAndSettle();
     expect(shared, [responseText]);
     expect(copied, [responseText]);
@@ -240,7 +244,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bestie-copy-message-action')));
+    final copyAction = find.byKey(const Key('bestie-copy-message-action'));
+    await tester.ensureVisible(copyAction);
+    await tester.tap(copyAction);
     await tester.pumpAndSettle();
     expect(find.text('Could not copy this message. Please try again.'), findsOneWidget);
     tester
@@ -250,7 +256,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Message actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bestie-share-message-action')));
+    final shareAction = find.byKey(const Key('bestie-share-message-action'));
+    await tester.ensureVisible(shareAction);
+    await tester.tap(shareAction);
     await tester.pumpAndSettle();
     expect(find.text('Could not open sharing. Please try again.'), findsOneWidget);
   });
