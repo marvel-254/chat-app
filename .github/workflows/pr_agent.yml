@@ -7,6 +7,13 @@ name: PR Agent
 # The OPENROUTER_API_KEY repository secret holds the API key. It is referenced
 # both through PR-Agent's `openrouter__key` setting and LiteLLM's native
 # `OPENROUTER_API_KEY` environment variable.
+#
+# Gated auto-approval: PR-Agent approves the exact commit it reviewed ONLY when
+# the merge recommendation is no_concerns_found, the whole diff was reviewed,
+# and CI is green. It withdraws its own approval at the start of every review
+# and on new commits. PR-Agent never merges.
+# Requires repo Actions setting: "Allow GitHub Actions to create and approve
+# pull requests" (can_approve_pull_request_reviews = true).
 # Note: plain `pull_request` does not expose secrets for forked PRs. Switch to
 # `pull_request_target` if you accept external contributions.
 
@@ -25,6 +32,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
+      checks: write # required for the PR Agent - Review verdict status
     name: Run PR Agent on PRs and reply to /commands
     steps:
       - name: PR Agent action step
@@ -36,6 +44,15 @@ jobs:
           # settings from the base branch, which may not have the config file yet.
           CONFIG__MODEL: "openrouter/free"
           CONFIG__FALLBACK_MODELS: "[]"
+          # Bound slow free-model calls so a hung review fails fast instead of hanging the job.
+          CONFIG__AI_TIMEOUT: "90"
+          CONFIG__NUM_RETRIES: "2"
+          CONFIG__RETRY_SAME_MODEL_ON_TIMEOUT: "false"
+          # Gated auto-approval (host-only; cannot be set from .pr_agent.toml).
+          CONFIG__ENABLE_AUTO_APPROVAL: "true"
+          PR_REVIEWER__REQUIRE_MERGE_RECOMMENDATION: "true"
+          PR_REVIEWER__REQUIRE_RISK_ASSESSMENT: "true"
+          PR_REVIEWER__PUBLISH_MERGE_RECOMMENDATION_STATUS: "true"
           openrouter__key: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           github_action_config.auto_review: "true"
