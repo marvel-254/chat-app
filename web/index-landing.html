@@ -41,6 +41,17 @@
   <meta name="twitter:image:alt" content="Bro — Connect Beyond Messaging">
 
   <!-- Structured Data -->
+  <script type="application/ld+json" id="website-schema">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": "https://bro.omixsystems.store/#website",
+    "url": "https://bro.omixsystems.store/",
+    "name": "Bro",
+    "alternateName": "BRO",
+    "publisher": { "@id": "https://omixsystems.store/#organization" }
+  }
+  </script>
   <script type="application/ld+json" id="release-schema">
   {
     "@context": "https://schema.org",
@@ -58,6 +69,7 @@
     "url": "https://bro.omixsystems.store/",
     "publisher": {
       "@type": "Organization",
+      "@id": "https://omixsystems.store/#organization",
       "name": "OMIX Digital Solutions",
       "url": "https://omixsystems.store"
     },
@@ -89,6 +101,7 @@
 
   <!-- Design System -->
   <link rel="stylesheet" href="/css/bro-brand.css">
+  <link rel="stylesheet" href="/css/journey.css">
 
   <!-- Hero image preload -->
   <link rel="preload" as="image" href="/assets/photography/hero_lifestyle_1.avif" imagesrcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" imagesizes="100vw" type="image/avif" fetchpriority="high">
@@ -98,6 +111,7 @@
   <script defer src="/js/page-guide.js"></script>
 </head>
 <body>
+  <a class="skip-to-content" href="#main">Skip to content</a>
   <!-- Navigation -->
   <header class="site-header" id="siteHeader" role="banner">
     <div class="header-inner">
@@ -107,10 +121,20 @@
       </a>
 
       <nav class="nav-desktop" aria-label="Primary navigation">
-        <a href="#features" class="nav-link">Features</a>
+        <a href="#how-it-works" class="nav-link">How it works</a>
+        <a href="#features" class="nav-link">Messaging</a>
         <a href="#circles" class="nav-link">Circles</a>
+        <a href="#calls" class="nav-link">Voice &amp; video</a>
         <a href="#discover" class="nav-link">Discover</a>
         <a href="#about" class="nav-link">About</a>
+        <details class="nav-resources">
+          <summary class="nav-link">Resources</summary>
+          <div class="nav-resources-menu">
+            <a href="/blog/">Blog</a>
+            <a href="/faq.html">FAQ</a>
+            <a href="/contact.html">Contact</a>
+          </div>
+        </details>
         <a href="#download" class="nav-link nav-cta btn btn-primary btn-sm">Download</a>
       </nav>
 
@@ -127,10 +151,15 @@
     <div class="nav-overlay" id="navOverlay" aria-hidden="true"></div>
     <nav class="nav-mobile" id="navMobile" role="navigation" aria-label="Mobile navigation">
       <ul class="nav-mobile-list">
-        <li><a href="#features" class="nav-mobile-link">Features</a></li>
+        <li><a href="#how-it-works" class="nav-mobile-link">How it works</a></li>
+        <li><a href="#features" class="nav-mobile-link">Messaging</a></li>
         <li><a href="#circles" class="nav-mobile-link">Circles</a></li>
+        <li><a href="#calls" class="nav-mobile-link">Voice &amp; video</a></li>
         <li><a href="#discover" class="nav-mobile-link">Discover</a></li>
         <li><a href="#about" class="nav-mobile-link">About</a></li>
+        <li><a href="/blog/" class="nav-mobile-link">Blog</a></li>
+        <li><a href="/faq.html" class="nav-mobile-link">FAQ</a></li>
+        <li><a href="/contact.html" class="nav-mobile-link">Contact</a></li>
       </ul>
       <div class="nav-mobile-cta">
         <a href="#download" class="btn btn-primary btn-lg">Download for Android</a>
@@ -140,8 +169,10 @@
   </header>
 
   <main id="main">
+    <div class="journey-stage" id="journeyStage">
+      <div class="journey-track" id="journeyTrack">
     <!-- Hero Section -->
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero journey-panel" id="home" aria-labelledby="hero-title">
       <div class="hero-bg">
         <picture>
           <source type="image/avif" srcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" sizes="100vw">
@@ -187,7 +218,7 @@
         <p id="release-info" class="hero-release-info" aria-live="polite"></p>
 
         <div class="hero-scroll-indicator" aria-hidden="true">
-          <span>Scroll to explore</span>
+          <span id="heroScrollLabel">Scroll to explore</span>
           <svg class="scroll-arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M12 5v14M19 12l-7 7-7-7"/>
           </svg>
@@ -195,8 +226,40 @@
       </div>
     </section>
 
+    <!-- How BRO works -->
+    <section id="how-it-works" class="section how-it-works journey-panel" aria-labelledby="how-it-works-title">
+      <div class="container">
+        <div class="how-it-works-heading">
+          <span class="section-badge">A simpler way to stay close</span>
+          <h2 id="how-it-works-title" class="section-title text-display">Your circle starts with a hello.</h2>
+          <p class="section-subtitle">Bring your people together, then make space for the conversations and plans that matter.</p>
+        </div>
+        <div class="how-steps">
+          <article class="how-step">
+            <span class="how-step-number">01</span>
+            <div class="how-step-icon" aria-hidden="true">✦</div>
+            <h3>Create a circle</h3>
+            <p>Make a private space for friends, family, or your community.</p>
+          </article>
+          <article class="how-step">
+            <span class="how-step-number">02</span>
+            <div class="how-step-icon" aria-hidden="true">↗</div>
+            <h3>Invite your people</h3>
+            <p>Bring everyone into one place for messages, media, and plans.</p>
+          </article>
+          <article class="how-step">
+            <span class="how-step-number">03</span>
+            <div class="how-step-icon" aria-hidden="true">♡</div>
+            <h3>Make it yours</h3>
+            <p>Start a conversation, run a poll, or set up your next get-together.</p>
+          </article>
+        </div>
+        <button class="btn btn-primary how-start-button" type="button" data-open-circle-starter>Build a circle</button>
+      </div>
+    </section>
+
     <!-- Messaging Showcase -->
-    <section id="features" class="section messaging" aria-labelledby="messaging-title" data-background-image="/assets/photography/messaging_showcase.webp">
+    <section id="features" class="section messaging journey-panel" aria-labelledby="messaging-title" data-background-image="/assets/photography/messaging_showcase.webp">
       <div class="container">
         <div class="messaging-grid">
           <div class="messaging-visual" aria-hidden="true">
@@ -294,7 +357,7 @@
     </section>
 
     <!-- Circles Showcase -->
-    <section id="circles" class="section circles" aria-labelledby="circles-title" data-background-image="/assets/photography/circles_group.webp">
+    <section id="circles" class="section circles journey-panel" aria-labelledby="circles-title" data-background-image="/assets/photography/circles_group.webp">
       <div class="container">
         <div class="section-header reveal">
           <span class="section-badge">Circles</span>
@@ -395,7 +458,7 @@
               </article>
             </div>
             <div class="circles-cta">
-              <a href="#download" class="btn btn-primary">Create your circle</a>
+              <button class="btn btn-primary" type="button" data-open-circle-starter>Build a circle</button>
               <a href="https://bro.omixsystems.store/app/" class="btn btn-secondary" target="_blank" rel="noopener">Open Web App</a>
             </div>
           </div>
@@ -404,7 +467,7 @@
     </section>
 
     <!-- Voice & Video Showcase -->
-    <section id="calls" class="section calls" aria-labelledby="calls-title" data-background-image="/assets/photography/calls_video.webp">
+    <section id="calls" class="section calls journey-panel" aria-labelledby="calls-title" data-background-image="/assets/photography/calls_video.webp">
       <div class="container">
         <div class="calls-grid">
           <div class="calls-visual reveal">
@@ -482,7 +545,7 @@
     </section>
 
     <!-- Discover Showcase -->
-    <section id="discover" class="section discover" aria-labelledby="discover-title" data-background-image="/assets/photography/discover_music.webp">
+    <section id="discover" class="section discover journey-panel" aria-labelledby="discover-title" data-background-image="/assets/photography/discover_music.webp">
       <div class="container">
         <div class="discover-grid">
           <div class="discover-visual reveal">
@@ -567,7 +630,7 @@
     </section>
 
     <!-- Connected AI Section -->
-    <section id="ai" class="section connected-ai" aria-labelledby="ai-title" data-background-image="/assets/photography/ai_connected.webp">
+    <section id="ai" class="section connected-ai journey-panel" aria-labelledby="ai-title" data-background-image="/assets/photography/ai_connected.webp">
       <div class="container">
         <div class="ai-grid">
           <div class="ai-visual reveal">
@@ -639,7 +702,7 @@
     </section>
 
     <!-- About Section -->
-    <section id="about" class="section about" aria-labelledby="about-title" data-background-image="/assets/photography/cinematic_portrait.webp">
+    <section id="about" class="section about journey-panel" aria-labelledby="about-title" data-background-image="/assets/photography/cinematic_portrait.webp">
       <div class="container">
         <div class="about-grid">
           <div class="about-visual reveal">
@@ -734,7 +797,7 @@
     </section>
 
     <!-- Download CTA Section -->
-    <section id="download" class="section download" aria-labelledby="download-title">
+    <section id="download" class="section download journey-panel" aria-labelledby="download-title">
       <video class="download-bg-video" autoplay loop muted playsinline preload="none" poster="/assets/photography/hero_lifestyle_2.webp" aria-hidden="true" data-src="/assets/video/bro-logo-spin.mp4">
       </video>
       <div class="download-bg-scrim" aria-hidden="true"></div>
@@ -743,20 +806,7 @@
         <div class="download-main">
           <span class="download-badge">Ready to connect?</span>
           <h2 id="download-title" class="download-title text-display">Your conversations deserve a better home</h2>
-          <p class="download-subtitle text-body-lg">Join thousands already using Bro for conversations that matter.</p>
-
-          <!-- What's New / Changelog -->
-          <section class="changelog-panel reveal" aria-labelledby="changelog-title">
-            <div class="changelog-header">
-              <h3 id="changelog-title" class="changelog-title">What's New</h3>
-              <span id="changelog-version" class="changelog-version"></span>
-              <a id="changelog-expand" href="#" class="changelog-expand" target="_blank" rel="noopener noreferrer">
-                View full changelog
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-              </a>
-            </div>
-            <ul id="changelog-list" class="changelog-list"></ul>
-          </section>
+          <p class="download-subtitle text-body-lg">Bring your people together for conversations that matter.</p>
 
           <div class="download-cta-group">
             <a id="main-download-btn" href="https://github.com/marvel-254/chat-app/releases/latest/download/app-arm64-v8a-release.apk" class="btn btn-primary btn-lg download-cta-primary" download rel="noopener">
@@ -770,40 +820,48 @@
                 <span class="download-btn-meta" id="main-download-meta"></span>
               </div>
             </a>
-            <a id="web-app-btn" href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg download-cta-secondary" target="_blank" rel="noopener">
-              Open Web App
-            </a>
+            <a id="web-app-btn" href="https://bro.omixsystems.store/app/" class="btn btn-secondary btn-lg download-cta-secondary" target="_blank" rel="noopener">Open Web App</a>
           </div>
 
-          <div class="download-links">
-            <a href="https://github.com/marvel-254/chat-app/releases" class="download-link" target="_blank" rel="noopener">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a10 10 0 0 0-10 10"></path></svg>
-              View all releases on GitHub
-            </a>
-            <a href="https://help.omixsystems.store" class="download-link" target="_blank" rel="noopener noreferrer">Help Center</a>
-          </div>
-          <p id="apk-checksum" class="apk-checksum">Published SHA-256 checksums (match the APK filename):</p>
-          <ul id="apk-checksum-list" class="apk-checksum-list" aria-label="Published APK SHA-256 checksums"><li>Loading checksums…</li></ul>
-          <form id="apk-verify-form" class="apk-verify-form">
-            <label for="apk-verify-file">Verify a downloaded APK on this device</label>
-            <input id="apk-verify-file" type="file" accept=".apk,application/vnd.android.package-archive">
-            <button class="btn btn-secondary btn-sm" type="submit">Check SHA-256</button>
-            <p id="apk-verify-result" role="status" aria-live="polite"></p>
-          </form>
-          <details class="install-guidance">
-            <summary>How to install the Android APK</summary>
-            <ol>
-              <li>Download the APK that matches your device (most Android phones use arm64-v8a).</li>
-              <li>Optionally use the SHA-256 checker above, or compare the displayed digest with a trusted checksum utility on your device.</li>
-              <li>Open the downloaded APK. If prompted, allow your browser or file manager to install unknown apps, then review and install BRO.</li>
-              <li>For safety, turn off that install permission again afterward. Only install APKs from sources you trust.</li>
-            </ol>
+          <details class="download-details">
+            <summary>Release notes, checksums &amp; install help</summary>
+            <div class="download-details-content">
+              <section class="changelog-panel" aria-labelledby="changelog-title">
+                <div class="changelog-header">
+                  <h3 id="changelog-title" class="changelog-title">What’s new</h3>
+                  <span id="changelog-version" class="changelog-version"></span>
+                  <a id="changelog-expand" href="#" class="changelog-expand" target="_blank" rel="noopener noreferrer">View full changelog</a>
+                </div>
+                <ul id="changelog-list" class="changelog-list"></ul>
+              </section>
+              <div class="download-links">
+                <a href="https://github.com/marvel-254/chat-app/releases" class="download-link" target="_blank" rel="noopener">View all releases on GitHub</a>
+                <a href="https://help.omixsystems.store" class="download-link" target="_blank" rel="noopener noreferrer">Help Center</a>
+              </div>
+              <p id="apk-checksum" class="apk-checksum">Published SHA-256 checksums (match the APK filename):</p>
+              <ul id="apk-checksum-list" class="apk-checksum-list" aria-label="Published APK SHA-256 checksums"><li>Loading checksums…</li></ul>
+              <form id="apk-verify-form" class="apk-verify-form">
+                <label for="apk-verify-file">Verify a downloaded APK on this device</label>
+                <input id="apk-verify-file" type="file" accept=".apk,application/vnd.android.package-archive">
+                <button class="btn btn-secondary btn-sm" type="submit">Check SHA-256</button>
+                <p id="apk-verify-result" role="status" aria-live="polite"></p>
+              </form>
+              <details class="install-guidance">
+                <summary>How to install the Android APK</summary>
+                <ol>
+                  <li>Download the APK that matches your device (most Android phones use arm64-v8a).</li>
+                  <li>Optionally use the SHA-256 checker above, or compare the displayed digest with a trusted checksum utility on your device.</li>
+                  <li>Open the downloaded APK. If prompted, allow your browser or file manager to install unknown apps, then review and install BRO.</li>
+                  <li>For safety, turn off that install permission again afterward. Only install APKs from sources you trust.</li>
+                </ol>
+              </details>
+              <div class="download-arch" aria-label="Architecture-specific downloads">
+                <a id="arch-arm64" class="download-arch-link" href="#" hidden>arm64-v8a</a>
+                <a id="arch-v7a" class="download-arch-link" href="#" hidden>armeabi-v7a</a>
+                <a id="arch-x86" class="download-arch-link" href="#" hidden>x86_64</a>
+              </div>
+            </div>
           </details>
-          <div class="download-arch" aria-label="Architecture-specific downloads">
-            <a id="arch-arm64" class="download-arch-link" href="#" hidden>arm64-v8a</a>
-            <a id="arch-v7a" class="download-arch-link" href="#" hidden>armeabi-v7a</a>
-            <a id="arch-x86" class="download-arch-link" href="#" hidden>x86_64</a>
-          </div>
         </div>
 
         <div class="download-devices" aria-hidden="true">
@@ -841,8 +899,56 @@
           </div>
         </div>
       </div>
-    </section>
+      </section>
+      </div>
+        <nav class="journey-progress" id="journeyProgress" aria-label="Explore page sections">
+          <a href="#home" aria-label="Home" title="Home"></a>
+          <a href="#how-it-works" aria-label="How it works" title="How it works"></a>
+          <a href="#features" aria-label="Messaging" title="Messaging"></a>
+          <a href="#circles" aria-label="Circles" title="Circles"></a>
+          <a href="#calls" aria-label="Voice and video" title="Voice and video"></a>
+          <a href="#discover" aria-label="Discover" title="Discover"></a>
+          <a href="#ai" aria-label="Connected AI" title="Connected AI"></a>
+          <a href="#about" aria-label="About" title="About"></a>
+          <a href="#download" aria-label="Download" title="Download"></a>
+        </nav>
+        <p class="journey-hint" id="journeyHint" aria-hidden="true"><span>Scroll to move through the story</span><span>↓</span></p>
+      </div>
   </main>
+
+  <dialog class="circle-starter-dialog" id="circle-starter-dialog" aria-labelledby="circle-starter-title">
+    <div class="circle-starter-header">
+      <div>
+        <span class="section-badge">A quick preview</span>
+        <h2 id="circle-starter-title">Start your circle</h2>
+        <p>Choose who it’s for and how you want to start. You can always change things in BRO.</p>
+      </div>
+      <button class="circle-starter-close" type="button" aria-label="Close circle starter">×</button>
+    </div>
+    <fieldset class="circle-starter-options">
+      <legend>Who are you bringing together?</legend>
+      <label><input type="radio" name="circle-audience" value="Friends" checked><span>Friends</span></label>
+      <label><input type="radio" name="circle-audience" value="Family"><span>Family</span></label>
+      <label><input type="radio" name="circle-audience" value="Team"><span>Team</span></label>
+      <label><input type="radio" name="circle-audience" value="Community"><span>Community</span></label>
+    </fieldset>
+    <fieldset class="circle-starter-options">
+      <legend>What would you like to do first?</legend>
+      <label><input type="radio" name="circle-first-step" value="chat" checked><span>Chat</span></label>
+      <label><input type="radio" name="circle-first-step" value="poll"><span>Run a poll</span></label>
+      <label><input type="radio" name="circle-first-step" value="event"><span>Plan an event</span></label>
+      <label><input type="radio" name="circle-first-step" value="gallery"><span>Share photos</span></label>
+    </fieldset>
+    <div class="circle-starter-preview">
+      <span class="circle-starter-preview-label">YOUR STARTER PLAN</span>
+      <p id="circle-starter-preview" aria-live="polite">Friends circle · Start with a chat.</p>
+      <span class="circle-starter-note">Preview only — finish setting up in BRO.</span>
+    </div>
+    <div class="circle-starter-actions">
+      <button class="btn btn-secondary" type="button" id="circle-starter-cancel">Keep exploring</button>
+      <a class="btn btn-primary" href="https://bro.omixsystems.store/app/" id="circle-starter-continue" rel="noopener">Continue in BRO</a>
+    </div>
+  </dialog>
 
   <!-- Footer -->
   <footer class="site-footer" role="contentinfo">
@@ -877,9 +983,12 @@
         <div class="footer-column">
           <h4>Product</h4>
           <nav class="footer-links" aria-label="Product links">
-            <a href="#features" class="footer-link">Features</a>
+            <a href="#how-it-works" class="footer-link">How it works</a>
+            <a href="#features" class="footer-link">Messaging</a>
             <a href="#circles" class="footer-link">Circles</a>
+            <a href="#calls" class="footer-link">Voice &amp; video</a>
             <a href="#discover" class="footer-link">Discover</a>
+            <a href="#ai" class="footer-link">Connected AI</a>
             <a href="#download" class="footer-link">Download</a>
             <a href="https://bro.omixsystems.store/app/" class="footer-link" target="_blank" rel="noopener">Web App</a>
           </nav>
@@ -890,14 +999,13 @@
           <nav class="footer-links" aria-label="Company links">
             <a href="#about" class="footer-link">About</a>
             <a href="https://omixsystems.store" class="footer-link" target="_blank" rel="noopener">OMIX Digital Solutions</a>
-              <a href="https://blog.omixsystems.store" class="footer-link" target="_blank" rel="noopener">Blog</a>
+            <a href="/blog/" class="footer-link">Blog</a>
           </nav>
         </div>
 
         <div class="footer-column">
           <h4>Support</h4>
           <nav class="footer-links" aria-label="Support links">
-            <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Help Center</a>
             <a href="https://help.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">Help Center</a>
             <a href="https://status.omixsystems.store" class="footer-link" target="_blank" rel="noopener noreferrer">System Status</a>
             <a href="/faq.html" class="footer-link">FAQ</a>
@@ -928,6 +1036,149 @@
 
   <!-- JavaScript -->
   <script>
+    // Progressive enhancement: on large, motion-friendly desktop screens,
+    // normal vertical page scroll drives the horizontal product journey.
+    const journeyStage = document.getElementById('journeyStage');
+    const journeyTrack = document.getElementById('journeyTrack');
+    const journeyPanels = journeyTrack ? Array.from(journeyTrack.querySelectorAll(':scope > .journey-panel')) : [];
+    const journeyProgressLinks = Array.from(document.querySelectorAll('#journeyProgress a'));
+    const journeyMode = window.matchMedia('(min-width: 1200px) and (min-height: 700px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    let journeyEnabled = false;
+    let journeyFrame = 0;
+    let currentJourneyIndex = -1;
+
+    function updateJourney() {
+      journeyFrame = 0;
+      if (!journeyEnabled || !journeyStage || !journeyTrack) return;
+      const stageTop = journeyStage.getBoundingClientRect().top + window.scrollY;
+      const scrollRange = Math.max(journeyStage.offsetHeight - window.innerHeight, 1);
+      const progress = Math.max(0, Math.min(1, (window.scrollY - stageTop) / scrollRange));
+      const panelIndex = progress * Math.max(journeyPanels.length - 1, 1);
+      const maxOffset = Math.max(0, journeyTrack.scrollWidth - window.innerWidth);
+      journeyTrack.style.setProperty('--journey-offset', `${-maxOffset * progress}px`);
+      journeyPanels.forEach((panel, index) => {
+        const distance = index - panelIndex;
+        const angle = Math.max(-8, Math.min(8, -distance * 5));
+        const depth = -Math.min(Math.abs(distance) * 48, 96);
+        const scale = 1 - Math.min(Math.abs(distance) * 0.025, 0.05);
+        panel.style.setProperty('--journey-angle', `${angle}deg`);
+        panel.style.setProperty('--journey-depth', `${depth}px`);
+        panel.style.setProperty('--journey-scale', scale.toFixed(3));
+      });
+      const nextIndex = Math.max(0, Math.min(journeyPanels.length - 1, Math.round(panelIndex)));
+      if (nextIndex !== currentJourneyIndex) {
+        journeyProgressLinks.forEach((link, index) => {
+          if (index === nextIndex) link.setAttribute('aria-current', 'step');
+          else link.removeAttribute('aria-current');
+        });
+        currentJourneyIndex = nextIndex;
+      }
+      const inStage = window.scrollY >= stageTop - 1 && window.scrollY <= stageTop + journeyStage.offsetHeight - window.innerHeight + 1;
+      document.documentElement.classList.toggle('journey-in-range', inStage);
+      document.documentElement.classList.toggle('journey-progressed', progress > 0.015);
+    }
+
+    function requestJourneyUpdate() {
+      if (!journeyFrame) journeyFrame = window.requestAnimationFrame(updateJourney);
+    }
+
+    function setJourneyMode() {
+      journeyEnabled = journeyMode.matches && journeyPanels.length > 1;
+      document.documentElement.classList.toggle('journey-enhanced', journeyEnabled);
+      journeyStage?.classList.toggle('is-horizontal', journeyEnabled);
+      journeyTrack?.classList.toggle('is-horizontal', journeyEnabled);
+      journeyPanels.forEach(panel => panel.classList.toggle('is-horizontal', journeyEnabled));
+      if (journeyEnabled) {
+        journeyStage.style.height = `${journeyPanels.length * window.innerHeight}px`;
+        journeyTrack.style.height = `${window.innerHeight}px`;
+        requestJourneyUpdate();
+        if (location.hash) requestAnimationFrame(() => {
+          const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+          if (target) navigateToTarget(target, 'auto', false);
+        });
+      } else {
+        journeyStage.style.height = '';
+        journeyTrack.style.height = '';
+        journeyTrack.style.removeProperty('--journey-offset');
+        journeyPanels.forEach(panel => {
+          panel.style.removeProperty('--journey-angle');
+          panel.style.removeProperty('--journey-depth');
+          panel.style.removeProperty('--journey-scale');
+        });
+        document.documentElement.classList.remove('journey-in-range', 'journey-progressed');
+      }
+    }
+
+    function navigateToTarget(target, behavior = 'smooth', updateUrl = true) {
+      const panel = target.closest('.journey-panel');
+      if (journeyEnabled && panel) {
+        const index = journeyPanels.indexOf(panel);
+        const stageTop = journeyStage.getBoundingClientRect().top + window.scrollY;
+        const travel = Math.max(journeyStage.offsetHeight - window.innerHeight, 0);
+        const fraction = index < 0 ? 0 : index / Math.max(journeyPanels.length - 1, 1);
+        window.scrollTo({ top: stageTop + travel * fraction, behavior: behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+      } else {
+        const headerHeight = document.getElementById('siteHeader')?.offsetHeight || 0;
+        const top = target.getBoundingClientRect().top + window.scrollY - headerHeight;
+        window.scrollTo({ top, behavior: behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+      }
+      if (updateUrl && target.id) history.pushState(null, '', `#${target.id}`);
+    }
+
+    if (journeyMode.addEventListener) journeyMode.addEventListener('change', setJourneyMode);
+    else journeyMode.addListener(setJourneyMode);
+    setJourneyMode();
+    window.addEventListener('scroll', requestJourneyUpdate, { passive: true });
+    window.addEventListener('resize', () => {
+      if (journeyEnabled) journeyStage.style.height = `${journeyPanels.length * window.innerHeight}px`;
+      requestJourneyUpdate();
+    }, { passive: true });
+    document.addEventListener('click', event => {
+      const anchor = event.target.closest('a[href^="#"]');
+      if (!anchor) return;
+      const rawHash = anchor.getAttribute('href');
+      if (!rawHash || rawHash === '#') return;
+      const target = document.getElementById(decodeURIComponent(rawHash.slice(1)));
+      if (!target) return;
+      event.preventDefault();
+      document.querySelector('.nav-resources[open]')?.removeAttribute('open');
+      navigateToTarget(target);
+    });
+    window.addEventListener('popstate', () => {
+      if (!location.hash) return;
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (target) navigateToTarget(target, 'auto', false);
+    });
+
+    // The Circle Starter is an honest local preview; selected choices are not
+    // claimed to be prefilled in the app until that handoff is supported.
+    const circleStarterDialog = document.getElementById('circle-starter-dialog');
+    const circleStarterPreview = document.getElementById('circle-starter-preview');
+    let circleStarterOpener = null;
+    document.querySelectorAll('[data-open-circle-starter]').forEach(button => {
+      button.addEventListener('click', () => {
+        circleStarterOpener = button;
+        if (typeof circleStarterDialog?.showModal === 'function') circleStarterDialog.showModal();
+        else window.location.href = 'https://bro.omixsystems.store/app/';
+      });
+    });
+    const updateCircleStarter = () => {
+      const audience = document.querySelector('input[name="circle-audience"]:checked')?.value || 'Friends';
+      const activity = document.querySelector('input[name="circle-first-step"]:checked')?.value || 'chat';
+      const activityCopy = {
+        chat: 'Start a chat with your people.',
+        poll: 'Get everyone’s input with a quick poll.',
+        event: 'Plan an event and get everyone in sync.',
+        gallery: 'Share photos and make memories easy to find.'
+      };
+      if (circleStarterPreview) circleStarterPreview.textContent = `${audience} circle · ${activityCopy[activity]}`;
+    };
+    document.querySelectorAll('input[name="circle-audience"], input[name="circle-first-step"]').forEach(input => input.addEventListener('change', updateCircleStarter));
+    document.querySelector('.circle-starter-close')?.addEventListener('click', () => circleStarterDialog?.close());
+    document.getElementById('circle-starter-cancel')?.addEventListener('click', () => circleStarterDialog?.close());
+    circleStarterDialog?.addEventListener('click', event => { if (event.target === circleStarterDialog) circleStarterDialog.close(); });
+    circleStarterDialog?.addEventListener('close', () => circleStarterOpener?.focus());
+
     // Intersection Observer for scroll animations
     const revealObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
@@ -995,28 +1246,6 @@
 
     navMobile.querySelectorAll('a').forEach(link => {
       link.addEventListener('click', closeMobileNav);
-    });
-
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && navMobile.classList.contains('open')) {
-        closeMobileNav();
-      }
-    });
-
-    // Smooth scroll for anchor links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-      anchor.addEventListener('click', function(e) {
-        const targetId = this.getAttribute('href');
-        if (targetId === '#') return;
-        const target = document.querySelector(targetId);
-        if (target) {
-          e.preventDefault();
-          const headerHeight = header.offsetHeight;
-          const targetPosition = target.getBoundingClientRect().top + window.scrollY - headerHeight;
-          window.scrollTo({ top: targetPosition, behavior: 'smooth' });
-        }
-      });
     });
 
     // Respect prefers-reduced-motion
