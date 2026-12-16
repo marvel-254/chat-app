@@ -35,6 +35,7 @@ import 'screens/auth/mfa_challenge_screen.dart';
 import 'screens/auth/onboarding_screen.dart' as onboarding;
 import 'screens/auth/confirmation_screen.dart';
 import 'screens/auth/reset_password_screen.dart';
+import 'screens/auth/auth_callback_screen.dart';
 import 'screens/chat/conversation_list_screen.dart';
 import 'screens/chat/suggest_friends_screen.dart';
 import 'screens/chat/chat_screen.dart';
@@ -262,6 +263,10 @@ final _router = GoRouter(
       ),
     ),
     GoRoute(
+      path: '/auth/callback',
+      builder: (_, __) => const AuthCallbackScreen(),
+    ),
+    GoRoute(
       path: '/conversations',
       builder: (_, __) => const ConversationListScreen(),
     ),
@@ -346,12 +351,13 @@ final _router = GoRouter(
     final loggingIn = location == '/login';
     final resettingPassword = location == '/reset-password';
     final mfaChallenge = location == '/mfa-challenge';
+    final authCallback = location == '/auth/callback';
     if (!authed) {
       if (!onboarding.onboardingCompleted) {
         return isOnboarding ? null : '/onboarding';
       }
       if (isOnboarding) return '/login';
-      if (!loggingIn && !resettingPassword) {
+      if (!loggingIn && !resettingPassword && !authCallback) {
         final redirect = Uri.encodeComponent(state.uri.toString());
         return '/login?redirect=$redirect';
       }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/supabase.dart';
@@ -5,8 +6,12 @@ import '../../ui/errors.dart';
 import '../../ui/states.dart' show BroSpinner;
 import 'widgets/bro_wordmark.dart';
 
+/// Cooldown duration for resending confirmation emails.
+const _resendCooldownSeconds = 60;
+
 class ConfirmationScreen extends StatefulWidget {
   const ConfirmationScreen({super.key, required this.email});
+
   final String email;
 
   @override
@@ -17,8 +22,28 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
   bool _resending = false;
   String? _error;
   bool _sent = false;
+  int _cooldownSeconds = 0;
+  Timer? _cooldownTimer;
+
+  void _startCooldown() {
+    _cooldownTimer?.cancel();
+    setState(() => _cooldownSeconds = _resendCooldownSeconds);
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_cooldownSeconds <= 1) {
+        timer.cancel();
+        setState(() => _cooldownSeconds = 0);
+      } else {
+        setState(() => _cooldownSeconds -= 1);
+      }
+    });
+  }
 
   Future<void> _resend() async {
+    if (_cooldownSeconds > 0) return;
     setState(() {
       _resending = true;
       _error = null;
@@ -26,7 +51,10 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     });
     try {
       await Supa.resendConfirmation(widget.email);
-      if (mounted) setState(() => _sent = true);
+      if (mounted) {
+        setState(() => _sent = true);
+        _startCooldown();
+      }
     } catch (e) {
       if (mounted) {
         setState(
@@ -40,6 +68,12 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     } finally {
       if (mounted) setState(() => _resending = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _cooldownTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -115,13 +149,30 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                     width: double.infinity,
                     height: 52,
                     child: OutlinedButton.icon(
-                      onPressed: _resending ? null : _resend,
+                      onPressed:
+                          (_resending || _cooldownSeconds > 0) ? null : _resend,
                       icon: _resending
                           ? BroSpinner(
                               size: 18, color: Theme.of(context).colorScheme.onSurface)
-                          : const Icon(Icons.mark_email_read_outlined),
+                          : (_cooldownSeconds > 0
+                              ? Text(
+                                  '${_cooldownSeconds}s',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.55),
+                                  ),
+                                )
+                              : const Icon(Icons.mark_email_read_outlined)),
                       label: Text(
-                        _resending ? 'Sending…' : 'Resend confirmation',
+                        _resending
+                            ? 'Sending…'
+                            : (_cooldownSeconds > 0
+                                ? 'Resend in ${_cooldownSeconds}s'
+                                : 'Resend confirmation'),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -158,7 +209,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
 }
 
 class _InfoNote extends StatelessWidget {
-  _InfoNote({required this.message});
+  const _InfoNote({required this.message});
 
   final String message;
 
