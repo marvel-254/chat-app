@@ -84,3 +84,4 @@ graphify-out/
 node_modules/
 
 !.env.example
+.worktrees/
