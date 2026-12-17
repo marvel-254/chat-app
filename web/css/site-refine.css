@@ -237,7 +237,9 @@ input::placeholder, textarea::placeholder { color: #66736a !important; opacity: 
 }
 .hero-badge-dot { display: none !important; }
 .section { padding-block: clamp(3.5rem, 8vw, 6rem); background: var(--color-bg); }
-.section::before { display: none !important; }
+/* Legacy section scrims were drawn above content on templates without a
+   positioned .container, dimming otherwise readable text. */
+.section::before, .section::after { display: none !important; }
 .section-badge, .download-badge, .section-kicker, .social-showcase-eyebrow {
   display: block;
   margin: 0 0 .75rem;
@@ -353,7 +355,7 @@ input::placeholder, textarea::placeholder { color: #66736a !important; opacity: 
   border-color: var(--color-border) !important;
 }
 .policy-content, .article, .article-body, .blog-grid, .blog-card, .form-card,
-.social-card, .contact-card, .faq-accordion, .tldr, .blog-card::before,
+.social-card, .contact-card, .faq-accordion, .article-summary, .blog-card::before,
 .blog-card::after, .article::before, .article::after {
   background: transparent !important;
   background-image: none !important;
@@ -367,6 +369,30 @@ input::placeholder, textarea::placeholder { color: #66736a !important; opacity: 
 .blog-card p { color: var(--color-text-muted) !important; }
 .article { width: min(100% - 2rem, 760px) !important; margin: 0 auto !important; padding: 2rem 0 5rem !important; }
 .article p, .article li, .policy-content p, .policy-content li { max-width: 70ch; color: var(--color-text-muted); line-height: 1.75; }
+/* Standalone summary styling avoids the old dark-panel .tldr colors entirely. */
+.article-summary {
+  margin: 0 0 2rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--color-border) !important;
+  border-left: 4px solid var(--brand-primary) !important;
+  background: #eceee8 !important;
+  color: var(--color-text) !important;
+}
+.article-summary strong {
+  display: block;
+  margin-bottom: .5rem;
+  color: var(--brand-primary) !important;
+  font: 650 .78rem/1.4 var(--font-family) !important;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.article-summary p {
+  max-width: 70ch;
+  margin: 0 !important;
+  color: var(--color-text) !important;
+  font-size: 1rem;
+  line-height: 1.7;
+}
 .article h2, .policy-section h2 { margin: 2.5rem 0 .8rem; font-size: clamp(1.5rem, 2.7vw, 2rem); }
 .article blockquote { margin: 1.5rem 0; padding: .75rem 1rem; border-left: 3px solid var(--brand-primary); color: var(--color-text-muted); background: #eceee8; }
 .faq-item { border-bottom: 1px solid var(--color-border) !important; background: transparent !important; }
