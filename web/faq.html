@@ -6,7 +6,7 @@
   <meta http-equiv="X-UA-Compatible" content="IE=Edge">
   <meta name="theme-color" content="#0C0D12">
   <meta name="robots" content="index,follow,max-image-preview:large">
-  <meta name="description" content="BRO Frequently Asked Questions. Get answers about downloading, circles, calls, privacy, and more.">
+  <meta name="description" content="BRO support answers about messaging, Circles, Google Sign-In, account deletion, privacy and reporting abuse.">
   <meta name="keywords" content="FAQ, BRO, help, support, messaging, circles, calls, download, privacy">
 
   <!-- Canonical -->
@@ -22,7 +22,7 @@
   <!-- Open Graph -->
   <meta property="og:site_name" content="Bro">
   <meta property="og:title" content="FAQ — BRO">
-  <meta property="og:description" content="BRO Frequently Asked Questions. Get answers about downloading, circles, calls, privacy, and more.">
+  <meta property="og:description" content="BRO support answers about messaging, Circles, Google Sign-In, account deletion, privacy and reporting abuse.">
   <meta property="og:url" content="https://bro.omixsystems.store/faq.html">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
@@ -36,98 +36,74 @@
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="FAQ — BRO">
-  <meta name="twitter:description" content="BRO Frequently Asked Questions. Get answers about downloading, circles, calls, privacy, and more.">
+  <meta name="twitter:description" content="BRO support answers about messaging, Circles, Google Sign-In, account deletion, privacy and reporting abuse.">
   <meta name="twitter:image" content="https://bro.omixsystems.store/assets/og/bro-social-preview.png">
   <meta name="twitter:image:alt" content="BRO FAQ">
 
   <!-- Structured Data -->
   <script type="application/ld+json">
   {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "What is BRO?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "BRO is a private, minimalist messaging app designed for real conversations. No algorithms, no ads, no tracking. Built on Supabase with end-to-end encryption for your messages."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Is BRO free to use?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes, BRO is completely free. No subscriptions, no in-app purchases, no hidden costs. The project is maintained by OMIX Digital Solutions."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "How do I download BRO?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Download the latest APK directly from the Download section on bro.omixsystems.store or from GitHub Releases (marvel-254/chat-app). Choose the architecture matching your device (arm64-v8a, armeabi-v7a, x86_64)."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "What are Circles?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Circles are private, invite-only group spaces. Each circle has its own members, chat, and shared media. Only invited members can join and participate."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Does BRO support voice and video calls?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes, BRO supports encrypted 1:1 voice and video calls. Calls are peer-to-peer where possible, with TURN relay as fallback."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "How does BRO protect my privacy?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "BRO uses Supabase Row-Level Security (RLS) so only conversation participants can read messages. No third-party analytics, no tracking pixels, no data harvesting. Messages are encrypted in transit (TLS) and at rest."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I use BRO on multiple devices?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes, sign in with the same account on multiple devices. Your conversations sync via Supabase Realtime. Active sessions are visible in Settings."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Is there a web version?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes, open bro.omixsystems.store/app/ in any modern browser. The web app offers full messaging, circles, and calls functionality."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "How do I report a bug or request a feature?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Open an issue on the GitHub repository (marvel-254/chat-app) or email support@omixsystems.store. Include device info, OS version, and steps to reproduce."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Where can I find the source code?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "The client source is viewable at github.com/marvel-254/chat-app. BRO is proprietary software; all rights reserved by the author."
-        }
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is BRO?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "BRO (Bro) is a communication and community platform from OMIX Digital Solutions. It offers direct messaging, group conversations called Circles, voice messages, voice and video calls, and media sharing."
       }
-    ]
-  }
+    },
+    {
+      "@type": "Question",
+      "name": "How does BRO work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Create an account using email and password. Once signed in, you can start one-to-one conversations, join or create Circles, and use supported messaging and calling features. The public website explains the product; the separate web app is at bro.omixsystems.store/app/."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is Google Sign-In required?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The current app sign-in screen supports email and password. Although a Google provider is configured in Supabase, the inspected client does not currently expose a Google sign-in button or launch a Google OAuth flow."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What information does BRO collect?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "BRO processes account and profile details, messages and conversation metadata, content you upload, call and device information needed to provide features, and support or user-report information. Read the Privacy Policy for details and service providers."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can I delete my account?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "In the app, open Settings, choose Account, and select Delete account permanently. BRO asks you to confirm and re-authenticate before deletion. If you cannot sign in, contact support through the Contact page."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I report abuse?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use Report user from the conversation menu. You can also block an account. For urgent concerns or to follow up on a report, use the Contact page. Reports are stored for handling; BRO does not promise a particular review time or outcome."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can I contact support?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the form on the Contact page. For privacy requests, say that your message concerns privacy so it can be routed appropriately."
+      }
+    }
+  ]
+}
   </script>
 
   <!-- Preconnect for fonts -->
@@ -135,7 +111,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" onload="this.rel='stylesheet'">
 
-  <title>FAQ — BRO</title>
+  <title>FAQ — BRO messaging and community</title>
 
   <!-- Design System -->
   <link rel="stylesheet" href="/css/bro-brand.css">
@@ -190,9 +166,9 @@
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></span>
                 <span class="bro-menu__copy"><strong>Discover</strong><span>Find your people, near or far</span></span>
               </a>
-              <a class="bro-menu__feature" href="/#ai" data-bro-hash>
-                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg></span>
-                <span class="bro-menu__copy"><strong>Connected AI</strong><span>Helpful, right in the chat</span></span>
+              <a class="bro-menu__feature" href="/#privacy-control" data-bro-hash>
+                <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                <span class="bro-menu__copy"><strong>Privacy &amp; control</strong><span>Clear choices and account controls</span></span>
               </a>
             </div>
           </details>
@@ -214,7 +190,7 @@
     </nav>
 
     <div class="bro-header__actions">
-      <a class="bro-btn bro-btn--primary bro-header__cta" href="/#download" data-bro-hash>Download</a>
+      <a class="bro-btn bro-btn--primary bro-header__cta" href="/app/">Open BRO</a>
       <button class="bro-burger" type="button" aria-expanded="false" aria-controls="bro-drawer" aria-label="Open navigation menu">
         <span class="bro-burger__box" aria-hidden="true"><span></span><span></span><span></span></span>
       </button>
@@ -236,7 +212,7 @@
             <a href="/#circles" data-bro-hash>Circles</a>
             <a href="/#calls" data-bro-hash>Voice &amp; video</a>
             <a href="/#discover" data-bro-hash>Discover</a>
-            <a href="/#ai" data-bro-hash>Connected AI</a>
+            <a href="/#privacy-control" data-bro-hash>Privacy &amp; control</a>
           </div>
         </details>
       </li>
@@ -247,7 +223,7 @@
       <li><a class="bro-drawer__link" href="/contact.html">Contact</a></li>
     </ul>
     <div class="bro-drawer__cta">
-      <a class="bro-btn bro-btn--primary" href="/#download" data-bro-hash>Download for Android</a>
+      <a class="bro-btn bro-btn--primary" href="/app/">Open BRO</a>
       <a class="bro-btn bro-btn--ghost" href="/app/">Open web app</a>
     </div>
 </nav>
@@ -279,86 +255,14 @@
           </div>
 
           <div class="faq-accordion" id="faqAccordion">
-            <details class="faq-item">
-              <summary class="faq-question">What is BRO?</summary>
-              <div class="faq-answer">
-                <p>BRO is a private, minimalist messaging app designed for real conversations. No algorithms, no ads, no tracking. Built on Supabase with end-to-end encryption for your messages.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">Is BRO free to use?</summary>
-              <div class="faq-answer">
-                <p>Yes, BRO is completely free. No subscriptions, no in-app purchases, no hidden costs. The project is maintained by OMIX Digital Solutions.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">How do I download BRO?</summary>
-              <div class="faq-answer">
-                <p>Download the latest APK directly from the <a href="/#download">Download section</a> on bro.omixsystems.store or from <a href="https://github.com/marvel-254/chat-app/releases" target="_blank" rel="noopener">GitHub Releases</a>. Choose the architecture matching your device (arm64-v8a, armeabi-v7a, x86_64).</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">What are Circles?</summary>
-              <div class="faq-answer">
-                <p>Circles are private, invite-only group spaces. Each circle has its own members, chat, and shared media. Only invited members can join and participate.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">Does BRO support voice and video calls?</summary>
-              <div class="faq-answer">
-                <p>Yes, BRO supports encrypted 1:1 voice and video calls. Calls are peer-to-peer where possible, with TURN relay as fallback.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">How does BRO protect my privacy?</summary>
-              <div class="faq-answer">
-                <p>BRO uses Supabase Row-Level Security (RLS) so only conversation participants can read messages. No third-party analytics, no tracking pixels, no data harvesting. Messages are encrypted in transit (TLS) and at rest.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">Can I use BRO on multiple devices?</summary>
-              <div class="faq-answer">
-                <p>Yes, sign in with the same account on multiple devices. Your conversations sync via Supabase Realtime. Active sessions are visible in Settings.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">Is there a web version?</summary>
-              <div class="faq-answer">
-                <p>Yes, open <a href="https://bro.omixsystems.store/app/" target="_blank" rel="noopener">bro.omixsystems.store/app/</a> in any modern browser. The web app offers full messaging, circles, and calls functionality.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">How do I report a bug or request a feature?</summary>
-              <div class="faq-answer">
-                <p>Open an issue on the <a href="https://github.com/marvel-254/chat-app/issues" target="_blank" rel="noopener">GitHub repository</a> or email <a href="mailto:support@omixsystems.store">support@omixsystems.store</a>. Include device info, OS version, and steps to reproduce.</p>
-              </div>
-            </details>
-
-            <details class="faq-item">
-              <summary class="faq-question">Where can I find the source code?</summary>
-              <div class="faq-answer">
-                <p>The client source is viewable at <a href="https://github.com/marvel-254/chat-app" target="_blank" rel="noopener">github.com/marvel-254/chat-app</a>. BRO is proprietary software; all rights reserved by the author.</p>
-              </div>
-            </details>
+            <details class="faq-item"><summary class="faq-question">What is BRO?</summary><div class="faq-answer"><p>BRO (Bro) is a communication and community platform from OMIX Digital Solutions. It offers direct messaging, group conversations called Circles, voice messages, voice and video calls, and media sharing.</p></div></details>
+            <details class="faq-item"><summary class="faq-question">How does BRO work?</summary><div class="faq-answer"><p>Create an account using email and password or choose Google Sign-In. Once signed in, you can start one-to-one conversations, join or create Circles, and use supported messaging and calling features. The public website explains the product; the separate web app is at bro.omixsystems.store/app/.</p></div></details>
+            <details class="faq-item"><summary class="faq-question">Is Google Sign-In required?</summary><div class="faq-answer"><p>No. The current app sign-in screen supports email and password. Although a Google provider is configured in Supabase, the inspected client does not currently expose a Google sign-in button or launch a Google OAuth flow.</p></div></details>
+            <details class="faq-item"><summary class="faq-question">What information does BRO collect?</summary><div class="faq-answer"><p>BRO processes account and profile details, messages and conversation metadata, content you upload, call and device information needed to provide features, and support or user-report information. Read the Privacy Policy for details and service providers.</p></div></details>
+            <details class="faq-item"><summary class="faq-question">How can I delete my account?</summary><div class="faq-answer"><p>In the app, open Settings, choose Account, and select Delete account permanently. BRO asks you to confirm and re-authenticate before deletion. If you cannot sign in, contact support through the Contact page.</p></div></details>
+            <details class="faq-item"><summary class="faq-question">How do I report abuse?</summary><div class="faq-answer"><p>Use Report user from the conversation menu. You can also block an account. For urgent concerns or to follow up on a report, use the Contact page. Reports are stored for handling; BRO does not promise a particular review time or outcome.</p></div></details>
+            <details class="faq-item"><summary class="faq-question">How can I contact support?</summary><div class="faq-answer"><p>Use the form on the Contact page. For privacy requests, say that your message concerns privacy so it can be routed appropriately.</p></div></details>
           </div>
-
-          <nav class="policy-nav" aria-label="FAQ navigation">
-            <a href="/" class="btn btn-ghost">← Back to Home</a>
-            <div class="policy-links">
-              <a href="/legal/privacy.html" class="policy-link">Privacy Policy</a>
-              <a href="/legal/terms.html" class="policy-link">Terms of Service</a>
-              <a href="/legal/cookie.html" class="policy-link">Cookie Policy</a>
-            </div>
-          </nav>
-        </div>
       </div>
     </section>
   </main>
