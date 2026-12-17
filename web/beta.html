@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#F4F4EF">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <title>Get BRO — Messaging and community</title>
   <meta name="description" content="Open the BRO web application or view Android releases. BRO brings messaging and community features together.">
@@ -29,306 +29,15 @@
   <meta name="twitter:image" content="https://bro.omixsystems.store/assets/og/bro-social-preview.png">
   <meta name="twitter:image:alt" content="BRO — Messaging and community">
   <link rel="manifest" href="/manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,800;1,400&family=Ranchers&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/landing.css">
-  <style>
-    /* ===== DISRUPTOR NEO-BRUTALIST OVERRIDES FOR beta.html ===== */
-    :root {
-      --dis-black: #000000;
-      --dis-dark: #121212;
-      --dis-white: #FFFFFF;
-      --dis-volt: #CCFF00;
-      --dis-muted: #475569;
-      --dis-grey: #E5E5E5;
-
-      --font-hero: 'Ranchers', cursive;
-      --font-tech: 'Space Mono', monospace;
-      --font-body: 'Plus Jakarta Sans', sans-serif;
-      --font-timer: 'Archivo', sans-serif;
-
-      --border-heavy: 8px solid var(--dis-black);
-      --border-med: 4px solid var(--dis-black);
-      --neo-shadow: 8px 8px 0 0 var(--dis-black);
-      --neo-shadow-white: 8px 8px 0 0 var(--dis-white);
-      --neo-shadow-volt: 8px 8px 0 0 var(--dis-volt);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --dis-bg: var(--dis-dark);
-        --dis-card-bg: var(--dis-white);
-        --dis-text: var(--dis-black);
-        --dis-text-on-white: var(--dis-black);
-        --dis-text-on-black: var(--dis-white);
-        --dis-text-on-volt: var(--dis-black);
-      }
-    }
-
-    @media (prefers-color-scheme: light) {
-      :root {
-        --dis-bg: var(--dis-white);
-        --dis-card-bg: var(--dis-white);
-        --dis-text: var(--dis-black);
-        --dis-text-on-white: var(--dis-black);
-        --dis-text-on-black: var(--dis-white);
-        --dis-text-on-volt: var(--dis-black);
-      }
-    }
-
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      background: var(--dis-bg);
-      color: var(--dis-text);
-      font-family: var(--font-body);
-      font-size: 16px;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    /* ---- Layout ---- */
-    .dis-page { min-height: 100vh; display: grid; grid-template-columns: 1fr 200px; grid-template-rows: auto 1fr auto; }
-    @media (max-width: 1024px) { .dis-page { grid-template-columns: 1fr; } }
-
-    .dis-main { grid-column: 1; padding: 0 24px 80px; }
-    @media (max-width: 1024px) { .dis-main { padding: 0 16px 60px; } }
-
-    /* ---- Header ---- */
-    .dis-header {
-      position: sticky; top: 0; z-index: 100;
-      background: var(--dis-white);
-      border-bottom: 4px solid var(--dis-black);
-      padding: 16px 24px;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 24px;
-    }
-    @media (max-width: 1024px) { .dis-header { padding: 12px 16px; } }
-
-    .dis-header__brand {
-      display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit;
-    }
-    .dis-header__logo {
-      width: 48px; height: 48px; background: var(--dis-black);
-      transform: rotate(-3deg); border: 4px solid var(--dis-black);
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-    }
-    .dis-header__logo svg { width: 28px; height: 28px; transform: rotate(3deg); }
-    .dis-header__text { font-family: var(--font-body); font-weight: 800; font-size: 22px; letter-spacing: -0.02em; color: var(--dis-black); }
-    @media (max-width: 1024px) { .dis-header__text { font-size: 18px; } }
-
-    .dis-header__actions { display: flex; align-items: center; gap: 16px; }
-    .dis-badge {
-      font-family: var(--font-tech); font-weight: 700; font-size: 11px;
-      text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-white);
-      background: var(--dis-black); padding: 8px 14px;
-      box-shadow: var(--neo-shadow); border: 4px solid var(--dis-black);
-    }
-    .dis-btn {
-      font-family: var(--font-tech); font-weight: 700; font-size: 13px;
-      text-transform: uppercase; letter-spacing: 0.08em; text-decoration: none;
-      padding: 14px 24px; border: 4px solid var(--dis-black); border-radius: 8px;
-      display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: transform 0.1s ease;
-    }
-    .dis-btn--black { background: var(--dis-black); color: var(--dis-white); }
-    .dis-btn--white { background: var(--dis-white); color: var(--dis-black); }
-    .dis-btn--volt { background: var(--dis-volt); color: var(--dis-black); }
-    .dis-btn:hover { transform: translate(-4px, -4px); }
-    .dis-btn:active { transform: translate(0, 0); }
-
-    /* ---- Hero ---- */
-    .dis-hero {
-      padding: 80px 0 60px; text-align: center; position: relative;
-    }
-    @media (max-width: 1024px) { .dis-hero { padding: 60px 0 40px; } }
-
-    .dis-sticker {
-      display: inline-block; background: var(--dis-white); border: 4px solid var(--dis-black);
-      padding: 8px 20px; font-family: var(--font-tech); font-weight: 700; font-size: 14px;
-      text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-black);
-      transform: rotate(-2deg); margin-bottom: 24px; box-shadow: var(--neo-shadow);
-    }
-
-    .dis-hero__title {
-      font-family: var(--font-hero); font-weight: 400; font-size: clamp(80px, 12vw, 180px);
-      line-height: 0.85; color: var(--dis-black);
-      text-shadow: 6px 6px 0 var(--dis-black);
-      margin: 0 0 24px; letter-spacing: -0.03em;
-    }
-    @media (max-width: 1024px) { .dis-hero__title { text-shadow: 4px 4px 0 var(--dis-black); } }
-
-    .dis-hero__sub {
-      font-family: var(--font-body); font-weight: 400; font-style: italic; font-size: clamp(20px, 3vw, 28px);
-      line-height: 1.4; color: var(--dis-muted); max-width: 720px; margin: 0 auto 48px;
-    }
-
-    /* ---- Brutalist Fused Form ---- */
-    .dis-form-fused {
-      display: inline-flex; max-width: 560px; width: 100%;
-      border: 4px solid var(--dis-black); box-shadow: var(--neo-shadow);
-      background: var(--dis-white); overflow: hidden;
-    }
-    .dis-form-fused input {
-      flex: 1; border: none; outline: none; background: transparent;
-      font-family: var(--font-tech); font-size: 16px; color: var(--dis-black);
-      padding: 20px 24px; min-height: 68px;
-    }
-    .dis-form-fused input::placeholder { color: var(--dis-muted); text-transform: uppercase; letter-spacing: 0.08em; }
-    .dis-form-fused__divider { width: 4px; background: var(--dis-black); }
-    .dis-form-fused button {
-      font-family: var(--font-hero); font-size: 18px; font-weight: 400;
-      text-transform: uppercase; letter-spacing: -0.01em; color: var(--dis-white);
-      background: var(--dis-black); border: none; outline: none; cursor: pointer;
-      padding: 0 36px; min-height: 68px; display: flex; align-items: center; gap: 10px;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .dis-form-fused button:hover { background: var(--dis-white); color: var(--dis-black); }
-    .dis-form-fused button:focus-visible { outline: 4px solid var(--dis-volt); outline-offset: -4px; }
-
-    /* ---- Section Divider ---- */
-    .dis-divider { height: 8px; background: var(--dis-black); margin: 60px 0; }
-    @media (max-width: 1024px) { .dis-divider { height: 4px; margin: 40px 0; } }
-
-    /* ---- Social Proof Sticker Bar ---- */
-    .dis-social {
-      background: var(--dis-white); border: 4px solid var(--dis-black);
-      padding: 32px 24px; margin: 40px 0;
-    }
-    .dis-social__grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
-    .dis-sticker-card {
-      background: var(--dis-white); border: 4px solid var(--dis-black);
-      padding: 20px 24px; min-width: 200px; max-width: 280px;
-      box-shadow: var(--neo-shadow);
-      transform: rotate(calc(-2deg + var(--r, 0) * 4deg));
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-    .dis-sticker-card:hover { transform: rotate(calc(-2deg + var(--r, 0) * 4deg)) scale(1.02); box-shadow: 12px 12px 0 0 var(--dis-black); }
-    .dis-sticker-card__avatar { width: 48px; height: 48px; background: var(--dis-volt); border: 4px solid var(--dis-black); margin-bottom: 12px; }
-    .dis-sticker-card__text { font-family: var(--font-tech); font-size: 12px; font-weight: 700; line-height: 1.5; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dis-black); }
-    .dis-sticker-card__author { font-family: var(--font-body); font-size: 11px; font-weight: 600; margin-top: 8px; color: var(--dis-muted); text-transform: uppercase; letter-spacing: 0.08em; }
-
-    /* ---- High-Impact Comparison ---- */
-    .dis-compare { padding: 20px 0 60px; }
-    .dis-compare__label { font-family: var(--font-tech); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--dis-muted); margin-bottom: 8px; display: block; }
-    .dis-compare__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 8px; }
-    @media (max-width: 768px) { .dis-compare__row { grid-template-columns: 1fr; } }
-    .dis-compare__cell { padding: 40px 32px; position: relative; }
-    @media (max-width: 768px) { .dis-compare__cell { padding: 28px 20px; } }
-    .dis-compare__cell--old { background: var(--dis-black); color: var(--dis-muted); border-right: 4px solid var(--dis-black); }
-    .dis-compare__cell--new { background: var(--dis-volt); color: var(--dis-black); }
-    .dis-compare__title { font-family: var(--font-hero); font-weight: 400; font-size: clamp(48px, 6vw, 80px); line-height: 0.9; margin: 0 0 16px; letter-spacing: -0.02em; }
-    .dis-compare__desc { font-family: var(--font-body); font-size: 15px; line-height: 1.6; max-width: 380px; }
-    .dis-compare__cell--old .dis-compare__desc { color: #8b97a6; }
-
-    /* ---- Process Blueprint ---- */
-    .dis-process { background: var(--dis-dark); padding: 60px 0; position: relative; }
-    .dis-process__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
-    @media (max-width: 1024px) { .dis-process__grid { grid-template-columns: 1fr; } }
-    .dis-process__card {
-      position: relative; background: var(--dis-white); border: 8px solid var(--dis-black); box-shadow: var(--neo-shadow-white);
-      padding: 40px 32px 32px; min-height: 360px; display: flex; flex-direction: column;
-    }
-    .dis-process__watermark {
-      position: absolute; top: -20px; right: -20px; font-family: var(--font-hero); font-size: 280px; font-weight: 400;
-      color: var(--dis-black); opacity: 0.03; line-height: 1; pointer-events: none; z-index: 0;
-    }
-    .dis-process__tag {
-      position: relative; z-index: 1; display: inline-block; width: fit-content;
-      background: var(--dis-volt); border: 4px solid var(--dis-black); padding: 6px 16px;
-      font-family: var(--font-tech); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-black);
-      transform: rotate(-3deg); margin-bottom: 24px; box-shadow: var(--neo-shadow);
-    }
-    .dis-process__title { position: relative; z-index: 1; font-family: var(--font-hero); font-size: clamp(32px, 4vw, 48px); line-height: 1.1; margin: 0 0 16px; color: var(--dis-black); }
-    .dis-process__text { position: relative; z-index: 1; font-family: var(--font-body); font-size: 15px; line-height: 1.7; color: var(--dis-muted); flex: 1; }
-
-    /* ---- Brutalist Countdown Timer ---- */
-    .dis-countdown { padding: 60px 0; text-align: center; }
-    .dis-countdown__label { font-family: var(--font-tech); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--dis-muted); margin-bottom: 24px; display: block; }
-    .dis-countdown__timer { display: inline-flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-    .dis-countdown__unit { background: var(--dis-white); border: 4px solid var(--dis-black); box-shadow: var(--neo-shadow); padding: 20px 28px; min-width: 90px; }
-    .dis-countdown__unit--alt { background: var(--dis-dark); }
-    .dis-countdown__num { font-family: var(--font-timer); font-weight: 900; font-size: 48px; line-height: 1; color: var(--dis-black); display: block; }
-    .dis-countdown__unit--alt .dis-countdown__num { color: var(--dis-white); }
-    .dis-countdown__unit-label { font-family: var(--font-tech); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-muted); margin-top: 8px; display: block; }
-    .dis-countdown__unit--alt .dis-countdown__unit-label { color: #8b97a6; }
-
-    /* ---- Integrated Waitlist Form ---- */
-    .dis-waitlist { padding: 60px 0 80px; text-align: center; }
-    .dis-waitlist__title { font-family: var(--font-hero); font-size: clamp(48px, 6vw, 72px); line-height: 0.95; margin: 0 0 12px; color: var(--dis-black); }
-    .dis-waitlist__desc { font-family: var(--font-body); font-size: 18px; line-height: 1.5; color: var(--dis-muted); max-width: 520px; margin: 0 auto 32px; }
-    .dis-waitlist__form { display: inline-flex; max-width: 560px; width: 100%; }
-    .dis-waitlist__form input {
-      flex: 1; border: none; outline: none; background: var(--dis-white);
-      font-family: var(--font-tech); font-size: 16px; color: var(--dis-black);
-      padding: 22px 24px; min-height: 72px; border: 4px solid var(--dis-black); border-right: none;
-    }
-    .dis-waitlist__form input::placeholder { color: var(--dis-muted); text-transform: uppercase; letter-spacing: 0.08em; }
-    .dis-waitlist__form button {
-      font-family: var(--font-hero); font-size: 18px; font-weight: 400; text-transform: uppercase; letter-spacing: -0.01em; color: var(--dis-white);
-      background: var(--dis-black); border: 4px solid var(--dis-black); border-left: none; outline: none; cursor: pointer;
-      padding: 0 36px; min-height: 72px; display: flex; align-items: center; gap: 10px;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .dis-waitlist__form button:hover { background: var(--dis-white); color: var(--dis-black); }
-    .dis-waitlist__form button:focus-visible { outline: 4px solid var(--dis-volt); outline-offset: -4px; }
-    .dis-waitlist__note { font-family: var(--font-tech); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-muted); margin-top: 16px; display: block; }
-
-    /* ---- QR Section ---- */
-    .dis-qr { background: var(--dis-white); border: 4px solid var(--dis-black); box-shadow: var(--neo-shadow); padding: 40px 32px; text-align: center; margin-top: 60px; }
-    .dis-qr__img { width: 200px; height: 200px; image-rendering: pixelated; border: 4px solid var(--dis-black); margin-bottom: 16px; }
-    .dis-qr__caption { font-family: var(--font-tech); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dis-black); margin: 0 0 4px; }
-    .dis-qr__sub { font-family: var(--font-body); font-size: 14px; color: var(--dis-muted); margin: 0; }
-
-    /* ---- Structural Sidebar ---- */
-    .dis-sidebar {
-      grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 0; height: 100vh;
-      display: none; flex-direction: column; background: var(--dis-dark);
-      border-left: 4px solid var(--dis-black);
-      padding: 24px 0; overflow: hidden;
-    }
-    @media (min-width: 1025px) { .dis-sidebar { display: flex; } }
-    .dis-sidebar__strip { width: 64px; background: var(--dis-white); border: 4px solid var(--dis-black); margin: 0 12px; writing-mode: vertical-rl; text-orientation: mixed; display: flex; align-items: center; justify-content: center; font-family: var(--font-tech); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dis-black); flex-shrink: 0; flex-grow: 1; min-height: 120px; box-shadow: var(--neo-shadow); }
-    .dis-sidebar__strip:first-child { margin-top: 24px; }
-    .dis-sidebar__strip:last-child { margin-bottom: 24px; }
-
-    /* ---- Footer minimal ---- */
-    .dis-footer { background: var(--dis-black); color: var(--dis-white); padding: 32px 24px; text-align: center; border-top: 4px solid var(--dis-white); }
-    .dis-footer__text { font-family: var(--font-tech); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.6; margin: 0; }
-
-    /* ---- Toast for forms (overrides forms.js inline) ---- */
-    .form-toast { font-family: var(--font-tech) !important; font-weight: 700 !important; text-transform: uppercase !important; letter-spacing: 0.08em !important; border-radius: 0 !important; border: 4px solid var(--dis-black) !important; box-shadow: var(--neo-shadow) !important; padding: 16px 20px !important; font-size: 12px !important; }
-    .form-toast.success { background: var(--dis-volt) !important; color: var(--dis-black) !important; border-color: var(--dis-black) !important; box-shadow: var(--neo-shadow) !important; }
-    .form-toast.error { background: var(--dis-black) !important; color: var(--dis-volt) !important; border-color: var(--dis-volt) !important; box-shadow: 8px 8px 0 0 var(--dis-volt) !important; }
-
-    /* ---- Reduced motion ---- */
-    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-
-    /* ---- Focus visible ---- */
-    :focus-visible { outline: 4px solid var(--dis-volt); outline-offset: 2px; }
-
-    /* ---- Form error state ---- */
-    .dis-form-fused input:invalid:not(:placeholder-shown),
-    .dis-waitlist__form input:invalid:not(:placeholder-shown) { color: #ff3c3c; }
-    .dis-form-fused input:invalid:not(:placeholder-shown)::placeholder,
-    .dis-waitlist__form input:invalid:not(:placeholder-shown)::placeholder { color: #ff3c3c; opacity: 0.6; }
-  </style>
+  <link rel="stylesheet" href="/css/bro-brand.css">
   <!-- bro:head:begin -->
   <link rel="stylesheet" href="/css/nav.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap">
   <!-- bro:head:end -->
+  <link rel="stylesheet" href="/css/site-refine.css">
 </head>
 <body class="bro-page bro-page--interior">
   <div class="dis-page">
     <!-- Structural Sidebar -->
-    <aside class="dis-sidebar" aria-hidden="true">
-      <div class="dis-sidebar__strip">DESIGN</div>
-      <div class="dis-sidebar__strip">BUILD</div>
-      <div class="dis-sidebar__strip">SHIP</div>
-      <div class="dis-sidebar__strip">ITERATE</div>
-      <div class="dis-sidebar__strip">SCALE</div>
-    </aside>
 
     <!-- bro:header:begin --><!--
   BRO shared site header — single source of truth for the site navigation.
@@ -363,7 +72,7 @@
               </a>
               <a class="bro-menu__feature" href="/#calls" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Private calls that just work</span></span>
+                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Calls from supported chats</span></span>
               </a>
               <a class="bro-menu__feature" href="/#privacy-control" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span>
@@ -400,7 +109,7 @@
 <!-- Drawer + backdrop live OUTSIDE <header>: the header's backdrop-filter
      would otherwise become their containing block and trap them in a
      68px-tall strip. nav.css stacks them just under the header. -->
-<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true">
+<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true" inert>
     <ul class="bro-drawer__list">
       <li><a class="bro-drawer__link" href="/#how-it-works" data-bro-hash>How it works</a></li>
       <li>
@@ -428,54 +137,10 @@
 <div class="bro-backdrop" data-bro-backdrop></div>
 <!-- bro:header:end -->
 
-    <main id="main" class="dis-main"><section class="page-hero" aria-labelledby="beta-title"><div class="wrap"><h1 id="beta-title">Get BRO</h1><p class="page-lead">Bro is a messaging and community platform for direct conversations, Circles, voice notes, calls and shared media.</p><p class="page-lead">The public website is here to explain the product. Sign in to the web application at <a href="/app/">/app/</a>, or visit the Android release page.</p><div class="hero-cta-group"><a class="btn btn-primary btn-lg" href="/app/">Open BRO</a><a class="btn btn-secondary btn-lg" href="https://github.com/marvel-254/chat-app/releases">Android releases</a></div></div></section><section class="section"><div class="wrap"><h2>Questions or safety concerns?</h2><p>Read the <a href="/legal/privacy.html">Privacy Policy</a> and <a href="/legal/terms.html">Terms of Service</a>, or <a href="/contact.html">contact BRO support</a>. In the app, you can block a user or submit a report from a conversation.</p></div></section></main>
+    <main id="main" class="dis-main"><section class="page-hero" aria-labelledby="beta-title"><div class="wrap"><h1 id="beta-title">Get BRO</h1><p class="page-lead">BRO includes direct chats, group conversations, voice notes, calls and shared media.</p><p class="page-lead">Open the web app or download an Android release.</p><div class="hero-cta-group"><a class="btn btn-primary btn-lg" href="/app/">Open BRO</a><a class="btn btn-secondary btn-lg" href="https://github.com/marvel-254/chat-app/releases">Android releases</a></div></div></section><section class="section"><div class="wrap"><h2>Questions or safety concerns?</h2><p>Read the <a href="/legal/privacy.html">Privacy Policy</a> and <a href="/legal/terms.html">Terms of Service</a>, or <a href="/contact.html">contact BRO support</a>. In the app, you can block a user or submit a report from a conversation.</p></div></section></main>
 
-    <footer class="dis-footer" role="contentinfo">
-      <p class="dis-footer__text">© 2026 BRO PROJECT · BUILT BY OMIX DIGITAL SOLUTIONS</p>
-    </footer>
+    <footer class="dis-footer site-footer"><p>© 2026 OMIX Digital Solutions</p></footer>
   </div>
-
-  <script src="/js/landing.js"></script>
-  <script src="/js/forms.js"></script>
-  <script>
-    // Brutalist Countdown Timer — counts down to next Friday 18:00 UTC (weekly release cadence)
-    (function() {
-      'use strict';
-      function getNextFriday18UTC() {
-        const now = new Date();
-        const day = now.getUTCDay(); // 0=Sun, 5=Fri
-        const diff = (day <= 5) ? (5 - day) : (12 - day); // days until next Friday
-        const target = new Date(now);
-        target.setUTCDate(now.getUTCDate() + diff);
-        target.setUTCHours(18, 0, 0, 0);
-        if (target <= now) target.setUTCDate(target.getUTCDate() + 7);
-        return target;
-      }
-      const target = getNextFriday18UTC();
-      const els = {
-        days: document.querySelector('[data-unit="days"]'),
-        hours: document.querySelector('[data-unit="hours"]'),
-        minutes: document.querySelector('[data-unit="minutes"]'),
-        seconds: document.querySelector('[data-unit="seconds"]')
-      };
-      function update() {
-        const now = new Date();
-        const diff = target - now;
-        if (diff <= 0) { Object.values(els).forEach(el => el.textContent = '00'); return; }
-        const d = Math.floor(diff / 86400000);
-        const h = Math.floor((diff % 86400000) / 3600000);
-        const m = Math.floor((diff % 3600000) / 60000);
-        const s = Math.floor((diff % 60000) / 1000);
-        const pad = n => String(n).padStart(2, '0');
-        if (els.days) els.days.textContent = pad(d);
-        if (els.hours) els.hours.textContent = pad(h);
-        if (els.minutes) els.minutes.textContent = pad(m);
-        if (els.seconds) els.seconds.textContent = pad(s);
-      }
-      update();
-      setInterval(update, 1000);
-    })();
-  </script>
   <!-- bro:scripts:begin -->
   <script defer src="/js/site-nav.js"></script>
   <!-- bro:scripts:end -->

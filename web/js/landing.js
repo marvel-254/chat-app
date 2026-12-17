@@ -245,52 +245,10 @@
     } catch (error) { console.warn('Changelog schema update failed:', error); }
   }
 
-  function initLazyAssets() {
-    const deferredBackgrounds = document.querySelectorAll('[data-background-image]');
-    if ('IntersectionObserver' in window) {
-      const backgrounds = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
-          if (!entry.isIntersecting) return;
-          const element = entry.target;
-          element.style.backgroundImage = `url("${element.dataset.backgroundImage}")`;
-          element.removeAttribute('data-background-image');
-          observer.unobserve(element);
-        });
-      }, { rootMargin: '200px 0px' });
-      deferredBackgrounds.forEach(element => backgrounds.observe(element));
-    } else {
-      deferredBackgrounds.forEach(element => {
-        element.style.backgroundImage = `url("${element.dataset.backgroundImage}")`;
-      });
-    }
-
-    const video = document.querySelector('.download-bg-video');
-    const connection = navigator.connection;
-    const limitedConnection = connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType);
-    if (!video || window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.matchMedia('(prefers-reduced-data: reduce)').matches || limitedConnection) return;
-    const loadVideo = () => {
-      const source = video.dataset.src;
-      if (!source) return;
-      video.src = source;
-      video.load();
-      video.play().catch(() => {});
-    };
-    if ('IntersectionObserver' in window) {
-      const videoObserver = new IntersectionObserver(entries => {
-        if (!entries.some(entry => entry.isIntersecting)) return;
-        loadVideo();
-        videoObserver.disconnect();
-      }, { rootMargin: '100px' });
-      videoObserver.observe(video);
-    } else if (!navigator.connection?.saveData) {
-      loadVideo();
-    }
-  }
 
   // Initialize on DOM ready
   function init() {
     fetchLatestRelease();
-    initLazyAssets();
   }
 
   if (document.readyState === 'loading') {

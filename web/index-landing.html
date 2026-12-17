@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="X-UA-Compatible" content="IE=Edge">
-  <meta name="theme-color" content="#0C0D12">
+  <meta name="theme-color" content="#F4F4EF">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="description" content="Bro is a messaging and community platform for conversations, Circles, voice notes, calls and shared media.">
   <meta name="keywords" content="messaging, chat, social, circles, voice calls, video calls, communities, Bro, OMIX Digital Solutions">
@@ -65,7 +65,7 @@
       "priceCurrency": "USD",
       "availability": "https://schema.org/InStock"
     },
-    "description": "Connect Beyond Messaging. A communication and community platform for direct chats, group conversations, calls and shared media.",
+    "description": "Direct chats, group conversations, voice notes, calls and shared media in one app.",
     "url": "https://bro.omixsystems.store/",
     "publisher": {
       "@type": "Organization",
@@ -93,11 +93,7 @@
   </script>
 
   <!-- Preconnect for fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" onload="this.rel='stylesheet'">
-
-  <title>Bro — Messaging and community platform</title>
+<title>Bro — Messaging and community platform</title>
 
   <!-- Design System -->
   <link rel="stylesheet" href="/css/bro-brand.css">
@@ -111,7 +107,7 @@
 
   <!-- Landing JS -->
   <script defer src="/js/landing.js"></script>
-  <script defer src="/js/page-guide.js"></script>
+  <link rel="stylesheet" href="/css/site-refine.css">
 </head>
 <body class="bro-page bro-page--landing">
   <!-- bro:header:begin --><!--
@@ -147,7 +143,7 @@
               </a>
               <a class="bro-menu__feature" href="/#calls" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Private calls that just work</span></span>
+                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Calls from supported chats</span></span>
               </a>
               <a class="bro-menu__feature" href="/#privacy-control" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span>
@@ -184,7 +180,7 @@
 <!-- Drawer + backdrop live OUTSIDE <header>: the header's backdrop-filter
      would otherwise become their containing block and trap them in a
      68px-tall strip. nav.css stacks them just under the header. -->
-<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true">
+<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true" inert>
     <ul class="bro-drawer__list">
       <li><a class="bro-drawer__link" href="/#how-it-works" data-bro-hash>How it works</a></li>
       <li>
@@ -213,10 +209,8 @@
 <!-- bro:header:end -->
 
   <main id="main">
-    <div class="journey-stage" id="journeyStage">
-      <div class="journey-track" id="journeyTrack">
     <!-- Hero Section -->
-    <section class="hero journey-panel" id="home" aria-labelledby="hero-title">
+    <section class="hero" id="home" aria-labelledby="hero-title">
       <div class="hero-bg">
         <picture>
           <source type="image/avif" srcset="/assets/photography/hero_lifestyle_1-640.avif 640w, /assets/photography/hero_lifestyle_1-1200.avif 1200w, /assets/photography/hero_lifestyle_1.avif 1920w" sizes="100vw">
@@ -233,17 +227,14 @@
       </div>
 
       <div class="hero-content">
-        <div class="hero-badge" aria-hidden="true">
-          <span class="hero-badge-dot"></span>
-          <span>Now Available on Android</span>
-        </div>
+        <p class="hero-badge">Android app available</p>
 
         <h1 id="hero-title" class="hero-headline text-display">
-          Messaging and community,<br>together in one place.
+          Chats, groups, voice notes and calls.
         </h1>
 
         <p class="hero-subcopy text-body-lg">
-          Bro is a communication and community platform for direct chats, group conversations, voice notes, calls, and shared media.
+          Send messages, share media and call friends, family or groups from BRO on Android or the web.
         </p>
 
         <div class="hero-cta-group">
@@ -261,52 +252,41 @@
         </div>
         <p id="release-info" class="hero-release-info" aria-live="polite"></p>
 
-        <div class="hero-scroll-indicator" aria-hidden="true">
-          <span id="heroScrollLabel">Scroll to explore</span>
-          <svg class="scroll-arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M12 5v14M19 12l-7 7-7-7"/>
-          </svg>
-        </div>
       </div>
     </section>
 
     <!-- How BRO works -->
-    <section id="how-it-works" class="section how-it-works journey-panel" aria-labelledby="how-it-works-title">
+    <section id="how-it-works" class="section how-it-works" aria-labelledby="how-it-works-title">
       <div class="container">
         <div class="how-it-works-heading">
-          <span class="section-badge">A simpler way to stay close</span>
-          <h2 id="how-it-works-title" class="section-title text-display">Your circle starts with a hello.</h2>
-          <p class="section-subtitle">BRO is for friends, families and interest groups who want a shared place for direct conversations and group coordination. Use chats and Circles for messages, media, voice notes and calls; the public homepage explains the product, while the signed-in app is where conversations happen.</p>
+          <span class="section-badge">Getting started</span>
+          <h2 id="how-it-works-title" class="section-title text-display">Start a group conversation.</h2>
+          <p class="section-subtitle">BRO gives friends, families and communities one place for messages, plans and shared media.</p>
         </div>
-        <div class="how-steps">
-          <article class="how-step">
-            <span class="how-step-number">01</span>
-            <div class="how-step-icon" aria-hidden="true">✦</div>
-            <h3>Create a circle</h3>
-            <p>Bring friends, family, or a community into a shared conversation.</p>
-          </article>
-          <article class="how-step">
-            <span class="how-step-number">02</span>
-            <div class="how-step-icon" aria-hidden="true">↗</div>
-            <h3>Invite your people</h3>
-            <p>Bring everyone into one place for messages, media, and plans.</p>
-          </article>
-          <article class="how-step">
-            <span class="how-step-number">03</span>
-            <div class="how-step-icon" aria-hidden="true">♡</div>
-            <h3>Share the moment</h3>
-            <p>Send messages, voice notes, reactions and media in the Circle conversation.</p>
-          </article>
-        </div>
-        <button class="btn btn-primary how-start-button" type="button" data-open-circle-starter>Build a circle</button>
+        <ol class="how-steps">
+          <li class="how-step">
+            <h3>Create a Circle</h3>
+            <p>Set up a shared space for a group.</p>
+          </li>
+          <li class="how-step">
+            <h3>Invite members</h3>
+            <p>Bring friends, family or teammates into the conversation.</p>
+          </li>
+          <li class="how-step">
+            <h3>Chat and share</h3>
+            <p>Send messages, voice notes, photos and plans.</p>
+          </li>
+        </ol>
+        <button class="btn btn-primary how-start-button" type="button" data-open-circle-starter>Preview a Circle</button>
       </div>
     </section>
 
     <!-- Messaging Showcase -->
-    <section id="features" class="section messaging journey-panel" aria-labelledby="messaging-title" data-background-image="/assets/photography/messaging_showcase.webp">
+    <section id="features" class="section messaging" aria-labelledby="messaging-title">
       <div class="container">
         <div class="messaging-grid">
           <div class="messaging-visual" aria-hidden="true">
+            <span class="mockup-caption">Example conversation</span>
             <div class="messaging-phone-frame">
               <div class="phone-screen">
                 <div class="chat-header">
@@ -357,33 +337,29 @@
 
           <div class="messaging-content reveal">
             <span class="section-badge">Messaging</span>
-            <h2 id="messaging-title" class="section-title text-display messaging-title">Conversations that feel closer</h2>
-            <p class="messaging-description text-body-lg">A place to stay in touch. Share voice notes, reactions, and everyday moments in direct conversations.</p>
+            <h2 id="messaging-title" class="section-title text-display messaging-title">Messages, voice notes and media.</h2>
+            <p class="messaging-description text-body-lg">Use one-to-one chats to share text, photos, files, voice notes and reactions.</p>
 
             <div class="messaging-features">
               <div class="messaging-feature reveal reveal-1">
-                <span class="feature-number">01</span>
                 <div class="feature-content">
                   <h3>Voice messages</h3>
                   <p>Capture a thought in one tap, then listen at your pace with a waveform and variable-speed playback.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-2">
-                <span class="feature-number">02</span>
                 <div class="feature-content">
                   <h3>Reactions</h3>
                   <p>Reply with an emoji and keep the conversation flowing.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-3">
-                <span class="feature-number">03</span>
                 <div class="feature-content">
                   <h3>Photos &amp; files</h3>
                   <p>Share photos, videos, documents, and GIFs with clear in-chat previews.</p>
                 </div>
               </div>
               <div class="messaging-feature reveal reveal-4">
-                <span class="feature-number">04</span>
                 <div class="feature-content">
                   <h3>Account and conversation controls</h3>
                   <p>Manage your account, block people, or submit a report from within the app.</p>
@@ -401,74 +377,19 @@
     </section>
 
     <!-- Circles Showcase -->
-    <section id="circles" class="section circles journey-panel" aria-labelledby="circles-title" data-background-image="/assets/photography/circles_group.webp">
+    <section id="circles" class="section circles" aria-labelledby="circles-title">
       <div class="container">
         <div class="section-header reveal">
           <span class="section-badge">Circles</span>
-          <h2 id="circles-title" class="section-title text-display">Your people. Your space.</h2>
-          <p class="section-subtitle">A shared space for your group’s conversations, plans, and memories—without the clutter.</p>
+          <h2 id="circles-title" class="section-title text-display">Group chats for your people.</h2>
+          <p class="section-subtitle">Keep group messages, decisions and plans together in a Circle.</p>
         </div>
 
         <div class="circles-grid">
-          <div class="circles-visual reveal" aria-hidden="true">
-            <div class="circles-preview">
-              <div class="circles-preview-header">
-                <div class="circles-avatar-stack">
-                  <span class="circle-avatar circle-avatar-one">J</span>
-                  <span class="circle-avatar circle-avatar-two">M</span>
-                  <span class="circle-avatar circle-avatar-three">A</span>
-                </div>
-                <div class="circles-preview-title">
-                  <span class="circles-preview-kicker">YOUR CIRCLE</span>
-                  <strong>Weekend crew</strong>
-                  <span>8 members · 4 online</span>
-                </div>
-                <span class="circles-preview-menu">•••</span>
-              </div>
-
-              <div class="circle-message-preview">
-                <span class="circle-message-avatar">M</span>
-                <div class="circle-message-body">
-                  <div class="circle-message-meta"><strong>Maya</strong><span>9:42 AM</span></div>
-                  <p>I can bring coffee ☕</p>
-                  <span class="circle-thread-meta">↳ 2 replies · Sam mentioned you</span>
-                </div>
-              </div>
-
-              <div class="circle-event-card">
-                <div class="circle-event-date"><span>SAT</span><strong>11</strong></div>
-                <div class="circle-event-copy">
-                  <span class="circle-event-kicker">PINNED EVENT</span>
-                  <strong>Saturday meetup</strong>
-                  <span>11:00 AM · 3 going</span>
-                </div>
-                <span class="circle-event-check">✓</span>
-              </div>
-
-              <div class="circle-poll-card">
-                <div class="circle-poll-heading"><span>QUICK POLL</span><span>LIVE</span></div>
-                <strong class="circle-poll-question">What should we bring?</strong>
-                <div class="circle-poll-option">
-                  <div><span>Coffee</span><span>5 votes</span></div>
-                  <span class="circle-poll-bar"><i style="width: 62.5%"></i></span>
-                </div>
-                <div class="circle-poll-option">
-                  <div><span>Snacks</span><span>3 votes</span></div>
-                  <span class="circle-poll-bar"><i style="width: 37.5%"></i></span>
-                </div>
-                <span class="circle-poll-footnote">8 votes · results update live</span>
-              </div>
-
-              <div class="circle-gallery-card">
-                <div class="circle-gallery-heading"><strong>Shared gallery</strong><span>12 items</span></div>
-                <div class="circle-gallery-tiles">
-                  <img src="/assets/photography/circles_group.webp" alt="" loading="lazy" decoding="async">
-                  <img src="/assets/photography/everyday_moments_1.webp" alt="" loading="lazy" decoding="async">
-                  <span class="circle-gallery-more"><strong>+10</strong><span>more</span></span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <figure class="circles-visual reveal">
+            <img class="circles-photo" src="/assets/photography/circles_group.webp" alt="Friends gathered together outdoors" loading="lazy" decoding="async">
+            <figcaption>Circles keep group messages and plans in one place.</figcaption>
+          </figure>
 
           <div class="circles-content reveal">
             <div class="circles-capabilities">
@@ -511,39 +432,18 @@
     </section>
 
     <!-- Voice & Video Showcase -->
-    <section id="calls" class="section calls journey-panel" aria-labelledby="calls-title" data-background-image="/assets/photography/calls_video.webp">
+    <section id="calls" class="section calls" aria-labelledby="calls-title">
       <div class="container">
         <div class="calls-grid">
-          <div class="calls-visual reveal">
-            <div class="call-frame" role="img" aria-label="Video call interface showing participants and controls">
-              <div class="call-video" style="background: linear-gradient(135deg, #1A1C12 0%, #0D0E13 100%);"></div>
-              <div class="call-overlay"></div>
-              <div class="call-participants" aria-hidden="true">
-                <div class="participant-avatar"></div>
-                <div class="participant-avatar"></div>
-                <div class="participant-avatar"></div>
-              </div>
-              <div class="call-controls">
-                <button class="call-btn secondary" aria-label="Mute microphone">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
-                </button>
-                <button class="call-btn primary" aria-label="Toggle camera">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="12" r="4"></circle></svg>
-                </button>
-                <button class="call-btn end" aria-label="End call">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 0 0-10 10"></path><path d="M12 22a10 10 0 0 1 10-10"></path></svg>
-                </button>
-                <button class="call-btn secondary" aria-label="Switch camera">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><path d="M17 12h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h3"></path></svg>
-                </button>
-              </div>
-            </div>
-          </div>
+          <figure class="calls-visual reveal">
+            <img class="calls-photo" src="/assets/photography/calls_video.webp" alt="People on a video call" loading="lazy" decoding="async">
+            <figcaption>Voice and video calls from supported chats.</figcaption>
+          </figure>
 
           <div class="calls-content reveal">
             <span class="section-badge">Voice &amp; Video</span>
-            <h2 id="calls-title" class="section-title text-display calls-title">Closer, even from miles away</h2>
-            <p class="calls-description text-body-lg">High-quality voice and video calls that feel like you're in the same room. Switch cameras, share your screen, see call history — all seamless.</p>
+            <h2 id="calls-title" class="section-title text-display calls-title">Voice and video calls</h2>
+            <p class="calls-description text-body-lg">Start a voice or video call from supported chats. Call options depend on the device and app version.</p>
 
             <div class="calls-features">
               <div class="call-feature reveal reveal-1">
@@ -552,7 +452,7 @@
                 </div>
                 <div class="call-feature-text">
                   <strong>Voice Calling</strong>
-                  <span>Crystal-clear audio with noise suppression. Works on any connection.</span>
+                  <span>Make voice calls from supported chats.</span>
                 </div>
               </div>
               <div class="call-feature reveal reveal-2">
@@ -561,7 +461,7 @@
                 </div>
                 <div class="call-feature-text">
                   <strong>Video Calling</strong>
-                  <span>HD video with automatic quality adjustment. Picture-in-picture support.</span>
+                  <span>Make video calls from supported chats. Available options depend on your device.</span>
                 </div>
               </div>
               <div class="call-feature reveal reveal-3">
@@ -569,8 +469,8 @@
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 12h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h3"></path></svg>
                 </div>
                 <div class="call-feature-text">
-                  <strong>Camera Switching</strong>
-                  <span>Instantly flip between front and rear cameras mid-call.</span>
+                  <strong>Camera controls</strong>
+                  <span>Switch cameras during a video call where supported.</span>
                 </div>
               </div>
               <div class="call-feature reveal reveal-4">
@@ -578,8 +478,8 @@
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 0 0-10 10"></path></svg>
                 </div>
                 <div class="call-feature-text">
-                  <strong>Call History</strong>
-                  <span>See all incoming, outgoing, and missed calls. Redial with one tap.</span>
+                  <strong>Call history</strong>
+                  <span>Review incoming, outgoing and missed calls.</span>
                 </div>
               </div>
             </div>
@@ -589,15 +489,14 @@
     </section>
 
     <!-- Privacy, Control & Trust -->
-    <section id="privacy-control" class="section journey-panel" aria-labelledby="privacy-control-title" data-background-image="/assets/photography/messaging_showcase.webp">
+    <section id="privacy-control" class="section" aria-labelledby="privacy-control-title">
       <div class="container">
         <div class="section-header reveal">
-          <span class="section-badge">Privacy, control &amp; trust</span>
-          <h2 id="privacy-control-title" class="section-title text-display">Clear controls. Straight answers.</h2>
-          <p class="section-subtitle">BRO is built for conversations and communities. You can manage your account, decide what you share, block another account, and report concerns. Messages are stored by the service to deliver and sync them; they are not end-to-end encrypted.</p>
+          <span class="section-badge">Privacy and account controls</span>
+          <h2 id="privacy-control-title" class="section-title text-display">Manage your account and conversations.</h2>
+          <p class="section-subtitle">BRO supports direct chats and Circles. You can manage your account, choose what to share, block accounts and report concerns. Messages are stored by the service to deliver and sync them; they are not end-to-end encrypted.</p>
         </div>
         <div class="trust-cards">
-          <article class="capability-card"><h3>Product purpose and Google API use</h3><p>Bro is a messaging and community platform for direct chats, Circles, voice notes, calls, and shared media. It does not provide AI image-generation features and does not use Google APIs to generate AI-generated non-consensual intimate imagery (NCII).</p></article>
           <article class="capability-card"><h3>Sign in to your account</h3><p>The current app sign-in screen supports email and password. The published Privacy Policy explains the configured Google provider status.</p></article>
           <article class="capability-card"><h3>Control your account</h3><p>Review account settings and use the in-app account deletion control when you want to leave.</p></article>
           <article class="capability-card"><h3>Help keep conversations respectful</h3><p>Block another account or submit a user report from a conversation. For urgent help, contact support.</p></article>
@@ -607,7 +506,7 @@
     </section>
 
     <!-- About Section -->
-    <section id="about" class="section about journey-panel" aria-labelledby="about-title" data-background-image="/assets/photography/cinematic_portrait.webp">
+    <section id="about" class="section about" aria-labelledby="about-title">
       <div class="container">
         <div class="about-grid">
           <div class="about-visual reveal">
@@ -615,9 +514,9 @@
               <div class="social-showcase-heading">
                 <div>
                   <span class="social-showcase-eyebrow"><span aria-hidden="true"></span> OMIX SYSTEMS · SOCIAL CHANNELS</span>
-                  <h3>Find your way to us</h3>
+                  <h3>OMIX social channels</h3>
                 </div>
-                <p>Product stories, useful updates, and a little more of the people behind Bro.</p>
+                <p>Follow OMIX Digital Solutions for product updates and news.</p>
               </div>
 
               <nav class="social-account-grid" aria-label="OMIX Systems social accounts">
@@ -663,7 +562,7 @@
 
           <div class="about-content reveal">
             <span class="section-badge">About Bro</span>
-            <h2 id="about-title" class="section-title text-display about-title">Built by people who love to connect</h2>
+            <h2 id="about-title" class="section-title text-display about-title">About BRO</h2>
             <p class="about-description text-body-lg">Bro is a messaging and community platform from OMIX Digital Solutions. It brings direct conversations, Circles, voice notes, calls, and shared media together for people who want an easier way to keep in touch.</p>
 
             <div class="about-values">
@@ -671,29 +570,29 @@
                 <div class="value-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                 </div>
-                <h4>Privacy First</h4>
-                <p>Messaging, communities and account controls in one place. Read how information is handled in our Privacy Policy.</p>
+                <h4>Message storage</h4>
+                <p>Messages are stored to deliver and sync conversations. They are not end-to-end encrypted.</p>
               </div>
               <div class="value-card reveal reveal-2">
                 <div class="value-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
                 </div>
-                <h4>Conversation focused</h4>
-                <p>Move between direct chats, group spaces and shared media.</p>
+                <h4>Direct and group chats</h4>
+                <p>Use one-to-one conversations and Circles for groups.</p>
               </div>
               <div class="value-card reveal reveal-3">
                 <div class="value-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
                 </div>
-                <h4>Community Driven</h4>
-                <p>Make space for conversations with the people in your life.</p>
+                <h4>Account controls</h4>
+                <p>Manage your profile, block accounts and report concerns in the app.</p>
               </div>
               <div class="value-card reveal reveal-4">
                 <div class="value-icon" aria-hidden="true">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
                 </div>
-                <h4>Open Platform</h4>
-                <p>Direct conversations, group chats and shared experiences.</p>
+                <h4>Android and web</h4>
+                <p>Use the Android app or open BRO in your browser.</p>
               </div>
             </div>
           </div>
@@ -702,16 +601,13 @@
     </section>
 
     <!-- Download CTA Section -->
-    <section id="download" class="section download journey-panel" aria-labelledby="download-title">
-      <video class="download-bg-video" autoplay loop muted playsinline preload="none" poster="/assets/photography/hero_lifestyle_2.webp" aria-hidden="true" data-src="/assets/video/bro-logo-spin.mp4">
-      </video>
-      <div class="download-bg-scrim" aria-hidden="true"></div>
+    <section id="download" class="section download" aria-labelledby="download-title">
 
       <div class="download-content">
         <div class="download-main">
-          <span class="download-badge">Ready to connect?</span>
-          <h2 id="download-title" class="download-title text-display">Your conversations deserve a better home</h2>
-          <p class="download-subtitle text-body-lg">Bring your people together for conversations that matter.</p>
+          <span class="download-badge">Android and web</span>
+          <h2 id="download-title" class="download-title text-display">Get BRO</h2>
+          <p class="download-subtitle text-body-lg">Download the Android app or open BRO in your browser.</p>
 
           <div class="download-cta-group">
             <a id="main-download-btn" href="https://github.com/marvel-254/chat-app/releases/latest/download/app-arm64-v8a-release.apk" class="btn btn-primary btn-lg download-cta-primary" download rel="noopener">
@@ -760,7 +656,7 @@
                   <li>For safety, turn off that install permission again afterward. Only install APKs from sources you trust.</li>
                 </ol>
               </details>
-              <div class="download-arch" aria-label="Architecture-specific downloads">
+              <div class="download-arch" role="group" aria-label="Architecture-specific downloads">
                 <a id="arch-arm64" class="download-arch-link" href="#" hidden>arm64-v8a</a>
                 <a id="arch-v7a" class="download-arch-link" href="#" hidden>armeabi-v7a</a>
                 <a id="arch-x86" class="download-arch-link" href="#" hidden>x86_64</a>
@@ -769,55 +665,8 @@
           </details>
         </div>
 
-        <div class="download-devices" aria-hidden="true">
-          <div class="device-mockup">
-            <div class="device-phone">
-              <div class="device-phone-screen">
-                <div class="phone-screen-header">
-                  <span>9:41</span>
-                  <span>📶 🔋</span>
-                </div>
-                <div class="phone-screen-body">
-                  <span class="logo-mark" style="width: 48px; height: 48px; font-size: 24px;">B</span>
-                  <p>Welcome to Bro</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="device-mockup">
-            <div class="device-web">
-              <div class="device-web-screen">
-                <div class="web-screen-header">
-                  <div class="web-dots">
-                    <div class="web-dot"></div>
-                    <div class="web-dot"></div>
-                    <div class="web-dot"></div>
-                  </div>
-                  <div class="web-address">bro.omixsystems.store/app</div>
-                </div>
-                <div class="web-screen-body">
-                  <span class="logo-mark" style="width: 48px; height: 48px; font-size: 24px;">B</span>
-                  <p>Open in browser</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
       </section>
-      </div>
-        <nav class="journey-progress" id="journeyProgress" aria-label="Explore page sections">
-          <a href="#home" aria-label="Home" title="Home"></a>
-          <a href="#how-it-works" aria-label="How it works" title="How it works"></a>
-          <a href="#features" aria-label="Messaging" title="Messaging"></a>
-          <a href="#circles" aria-label="Circles" title="Circles"></a>
-          <a href="#calls" aria-label="Voice and video" title="Voice and video"></a>
-          <a href="#privacy-control" aria-label="Privacy, control and trust" title="Privacy, control and trust"></a>
-          <a href="#about" aria-label="About" title="About"></a>
-          <a href="#download" aria-label="Download" title="Download"></a>
-        </nav>
-        <p class="journey-hint" id="journeyHint" aria-hidden="true"><span>Scroll to move through the story</span><span>↓</span></p>
-      </div>
   </main>
 
   <dialog class="circle-starter-dialog" id="circle-starter-dialog" aria-labelledby="circle-starter-title">
@@ -855,7 +704,7 @@
   </dialog>
 
   <!-- Footer -->
-  <footer class="site-footer" role="contentinfo">
+  <footer class="site-footer">
     <div class="container">
       <div class="footer-grid">
         <div class="footer-brand">
@@ -863,7 +712,7 @@
             <img src="/assets/branding/bro/logo.svg" alt="Bro logo" width="40" height="40" class="footer-logo-img">
             <span>Bro</span>
           </div>
-          <p class="footer-tagline">Connect Beyond Messaging. A communication and community platform for direct chats, group conversations, calls and shared media.</p>
+          <p class="footer-tagline">Direct chats, group conversations, voice notes, calls and shared media in one app.</p>
           <p class="footer-social-label">Follow OMIX Systems</p>
           <div class="footer-social">
             <a href="https://www.facebook.com/profile.php?id=100094450200931" class="social-link" target="_blank" rel="noopener" aria-label="Follow us on Facebook">
@@ -932,7 +781,7 @@
 
       <div class="footer-bottom">
         <p class="footer-copyright">&copy; 2026 OMIX Digital Solutions. All rights reserved.</p>
-        <nav class="footer-legal" aria-label="Legal links">
+        <nav class="footer-legal" aria-label="Footer legal links">
           <a href="/legal/privacy.html">Privacy</a>
           <a href="/legal/terms.html">Terms</a>
           <a href="https://omixsystems.store" target="_blank" rel="noopener">OMIX Digital Solutions</a>
@@ -943,111 +792,16 @@
 
   <!-- JavaScript -->
   <script>
-    // Progressive enhancement: on large, motion-friendly desktop screens,
-    // normal vertical page scroll drives the horizontal product journey.
-    const journeyStage = document.getElementById('journeyStage');
-    const journeyTrack = document.getElementById('journeyTrack');
-    const journeyPanels = journeyTrack ? Array.from(journeyTrack.querySelectorAll(':scope > .journey-panel')) : [];
-    const journeyProgressLinks = Array.from(document.querySelectorAll('#journeyProgress a'));
-    const journeyMode = window.matchMedia('(min-width: 1200px) and (min-height: 700px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-    let journeyEnabled = false;
-    let journeyFrame = 0;
-    let currentJourneyIndex = -1;
-
-    function updateJourney() {
-      journeyFrame = 0;
-      if (!journeyEnabled || !journeyStage || !journeyTrack) return;
-      const stageTop = journeyStage.getBoundingClientRect().top + window.scrollY;
-      const scrollRange = Math.max(journeyStage.offsetHeight - window.innerHeight, 1);
-      const progress = Math.max(0, Math.min(1, (window.scrollY - stageTop) / scrollRange));
-      const panelIndex = progress * Math.max(journeyPanels.length - 1, 1);
-      const maxOffset = Math.max(0, journeyTrack.scrollWidth - window.innerWidth);
-      journeyTrack.style.setProperty('--journey-offset', `${-maxOffset * progress}px`);
-      journeyPanels.forEach((panel, index) => {
-        const distance = index - panelIndex;
-        const angle = Math.max(-8, Math.min(8, -distance * 5));
-        const depth = -Math.min(Math.abs(distance) * 48, 96);
-        const scale = 1 - Math.min(Math.abs(distance) * 0.025, 0.05);
-        panel.style.setProperty('--journey-angle', `${angle}deg`);
-        panel.style.setProperty('--journey-depth', `${depth}px`);
-        panel.style.setProperty('--journey-scale', scale.toFixed(3));
-      });
-      const nextIndex = Math.max(0, Math.min(journeyPanels.length - 1, Math.round(panelIndex)));
-      if (nextIndex !== currentJourneyIndex) {
-        journeyProgressLinks.forEach((link, index) => {
-          if (index === nextIndex) link.setAttribute('aria-current', 'step');
-          else link.removeAttribute('aria-current');
-        });
-        currentJourneyIndex = nextIndex;
-      }
-      const inStage = window.scrollY >= stageTop - 1 && window.scrollY <= stageTop + journeyStage.offsetHeight - window.innerHeight + 1;
-      document.documentElement.classList.toggle('journey-in-range', inStage);
-      document.documentElement.classList.toggle('journey-progressed', progress > 0.015);
-      if (!inStage && currentJourneyIndex !== -1) {
-        journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
-        currentJourneyIndex = -1;
-      }
-    }
-
-    function requestJourneyUpdate() {
-      if (!journeyFrame) journeyFrame = window.requestAnimationFrame(updateJourney);
-    }
-
-    function setJourneyMode() {
-      journeyEnabled = journeyMode.matches && journeyPanels.length > 1;
-      document.documentElement.classList.toggle('journey-enhanced', journeyEnabled);
-      journeyStage?.classList.toggle('is-horizontal', journeyEnabled);
-      journeyTrack?.classList.toggle('is-horizontal', journeyEnabled);
-      journeyPanels.forEach(panel => panel.classList.toggle('is-horizontal', journeyEnabled));
-      if (journeyEnabled) {
-        journeyStage.style.height = `${journeyPanels.length * window.innerHeight}px`;
-        journeyTrack.style.height = `${window.innerHeight}px`;
-        requestJourneyUpdate();
-        if (location.hash) requestAnimationFrame(() => {
-          const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-          if (target) navigateToTarget(target, 'auto', false);
-        });
-      } else {
-        journeyStage.style.height = '';
-        journeyTrack.style.height = '';
-        journeyTrack.style.removeProperty('--journey-offset');
-        journeyPanels.forEach(panel => {
-          panel.style.removeProperty('--journey-angle');
-          panel.style.removeProperty('--journey-depth');
-          panel.style.removeProperty('--journey-scale');
-        });
-        document.documentElement.classList.remove('journey-in-range', 'journey-progressed');
-        journeyProgressLinks.forEach(link => link.removeAttribute('aria-current'));
-        currentJourneyIndex = -1;
-      }
-    }
-
+    // Use ordinary document scrolling; navigation links still update the URL.
     function navigateToTarget(target, behavior = 'smooth', updateUrl = true) {
-      const panel = target.closest('.journey-panel');
-      if (journeyEnabled && panel) {
-        const index = journeyPanels.indexOf(panel);
-        const stageTop = journeyStage.getBoundingClientRect().top + window.scrollY;
-        const travel = Math.max(journeyStage.offsetHeight - window.innerHeight, 0);
-        const fraction = index < 0 ? 0 : index / Math.max(journeyPanels.length - 1, 1);
-        window.scrollTo({ top: stageTop + travel * fraction, behavior: behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
-      } else {
-        const headerHeight = document.getElementById('siteHeader')?.offsetHeight || 0;
-        const top = target.getBoundingClientRect().top + window.scrollY - headerHeight;
-        window.scrollTo({ top, behavior: behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
-      }
+      const headerHeight = document.getElementById('siteHeader')?.offsetHeight || 0;
+      const top = target.getBoundingClientRect().top + window.scrollY - headerHeight;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top, behavior: behavior === 'smooth' && !reducedMotion ? 'smooth' : 'auto' });
       if (updateUrl && target.id) history.pushState(null, '', `#${target.id}`);
     }
-    // Shared nav (site-nav.js) delegates in-page hash links to the journey.
     window.broNavigateToTarget = navigateToTarget;
 
-    if (journeyMode.addEventListener) journeyMode.addEventListener('change', setJourneyMode);
-    else journeyMode.addListener(setJourneyMode);
-    setJourneyMode();
-    window.addEventListener('scroll', requestJourneyUpdate, { passive: true });
-    window.addEventListener('resize', () => {
-      if (journeyEnabled) journeyStage.style.height = `${journeyPanels.length * window.innerHeight}px`;
-      requestJourneyUpdate();
-    }, { passive: true });
     document.addEventListener('click', event => {
       const anchor = event.target.closest('a[href^="#"]');
       if (!anchor) return;
@@ -1092,18 +846,6 @@
     document.getElementById('circle-starter-cancel')?.addEventListener('click', () => circleStarterDialog?.close());
     circleStarterDialog?.addEventListener('click', event => { if (event.target === circleStarterDialog) circleStarterDialog.close(); });
     circleStarterDialog?.addEventListener('close', () => circleStarterOpener?.focus());
-
-    // Intersection Observer for scroll animations
-    const revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          revealObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
-
-    document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
 
     // Respect prefers-reduced-motion
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

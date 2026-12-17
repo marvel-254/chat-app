@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="X-UA-Compatible" content="IE=Edge">
-  <meta name="theme-color" content="#0C0D12">
+  <meta name="theme-color" content="#F4F4EF">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="description" content="Browser storage used by BRO website and web application sign-in, preferences and offline support.">
   <meta name="keywords" content="cookies, privacy, BRO, session, security, OMIX Digital Solutions">
@@ -61,11 +61,7 @@
   </script>
 
   <!-- Preconnect for fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" onload="this.rel='stylesheet'">
-
-  <title>Cookies & Browser Storage — BRO</title>
+<title>Cookies &amp; Browser Storage — BRO</title>
 
   <!-- Design System -->
   <link rel="stylesheet" href="/css/bro-brand.css">
@@ -75,10 +71,10 @@
 
   <!-- Landing JS -->
   <script defer src="/js/landing.js"></script>
-  <script defer src="/js/page-guide.js"></script>
   <!-- bro:head:begin -->
   <link rel="stylesheet" href="/css/nav.css">
   <!-- bro:head:end -->
+  <link rel="stylesheet" href="/css/site-refine.css">
 </head>
 <body class="bro-page bro-page--interior">
     <!-- bro:header:begin --><!--
@@ -114,7 +110,7 @@
               </a>
               <a class="bro-menu__feature" href="/#calls" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Private calls that just work</span></span>
+                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Calls from supported chats</span></span>
               </a>
               <a class="bro-menu__feature" href="/#privacy-control" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span>
@@ -151,7 +147,7 @@
 <!-- Drawer + backdrop live OUTSIDE <header>: the header's backdrop-filter
      would otherwise become their containing block and trap them in a
      68px-tall strip. nav.css stacks them just under the header. -->
-<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true">
+<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true" inert>
     <ul class="bro-drawer__list">
       <li><a class="bro-drawer__link" href="/#how-it-works" data-bro-hash>How it works</a></li>
       <li>
@@ -182,7 +178,7 @@
 
     <main id="main"><section class="page-hero" aria-labelledby="page-title"><div class="page-hero-overlay"></div><div class="container"><nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span class="current">Cookie Policy</span></nav><h1 id="page-title" class="page-hero-title text-display">Cookie &amp; Browser Storage Notice</h1><p class="page-hero-lead text-body-lg">What the public website and BRO web app store in your browser.</p></div></section><section class="section policy" aria-labelledby="policy-content"><div class="container"><div class="policy-content" style="max-width: 900px; margin: 0 auto;"><div class="policy-meta"><span class="policy-date">Last updated: December 17, 2026</span><span class="policy-version">BRO · OMIX Digital Solutions</span></div><div class="policy-intro"><p>This notice explains browser storage used by the BRO public website and web application. The exact storage mechanism may vary by browser and authentication/provider flow. See the <a href="/legal/privacy.html">Privacy Policy</a> for information about data processed by BRO and its providers.</p></div><article class="policy-section"><h2>1. Public website</h2><p>The public product pages use browser storage for interface preferences and page behavior where applicable. The site also loads fonts from Google Fonts and hosts static files through its website host. We do not intentionally set advertising or cross-site retargeting cookies on the public product pages.</p></article><article class="policy-section"><h2>2. Web application</h2><p>When you sign in to the web app, Supabase Auth stores session/authentication state in browser storage so the app can maintain your signed-in session. The app also uses local browser storage for application preferences and a service worker/cache for web resources and offline behavior. These are needed for the app's operation. Google or other identity providers may use their own cookies during sign-in; those are governed by that provider's notices and browser settings.</p></article><article class="policy-section"><h2>3. Manage browser storage</h2><p>You can use your browser's privacy settings to clear cookies and site data or block storage. Clearing site data may sign you out, remove local preferences, or make offline resources unavailable. Blocking essential storage can prevent sign-in or app functions from working.</p></article><article class="policy-section"><h2>4. Changes and contact</h2><p>We will post changes to this notice on this page with an updated date. For questions, use our <a href="/contact.html">Contact page</a>.</p></article><nav class="policy-nav" aria-label="Policy navigation"><a href="/" class="btn btn-ghost">← Back to Home</a><div class="policy-links"><a href="/legal/privacy.html" class="policy-link">Privacy Policy</a><a href="/legal/terms.html" class="policy-link">Terms of Service</a></div></nav></div></div></section></main>
 
-  <footer class="footer" role="contentinfo">
+  <footer class="footer">
     <div class="container">
       <div class="footer-grid">
         <div class="footer-column">
@@ -192,7 +188,7 @@
             </svg>
             <span class="footer-brand-text">BRO</span>
           </a>
-          <p class="footer-tagline">Talk like you mean it.</p>
+          <p class="footer-tagline">Messages, calls and Circles.</p>
         </div>
 
         <div class="footer-column">
@@ -226,7 +222,7 @@
 
       <div class="footer-bottom">
         <p class="footer-copyright">&copy; 2026 OMIX Digital Solutions. All rights reserved.</p>
-        <nav class="footer-legal" aria-label="Legal links">
+        <nav class="footer-legal" aria-label="Footer legal links">
           <a href="/legal/privacy.html">Privacy</a>
           <a href="/legal/terms.html">Terms</a>
           <a href="https://omixsystems.store" target="_blank" rel="noopener">OMIX Digital Solutions</a>
@@ -234,21 +230,6 @@
       </div>
     </div>
   </footer>
-
-  <script>
-    // Intersection Observer for scroll animations
-    const revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          revealObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
-
-    document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
-
-  </script>
   <!-- bro:scripts:begin -->
   <script defer src="/js/site-nav.js"></script>
   <!-- bro:scripts:end -->
