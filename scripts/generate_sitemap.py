@@ -21,7 +21,6 @@ WEB = ROOT / "web"
 
 PAGES = [
     ("", "weekly", "1.0"),
-    ("app/", "monthly", "0.7"),
     ("beta.html", "monthly", "0.8"),
     ("faq.html", "monthly", "0.7"),
     ("contact.html", "monthly", "0.7"),
