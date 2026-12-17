@@ -194,7 +194,6 @@
   .journey-panel .circle-gallery-tiles img, .journey-panel .circle-gallery-more { height: 54px; }
 
   .journey-panel .calls-grid,
-  .journey-panel .discover-grid,
   .journey-panel .ai-grid,
   .journey-panel .about-grid { height: 100%; align-items: center; }
   .journey-panel .call-frame { max-width: min(600px, 43vw); }
@@ -202,12 +201,8 @@
   .journey-panel .call-feature { padding: 11px; }
   .journey-panel .call-feature-icon { width: 38px; height: 38px; }
   .journey-panel .calls-features { gap: 9px; margin-top: var(--space-5); }
-  .journey-panel .discover-phone { max-width: 238px; aspect-ratio: 9 / 16; }
-  .journey-panel .discover-content { padding-right: var(--space-4); }
-  .journey-panel .discover-description,
   .journey-panel .ai-description,
   .journey-panel .about-description { font-size: var(--font-size-sm); }
-  .journey-panel .discover-sources { margin-top: var(--space-5); }
   .journey-panel .ai-illustration { max-width: min(390px, 34vw); }
   .journey-panel .ai-vision { margin-top: var(--space-5); padding: var(--space-4); }
   .journey-panel .ai-capabilities { gap: 8px; margin-top: var(--space-4); }
