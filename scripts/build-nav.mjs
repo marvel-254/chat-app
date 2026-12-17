@@ -52,20 +52,11 @@ const replaceBlock = (html, name, content, file) => {
   return html.replace(pattern, () => markerBlock(name, content));
 };
 
-const headBlock = html => {
-  // Pages in the bro-brand family already load Geist; only add it when missing.
-  // Ignore our own previously injected block so the decision can't flip-flop.
-  const withoutNav = html.replace(/<!-- bro:head:begin -->[\s\S]*?<!-- bro:head:end -->/g, '');
-  const needsFont = !withoutNav.includes('family=Geist');
-  return [
-    '',
-    '  <link rel="stylesheet" href="/css/nav.css">',
-    ...(needsFont
-      ? ['  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap">']
-      : []),
-    '  ',
-  ].join('\n');
-};
+const headBlock = () => [
+  '',
+  '  <link rel="stylesheet" href="/css/nav.css">',
+  '  ',
+].join('\n');
 
 const scriptsBlock = () => '\n  <script defer src="/js/site-nav.js"></script>\n  ';
 

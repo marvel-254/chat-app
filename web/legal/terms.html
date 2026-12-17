@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="X-UA-Compatible" content="IE=Edge">
-  <meta name="theme-color" content="#0C0D12">
+  <meta name="theme-color" content="#F4F4EF">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="description" content="Rules for BRO accounts, messaging, Circles, user content, reporting, and acceptable use.">
   <meta name="keywords" content="terms, service, BRO, software license, OMIX Digital Solutions">
@@ -61,11 +61,7 @@
   </script>
 
   <!-- Preconnect for fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" onload="this.rel='stylesheet'">
-
-  <title>Terms of Service — BRO</title>
+<title>Terms of Service — BRO</title>
 
   <!-- Design System -->
   <link rel="stylesheet" href="/css/bro-brand.css">
@@ -75,10 +71,10 @@
 
   <!-- Landing JS -->
   <script defer src="/js/landing.js"></script>
-  <script defer src="/js/page-guide.js"></script>
   <!-- bro:head:begin -->
   <link rel="stylesheet" href="/css/nav.css">
   <!-- bro:head:end -->
+  <link rel="stylesheet" href="/css/site-refine.css">
 </head>
 <body class="bro-page bro-page--interior">
     <!-- bro:header:begin --><!--
@@ -114,7 +110,7 @@
               </a>
               <a class="bro-menu__feature" href="/#calls" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Private calls that just work</span></span>
+                <span class="bro-menu__copy"><strong>Voice &amp; video</strong><span>Calls from supported chats</span></span>
               </a>
               <a class="bro-menu__feature" href="/#privacy-control" data-bro-hash>
                 <span class="bro-menu__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span>
@@ -151,7 +147,7 @@
 <!-- Drawer + backdrop live OUTSIDE <header>: the header's backdrop-filter
      would otherwise become their containing block and trap them in a
      68px-tall strip. nav.css stacks them just under the header. -->
-<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true">
+<nav class="bro-drawer" id="bro-drawer" aria-label="Mobile navigation" aria-hidden="true" inert>
     <ul class="bro-drawer__list">
       <li><a class="bro-drawer__link" href="/#how-it-works" data-bro-hash>How it works</a></li>
       <li>
@@ -202,7 +198,7 @@
     </div></div></section>
   </main>
 
-  <footer class="footer" role="contentinfo">
+  <footer class="footer">
     <div class="container">
       <div class="footer-grid">
         <div class="footer-column">
@@ -212,7 +208,7 @@
             </svg>
             <span class="footer-brand-text">BRO</span>
           </a>
-          <p class="footer-tagline">Talk like you mean it.</p>
+          <p class="footer-tagline">Messages, calls and Circles.</p>
         </div>
 
         <div class="footer-column">
@@ -246,7 +242,7 @@
 
       <div class="footer-bottom">
         <p class="footer-copyright">&copy; 2026 OMIX Digital Solutions. All rights reserved.</p>
-        <nav class="footer-legal" aria-label="Legal links">
+        <nav class="footer-legal" aria-label="Footer legal links">
           <a href="/legal/privacy.html">Privacy</a>
           <a href="/legal/terms.html">Terms</a>
           <a href="https://omixsystems.store" target="_blank" rel="noopener">OMIX Digital Solutions</a>
@@ -254,21 +250,6 @@
       </div>
     </div>
   </footer>
-
-  <script>
-    // Intersection Observer for scroll animations
-    const revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          revealObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
-
-    document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
-
-  </script>
   <!-- bro:scripts:begin -->
   <script defer src="/js/site-nav.js"></script>
   <!-- bro:scripts:end -->

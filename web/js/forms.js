@@ -75,31 +75,21 @@
       marginTop: '16px',
       padding: '14px 18px',
       borderRadius: '12px',
-      font: '700 13px var(--font-mono, monospace)',
-      textTransform: 'uppercase',
-      letterSpacing: '.08em',
-      background: type === 'success'
-        ? 'linear-gradient(135deg, rgba(204,255,0,.15), rgba(0,240,255,.1))'
-        : 'linear-gradient(135deg, rgba(255,0,255,.15), rgba(255,60,60,.1))',
-      border: type === 'success'
-        ? '1px solid var(--acid)'
-        : '1px solid #ff3c3c',
-      color: type === 'success' ? 'var(--acid)' : '#ff6b6b',
-      boxShadow: type === 'success'
-        ? '0 0 20px rgba(204,255,0,.2)'
-        : '0 0 20px rgba(255,60,60,.2)',
-      animation: 'slide-in .3s var(--expo, ease-out)',
+      font: '500 14px/1.5 system-ui, sans-serif',
+      letterSpacing: 'normal',
+      background: type === 'success' ? '#e8f0e9' : '#f8e9e6',
+      border: type === 'success' ? '1px solid #6f8a75' : '1px solid #a96b5f',
+      color: type === 'success' ? '#284a32' : '#753c33',
+      boxShadow: 'none',
+      animation: 'none',
       maxWidth: '100%',
       wordBreak: 'break-word'
     });
 
     form.appendChild(toast);
 
-    // Auto-dismiss after 6s
-    setTimeout(() => {
-      toast.style.animation = 'slide-out .3s var(--expo, ease-in) forwards';
-      setTimeout(() => toast.remove(), 300);
-    }, 6000);
+    // Auto-dismiss after 6 seconds without a decorative exit animation.
+    setTimeout(() => toast.remove(), 6000);
   }
 
   // Wire up all data-formspree forms

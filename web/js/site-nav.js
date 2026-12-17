@@ -102,6 +102,7 @@
     burger.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
     drawer.classList.toggle('is-open', open);
     drawer.setAttribute('aria-hidden', String(!open));
+    drawer.inert = !open;
     backdrop?.classList.toggle('is-visible', open);
     header.classList.toggle('is-open', open);
     document.body.classList.toggle('bro-nav-locked', open);
