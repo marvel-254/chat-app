@@ -1561,7 +1561,7 @@ ul, ol { list-style: none; }
   transition: opacity 180ms ease-out;
 }
 
-.social-account-card:hover { opacity: .78; }
+.social-account-card:hover { opacity: 1; }
 
 .social-account-card:focus-visible {
   outline: 3px solid var(--brand-primary);
