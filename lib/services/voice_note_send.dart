@@ -4,21 +4,24 @@ import 'voice_note_codec.dart';
 /// What the recorder produced. A failure is a value, not an exception, so the
 /// dialog can show a specific reason instead of a generic "could not send".
 class VoiceNoteOutcome {
-  const VoiceNoteOutcome._({this.objectPath, this.failure});
+  const VoiceNoteOutcome._({this.objectPath, this.mime, this.failure});
 
-  factory VoiceNoteOutcome.success(String objectPath) =>
-      VoiceNoteOutcome._(objectPath: objectPath);
+  factory VoiceNoteOutcome.success(String objectPath,
+          {String mime = 'audio/m4a'}) =>
+      VoiceNoteOutcome._(objectPath: objectPath, mime: mime);
 
   factory VoiceNoteOutcome.failed(VoiceNoteFailure failure) =>
       VoiceNoteOutcome._(failure: failure);
 
   final String? objectPath;
+  final String? mime;
   final VoiceNoteFailure? failure;
 
   bool get isSuccess => objectPath != null && failure == null;
 
-  String? get content =>
-      objectPath == null ? null : encodeVoiceNoteContent(objectPath!);
+  String? get content => objectPath == null
+      ? null
+      : encodeVoiceNoteContent(objectPath!, mime: mime ?? 'audio/m4a');
 
   String? get message =>
       failure == null ? null : voiceNoteFailureMessage(failure!);

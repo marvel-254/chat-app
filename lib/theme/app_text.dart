@@ -109,4 +109,21 @@ abstract final class AppText {
     letterSpacing: 0.3,
     color: app_colors.P.darkOnAccent,
   );
+
+  /// Small divider label for the OAuth block.
+  static const oauthDivider = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.2,
+    color: app_colors.P.muted,
+  );
+
+  /// OAuth button label.
+  static const oauthButton = TextStyle(
+    fontFamily: fontFamily,
+    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    letterSpacing: 0.1,
+  );
 }

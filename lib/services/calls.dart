@@ -13,6 +13,7 @@ import 'supabase.dart';
 
 class Calls {
   static const timeout = Duration(seconds: 8);
+  static const recentTimeout = Duration(seconds: 20);
   static const _storage = FlutterSecureStorage();
   static String newId() => const Uuid().v4();
   static String route(
@@ -92,7 +93,6 @@ class Calls {
 
   /// Returns `true` for transient background-poll failures (timeouts / stale
   /// JWTs) that should be logged and recovered rather than reported to Sentry.
-  @visibleForTesting
   static bool isTransientNetworkError(Object error) {
     return error is TimeoutException || isJwtExpiredError(error);
   }
@@ -201,20 +201,39 @@ class Calls {
   static Future<List<CallRecord>> recent(String owner) async {
     _requireOwner(owner);
     try {
-      final rows = await Supa.client
-          .from('call_sessions')
-          .select()
-          .or(
-              'and(caller_id.eq.$owner,ended_at.not.is.null),and(callee_id.eq.$owner,ended_at.not.is.null)')
-          .order('started_at', ascending: false)
-          .order('id')
-          .limit(100)
-          .timeout(timeout);
+      // Keep each participant lookup on its matching recent-call index. A
+      // PostgREST OR across caller/callee can fall back to a broad scan as
+      // call history grows, which caused repeated 8 second Sentry timeouts.
+      final results = await Future.wait([
+        Supa.client
+            .from('call_sessions')
+            .select()
+            .eq('caller_id', owner)
+            .not('ended_at', 'is', null)
+            .order('started_at', ascending: false)
+            .order('id')
+            .limit(100)
+            .timeout(recentTimeout),
+        Supa.client
+            .from('call_sessions')
+            .select()
+            .eq('callee_id', owner)
+            .not('ended_at', 'is', null)
+            .order('started_at', ascending: false)
+            .order('id')
+            .limit(100)
+            .timeout(recentTimeout),
+      ]);
       _requireOwner(owner);
-      return rows.map(_record).toList();
+      final records = results.expand((rows) => rows).map(_record).toList()
+        ..sort((a, b) {
+          final byDate = b.startedAt.compareTo(a.startedAt);
+          return byDate != 0 ? byDate : a.id.compareTo(b.id);
+        });
+      return records.take(100).toList();
     } catch (e) {
       debugPrint('Calls.recent failed: $e');
-      await Sentry.captureException(e);
+      if (!isTransientNetworkError(e)) await Sentry.captureException(e);
       rethrow;
     }
   }

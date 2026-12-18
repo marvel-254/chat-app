@@ -17,8 +17,8 @@ enum VoiceNoteFailure {
   unsupportedPlatform,
 }
 
-String encodeVoiceNoteContent(String objectPath) =>
-    'voice:${jsonEncode({'path': objectPath, 'mime': 'audio/m4a'})}';
+String encodeVoiceNoteContent(String objectPath, {String mime = 'audio/m4a'}) =>
+    'voice:${jsonEncode({'path': objectPath, 'mime': mime})}';
 
 String? decodeVoiceNotePath(String content) {
   if (!content.startsWith('voice:')) return null;
@@ -51,5 +51,5 @@ String voiceNoteFailureMessage(VoiceNoteFailure failure) => switch (failure) {
       VoiceNoteFailure.legacyDisabled =>
         'Enable legacy messaging in the chat before sending a voice note.',
       VoiceNoteFailure.unsupportedPlatform =>
-        'Voice note recording is not available on web yet.',
+        'Voice note recording is not available on this platform.',
     };

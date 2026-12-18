@@ -138,7 +138,9 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
       }
     } catch (e) {
       debugPrint('Failed to load call history: $e');
-      await Sentry.captureException(e);
+      if (!Calls.isTransientNetworkError(e)) {
+        await Sentry.captureException(e);
+      }
       if (_current) setState(() => _unavailable = true);
     } finally {
       _syncing = false;
@@ -342,7 +344,8 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
           child: FeatureNudge(
             flagKey: 'calls',
             title: 'Crystal-clear calls',
-            body: 'Start a voice or video call with an active chat — it rings on their device, even in background.',
+            body:
+                'Start a voice or video call with an active chat — it rings on their device, even in background.',
             actionRoute: null,
             icon: Icons.phone_in_talk_outlined,
           ),
@@ -390,9 +393,8 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
                             return ListTile(
                               key: ValueKey(r.id),
                               leading: Avatar(
-                                name: peer?.peerInitial ??
-                                    r.cachedContact ??
-                                    '?',
+                                name:
+                                    peer?.peerInitial ?? r.cachedContact ?? '?',
                                 url: avatarUrl,
                                 size: 44,
                               ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -16,23 +17,52 @@ import 'web_voice_note.dart';
 class VoiceNoteService {
   static final AudioRecorder _recorder = AudioRecorder();
   static const Uuid _uuid = Uuid();
+  static Future<VoiceNoteFailure?>? _startInFlight;
+  static Timer? _recordingTimer;
+  static const Duration _maxRecordingDuration = Duration(seconds: 60);
 
   static String get _tmpPath => 'audioplayerscache/${_uuid.v4()}.m4a';
 
   /// Returns null when recording started, otherwise the reason it did not.
-  static Future<VoiceNoteFailure?> start() async {
-    if (kIsWeb) return WebVoiceNoteService.start();
-    final status = await Permission.microphone.request();
-    if (status != PermissionStatus.granted) {
-      return VoiceNoteFailure.permissionDenied;
-    }
+  static Future<VoiceNoteFailure?> start() {
+    final inFlight = _startInFlight;
+    if (inFlight != null) return inFlight;
+    final pending = kIsWeb
+        ? WebVoiceNoteService.start()
+        : _startNative();
+    _startInFlight = pending;
+    return pending.whenComplete(() {
+      if (identical(_startInFlight, pending)) _startInFlight = null;
+    });
+  }
+
+  static Future<VoiceNoteFailure?> _startNative() async {
     try {
+      final status = await Permission.microphone.request();
+      if (status != PermissionStatus.granted) {
+        return VoiceNoteFailure.permissionDenied;
+      }
       await _recorder.stop();
       await _recorder.start(const RecordConfig(), path: _tmpPath);
+      _startRecordingTimer();
       return null;
     } catch (_) {
       return VoiceNoteFailure.recorderUnavailable;
     }
+  }
+
+  static void _startRecordingTimer() {
+    _recordingTimer?.cancel();
+    _recordingTimer = Timer(_maxRecordingDuration, () async {
+      try {
+        await _recorder.stop();
+      } catch (_) {}
+    });
+  }
+
+  static void _cancelRecordingTimer() {
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
   }
 
   /// Stops and uploads the clip. No message is written here: the caller puts
@@ -40,6 +70,7 @@ class VoiceNoteService {
   /// status, retries and identity checks as a text message.
   static Future<VoiceNoteOutcome> stopAndUpload(String conversationId) async {
     if (kIsWeb) return WebVoiceNoteService.stopAndUpload(conversationId);
+    _cancelRecordingTimer();
     final path = await _recorder.stop();
     if (path == null) {
       return VoiceNoteOutcome.failed(VoiceNoteFailure.recorderUnavailable);
@@ -87,6 +118,7 @@ class VoiceNoteService {
   /// Abort an in-progress recording when the dialog is dismissed.
   static Future<void> cancel() async {
     if (kIsWeb) return WebVoiceNoteService.cancel();
+    _cancelRecordingTimer();
     try {
       await _recorder.stop();
     } catch (_) {}
@@ -96,6 +128,7 @@ class VoiceNoteService {
   /// non-chat destination (e.g. status audio). Native returns m4a.
   static Future<({Uint8List bytes, String mime})?> stopToBytes() async {
     if (kIsWeb) return WebVoiceNoteService.stopToBytes();
+    _cancelRecordingTimer();
     final path = await _recorder.stop();
     if (path == null) return null;
     try {

@@ -601,7 +601,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _openVoiceNote() async {
     HapticFeedback.lightImpact();
-    if (kIsWeb) return;
     final outcome = await showDialog<VoiceNoteOutcome>(
       context: context,
       builder: (dialogContext) =>
@@ -1903,7 +1902,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _showGifPicker() async {
     if (!mounted) return;
-    final apiKey = String.fromEnvironment('GIPHY_API_KEY').trim();
+    const configuredApiKey = String.fromEnvironment('GIPHY_API_KEY');
+    final apiKey = configuredApiKey.trim();
     if (apiKey.isEmpty) {
       _unsupported(
           'GIF search is not configured. Build with GIPHY_API_KEY to enable it.');
@@ -4382,10 +4382,15 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
       await _finishRecording();
       return;
     }
-    final failure = await VoiceNoteService.start();
+    VoiceNoteFailure? failure;
+    try {
+      failure = await VoiceNoteService.start();
+    } catch (_) {
+      failure = VoiceNoteFailure.recorderUnavailable;
+    }
     if (!mounted) return;
     if (failure != null) {
-      setState(() => _error = voiceNoteFailureMessage(failure));
+      setState(() => _error = voiceNoteFailureMessage(failure!));
       return;
     }
     setState(() {

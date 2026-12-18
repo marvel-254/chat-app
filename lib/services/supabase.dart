@@ -1068,20 +1068,17 @@ class Supa {
   static Future<String> uploadStatusMedia(
       Uint8List bytes, String filename) async {
     // Photos: 5 MB; Video: 20 MB; Audio: 5 MB.
-    final maxBytes = filename.toLowerCase().endsWith('.mp4')
-        ? 20 * 1024 * 1024
-        : (filename.toLowerCase().endsWith('.webm')
-            ? 5 * 1024 * 1024
-            : 5 * 1024 * 1024);
+    final extension = path.extension(filename).toLowerCase();
+    final isVideo = extension == '.mp4' || extension == '.webm';
+    final maxBytes = isVideo ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
     if (bytes.length > maxBytes) {
-      throw ArgumentError(filename.toLowerCase().endsWith('.mp4')
+      throw ArgumentError(isVideo
           ? 'Status videos must be 20 MB or smaller.'
           : 'Status audio must be 5 MB or smaller.');
     }
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
     final uid = me.id;
-    final extension = path.extension(filename).toLowerCase();
     final safeExt = switch (extension) {
       '.png' => '.png',
       '.webp' => '.webp',
@@ -2399,8 +2396,16 @@ class Supa {
   static Future<Poll> getPollResults(String pollId) async {
     final raw =
         await client.rpc('get_poll_results', params: {'p_poll_id': pollId});
-    if (raw is! String) throw StateError('Unexpected poll result shape.');
-    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    return parsePollResults(raw);
+  }
+
+  @visibleForTesting
+  static Poll parsePollResults(Object? raw) {
+    final decoded = switch (raw) {
+      Map value => Map<String, dynamic>.from(value),
+      String value => Map<String, dynamic>.from(jsonDecode(value) as Map),
+      _ => throw StateError('Unexpected poll result shape.'),
+    };
     return Poll.fromJson(decoded);
   }
 

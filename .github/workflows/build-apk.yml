@@ -16,8 +16,10 @@ jobs:
         id: version
         run: |
           VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          BUILD_NUMBER="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f2)"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Release version: $VERSION (build ${{ github.run_number }})"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Release version: $VERSION (build $BUILD_NUMBER)"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.7'
@@ -71,12 +73,12 @@ jobs:
           REQUIRE_RELEASE_SIGNING: 'true'
         run: |
           flutter build apk --release --split-per-abi \
-            --build-number="${{ github.run_number }}" \
+            --build-number="${{ steps.version.outputs.build_number }}" \
             --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
             --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
             --dart-define=APP_RELEASE="bro@${{ steps.version.outputs.version }}" \
             --dart-define=APP_VERSION="${{ steps.version.outputs.version }}" \
-            --dart-define=BUILD_NUMBER="${{ github.run_number }}" \
+            --dart-define=BUILD_NUMBER="${{ steps.version.outputs.build_number }}" \
             --dart-define=GIPHY_API_KEY="${GIPHY_API_KEY}"
       - name: Generate APK SHA-256 checksums
         run: |

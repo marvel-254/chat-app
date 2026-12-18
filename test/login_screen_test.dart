@@ -207,9 +207,21 @@ void main() {
     expect(find.text('Continue with X'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue with GitHub'), findsOneWidget);
+    expect(find.text('or continue with'), findsOneWidget);
+    expect(find.text('By stepping in, you rep the Bro Code.'), findsOneWidget);
     expect(_fieldWithHint('you@bro.network'), findsOneWidget);
     expect(_fieldWithHint('••••••••'), findsOneWidget);
     expect(find.byKey(const Key('auth-cta')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('auth-cta'))).dy,
+      lessThan(tester.getTopLeft(find.text('Continue with Google')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Continue with X')).dy,
+      lessThan(tester
+          .getTopLeft(find.text('By stepping in, you rep the Bro Code.'))
+          .dy),
+    );
   });
 
   testWidgets('mode stays stable while a sign-in request is in flight',

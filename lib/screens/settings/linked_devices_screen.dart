@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../models/linked_device.dart';
+import '../../routes/settings_route_paths.dart';
 import '../../services/linked_devices.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../ui/errors.dart';
@@ -156,7 +157,13 @@ class _LinkedDevicesScreenState extends State<LinkedDevicesScreen> {
       showBottomNavigation: false,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
-        onPressed: () => context.pop(),
+        onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(SettingsRoutePaths.home);
+          }
+        },
       ),
       body: Center(
         child: ConstrainedBox(

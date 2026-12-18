@@ -378,52 +378,7 @@ class _LoginScreenState extends State<LoginScreen> {
             onChanged: _switchMode,
             enabled: !_loading,
           ),
-          const SizedBox(height: 16),
-          Center(
-            child: Text(
-              'or',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _OAuthButton(
-            loading: _loading,
-            onPressed: _signInWithX,
-            leading: Image.asset(
-              'assets/icons/x_logo.png',
-              width: 20,
-              height: 20,
-              errorBuilder: (_, __, ___) => const Icon(Icons.close, size: 20),
-            ),
-            label: 'Continue with X',
-          ),
-          const SizedBox(height: 8),
-          _OAuthButton(
-            loading: _loading,
-            onPressed: _signInWithGoogle,
-            leading: Icon(
-              Icons.g_mobiledata_rounded,
-              size: 20,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-            label: 'Continue with Google',
-          ),
-          const SizedBox(height: 8),
-          _OAuthButton(
-            loading: _loading,
-            onPressed: _signInWithGitHub,
-            leading: Icon(
-              Icons.code_rounded,
-              size: 20,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-            label: 'Continue with GitHub',
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
 
           ValueListenableBuilder<bool>(
             valueListenable: ConnectionMonitor.isOnline,
@@ -557,7 +512,49 @@ class _LoginScreenState extends State<LoginScreen> {
             loading: _loading,
             onPressed: (_cooldownSeconds > 0 && isSignIn) ? null : _submit,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
+          _OAuthDivider(color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 14),
+          _OAuthButton(
+            loading: _loading,
+            onPressed: _signInWithGoogle,
+            leading: Image.asset(
+              'assets/icons/google_g.png',
+              width: 20,
+              height: 20,
+            ),
+            label: 'Continue with Google',
+            googleStyle: true,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _OAuthButton(
+                  loading: _loading,
+                  onPressed: _signInWithGitHub,
+                  leading: _ProviderIcon(
+                    asset: 'assets/icons/github.png',
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                  label: 'Continue with GitHub',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _OAuthButton(
+                  loading: _loading,
+                  onPressed: _signInWithX,
+                  leading: _ProviderIcon(
+                    asset: 'assets/icons/x.png',
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                  label: 'Continue with X',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           TextButton(
             onPressed: _loading ? null : () => _switchMode(!_isSignUp),
             child: Text.rich(
@@ -569,7 +566,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? 'Already in the crew? '
                           : 'Need an account? '),
                   TextSpan(
-                    text: _isSignUp ? 'Sign In, Bro' : 'Claim Your Tag',
+                    text: _isSignUp ? 'Sign in' : 'Create an account',
                     style: const TextStyle(
                       color: app_colors.P.primary,
                       fontWeight: FontWeight.w700,
@@ -579,7 +576,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           const Text('By stepping in, you rep the Bro Code.',
               style: AppText.caption),
           if (buildNumber.isNotEmpty) ...[
@@ -736,18 +733,25 @@ class _OAuthButton extends StatelessWidget {
     required this.label,
     required this.loading,
     required this.onPressed,
+    this.googleStyle = false,
   });
 
   final Widget leading;
   final String label;
   final bool loading;
   final VoidCallback onPressed;
+  final bool googleStyle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    // Google brand: white bg, dark text, grey border on light; dark bg, light text, grey border on dark
+    final bgColor = googleStyle ? (isDark ? const Color(0xFF202124) : Colors.white) : theme.colorScheme.surface;
+    final borderColor = googleStyle ? const Color(0xFFDADCE0) : theme.colorScheme.outline;
+    final fgColor = googleStyle ? (isDark ? Colors.white : const Color(0xFF3C4043)) : theme.colorScheme.onSurface;
     return Material(
-      color: theme.colorScheme.surface,
+      color: bgColor,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: loading ? null : onPressed,
@@ -759,7 +763,7 @@ class _OAuthButton extends StatelessWidget {
             border: Border.all(
               color: loading
                   ? theme.colorScheme.outline.withValues(alpha: 0.5)
-                  : theme.colorScheme.outline,
+                  : borderColor,
             ),
             borderRadius: BorderRadius.circular(12),
           ),
@@ -782,11 +786,10 @@ class _OAuthButton extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  style: AppText.oauthButton.copyWith(
                     color: loading
                         ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
+                        : fgColor,
                   ),
                 ),
               ),
@@ -796,4 +799,39 @@ class _OAuthButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ProviderIcon extends StatelessWidget {
+  const _ProviderIcon({required this.asset, required this.color});
+
+  final String asset;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => ColorFiltered(
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        child: Image.asset(asset, width: 20, height: 20),
+      );
+}
+
+class _OAuthDivider extends StatelessWidget {
+  const _OAuthDivider({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(child: Divider(color: color.withValues(alpha: 0.45))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'or continue with',
+              style: AppText.oauthDivider.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(child: Divider(color: color.withValues(alpha: 0.45))),
+        ],
+      );
 }
