@@ -347,7 +347,49 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const BroWordmark(),
+        // Enterprise branding: App icon + wordmark
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (MediaQuery.sizeOf(context).width >= 360) ...[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Theme.of(context).colorScheme.primary,
+                      const Color(0xFFC7EF00),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Text(
+                    'B',
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            const BroWordmark(),
+          ],
+        ),
         const SizedBox(height: 14),
         Text(
           _heading,
@@ -522,37 +564,21 @@ class _LoginScreenState extends State<LoginScreen> {
               'assets/icons/google_g.png',
               width: 20,
               height: 20,
+              semanticLabel: 'Google logo',
             ),
             label: 'Continue with Google',
             googleStyle: true,
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _OAuthButton(
-                  loading: _loading,
-                  onPressed: _signInWithGitHub,
-                  leading: _ProviderIcon(
-                    asset: 'assets/icons/github.png',
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                  label: 'Continue with GitHub',
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _OAuthButton(
-                  loading: _loading,
-                  onPressed: _signInWithX,
-                  leading: _ProviderIcon(
-                    asset: 'assets/icons/x.png',
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                  label: 'Continue with X',
-                ),
-              ),
-            ],
+          _OAuthButton(
+            loading: _loading,
+            onPressed: _signInWithGitHub,
+            leading: _ProviderIcon(
+              asset: 'assets/icons/github.png',
+              color: Theme.of(context).colorScheme.onSurface,
+              semanticLabel: 'GitHub logo',
+            ),
+            label: 'Continue with GitHub',
           ),
           const SizedBox(height: 14),
           TextButton(
@@ -673,11 +699,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _signInWithX() => _runOAuth(
-        Supa.signInWithX,
-        "Couldn't sign in with X. Please try again.",
-      );
-
   Future<void> _signInWithGoogle() => _runOAuth(
         Supa.signInWithGoogle,
         "Couldn't sign in with Google. Please try again.",
@@ -734,6 +755,7 @@ class _OAuthButton extends StatelessWidget {
     required this.loading,
     required this.onPressed,
     this.googleStyle = false,
+    this.semanticLabel,
   });
 
   final Widget leading;
@@ -741,6 +763,7 @@ class _OAuthButton extends StatelessWidget {
   final bool loading;
   final VoidCallback onPressed;
   final bool googleStyle;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -750,50 +773,55 @@ class _OAuthButton extends StatelessWidget {
     final bgColor = googleStyle ? (isDark ? const Color(0xFF202124) : Colors.white) : theme.colorScheme.surface;
     final borderColor = googleStyle ? const Color(0xFFDADCE0) : theme.colorScheme.outline;
     final fgColor = googleStyle ? (isDark ? Colors.white : const Color(0xFF3C4043)) : theme.colorScheme.onSurface;
-    return Material(
-      color: bgColor,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: loading ? null : onPressed,
+    return Semantics(
+      button: true,
+      label: semanticLabel ?? label,
+      enabled: !loading,
+      child: Material(
+        color: bgColor,
         borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: loading
-                  ? theme.colorScheme.outline.withValues(alpha: 0.5)
-                  : borderColor,
+        child: InkWell(
+          onTap: loading ? null : onPressed,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: loading
+                    ? theme.colorScheme.outline.withValues(alpha: 0.5)
+                    : borderColor,
+              ),
+              borderRadius: BorderRadius.circular(12),
             ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              if (loading)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: theme.colorScheme.primary,
-                  ),
-                )
-              else
-                leading,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.oauthButton.copyWith(
-                    color: loading
-                        ? theme.colorScheme.onSurfaceVariant
-                        : fgColor,
+            child: Row(
+              children: [
+                if (loading)
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: theme.colorScheme.primary,
+                    ),
+                  )
+                else
+                  leading,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.oauthButton.copyWith(
+                      color: loading
+                          ? theme.colorScheme.onSurfaceVariant
+                          : fgColor,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -802,15 +830,23 @@ class _OAuthButton extends StatelessWidget {
 }
 
 class _ProviderIcon extends StatelessWidget {
-  const _ProviderIcon({required this.asset, required this.color});
+  const _ProviderIcon({
+    required this.asset,
+    required this.color,
+    this.semanticLabel,
+  });
 
   final String asset;
   final Color color;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) => ColorFiltered(
         colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        child: Image.asset(asset, width: 20, height: 20),
+        child: Semantics(
+          label: semanticLabel ?? 'Provider icon',
+          child: Image.asset(asset, width: 20, height: 20),
+        ),
       );
 }
 
