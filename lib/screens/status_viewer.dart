@@ -14,6 +14,7 @@ import '../services/status_reactions.dart';
 import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../ui/motion.dart';
+import '../widgets/cached_image.dart';
 
 const _statusViewDuration = Duration(minutes: 2, seconds: 30);
 const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -55,6 +56,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   Map<String, List<StatusReaction>> _reactions = {};
   String? _myReaction;
   bool _showReactions = false;
+  bool _instantStoryTransition = false;
   OverlayEntry? _reactionOverlay;
 
   StatusPost? get _current =>
@@ -81,9 +83,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       final posts = await widget.loadStatuses().timeout(
             const Duration(seconds: 10),
           );
-      final mine = posts
-          .where((p) => p.userId == widget.userId)
-          .toList()
+      final mine = posts.where((p) => p.userId == widget.userId).toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
       if (!mounted) return;
       setState(() {
@@ -99,8 +99,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = friendlyErrorMessage(e,
-            fallback: "We couldn't open that status.");
+        _error =
+            friendlyErrorMessage(e, fallback: "We couldn't open that status.");
       });
     }
   }
@@ -116,8 +116,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   Future<void> _loadReactions() async {
     if (_current == null) return;
     try {
-      final reactions = await StatusReactionsService.getReactionsGrouped(_current!.id);
-      final myReaction = await StatusReactionsService.getMyReaction(_current!.id);
+      final reactions =
+          await StatusReactionsService.getReactionsGrouped(_current!.id);
+      final myReaction =
+          await StatusReactionsService.getMyReaction(_current!.id);
       if (!mounted) return;
       setState(() {
         _reactions = reactions;
@@ -174,12 +176,30 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     return KeyEventResult.ignored;
   }
 
+  bool _usesContinuousMedia(StatusPost? post) =>
+      post?.mediaType == 'audio' || post?.mediaType == 'video';
+
+  void _showPostAt(int index) {
+    final previous = _current;
+    final next = _posts[index];
+    setState(() {
+      _instantStoryTransition =
+          _usesContinuousMedia(previous) || _usesContinuousMedia(next);
+      _index = index;
+    });
+    if (_autoAdvanceEnabled && !_paused) {
+      _progress.forward(from: 0);
+    } else {
+      _progress.stop();
+      _progress.value = 0;
+    }
+    unawaited(widget.recordView(next.id));
+    _loadReactions();
+  }
+
   void _next() {
     if (_index + 1 < _posts.length) {
-      setState(() => _index++);
-      _progress.forward(from: 0);
-      unawaited(widget.recordView(_posts[_index].id));
-      _loadReactions();
+      _showPostAt(_index + 1);
       return;
     }
     final pos = widget.peerUserIds.indexOf(widget.userId);
@@ -193,10 +213,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 
   void _previous() {
     if (_index > 0) {
-      setState(() => _index--);
-      _progress.forward(from: 0);
-      unawaited(widget.recordView(_posts[_index].id));
-      _loadReactions();
+      _showPostAt(_index - 1);
       return;
     }
     final pos = widget.peerUserIds.indexOf(widget.userId);
@@ -266,9 +283,13 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
             child: Material(
               color: Colors.transparent,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surface
+                      .withValues(alpha: 0.95),
                   borderRadius: BorderRadius.circular(28),
                   border: Border.all(color: Colors.white24),
                   boxShadow: [
@@ -320,7 +341,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
         await StatusReactionsService.removeReaction(post.id);
         setState(() => _myReaction = null);
       } else {
-        await StatusReactionsService.upsertReaction(statusId: post.id, emoji: emoji);
+        await StatusReactionsService.upsertReaction(
+            statusId: post.id, emoji: emoji);
         setState(() => _myReaction = emoji);
       }
       _loadReactions();
@@ -360,8 +382,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(friendlyErrorMessage(e,
-              fallback: "We couldn't delete that."))));
+          content: Text(
+              friendlyErrorMessage(e, fallback: "We couldn't delete that."))));
     }
   }
 
@@ -403,24 +425,42 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                         padding: const EdgeInsets.all(24),
                         child: Text(_error!,
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16)),
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 16)),
                       ),
                     )
                   : GestureDetector(
                       onLongPressStart: (_) => _pause(),
                       onLongPressEnd: (_) => _resume(),
                       onVerticalDragEnd: (d) {
-                        if (d.primaryVelocity != null && d.primaryVelocity! > 280) {
+                        if (d.primaryVelocity != null &&
+                            d.primaryVelocity! > 280) {
                           if (context.canPop()) context.pop();
                         }
                       },
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          _Backdrop(
-                            post: post!,
-                            statusMediaUrl: widget.statusMediaUrl,
-                            imageDescription: post.imageDescription,
+                          AnimatedSwitcher(
+                            duration: reduceMotion || _instantStoryTransition
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            ),
+                            child: _Backdrop(
+                              key: ValueKey(post!.id),
+                              post: post,
+                              statusMediaUrl: widget.statusMediaUrl,
+                              imageDescription: post.imageDescription,
+                            ),
                           ),
                           Row(
                             children: [
@@ -457,10 +497,13 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                             child: Column(
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(8, 8, 8, 0),
                                   child: Row(
                                     children: [
-                                      for (var i = 0; i < _posts.length; i++) ...[
+                                      for (var i = 0;
+                                          i < _posts.length;
+                                          i++) ...[
                                         if (i > 0) const SizedBox(width: 4),
                                         Expanded(
                                           child: AnimatedBuilder(
@@ -477,7 +520,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                                 child: ClipRRect(
                                                   borderRadius:
                                                       BorderRadius.circular(99),
-                                                  child: LinearProgressIndicator(
+                                                  child:
+                                                      LinearProgressIndicator(
                                                     value: value,
                                                     minHeight: 3,
                                                     backgroundColor:
@@ -498,23 +542,33 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                     backgroundImage:
                                         (post.userAvatarUrl ?? '').isEmpty
                                             ? null
-                                            : NetworkImage(post.userAvatarUrl!),
-                                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                            : cachedImageProvider(
+                                                post.userAvatarUrl!),
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
                                     child: (post.userAvatarUrl ?? '').isEmpty
                                         ? Text(post.userInitial,
                                             style: TextStyle(
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface,
                                                 fontWeight: FontWeight.w700))
                                         : null,
                                   ),
                                   title: Text(post.userLabel,
                                       style: TextStyle(
-                                          color: Theme.of(context).colorScheme.onSurface,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
                                           fontWeight: FontWeight.w700)),
                                   subtitle: Text(
                                     '${statusTimeAgo(post.createdAt, DateTime.now())} · ${statusTimeLeft(post.expiresAt, DateTime.now())}',
                                     style: TextStyle(
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                        fontSize: 12),
                                   ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -529,15 +583,20 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                         IconButton(
                                           tooltip: 'View insights',
                                           onPressed: _openInsights,
-                                          icon: const Icon(Icons.analytics_outlined,
+                                          icon: const Icon(
+                                              Icons.analytics_outlined,
                                               color: Colors.white),
                                         ),
                                       ],
                                       IconButton(
-                                        tooltip: _paused ? 'Resume auto-advance' : 'Pause auto-advance',
+                                        tooltip: _paused
+                                            ? 'Resume auto-advance'
+                                            : 'Pause auto-advance',
                                         onPressed: _togglePauseResume,
                                         icon: Icon(
-                                          _paused ? Icons.play_arrow : Icons.pause,
+                                          _paused
+                                              ? Icons.play_arrow
+                                              : Icons.pause,
                                           color: Colors.white,
                                         ),
                                       ),
@@ -553,7 +612,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                 const Spacer(),
                                 if (!_isMine)
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 20),
                                     child: Column(
                                       children: [
                                         FilledButton.tonalIcon(
@@ -561,35 +621,47 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                           icon: const Icon(Icons.reply),
                                           label: const Text('Reply in chat'),
                                           style: FilledButton.styleFrom(
-                                            backgroundColor:
-                                                Colors.white.withValues(alpha: 0.12),
-                                            foregroundColor: Theme.of(context).colorScheme.onSurface,
-                                            minimumSize: const Size.fromHeight(48),
+                                            backgroundColor: Colors.white
+                                                .withValues(alpha: 0.12),
+                                            foregroundColor: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface,
+                                            minimumSize:
+                                                const Size.fromHeight(48),
                                           ),
                                         ),
-                                        if (reduceMotion || !_autoAdvanceEnabled)
+                                        if (reduceMotion ||
+                                            !_autoAdvanceEnabled)
                                           Padding(
-                                            padding: const EdgeInsets.only(top: 8),
+                                            padding:
+                                                const EdgeInsets.only(top: 8),
                                             child: Text(
                                               'Auto-advance disabled (reduced motion)',
                                               style: TextStyle(
-                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
                                                 fontSize: 11,
                                               ),
                                             ),
                                           ),
                                         const SizedBox(height: 8),
                                         Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
                                             IconButton.filledTonal(
                                               tooltip: 'Add reaction (R)',
                                               onPressed: _toggleReactions,
-                                              icon: const Icon(Icons.add_reaction_outlined),
+                                              icon: const Icon(
+                                                  Icons.add_reaction_outlined),
                                               style: IconButton.styleFrom(
-                                                backgroundColor:
-                                                    Colors.white.withValues(alpha: 0.12),
-                                                foregroundColor: Theme.of(context).colorScheme.onSurface,
+                                                backgroundColor: Colors.white
+                                                    .withValues(alpha: 0.12),
+                                                foregroundColor:
+                                                    Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurface,
                                               ),
                                             ),
                                             const SizedBox(width: 8),
@@ -644,9 +716,8 @@ class _ReactionButton extends StatelessWidget {
                 ? Colors.white.withValues(alpha: 0.3)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            border: isSelected
-                ? Border.all(color: Colors.white, width: 2)
-                : null,
+            border:
+                isSelected ? Border.all(color: Colors.white, width: 2) : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -719,6 +790,7 @@ class _ReactionSummary extends StatelessWidget {
 
 class _Backdrop extends StatefulWidget {
   const _Backdrop({
+    super.key,
     required this.post,
     required this.statusMediaUrl,
     this.imageDescription,
@@ -832,8 +904,11 @@ class _BackdropState extends State<_Backdrop> {
       case 'audio':
         return _AudioPlayerWidget(url: media, fallback: _wash(post, colors));
       default:
-        return Image.network(media, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => _wash(post, colors));
+        return CachedImage(
+          url: media,
+          fit: BoxFit.cover,
+          errorWidget: _wash(post, colors),
+        );
     }
   }
 

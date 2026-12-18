@@ -9,11 +9,9 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import '../models/profile.dart';
 import '../models/profile_details_update.dart';
-import '../models/music_track.dart';
 import '../models/profile_theme.dart';
 import 'avatar_upload.dart';
 import '../models/avatar_config.dart';
-import '../models/mini_app.dart';
 import 'search_safety.dart';
 import 'conversation_realtime.dart';
 import 'reactions.dart' as reactions;
@@ -21,6 +19,7 @@ import 'message_safety.dart' as message_safety;
 import 'read_receipts.dart' as read_receipts;
 import 'block_report.dart' as block_report;
 import 'legacy_message_codec.dart';
+import 'local_cache.dart';
 
 /// Represents the result of an operation that can succeed with a value or fail with an error.
 sealed class Result<T> {
@@ -189,6 +188,21 @@ class Supa {
         redirectTo: oauthRedirectUrl(),
       );
 
+  static Future<bool> signInWithX() => client.auth.signInWithOAuth(
+        OAuthProvider.twitter,
+        redirectTo: oauthRedirectUrl(),
+      );
+
+  static Future<bool> signInWithGoogle() => client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: oauthRedirectUrl(),
+      );
+
+  static Future<bool> signInWithGitHub() => client.auth.signInWithOAuth(
+        OAuthProvider.github,
+        redirectTo: oauthRedirectUrl(),
+      );
+
   static Future<void> signOut() {
     passwordRecoveryPending.value = false;
     return client.auth.signOut();
@@ -315,6 +329,23 @@ class Supa {
         email.trim(),
         redirectTo: passwordResetRedirectUrl(),
       );
+
+  /// Check server-side auth guard for rate limiting.
+  /// Returns {allowed: bool, retry_in_seconds: int}.
+  static Future<Map<String, dynamic>> authGuardCheck(String email) async {
+    final res =
+        await client.rpc('auth_guard_check', params: {'p_email': email.trim()});
+    if (res is Map) return Map<String, dynamic>.from(res);
+    return {'allowed': true, 'retry_in_seconds': 0};
+  }
+
+  static Future<void> authGuardFail(String email) async {
+    await client.rpc('auth_guard_fail', params: {'p_email': email.trim()});
+  }
+
+  static Future<void> authGuardReset(String email) async {
+    await client.rpc('auth_guard_reset', params: {'p_email': email.trim()});
+  }
 
   // Profiles
   static Future<Profile?> getProfile(String uid) async {
@@ -601,31 +632,6 @@ class Supa {
     return objectPath;
   }
 
-  static Future<String> uploadAnimatedAvatar(
-      Uint8List bytes, String filename) async {
-    if (bytes.length > 5 * 1024 * 1024) {
-      throw ArgumentError('Animated avatars must be 5 MB or smaller.');
-    }
-    final extension = path.extension(filename).toLowerCase();
-    if (extension != '.gif') {
-      throw ArgumentError('Animated avatars must be GIF files.');
-    }
-    final me = currentUser;
-    if (me == null) throw StateError('Not authenticated');
-    const objectPathSuffix = '/animated-avatar.gif';
-    final objectPath = '${me.id}$objectPathSuffix';
-    await client.storage.from('profile-media').uploadBinary(
-          objectPath,
-          bytes,
-          fileOptions: const FileOptions(
-            upsert: true,
-            cacheControl: '3600',
-            contentType: 'image/gif',
-          ),
-        );
-    return objectPath;
-  }
-
   static Future<void> recordLastSeen() async {
     try {
       await client.rpc('record_last_seen');
@@ -731,7 +737,8 @@ class Supa {
 
   /// Cancel the current user's own pending follow request to [targetId].
   static Future<void> cancelFollowRequest(String targetId) async {
-    await client.rpc('cancel_follow_request', params: {'p_target_id': targetId});
+    await client
+        .rpc('cancel_follow_request', params: {'p_target_id': targetId});
   }
 
   /// Remove [followerId] from the current user's followers.
@@ -814,7 +821,8 @@ class Supa {
   static Future<Result<int>> getFollowingCount(String userId) =>
       _connectionCount(userId, 'following');
 
-  static Future<Result<List<Profile>>> _connections(String userId, String direction,
+  static Future<Result<List<Profile>>> _connections(
+      String userId, String direction,
       {int? limit, int? offset, String? search}) async {
     try {
       final rows = await client.rpc('search_user_connections', params: {
@@ -834,13 +842,13 @@ class Supa {
   }
 
   static Future<Result<List<Profile>>> getFollowers(String userId,
-          {int? limit, int? offset, String? search}) async {
+      {int? limit, int? offset, String? search}) async {
     return _connections(userId, 'followers',
         limit: limit, offset: offset, search: search);
   }
 
   static Future<Result<List<Profile>>> getFollowing(String userId,
-          {int? limit, int? offset, String? search}) async {
+      {int? limit, int? offset, String? search}) async {
     return _connections(userId, 'following',
         limit: limit, offset: offset, search: search);
   }
@@ -921,44 +929,46 @@ class Supa {
   /// statuses still render with fallback labels.
   static Stream<List<StatusPost>> watchStatuses() {
     return client
-        .from('statuses')
-        .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false)
-        .asyncMap((rows) async {
-          final now = DateTime.now();
-          final activeRows = rows.where((r) {
-            final exp = DateTime.tryParse(r['expires_at'] as String? ?? '');
-            return exp != null && exp.isAfter(now);
-          }).toList();
+            .from('statuses')
+            .stream(primaryKey: ['id'])
+            .order('created_at', ascending: false)
+            .asyncMap((rows) async {
+              final now = DateTime.now();
+              final activeRows = rows.where((r) {
+                final exp = DateTime.tryParse(r['expires_at'] as String? ?? '');
+                return exp != null && exp.isAfter(now);
+              }).toList();
 
-          // Profile enrichment is optional: a transient auth glitch on the
-          // sub-query must not reject the whole feed. The catch block below
-          // falls back to rendering statuses without avatars/names.
-          Map<String, Map<String, dynamic>> profilesMap =
-              <String, Map<String, dynamic>>{};
-          try {
-            final userIds =
-                activeRows.map((r) => r['user_id'] as String).toSet().toList();
-            if (userIds.isNotEmpty) {
-              final profs = await client
-                  .from('visible_profiles')
-                  .select()
-                  .filter('id', 'in', userIds);
-              for (final p in profs as List) {
-                profilesMap[p['id'] as String] = p as Map<String, dynamic>;
+              // Profile enrichment is optional: a transient auth glitch on the
+              // sub-query must not reject the whole feed. The catch block below
+              // falls back to rendering statuses without avatars/names.
+              Map<String, Map<String, dynamic>> profilesMap =
+                  <String, Map<String, dynamic>>{};
+              try {
+                final userIds = activeRows
+                    .map((r) => r['user_id'] as String)
+                    .toSet()
+                    .toList();
+                if (userIds.isNotEmpty) {
+                  final profs = await client
+                      .from('visible_profiles')
+                      .select()
+                      .filter('id', 'in', userIds);
+                  for (final p in profs as List) {
+                    profilesMap[p['id'] as String] = p as Map<String, dynamic>;
+                  }
+                }
+              } catch (_) {
+                // Profile enrichment is best-effort. Statuses still render without
+                // avatars/names when the enrichment query fails.
               }
-            }
-          } catch (_) {
-            // Profile enrichment is best-effort. Statuses still render without
-            // avatars/names when the enrichment query fails.
-          }
 
-          return activeRows.map((r) {
-            final rowWithProfile = Map<String, dynamic>.from(r);
-            rowWithProfile['profiles'] = profilesMap[r['user_id']];
-            return StatusPost.fromJson(rowWithProfile);
-          }).toList();
-        })
+              return activeRows.map((r) {
+                final rowWithProfile = Map<String, dynamic>.from(r);
+                rowWithProfile['profiles'] = profilesMap[r['user_id']];
+                return StatusPost.fromJson(rowWithProfile);
+              }).toList();
+            })
         // Channel errors propagate so the UI can surface them (#172).
         ;
   }
@@ -1064,10 +1074,9 @@ class Supa {
             ? 5 * 1024 * 1024
             : 5 * 1024 * 1024);
     if (bytes.length > maxBytes) {
-      throw ArgumentError(
-          filename.toLowerCase().endsWith('.mp4')
-              ? 'Status videos must be 20 MB or smaller.'
-              : 'Status audio must be 5 MB or smaller.');
+      throw ArgumentError(filename.toLowerCase().endsWith('.mp4')
+          ? 'Status videos must be 20 MB or smaller.'
+          : 'Status audio must be 5 MB or smaller.');
     }
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
@@ -1346,28 +1355,69 @@ class Supa {
     return client.storage.from('chat-files').createSignedUrl(objectPath, 3600);
   }
 
-  /// Download a GIF from a URL and upload it to storage as an attachment.
+  /// Download a GIF from a Giphy URL and upload it to storage.
+  ///
+  /// The URL is restricted to Giphy's media hosts, the response is size and
+  /// content-type checked, and the bytes must start with a GIF signature so a
+  /// compromised or hijacked proxy cannot upload arbitrary files.
+  static bool isSupportedGifUrl(String url) {
+    final parsed = Uri.tryParse(url);
+    return parsed != null &&
+        parsed.scheme == 'https' &&
+        parsed.host.toLowerCase().endsWith('.giphy.com');
+  }
+
   static Future<Map<String, dynamic>> uploadAttachmentFromUrl(
       String conversationId, String url, String extension) async {
-    final owner = currentUser?.id;
-    final response = await http.get(Uri.parse(url));
-    if (currentUser?.id != owner) throw StateError('Account changed');
-    if (response.statusCode != 200) {
-      throw Exception('Failed to download attachment: ${response.statusCode}');
+    if (!isSupportedGifUrl(url)) {
+      throw Exception('GIF must be hosted on Giphy.');
     }
-    final filename = 'download.$extension';
-    return uploadAttachment(
-        conversationId, response.bodyBytes, filename, 'image/$extension');
+    if (extension.toLowerCase() != 'gif') {
+      throw ArgumentError('Only GIFs can be fetched from a URL here.');
+    }
+    final parsed = Uri.parse(url);
+    final owner = currentUser?.id;
+
+    final client = http.Client();
+    try {
+      final response =
+          await client.get(parsed).timeout(const Duration(seconds: 20));
+      if (currentUser?.id != owner) throw StateError('Account changed');
+      if (response.statusCode != 200) {
+        throw Exception(
+            'Failed to download attachment: ${response.statusCode}');
+      }
+      if (response.contentLength != null &&
+          response.contentLength! > 10 * 1024 * 1024) {
+        throw Exception('GIF is too large.');
+      }
+      final contentType =
+          (response.headers['content-type'] ?? '').toLowerCase();
+      if (contentType.isNotEmpty && !contentType.startsWith('image/gif')) {
+        throw Exception('GIF download had an unexpected content type.');
+      }
+      final bytes = response.bodyBytes;
+      final signature = String.fromCharCodes(bytes.take(4));
+      if (signature != 'GIF8') {
+        throw Exception('Downloaded file is not a GIF.');
+      }
+      final filename = 'download.$extension';
+      final uploaded = await uploadAttachment(
+          conversationId, bytes, filename, 'image/$extension');
+      return uploaded;
+    } finally {
+      client.close();
+    }
   }
 
   // Conversations
-  static Future<List<dynamic>> fetchConversationsWithCircles() async {
+  static Future<List<dynamic>> fetchConversationPreviews() async {
     try {
       final dynamic result = await client.rpc('get_all_conversations_for_user');
       if (result is List) return formatConversationPreviews(result);
       return [];
     } on PostgrestException catch (e) {
-      // Fallback: the circles-enhanced RPC may not exist on production yet.
+      // Fallback: the group-aware RPC may not exist on production yet.
       // PGRST202 = function not found.
       final msg = e.message.toLowerCase();
       if (msg.contains('not found') || msg.contains('pgrst202')) {
@@ -1390,9 +1440,9 @@ class Supa {
       }
       rethrow;
     } catch (e) {
-      debugPrint('fetchConversationsWithCircles failed: $e');
+      debugPrint('fetchConversationPreviews failed: $e');
       Sentry.captureException(
-          Exception('fetchConversationsWithCircles failed: $e'));
+          Exception('fetchConversationPreviews failed: $e'));
       return [];
     }
   }
@@ -1557,6 +1607,10 @@ class Supa {
               unreadCount: (r['unread_count'] as num?)?.toInt() ?? 0,
               isLocked: (r['is_locked'] as bool?) ?? false,
               missedCallCount: (r['missed_call_count'] as num?)?.toInt() ?? 0,
+              isGroup: r['is_group'] as bool? ?? false,
+              groupId: r['group_id'] as String?,
+              groupName: r['group_name'] as String?,
+              groupAvatarPath: r['group_avatar_path'] as String?,
             ))
         .toList());
   }
@@ -1575,7 +1629,7 @@ class Supa {
   // For backward compatibility
   static Future<List<Conversation>> fetchConversations() async {
     // Parse the union result into separate lists
-    final dynamic result = await fetchConversationsWithCircles();
+    final dynamic result = await fetchConversationPreviews();
     if (result is List) {
       return sortConversationsByRecent(result
           .whereType<Map<String, dynamic>>()
@@ -1595,6 +1649,10 @@ class Supa {
                 unreadCount: (r['unread_count'] as num?)?.toInt() ?? 0,
                 isLocked: (r['is_locked'] as bool?) ?? false,
                 missedCallCount: (r['missed_call_count'] as num?)?.toInt() ?? 0,
+                isGroup: r['is_group'] as bool? ?? false,
+                groupId: r['group_id'] as String?,
+                groupName: r['group_name'] as String?,
+                groupAvatarPath: r['group_avatar_path'] as String?,
               ))
           .toList());
     }
@@ -1614,8 +1672,12 @@ class Supa {
 
     Future<void> refresh() async {
       if (controller.isClosed) return;
+      final cacheUserId = client.auth.currentUser?.id;
       try {
         final value = await fetchConversations();
+        if (cacheUserId != null && client.auth.currentUser?.id == cacheUserId) {
+          unawaited(LocalCache.saveConversations(cacheUserId, value));
+        }
         if (!controller.isClosed) controller.add(value);
       } catch (e) {
         if (!controller.isClosed) controller.addError(e);
@@ -1630,6 +1692,11 @@ class Supa {
         triggers = _convRefreshController.stream.listen((_) => schedule());
         final uid = client.auth.currentUser?.id;
         if (uid != null) {
+          unawaited(LocalCache.loadConversations(uid).then((cached) {
+            if (!controller.isClosed && cached != null && cached.isNotEmpty) {
+              controller.add(cached);
+            }
+          }));
           try {
             RealtimeChannel built = client.channel('bro-conversations-$uid');
             for (final table in const <String>[
@@ -1684,6 +1751,15 @@ class Supa {
   /// [watchMessages] calls for the same conversation share one underlying
   /// Supabase stream subscription and do not hit "already listened to".
   static final _messageStreams = <String, StreamController<List<Message>>>{};
+  static final _messageRefreshHandlers = <String, Future<void> Function()>{};
+
+  /// Force an immediate refetch of an active conversation stream. Used when
+  /// connectivity returns so missed messages arrive even if Realtime dropped.
+  static Future<void> refreshMessages(String conversationId) async {
+    final handler = _messageRefreshHandlers[conversationId];
+    if (handler == null) return;
+    await handler();
+  }
 
   static Stream<List<Message>> watchMessages(String conversationId) {
     final controller = _messageStreams.putIfAbsent(
@@ -1705,7 +1781,10 @@ class Supa {
     StreamController<List<Message>> controller,
     String conversationId,
   ) {
-    Future<void> enrichAndEmit(List<Map<String, dynamic>> rows) async {
+    Future<void> enrichAndEmit(
+      List<Map<String, dynamic>> rows, {
+      String? cacheUserId,
+    }) async {
       if (controller.isClosed) return;
       try {
         final messageIds = rows.map((r) => r['id'] as String).toList();
@@ -1766,11 +1845,31 @@ class Supa {
               reactionsMap,
             )
         ];
+        if (cacheUserId != null && client.auth.currentUser?.id == cacheUserId) {
+          unawaited(
+              LocalCache.saveMessages(cacheUserId, conversationId, enriched));
+        }
         if (!controller.isClosed) controller.add(enriched);
       } catch (e) {
         if (!controller.isClosed) controller.addError(e);
       }
     }
+
+    Future<void> fetchAndEmit() async {
+      final cacheUserId = client.auth.currentUser?.id;
+      try {
+        final rows = await client
+            .from('messages')
+            .select()
+            .eq('conversation_id', conversationId)
+            .order('created_at', ascending: true);
+        await enrichAndEmit(rows, cacheUserId: cacheUserId);
+      } catch (e) {
+        if (!controller.isClosed) controller.addError(e);
+      }
+    }
+
+    _messageRefreshHandlers[conversationId] = fetchAndEmit;
 
     // Subscribe to messages table
     final messagesStream = client
@@ -1788,7 +1887,8 @@ class Supa {
     final readsStream = client
         .from('message_reads')
         .stream(primaryKey: ['message_id', 'user_id'])
-        .map((_) => <Map<String, dynamic>>[]) // placeholder, we re-fetch messages
+        .map((_) =>
+            <Map<String, dynamic>>[]) // placeholder, we re-fetch messages
         .asBroadcastStream();
 
     StreamSubscription? messagesSub;
@@ -1798,39 +1898,32 @@ class Supa {
     controller.onListen = () {
       listeners++;
       if (listeners == 1) {
+        final cacheUserId = client.auth.currentUser?.id;
+        if (cacheUserId != null) {
+          unawaited(LocalCache.loadMessages(cacheUserId, conversationId)
+              .then((cached) {
+            if (!controller.isClosed && cached != null && cached.isNotEmpty) {
+              controller.add(cached);
+            }
+          }));
+        }
         // Initial load + messages stream
         messagesSub = messagesStream.listen(
-          enrichAndEmit,
+          (rows) => enrichAndEmit(
+            rows,
+            cacheUserId: client.auth.currentUser?.id,
+          ),
           onError: (e) {
             if (!controller.isClosed) controller.addError(e);
           },
         );
         // Re-enrich when any read receipt changes (triggers re-fetch of messages)
         readsSub = readsStream.listen((_) {
-          // Trigger a re-fetch by getting current messages from the stream's cache
-          // We can't easily get the latest rows, so we rely on the messages stream
-          // to emit again. But readsStream doesn't give us message rows.
-          // Instead, we manually re-query messages when a read receipt arrives.
-          client
-              .from('messages')
-              .select()
-              .eq('conversation_id', conversationId)
-              .order('created_at', ascending: true)
-              .then(enrichAndEmit)
-              .catchError((e) {
-            if (!controller.isClosed) controller.addError(e);
-          });
+          // Reads are low-volume; refetch the conversation rows on change.
+          unawaited(fetchAndEmit());
         });
         // Also do an initial enrich in case stream hasn't emitted yet
-        client
-            .from('messages')
-            .select()
-            .eq('conversation_id', conversationId)
-            .order('created_at', ascending: true)
-            .then(enrichAndEmit)
-            .catchError((e) {
-          if (!controller.isClosed) controller.addError(e);
-        });
+        unawaited(fetchAndEmit());
       }
     };
 
@@ -2024,7 +2117,8 @@ class Supa {
       const minExpiry = Duration(minutes: 1);
       const maxExpiry = Duration(days: 365);
       if (expiry < minExpiry || expiry > maxExpiry) {
-        throw ArgumentError('Message expiry must be between 1 minute and 365 days');
+        throw ArgumentError(
+            'Message expiry must be between 1 minute and 365 days');
       }
     }
 
@@ -2109,7 +2203,8 @@ class Supa {
   static void _scheduleConvReconnect() {
     final attempts = _convReconnectAttempts++;
     final delaySeconds = 1 << attempts.clamp(0, 5); // 1,2,4,8,16,32...
-    final delay = Duration(seconds: delaySeconds.clamp(1, _convMaxBackoffSeconds));
+    final delay =
+        Duration(seconds: delaySeconds.clamp(1, _convMaxBackoffSeconds));
     _convReconnectTimer?.cancel();
     _convReconnectTimer = Timer(delay, () {
       _convReconnectTimer = null;
@@ -2125,7 +2220,8 @@ class Supa {
     final attempts = _typingReconnectAttempts[conversationId] ?? 0;
     _typingReconnectAttempts[conversationId] = attempts + 1;
     final delaySeconds = 1 << attempts.clamp(0, 5); // 1,2,4,8,16,32...
-    final delay = Duration(seconds: delaySeconds.clamp(1, _typingMaxBackoffSeconds));
+    final delay =
+        Duration(seconds: delaySeconds.clamp(1, _typingMaxBackoffSeconds));
     final previous = _typingReconnectTimers.remove(conversationId);
     previous?.cancel();
     _typingReconnectTimers[conversationId] = Timer(delay, () {
@@ -2308,84 +2404,6 @@ class Supa {
     return Poll.fromJson(decoded);
   }
 
-  // ===== Apps & Bots (#241 games, #242 watch parties) =====
-  //
-  // Every write goes through a SECURITY DEFINER RPC (no direct insert/update
-  // policies on the session tables). Reads use dedicated get_* RPCs so the
-  // session row is returned with a stable shape. All RPCs require the caller
-  // to be a member of the session's conversation (via is_conversation_member).
-
-  static Future<GameSession> createGameSession({
-    required String chatId,
-    required String gameId,
-  }) async {
-    final res = await client.rpc('create_game_session', params: {
-      'p_chat_id': chatId,
-      'p_game_id': gameId,
-    });
-    return GameSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Future<GameSession> joinGameSession(String sessionId) async {
-    final res = await client.rpc('join_game_session', params: {'p_session_id': sessionId});
-    return GameSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Future<GameSession> submitGameTurn(String sessionId, int score) async {
-    final res = await client.rpc('submit_game_turn', params: {
-      'p_session_id': sessionId,
-      'p_score': score,
-    });
-    return GameSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Future<GameSession> finishGameSession(String sessionId, String? winnerId) async {
-    final res = await client.rpc('finish_game_session', params: {
-      'p_session_id': sessionId,
-      'p_winner_id': winnerId,
-    });
-    return GameSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Future<GameSession> getGameSession(String sessionId) async {
-    final res = await client.rpc('get_game_session', params: {'p_session_id': sessionId});
-    return GameSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Future<WatchSession> createWatchSession({
-    required String chatId,
-    required String mediaId,
-    required String title,
-    String? thumbnailUrl,
-  }) async {
-    final res = await client.rpc('create_watch_session', params: {
-      'p_chat_id': chatId,
-      'p_media_id': mediaId,
-      'p_title': title,
-      'p_thumbnail': thumbnailUrl,
-    });
-    return WatchSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Future<WatchSession> setWatchPlayback(String sessionId, double position, bool isPlaying) async {
-    final res = await client.rpc('set_watch_playback', params: {
-      'p_session_id': sessionId,
-      'p_position': position,
-      'p_is_playing': isPlaying,
-    });
-    return WatchSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Future<WatchSession> getWatchSession(String sessionId) async {
-    final res = await client.rpc('get_watch_session', params: {'p_session_id': sessionId});
-    return WatchSession.fromJson(_miniRequireMap(res));
-  }
-
-  static Map<String, dynamic> _miniRequireMap(dynamic res) {
-    if (res is! Map) throw StateError('Expected a session object, got ${res.runtimeType}.');
-    return Map<String, dynamic>.from(res);
-  }
-
   // ===== In-chat message search =====
 
   /// Full-text search within a conversation. Returns messages with a
@@ -2399,6 +2417,25 @@ class Supa {
   }) async {
     final result = await client.rpc('search_messages', params: {
       'p_conversation_id': conversationId,
+      'p_query': query,
+      'p_limit': limit,
+      'p_offset': offset,
+    });
+    if (result is! List) return [];
+    return List<Map<String, dynamic>>.from(result);
+  }
+
+  /// Smart search across every conversation the current user participates in.
+  ///
+  /// Combines the full-text index with trigram similarity and substring
+  /// matching, so typos still find the message. Requires the
+  /// `search_all_messages` RPC migration.
+  static Future<List<Map<String, dynamic>>> searchAllMessages({
+    required String query,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final result = await client.rpc('search_all_messages', params: {
       'p_query': query,
       'p_limit': limit,
       'p_offset': offset,
@@ -2524,354 +2561,5 @@ class Supa {
   /// Call this after updating the chat background to notify listeners.
   static void notifyChatBackgroundChanged() {
     chatBackgroundChanged.value++;
-  }
-
-  /// Get listening history for a user
-  static Future<List<Map<String, dynamic>>> getListeningHistory({
-    required String userId,
-    int limit = 30,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final rows = await client
-        .from('music_history')
-        .select('''
-          *,
-          music_tracks!inner(
-            external_track_id,
-            title,
-            artist_name,
-            artwork_url,
-            canonical_url,
-            duration_seconds,
-            provider
-          )
-        ''')
-        .eq('user_id', userId)
-        .order('played_at', ascending: false)
-        .limit(limit);
-    return (rows as List).cast<Map<String, dynamic>>();
-  }
-
-  /// Save a track to favorites
-  static Future<void> addFavoriteTrack({
-    required String userId,
-    required String trackId,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    await client.from('music_favorites').upsert(
-      {
-        'user_id': userId,
-        'track_id': trackId,
-      },
-      onConflict: 'user_id,track_id',
-    );
-  }
-
-  /// Remove a track from favorites
-  static Future<void> removeFavoriteTrack({
-    required String userId,
-    required String trackId,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    await client
-        .from('music_favorites')
-        .delete()
-        .eq('user_id', userId)
-        .eq('track_id', trackId);
-  }
-
-  /// Resolve a provider track to its local library row without persisting
-  /// signed stream URLs. Returns the internal UUID used by favorites,
-  /// playlists and history.
-  static Future<String> ensureMusicTrack(MusicTrack track) async {
-    if (currentUser == null) throw StateError('Not authenticated');
-    final result = await client.rpc('ensure_music_track', params: {
-      'p_external_id': track.id,
-      'p_title': track.title,
-      'p_artist_name': track.artistName,
-      'p_artwork_url': track.artworkUrl,
-      'p_canonical_url': track.canonicalUrl.isEmpty ? null : track.canonicalUrl,
-      'p_duration_seconds':
-          track.durationSeconds > 0 ? track.durationSeconds : null,
-      'p_provider': track.provider,
-    });
-    return result as String;
-  }
-
-  /// Record a play and the matching music event. Provider metadata is stored
-  /// by id only; the signed stream URL is never written to the database.
-  static Future<void> recordMusicPlay({
-    required String userId,
-    required MusicTrack track,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final trackId = await ensureMusicTrack(track);
-    await client.from('music_history').insert({
-      'user_id': userId,
-      'track_id': trackId,
-      'played_at': DateTime.now().toUtc().toIso8601String(),
-      'listened_seconds': 0,
-    });
-    await client.from('music_events').insert({
-      'user_id': userId,
-      'track_id': trackId,
-      'event_type': 'play',
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    });
-  }
-
-  /// Record a share event for a track.
-  static Future<void> recordMusicShare(MusicTrack track) async {
-    final userId = currentUser?.id;
-    if (userId == null) throw StateError('Not authenticated');
-    final trackId = await ensureMusicTrack(track);
-    await client.from('music_events').insert({
-      'user_id': userId,
-      'track_id': trackId,
-      'event_type': 'share',
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    });
-  }
-
-  /// Get favorite track IDs for a user
-  static Future<Set<String>> getFavoriteTrackIds({
-    required String userId,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final rows = await client
-        .from('music_favorites')
-        .select('track_id')
-        .eq('user_id', userId);
-    return (rows as List).map((row) => row['track_id'] as String).toSet();
-  }
-
-  /// Get favorite tracks with details (limited)
-  static Future<List<Map<String, dynamic>>> getFavoriteTracks({
-    required String userId,
-    int limit = 50,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final rows = await client
-        .from('music_favorites')
-        .select('''
-          *,
-          music_tracks!inner(
-            external_track_id,
-            title,
-            artist_name,
-            artwork_url,
-            canonical_url,
-            duration_seconds,
-            provider
-          )
-        ''')
-        .eq('user_id', userId)
-        .order('created_at', ascending: false)
-        .limit(limit);
-    return (rows as List).cast<Map<String, dynamic>>();
-  }
-
-  /// Save a playlist
-  static Future<void> savePlaylist({
-    required String userId,
-    required String name,
-    required String description,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    await client.from('music_playlists').insert({
-      'user_id': userId,
-      'name': name,
-      'description': description,
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    }).select();
-  }
-
-  /// Get user's playlists
-  static Future<List<Map<String, dynamic>>> getPlaylists({
-    required String userId,
-    int limit = 50,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final rows = await client
-        .from('music_playlists')
-        .select()
-        .eq('user_id', userId)
-        .order('created_at', ascending: false)
-        .limit(limit);
-    return (rows as List).cast<Map<String, dynamic>>();
-  }
-
-  /// Add track to playlist
-  static Future<void> addTrackToPlaylist({
-    required String userId,
-    required String playlistId,
-    required String trackId,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-
-    // Calculate next position to avoid unique constraint collision
-    final positionResp = await client
-        .from('music_playlist_tracks')
-        .select('position')
-        .eq('playlist_id', playlistId)
-        .order('position', ascending: false)
-        .limit(1);
-    final nextPosition = (positionResp.isNotEmpty)
-        ? ((positionResp[0]['position'] as int) + 1)
-        : 0;
-
-    await client.from('music_playlist_tracks').insert({
-      'playlist_id': playlistId,
-      'track_id': trackId,
-      'position': nextPosition,
-      'added_at': DateTime.now().toUtc().toIso8601String(),
-    });
-  }
-
-  /// Remove track from playlist
-  static Future<void> removeTrackFromPlaylist({
-    required String userId,
-    required String playlistId,
-    required String trackId,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    await client
-        .from('music_playlist_tracks')
-        .delete()
-        .eq('playlist_id', playlistId)
-        .eq('track_id', trackId);
-  }
-
-  /// Get playlist tracks
-  static Future<List<Map<String, dynamic>>> getPlaylistTracks({
-    required String userId,
-    required String playlistId,
-    int limit = 50,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final rows = await client
-        .from('music_playlist_tracks')
-        .select('''
-          *,
-          music_tracks!inner(
-            external_track_id,
-            title,
-            artist_name,
-            artwork_url,
-            canonical_url,
-            duration_seconds,
-            provider
-          )
-        ''')
-        .eq('playlist_id', playlistId)
-        .order('position', ascending: true)
-        .limit(limit);
-    return (rows as List).cast<Map<String, dynamic>>();
-  }
-
-  /// Get user's playlists with track counts
-  static Future<List<Map<String, dynamic>>> getPlaylistsWithCounts({
-    required String userId,
-    int limit = 50,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final rows = await client
-        .from('music_playlists')
-        .select(''',
-        music_playlist_tracks(count)
-        ''')
-        .eq('user_id', userId)
-        .order('created_at', ascending: false)
-        .limit(limit);
-    return (rows as List).cast<Map<String, dynamic>>();
-  }
-
-  /// Rename a playlist
-  static Future<void> renamePlaylist({
-    required String userId,
-    required String playlistId,
-    required String name,
-    required String description,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    await client
-        .from('music_playlists')
-        .update({'name': name, 'description': description})
-        .eq('id', playlistId)
-        .eq('user_id', userId);
-  }
-
-  /// Delete a playlist
-  static Future<void> deletePlaylist({
-    required String userId,
-    required String playlistId,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    await client
-        .from('music_playlist_tracks')
-        .delete()
-        .eq('playlist_id', playlistId);
-    await client
-        .from('music_playlists')
-        .delete()
-        .eq('id', playlistId)
-        .eq('user_id', userId);
-  }
-
-  /// Reorder playlist tracks
-  static Future<void> reorderPlaylistTracks({
-    required String userId,
-    required String playlistId,
-    required List<String> trackIdsInOrder,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    final playlist = await client
-        .from('music_playlists')
-        .select('id')
-        .eq('id', playlistId)
-        .eq('user_id', userId)
-        .maybeSingle();
-    if (playlist == null) {
-      throw StateError('Playlist not found or access denied');
-    }
-    for (int i = 0; i < trackIdsInOrder.length; i++) {
-      await client
-          .from('music_playlist_tracks')
-          .update({'position': i})
-          .eq('playlist_id', playlistId)
-          .eq('track_id', trackIdsInOrder[i]);
-    }
-  }
-
-  /// Search for tracks on Audius
-  /// Provider search is handled by AudiusService; this facade returns the
-  /// empty result shape so callers have a stable Supabase boundary.
-  static Future<Map<String, List<Map<String, dynamic>>>>
-      searchTracksAndArtists({
-    required String userId,
-    required String query,
-    int limit = 10,
-  }) async {
-    final me = currentUser;
-    if (me == null || me.id != userId) throw StateError('Not authenticated');
-    return {
-      'tracks': <Map<String, dynamic>>[],
-      'artists': <Map<String, dynamic>>[]
-    };
   }
 }

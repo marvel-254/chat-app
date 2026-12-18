@@ -111,7 +111,62 @@ try {
     /server-controlled|42501|permission denied/i
   );
 
-  console.log('Cutover compatibility, scheduled dispatch, connection search and rate-limit ownership passed.');
+  // Per-conversation mutes filter message pushes at the eligibility view.
+  await assume('postgres', a);
+  await run('alter table public.profiles add column if not exists username text;');
+  await run(read('../migrations/20261218_per_conversation_notifications.sql'));
+  const dm2 = id(5);
+  await assume('postgres', a);
+  await run(`
+    insert into public.conversations values ('${dm2}');
+    insert into public.conversation_participants values ('${dm2}','${a}'), ('${dm2}','${b}');
+    insert into public.messages(id,conversation_id,sender_id,content) values
+      ('${id(20)}','${dm}','${a}','muted hello'),
+      ('${id(21)}','${dm2}','${a}','unmuted hello');
+    insert into public.bro_notification_preferences(user_id,messages,calls,muted_conversations) values
+      ('${a}',true,true, '{"${dm}":{"until":null}}'),
+      ('${b}',true,true, '{}');
+    update public.profiles set username = case id
+      when '${a}' then 'alice' else 'bob' end
+      where id in ('${a}','${b}');
+    insert into public.bro_push_devices(user_id,device_id,token,platform) values
+      ('${a}','${id(100)}','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','android'),
+      ('${b}','${id(101)}','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','android');
+  `);
+  await assume('postgres', b);
+  await run(`insert into public.messages(id,conversation_id,sender_id,content) values ('${id(22)}','${dm2}','${b}','hello for a')`);
+  await run(`insert into public.messages(id,conversation_id,sender_id,content) values ('${id(23)}','${dm2}','${b}','@alice mention')`);
+  const eligibleRows = async () => (await rows(
+    `select source_id, conversation_id from public.bro_eligible_push where kind='message'`
+  ));
+  const assertEligible = (sourceId, conversationId, count) => {
+    const matches = eligibleRowsCached.filter(
+      (row) => row.source_id === sourceId && row.conversation_id === conversationId,
+    );
+    assert.equal(matches.length, count);
+  };
+  let eligibleRowsCached = await eligibleRows();
+  assertEligible(id(20), dm, 1);
+  assertEligible(id(21), dm2, 1);
+  assertEligible(id(22), dm2, 1);
+
+  await assume('authenticated', a);
+  await run(`select public.set_conversation_mute('${dm2}', now() + interval '1 hour')`);
+  await assume('postgres', a);
+  eligibleRowsCached = await eligibleRows();
+  assertEligible(id(22), dm2, 0);
+  assertEligible(id(21), dm2, 1);
+  await run(`select public.set_conversation_mute('${dm2}', now() + interval '1 hour')`);
+  await assume('postgres', a);
+  eligibleRowsCached = await eligibleRows();
+  assertEligible(id(22), dm2, 0);
+  assertEligible(id(23), dm2, 1);
+  await run(`select public.set_conversation_mute('${dm2}', null)`);
+  await assume('postgres', a);
+  eligibleRowsCached = await eligibleRows();
+  assertEligible(id(22), dm2, 1);
+
+  console.log('Cutover compatibility, scheduled dispatch, connection search, rate-limit ownership and per-conversation mutes passed.');
 } catch (error) {
   console.error(error.stack ?? error, error.code ?? '', error.detail ?? '');
   process.exitCode = 1;

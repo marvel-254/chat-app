@@ -95,7 +95,8 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
       if (!mounted) return;
       setState(() {
         _loadingRelease = false;
-        _releaseError = 'Could not load release notes. ${friendlyErrorMessage(e)}';
+        _releaseError =
+            'Could not load release notes. ${friendlyErrorMessage(e)}';
       });
     }
   }
@@ -147,6 +148,26 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
     }
   }
 
+  Future<void> _openLink(Uri uri) async {
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open that page.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open that page.')),
+        );
+      }
+    }
+  }
+
   Future<void> _openRelease(String? url) async {
     final trimmedUrl = url?.trim();
     final fallback = Uri.parse(
@@ -156,7 +177,8 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
         ? fallback
         : Uri.tryParse(trimmedUrl) ?? fallback;
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not open the release page.')),
@@ -176,8 +198,8 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
         title: 'About App',
         navIndex: 0, // Settings is no longer a primary nav destination
         showBottomNavigation: false,
-        leading:
-            IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
+        leading: IconButton(
+            icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -191,7 +213,10 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                         width: 96,
                         height: 96,
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Icon(
@@ -215,13 +240,20 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                         appVersion.isEmpty
                             ? 'Development build'
                             : 'Version $appVersion${buildNumber.isNotEmpty ? ' (build $buildNumber)' : ''}',
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 15),
+                        style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontSize: 15),
                       ),
                       if (buildNumber.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
                           'Build $buildNumber',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                          style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              fontSize: 12),
                         ),
                       ],
                       const SizedBox(height: 16),
@@ -236,13 +268,14 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                           label: const Text('Check for updates'),
                         ),
                       ),
-                      ],
+                    ],
                   ),
                 ),
                 const SizedBox(height: 32),
                 Text('Release Notes',
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 if (_loadingRelease)
                   const Center(child: CircularProgressIndicator())
@@ -278,7 +311,8 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                 const SizedBox(height: 32),
                 Text('About',
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 const Text(
                   'BRO is a beautifully dark messaging app built for people who care about privacy, design, and control. No tracking, no ads, no compromises.',
@@ -287,7 +321,8 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                 const SizedBox(height: 24),
                 Text('Open Source',
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 const Text(
                   'BRO is open source software. The source code is available on GitHub.',
@@ -300,16 +335,18 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.code_outlined),
                     title: const Text('View on GitHub'),
-                    subtitle:
-                        const Text('github.com/marvel-254/chat-app'),
+                    subtitle: const Text('github.com/marvel-254/chat-app'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {},
+                    onTap: () => _openLink(
+                      Uri.parse('https://github.com/marvel-254/chat-app'),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text('Legal',
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 Material(
                   color: Colors.transparent,
@@ -318,7 +355,10 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                     leading: const Icon(Icons.article_outlined),
                     title: const Text('Privacy Policy'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {},
+                    onTap: () => _openLink(
+                      Uri.parse(
+                          'https://bro.omixsystems.store/legal/privacy.html'),
+                    ),
                   ),
                 ),
                 Material(
@@ -328,7 +368,10 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                     leading: const Icon(Icons.description_outlined),
                     title: const Text('Terms of Service'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {},
+                    onTap: () => _openLink(
+                      Uri.parse(
+                          'https://bro.omixsystems.store/legal/terms.html'),
+                    ),
                   ),
                 ),
                 Material(
@@ -344,7 +387,8 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                 const SizedBox(height: 24),
                 Text('Support',
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 Material(
                   color: Colors.transparent,
@@ -353,7 +397,9 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                     leading: const Icon(Icons.bug_report_outlined),
                     title: const Text('Report a bug'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {},
+                    onTap: () => _openLink(
+                      Uri.parse('https://help.omixsystems.store'),
+                    ),
                   ),
                 ),
                 Material(
@@ -363,7 +409,9 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                     leading: const Icon(Icons.lightbulb_outline),
                     title: const Text('Request a feature'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {},
+                    onTap: () => _openLink(
+                      Uri.parse('https://help.omixsystems.store'),
+                    ),
                   ),
                 ),
                 Material(
@@ -373,31 +421,45 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
                     leading: const Icon(Icons.email_outlined),
                     title: const Text('Contact support'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {},
+                    onTap: () => _openLink(
+                      Uri.parse('https://help.omixsystems.store'),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
                 const SizedBox(height: 24),
                 Text('Write a Review',
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 if (_hasExistingReview) ...[
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.pending_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
+                        Icon(Icons.pending_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 20),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             'You have a pending review. You can update it below.',
-                            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 13),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontSize: 13),
                           ),
                         ),
                       ],
@@ -452,7 +514,8 @@ class _ReleaseErrorCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.error_outline, color: Colors.redAccent, size: 20),
+                const Icon(Icons.error_outline,
+                    color: Colors.redAccent, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -488,7 +551,9 @@ class _ReleaseEmptyCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
+          border: Border.all(
+              color:
+                  Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -525,7 +590,9 @@ class _ReleaseNotesCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -535,7 +602,10 @@ class _ReleaseNotesCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -551,7 +621,9 @@ class _ReleaseNotesCard extends StatelessWidget {
               if (publishedAt != null)
                 Text(
                   'Published ${_formatDate(publishedAt!)}',
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12),
                 ),
             ],
           ),
@@ -625,14 +697,17 @@ class _ReviewFormState extends State<_ReviewForm> {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Your Rating',
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Row(
             children: List.generate(5, (index) {
@@ -654,7 +729,8 @@ class _ReviewFormState extends State<_ReviewForm> {
           const SizedBox(height: 16),
           Text('Your Review',
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           TextField(
             controller: widget.reviewController,
@@ -663,7 +739,8 @@ class _ReviewFormState extends State<_ReviewForm> {
             style: const TextStyle(color: Colors.white),
             decoration: InputDecoration(
               hintText: 'What do you think about BRO?',
-              hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              hintStyle: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
               filled: true,
               fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               border: OutlineInputBorder(
@@ -672,9 +749,11 @@ class _ReviewFormState extends State<_ReviewForm> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.primary, width: 1.5),
               ),
-              counterStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              counterStyle: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: 12),

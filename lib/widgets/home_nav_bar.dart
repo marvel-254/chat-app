@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../navigation/app_destinations.dart';
 
-/// Chats / Bestie / Circles / Calls / Status / Music / Explore bar shared by the app.
+/// Chats / Groups / Calls / Updates bar shared by the app.
 class HomeNavBar extends StatelessWidget {
   const HomeNavBar({super.key, required this.index});
 
@@ -62,7 +62,7 @@ class HomeNavBar extends StatelessWidget {
             NavigationDestination(
               icon: Icon(Icons.groups_outlined),
               selectedIcon: Icon(Icons.groups_rounded),
-              label: 'Circles',
+              label: 'Groups',
             ),
             NavigationDestination(
               icon: Icon(Icons.call_outlined),
@@ -73,11 +73,6 @@ class HomeNavBar extends StatelessWidget {
               icon: Icon(Icons.slow_motion_video_outlined),
               selectedIcon: Icon(Icons.slow_motion_video_rounded),
               label: 'Updates',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.explore_outlined),
-              selectedIcon: Icon(Icons.explore_rounded),
-              label: 'Explore',
             ),
           ],
         ),

@@ -53,7 +53,6 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
   // Category tabs
   final _categories = [
     _CategoryTab(id: 'all', label: 'All', icon: Icons.people_outline),
-    _CategoryTab(id: 'circles', label: 'From Circles', icon: Icons.group_outlined),
     _CategoryTab(id: 'mutual', label: 'Mutual Connections', icon: Icons.handshake_outlined),
     _CategoryTab(id: 'groups', label: 'Shared Groups', icon: Icons.forum_outlined),
     _CategoryTab(id: 'followers', label: 'Followers', icon: Icons.person_add_alt_1_outlined),
@@ -609,11 +608,6 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
     String title, message;
     IconData icon;
     switch (category) {
-      case 'circles':
-        title = 'No circle suggestions';
-        message = 'Join circles to see people from your communities here.';
-        icon = Icons.group_outlined;
-        break;
       case 'mutual':
         title = 'No mutual connections';
         message = 'As you connect with more people, mutual connections will appear.';
@@ -1111,7 +1105,7 @@ class _SuggestionTile extends StatelessWidget {
 
   IconData _getSuggestionIcon(String type) {
     switch (type) {
-      case 'From your circles':
+      case 'From your groups':
         return Icons.group_outlined;
       case 'Mutual connections':
         return Icons.handshake_outlined;

@@ -16,6 +16,7 @@ import '../../ui/errors.dart';
 import '../../widgets/digital_avatar.dart';
 import '../chat/widgets/avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
+import '../../widgets/cached_image.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   const ProfileSettingsScreen({super.key});
@@ -41,8 +42,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   String? _coverImageUrl;
   String? _profileMusicPath;
   String? _profileMusicName;
-  bool _animatedAvatarEnabled = false;
-  String? _animatedAvatarPath;
   AvatarConfig? _digitalAvatar;
   bool _uploadingProfileMedia = false;
   bool _loading = true;
@@ -69,13 +68,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       _profileStatus.text = profile?.theme.statusMessage ?? '';
       _profileColor.text = profile?.theme.colorHex ?? '#D4FF00';
       _coverImagePath = profile?.theme.coverImagePath;
-      _profileMusicPath = profile?.theme.musicPath;
-      _profileMusicName = profile?.theme.musicName;
-      _animatedAvatarEnabled = profile?.theme.animatedAvatarEnabled ?? false;
-      _animatedAvatarPath = profile?.theme.animatedAvatarPath;
       _coverImageUrl = _coverImagePath == null
           ? null
           : Supa.profileMediaUrl(_coverImagePath!);
+      _profileMusicPath = profile?.theme.musicPath;
+      _profileMusicName = profile?.theme.musicName;
       _gamePlatform = profile?.gamePlatform;
       _gameUsername.text = profile?.gameUsername ?? '';
       _gameStatus.text = profile?.gameStatus ?? '';
@@ -125,7 +122,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       if (!mounted || Supa.currentUser?.id != owner) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(friendlyErrorMessage(error,
-            fallback: "We couldn't update your photo. Try a JPEG, PNG, WebP, or GIF under 5 MB.")),
+            fallback:
+                "We couldn't update your photo. Try a JPEG, PNG, WebP, or GIF under 5 MB.")),
       ));
     } finally {
       if (mounted) {
@@ -194,30 +192,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
-  Future<void> _pickAnimatedAvatar() async {
-    if (_uploadingProfileMedia) return;
-    try {
-      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-      if (file == null) return;
-      setState(() => _uploadingProfileMedia = true);
-      final path =
-          await Supa.uploadAnimatedAvatar(await file.readAsBytes(), file.name);
-      if (!mounted) return;
-      setState(() {
-        _animatedAvatarPath = path;
-        _animatedAvatarEnabled = true;
-        _error = null;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = friendlyErrorMessage(e,
-            fallback: 'Choose an animated GIF avatar under 5 MB.'));
-      }
-    } finally {
-      if (mounted) setState(() => _uploadingProfileMedia = false);
-    }
-  }
-
   void _clearGameProfile() {
     setState(() {
       _gamePlatform = null;
@@ -228,7 +202,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Color _profileColorValue() {
     final value = _profileColor.text.trim();
-    if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) return Theme.of(context).colorScheme.primary;
+    if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) {
+      return Theme.of(context).colorScheme.primary;
+    }
     return Color(int.parse('FF${value.substring(1)}', radix: 16));
   }
 
@@ -277,8 +253,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         coverImagePath: _coverImagePath,
         musicPath: _profileMusicPath,
         musicName: _profileMusicName,
-        animatedAvatarEnabled: _animatedAvatarEnabled,
-        animatedAvatarPath: _animatedAvatarPath,
         statusMessage: _profileStatus.text.trim().isEmpty
             ? null
             : _profileStatus.text.trim(),
@@ -323,50 +297,49 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         title: 'Profile',
         navIndex: 0, // Settings is no longer a primary nav destination
         showBottomNavigation: false,
-        leading:
-            IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
+        leading: IconButton(
+            icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
         body: _loading
             ? const FormSkeleton(label: 'Loading profile')
             : !_profileLoaded
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.error_outline,
-                              size: 48,
-                              color: Theme.of(context).colorScheme.error),
-                          const SizedBox(height: 16),
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.error_outline,
+                            size: 48,
+                            color: Theme.of(context).colorScheme.error),
+                        const SizedBox(height: 16),
+                        Text(
+                          _error != null
+                              ? 'Failed to load profile'
+                              : 'Unable to load profile',
+                          style: Theme.of(context).textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 8),
                           Text(
-                            _error != null
-                                ? 'Failed to load profile'
-                                : 'Unable to load profile',
+                            _error!,
                             style: Theme.of(context)
                                 .textTheme
-                                .titleMedium,
+                                .bodyMedium
+                                ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error),
                             textAlign: TextAlign.center,
                           ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              _error!,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(color: Theme.of(context).colorScheme.error),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                          const SizedBox(height: 24),
-                          FilledButton.icon(
-                            onPressed: _loadProfile,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Retry'),
-                          ),
                         ],
-                      ),
-                    ))
+                        const SizedBox(height: 24),
+                        FilledButton.icon(
+                          onPressed: _loadProfile,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ))
                 : Center(
                     child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
@@ -374,27 +347,32 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       padding: const EdgeInsets.all(24),
                       children: [
                         Center(
-                          child: Column(children: [
-                        if (_avatarPreview case final bytes?)
-                          ClipOval(
-                            child: Image.memory(bytes,
-                                width: 96, height: 96, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _settingsAvatar()),
-                          )
-                        else if (_avatarUrlOverride == null &&
-                            (_digitalAvatar?.enabled ?? false))
-                          DigitalAvatar(config: _digitalAvatar!, size: 96)
-                        else
-                          _settingsAvatar(),
-                        TextButton.icon(
-                            onPressed: _uploadingAvatar || _saving ? null : _pickAvatar,
-                            icon: _uploadingAvatar
-                                ? const BroSpinner(size: 16)
-                                : const Icon(Icons.photo_camera_outlined),
-                            label: Text(_uploadingAvatar
-                                ? 'Uploading…'
-                                : 'Change profile picture')),
-                      ])),
+                            child: Column(children: [
+                          if (_avatarPreview case final bytes?)
+                            ClipOval(
+                              child: Image.memory(bytes,
+                                  width: 96,
+                                  height: 96,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      _settingsAvatar()),
+                            )
+                          else if (_avatarUrlOverride == null &&
+                              (_digitalAvatar?.enabled ?? false))
+                            DigitalAvatar(config: _digitalAvatar!, size: 96)
+                          else
+                            _settingsAvatar(),
+                          TextButton.icon(
+                              onPressed: _uploadingAvatar || _saving
+                                  ? null
+                                  : _pickAvatar,
+                              icon: _uploadingAvatar
+                                  ? const BroSpinner(size: 16)
+                                  : const Icon(Icons.photo_camera_outlined),
+                              label: Text(_uploadingAvatar
+                                  ? 'Uploading…'
+                                  : 'Change profile picture')),
+                        ])),
                         const SizedBox(height: 16),
                         _SettingsField(
                             controller: _displayName,
@@ -413,20 +391,28 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         const SizedBox(height: 20),
                         Text('Gaming profile',
                             style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontWeight: FontWeight.w600)),
                         const SizedBox(height: 4),
                         Text(
                             'Show friends your game handle and what you are playing.',
                             style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(alpha: 0.7),
                                 fontSize: 12)),
                         const SizedBox(height: 10),
                         DropdownButtonFormField<String?>(
                           initialValue: _gamePlatform,
-                          decoration: const InputDecoration(labelText: 'Platform'),
+                          decoration:
+                              const InputDecoration(labelText: 'Platform'),
                           hint: const Text('Not set'),
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Not set')),
+                            const DropdownMenuItem(
+                                value: null, child: Text('Not set')),
                             for (final entry in gamePlatforms)
                               DropdownMenuItem(
                                   value: entry.value, child: Text(entry.label)),
@@ -455,11 +441,18 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                               for (final game in suggestedGames)
                                 ActionChip(
                                   label: Text(game),
-                                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest,
                                   side: BorderSide(
-                                      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withValues(alpha: 0.5)),
                                   labelStyle: TextStyle(
-                                      color: Theme.of(context).colorScheme.onSurface,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500),
                                   onPressed: () =>
@@ -478,7 +471,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                 value: 'everyone', child: Text('Everyone')),
                             DropdownMenuItem(
                                 value: 'contacts', child: Text('My contacts')),
-                            DropdownMenuItem(value: 'nobody', child: Text('Nobody')),
+                            DropdownMenuItem(
+                                value: 'nobody', child: Text('Nobody')),
                           ],
                           onChanged: (v) {
                             if (v != null) setState(() => _gameVisibility = v);
@@ -497,13 +491,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         const SizedBox(height: 20),
                         Text('Profile theme',
                             style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontWeight: FontWeight.w600)),
                         const SizedBox(height: 10),
                         TextField(
                           controller: _profileColor,
                           textCapitalization: TextCapitalization.characters,
                           maxLength: 7,
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface),
                           decoration: InputDecoration(
                             labelText: 'Profile color',
                             hintText: '#D4FF00',
@@ -523,7 +521,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         TextField(
                           controller: _profileStatus,
                           maxLength: 80,
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface),
                           decoration: const InputDecoration(
                             labelText: 'Profile status message',
                             hintText: 'What are you up to?',
@@ -540,11 +539,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.surface,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: Theme.of(context).colorScheme.outline),
+                              border: Border.all(
+                                  color: Theme.of(context).colorScheme.outline),
                               image: _coverImageUrl == null
                                   ? null
                                   : DecorationImage(
-                                      image: NetworkImage(_coverImageUrl!),
+                                      image:
+                                          cachedImageProvider(_coverImageUrl!),
                                       fit: BoxFit.cover,
                                     ),
                             ),
@@ -552,14 +553,23 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                 ? Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.panorama_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                      Icon(Icons.panorama_outlined,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant),
                                       SizedBox(height: 6),
                                       Text('Upload cover image',
-                                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+                                          style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface)),
                                       SizedBox(height: 3),
                                       Text('JPEG, PNG, or WebP up to 10 MB',
                                           style: TextStyle(
-                                              color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                              fontSize: 12)),
                                     ],
                                   )
                                 : Align(
@@ -568,8 +578,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                       padding: const EdgeInsets.all(10),
                                       child: FilledButton.tonalIcon(
                                         onPressed: _pickCover,
-                                        icon:
-                                            const Icon(Icons.edit_outlined, size: 16),
+                                        icon: const Icon(Icons.edit_outlined,
+                                            size: 16),
                                         label: const Text('Change cover'),
                                       ),
                                     ),
@@ -585,41 +595,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                               _profileMusicPath == null
                                   ? 'Add a short track for visitors'
                                   : 'Uploaded and ready to play',
-                              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                              style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 12)),
                           trailing: TextButton(
-                            onPressed:
-                                _uploadingProfileMedia ? null : _pickProfileMusic,
-                            child: Text(_profileMusicPath == null ? 'Add' : 'Replace'),
+                            onPressed: _uploadingProfileMedia
+                                ? null
+                                : _pickProfileMusic,
+                            child: Text(
+                                _profileMusicPath == null ? 'Add' : 'Replace'),
                           ),
                         ),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Use animated avatar'),
-                          subtitle: Text(
-                            _animatedAvatarPath == null
-                                ? 'Choose a GIF to enable this'
-                                : 'Animated GIFs are shown as uploaded',
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-                          ),
-                          value:
-                              _animatedAvatarEnabled && _animatedAvatarPath != null,
-                          onChanged: _animatedAvatarPath == null
-                              ? null
-                              : (value) =>
-                                  setState(() => _animatedAvatarEnabled = value),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed:
-                                _uploadingProfileMedia ? null : _pickAnimatedAvatar,
-                            icon: const Icon(Icons.gif_box_outlined),
-                            label: Text(_animatedAvatarPath == null
-                                ? 'Choose animated GIF'
-                                : 'Replace animated GIF'),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.view_in_ar_outlined),
@@ -628,8 +616,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             (_digitalAvatar?.enabled ?? false)
                                 ? 'Shown on your profile'
                                 : 'Build a customizable avatar with reactions',
-                            style:
-                                TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 12),
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push('/settings/digital-avatar'),
@@ -641,12 +632,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                               child: SoftErrorBanner(message: _error!)),
                         const SizedBox(height: 22),
                         FilledButton(
-                            onPressed: _saving || _uploadingAvatar
-                                ? null
-                                : _save,
+                            onPressed:
+                                _saving || _uploadingAvatar ? null : _save,
                             style: FilledButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.onPrimary,
                               minimumSize: const Size.fromHeight(50),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14)),
@@ -654,7 +646,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                   fontSize: 16, fontWeight: FontWeight.w700),
                             ),
                             child: _saving
-                                ? BroSpinner(size: 20, color: Theme.of(context).colorScheme.onPrimary)
+                                ? BroSpinner(
+                                    size: 20,
+                                    color:
+                                        Theme.of(context).colorScheme.onPrimary)
                                 : const Text('Save changes')),
                       ],
                     ),
@@ -690,8 +685,10 @@ class _SettingsFieldState extends State<_SettingsField> {
         style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           labelText: widget.label,
-          labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-          prefixIcon: Icon(widget.icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          labelStyle:
+              TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          prefixIcon: Icon(widget.icon,
+              color: Theme.of(context).colorScheme.onSurfaceVariant),
           filled: true,
           fillColor: Theme.of(context).colorScheme.surface,
           border: OutlineInputBorder(
@@ -699,7 +696,8 @@ class _SettingsFieldState extends State<_SettingsField> {
               borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+              borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.primary, width: 1.5)),
         ),
       );
 }

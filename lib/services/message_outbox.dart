@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/pending_message.dart';
+import 'encrypted_store.dart';
+import 'offline_blob_store.dart';
 
 /// Durable local queue for messages that could not reach Supabase.
 class MessageOutbox {
@@ -17,25 +19,36 @@ class MessageOutbox {
 
   static Future<void> load() async {
     if (_loaded) return;
-    final prefs = await SharedPreferences.getInstance();
+    var prefs = await SharedPreferences.getInstance();
     if (_loaded) return;
     final raw = prefs.getString(_storageKey);
     if (raw != null && raw.isNotEmpty) {
       try {
-        final decoded = jsonDecode(raw);
-        if (decoded is List) {
-          for (final value in decoded) {
-            if (value is! Map) continue;
-            try {
-              final item =
-                  PendingMessage.fromJson(Map<String, dynamic>.from(value));
-              // A process restart cannot leave a send actively in flight.
-              if (item.status == 'sending') item.status = 'queued';
-              _items[item.localId] = item;
-            } catch (_) {
-              // Ignore malformed stale queue entries.
+        // New payloads are encrypted. Legacy plaintext JSON is migrated below.
+        final isEncrypted = raw.startsWith('v1:');
+        final jsonText = isEncrypted
+            ? await EncryptedStore.decryptString(raw, aad: _storageKey)
+            : raw;
+        if (jsonText != null && jsonText.isNotEmpty) {
+          final decoded = jsonDecode(jsonText);
+          if (decoded is List) {
+            for (final value in decoded) {
+              if (value is! Map) continue;
+              try {
+                final item =
+                    PendingMessage.fromJson(Map<String, dynamic>.from(value));
+                // A process restart cannot leave a send actively in flight.
+                if (item.status == 'sending') item.status = 'queued';
+                _items[item.localId] = item;
+              } catch (_) {
+                // Ignore malformed stale queue entries.
+              }
             }
           }
+        }
+        if (!isEncrypted && _items.isNotEmpty) {
+          await _persist();
+          prefs = await SharedPreferences.getInstance();
         }
       } catch (_) {
         // Ignore a malformed preference and start with an empty queue.
@@ -45,10 +58,9 @@ class MessageOutbox {
     _notify();
   }
 
-  static List<PendingMessage> _forSender(String senderId) => _items.values
-      .where((item) => item.senderId == senderId)
-      .toList()
-    ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  static List<PendingMessage> _forSender(String senderId) =>
+      _items.values.where((item) => item.senderId == senderId).toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   static List<PendingMessage> forConversation(
     String conversationId, {
@@ -69,6 +81,8 @@ class MessageOutbox {
     await load();
     if (_items.remove(localId) == null) return;
     await _persist();
+    // No-op for text messages; deletes any staged offline attachment bytes.
+    await OfflineBlobStore.delete(localId);
     _notify();
   }
 
@@ -121,8 +135,9 @@ class MessageOutbox {
 
   static Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _storageKey, jsonEncode(_items.values.map((e) => e.toJson()).toList()));
+    final raw = jsonEncode(_items.values.map((e) => e.toJson()).toList());
+    final encrypted = await EncryptedStore.encryptString(raw, aad: _storageKey);
+    await prefs.setString(_storageKey, encrypted);
   }
 
   static void _notify() => revision.value++;

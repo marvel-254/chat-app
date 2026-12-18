@@ -14,6 +14,7 @@ import '../services/connection_monitor.dart';
 import '../ui/errors.dart';
 import '../services/supabase.dart';
 import '../widgets/responsive_app_shell.dart';
+import '../widgets/feature_nudge.dart';
 import 'chat/widgets/avatar.dart';
 
 class RecentCallsScreen extends StatefulWidget {
@@ -336,6 +337,16 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
                       onSelected: (_) => setState(() => _filter = filter)),
                 )
             ])),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: FeatureNudge(
+            flagKey: 'calls',
+            title: 'Crystal-clear calls',
+            body: 'Start a voice or video call with an active chat — it rings on their device, even in background.',
+            actionRoute: null,
+            icon: Icons.phone_in_talk_outlined,
+          ),
+        ),
         if (!online || _unavailable)
           ListTile(
             leading: const Icon(Icons.cloud_off_outlined),

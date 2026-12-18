@@ -13,12 +13,6 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = true
 
-[functions.ai-admin]
-verify_jwt = true
-
-[functions.ai-chat]
-verify_jwt = true
-
 [api]
 enabled = true
 # Port to use for the API URL.
@@ -63,9 +57,9 @@ port = 54329
 # Configure one of the supported pooler modes: `transaction`, `session`.
 pool_mode = "transaction"
 # How many server connections to allow per user/database pair.
-default_pool_size = 20
+default_pool_size = 15
 # Maximum number of client connections allowed.
-max_client_conn = 100
+max_client_conn = 200
 
 # [db.vault]
 # secret_key = "env(SECRET_VALUE)"
@@ -159,9 +153,7 @@ max_catalogs = 2
 
 # Store vector embeddings in S3 for large and durable datasets
 [storage.vector]
-enabled = true
-max_buckets = 10
-max_indexes = 5
+enabled = false
 
 # Vector Buckets is available to Supabase Pro plan.
 # [storage.vector.buckets.documents-openai]
@@ -170,12 +162,12 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "https://marvel-254.github.io/chat-app/app/"
+site_url = "https://bro.omixsystems.store/app/"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 additional_redirect_urls = [
-  "https://marvel-254.github.io/chat-app/app/**",
+  "https://bro.omixsystems.store/app/**",
   "https://bro.omixsystems.store/app/#/reset-password",
   "https://bro-landing-lake.vercel.app/app/**",
   "https://bro-landing-twistedoliver211fs-1271.vercel.app/app/**",
@@ -185,6 +177,7 @@ additional_redirect_urls = [
   "http://127.0.0.1:3000/app/#/reset-password",
   "https://127.0.0.1:3000/app/#/reset-password",
   "io.bro.chat://reset-password",
+  "io.bro.chat://login-callback",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
@@ -235,6 +228,10 @@ token_verifications = 30
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
+[auth.captcha]
+# Turnstile was removed from the app; server-side auth_guard migration replaces bot protection.
+enabled = false
+
 [auth.email]
 # Allow/disallow new user signups via email to your project.
 enable_signup = true
@@ -242,7 +239,7 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
@@ -252,15 +249,15 @@ otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
-# Use a production-ready SMTP server
-# [auth.email.smtp]
-# enabled = true
-# host = "smtp.sendgrid.net"
-# port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# Use a production-ready SMTP server — Resend (verified domain: mail.omixsystems.store)
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 587
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "no-reply@mail.omixsystems.store"
+sender_name = "BRO"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
@@ -277,7 +274,7 @@ otp_expiry = 3600
 # Allow/disallow new user signups via SMS to your project.
 enable_signup = false
 # If enabled, users need to confirm their phone number before signing in.
-enable_confirmations = false
+enable_confirmations = true
 # Template for sending OTP to users
 template = "Your code is {{ .Code }}"
 # Controls the minimum amount of time that must pass before sending another sms otp.
@@ -354,14 +351,14 @@ skip_nonce_check = false
 email_optional = false
 
 [auth.external.google]
-enabled = true
+enabled = false
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_REDIRECT)"
 skip_nonce_check = false
 
 [auth.external.github]
-enabled = true
+enabled = false
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET)"
 
@@ -448,4 +445,7 @@ enabled = true
 
 # Call TURN validates the bearer with auth.getUser (including modern JWTs).
 [functions.call-turn]
+verify_jwt = false
+
+[functions.livekit-token]
 verify_jwt = false

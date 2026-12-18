@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bro_chat/chat/widgets.dart';
+import 'package:bro_chat/widgets/cached_image.dart';
 
 void main() {
   group('bubble avatar visibility', () {
@@ -39,10 +40,9 @@ void main() {
       ));
 
       expect(
-        find.byWidgetPredicate((widget) =>
-            widget is Image &&
-            widget.image is NetworkImage &&
-            (widget.image as NetworkImage).url == url),
+        find.byWidgetPredicate(
+          (widget) => widget is CachedImage && widget.url == url,
+        ),
         findsOneWidget,
       );
     });

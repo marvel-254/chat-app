@@ -28,7 +28,7 @@ Widget _shellApp({
         ),
       ),
       GoRoute(
-        path: '/circles',
+        path: '/groups',
         builder: (_, __) => const SizedBox.shrink(),
       ),
       GoRoute(

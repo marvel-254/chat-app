@@ -8,6 +8,7 @@ import '../models/call_record.dart';
 import '../services/calls.dart';
 import '../services/connection_monitor.dart';
 import '../services/supabase.dart';
+import '../widgets/cached_image.dart';
 
 /// Handles periodic polling for incoming calls as a fallback when push
 /// notifications are unavailable or delayed. This is a focused navigation seam
@@ -167,7 +168,7 @@ class IncomingCallPoller {
                       backgroundColor: const Color(0xFF343640),
                       backgroundImage: peer.avatarUrl == null
                           ? null
-                          : NetworkImage(peer.avatarUrl!),
+                          : cachedImageProvider(peer.avatarUrl!),
                       child: peer.avatarUrl == null
                           ? Text(
                               peer.peerInitial,
@@ -286,6 +287,7 @@ class IncomingCallPoller {
                     record.id,
                     record.video,
                     false,
+                    autoAccept: true,
                   ),
                   extra: peer,
                 ),

@@ -1,35 +1,36 @@
 # BRO
 
-> BRO is a calm, private messaging app for conversations with the people who matter. It is available on Android and on the web.
+> BRO (Bro) is a communication and community platform from OMIX Digital Solutions, with direct messaging, Circles, voice messages, calls, and shared media. It is available on Android and the web.
 
-BRO's public website is https://bro.omixsystems.store/. The landing page is the canonical overview of the product; the web app is served from the same site at /app/.
+BRO's public website is https://bro.omixsystems.store/. The landing page is the canonical overview of the product; the web app is served from the same site at /app/. The app path is not listed for search indexing.
 
 ## Public pages
 
 - [BRO landing page](https://bro.omixsystems.store/): Product overview, download links, and entry to the web app.
 - [Web app](https://bro.omixsystems.store/app/): BRO messaging experience for web browsers.
-- [Beta waitlist & download funnel](https://bro.omixsystems.store/beta.html): Join the beta, scan QR, download APK.
+- [Get BRO](https://bro.omixsystems.store/beta.html): Web app entry and Android release links.
 - [FAQ](https://bro.omixsystems.store/faq.html): Common questions about features, privacy, and getting started.
 - [Contact](https://bro.omixsystems.store/contact.html): Reach the team, report issues, press inquiries.
 - [Blog index](https://bro.omixsystems.store/blog/): Articles on product philosophy, features, and design.
-- [Why Private Messaging Matters](https://bro.omixsystems.store/blog/why-private-messaging-matters/): The case against feeds and algorithmic noise.
+- [Why Private Messaging Matters](https://bro.omixsystems.store/blog/why-private-messaging-matters/): A discussion of the product emphasis on direct conversations.
 - [Voice Notes: Why Talking Beats Typing](https://bro.omixsystems.store/blog/voice-notes-better-than-typing/): How voice restores tone, pace, and presence.
-- [Group Spaces for Your Circle](https://bro.omixsystems.store/blog/groups-for-your-circle/): Private group rooms without algorithmic clutter.
+- [Group Spaces for Your Circle](https://bro.omixsystems.store/blog/groups-for-your-circle/): Group conversations and shared media in Circles.
 - [Dark Mode, With Intention](https://bro.omixsystems.store/blog/dark-mode-design/): Designing a dark-first system for night owls.
 - [Signal vs. Noise](https://bro.omixsystems.store/blog/signal-vs-noise/): Building a calmer chat app by subtraction.
 - [Privacy policy](https://bro.omixsystems.store/legal/privacy.html)
 - [Terms of service](https://bro.omixsystems.store/legal/terms.html)
-- [Cookie policy](https://bro.omixsystems.store/legal/cookie.html)
+- [Cookie and browser storage notice](https://bro.omixsystems.store/legal/cookie.html)
+
 - [All Android releases](https://github.com/marvel-254/chat-app/releases)
 - [Source repository](https://github.com/marvel-254/chat-app)
 
 ## Product summary
 
-BRO focuses on direct conversations rather than public feeds. Product features include real-time messaging, voice notes, presence, and a dark-first interface. The landing page offers Android APK downloads and a same-site link to the web app.
+BRO provides direct messaging, group conversations called Circles, voice notes, voice/video calling, reactions and media sharing. Messages are processed by the service and are not end-to-end encrypted. The landing page offers Android APK downloads and a same-site link to the web app.
 
 ## Current release
 
-- **Latest version**: v1.8.1 (see [release.json](https://bro.omixsystems.store/release.json) for machine-readable data)
+- **Latest version**: see [release.json](https://bro.omixsystems.store/release.json) for current machine-readable data.
 - **Release notes**: [GitHub releases](https://github.com/marvel-254/chat-app/releases)
 - **Changelog**: Available via landing page What's New section and [release.json](https://bro.omixsystems.store/release.json)
 - **Download URLs**: Provided in release.json per architecture (arm64-v8a, armeabi-v7a, x86_64)

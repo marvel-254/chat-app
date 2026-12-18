@@ -19,9 +19,11 @@ class Calls {
     String conversation,
     String id,
     bool video,
-    bool outgoing,
-  ) =>
-      '/call/$conversation?id=$id&video=$video&outgoing=$outgoing';
+    bool outgoing, {
+    bool autoAccept = false,
+  }) =>
+      '/call/$conversation?id=$id&video=$video&outgoing=$outgoing'
+      '${autoAccept ? '&autoAccept=true' : ''}';
 
   static Future<CallRecord> start(
     String id,
