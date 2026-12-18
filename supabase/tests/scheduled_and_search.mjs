@@ -114,7 +114,7 @@ try {
   // Per-conversation mutes filter message pushes at the eligibility view.
   await assume('postgres', a);
   await run('alter table public.profiles add column if not exists username text;');
-  await run(read('../migrations/20261218_per_conversation_notifications.sql'));
+  await run(read('../migrations/20261219000002_per_conversation_notifications.sql'));
   const dm2 = id(5);
   await assume('postgres', a);
   await run(`
