@@ -199,12 +199,14 @@ void main() {
     expect(find.text('Sign In'), findsWidgets);
   });
 
-  testWidgets('offers email/password and X, Google, GitHub auth options',
+  testWidgets('offers email/password and Google, GitHub auth options',
       (tester) async {
     await tester.pumpWidget(_app());
     await tester.pump();
 
-    expect(find.text('Continue with X'), findsOneWidget);
+    // The X provider is disabled server-side (twitter: false) so its button
+    // is intentionally absent from the login screen.
+    expect(find.text('Continue with X'), findsNothing);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue with GitHub'), findsOneWidget);
     expect(find.text('or continue with'), findsOneWidget);
@@ -215,12 +217,6 @@ void main() {
     expect(
       tester.getTopLeft(find.byKey(const Key('auth-cta'))).dy,
       lessThan(tester.getTopLeft(find.text('Continue with Google')).dy),
-    );
-    expect(
-      tester.getTopLeft(find.text('Continue with X')).dy,
-      lessThan(tester
-          .getTopLeft(find.text('By stepping in, you rep the Bro Code.'))
-          .dy),
     );
   });
 

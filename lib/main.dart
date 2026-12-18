@@ -24,6 +24,7 @@ import 'services/presence.dart';
 import 'services/theme_mode.dart';
 import 'services/appearance_settings.dart';
 import 'services/push_notifications.dart';
+import 'services/notification_channels.dart';
 import 'services/connection_monitor.dart';
 import 'services/push_navigation.dart';
 import 'services/incoming_call_poller.dart';
@@ -117,6 +118,23 @@ Future<void> _initializePush(Uri launchUri) async {
     await PushNotifications.initialize(launchUri: launchUri);
   } catch (_) {
     debugPrint('Notifications could not start. Chat is still available.');
+  }
+  try {
+    // Per-conversation Android channels (Phase 2) so dynamic FCM
+    // channel_id payloads are accepted; no-op on iOS/web.
+    await NotificationChannels.initialize(
+      onAction: (conversationId, action) {
+        debugPrint('[NotificationChannels] action=$action for $conversationId');
+        if (action == 'mark_read' && conversationId.isNotEmpty) {
+          // Mark the conversation as read via the shared Supa helper.
+          unawaited(Supa.markRead(conversationId));
+        }
+        // 'reply' is handled by the OS system UI (RemoteInput) and routed
+        // through PushNavigation; local handling arrives in Phase 3.
+      },
+    );
+  } catch (_) {
+    debugPrint('Notification channels could not start. Push still works.');
   }
 }
 

@@ -71,7 +71,13 @@ export function payload(job: Delivery, now = Date.now()) {
           notification: {
             tag: eventTag,
             visibility: "PRIVATE",
-            channel_id: call ? "bro_calls" : "bro_messages",
+            // Phase 2: per-conversation channels. The client pre-creates
+            // `bro_conv_<id>` on conversation load; calls keep the shared
+            // high-priority channel. Messages to unregistered channels fall
+            // back to the app's default channel on the device.
+            channel_id: call
+              ? "bro_calls"
+              : `bro_conv_${job.conversation_id}`,
             // Collapse messages per conversation while keeping calls distinct.
             ...(call
               ? {}
@@ -88,6 +94,11 @@ export function payload(job: Delivery, now = Date.now()) {
               Math.floor(Date.parse(job.expires_at) / 1000),
             ),
             "apns-collapse-id": eventTag,
+          },
+          payload: {
+            aps: {
+              "thread-id": job.conversation_id,
+            },
           },
         },
       }),

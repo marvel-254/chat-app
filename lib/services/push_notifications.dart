@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/call_record.dart';
 import 'calls.dart';
+import 'notification_channels.dart';
 import 'push_message_target.dart';
 import 'supabase.dart';
 
@@ -230,6 +231,20 @@ class PushNotifications {
       },
     ).timeout(_timeout);
     debugPrint('[Push] Successfully registered device $deviceId for $owner');
+    // Phase 2: pre-create per-conversation channels so background FCM
+    // deliveries with dynamic channel IDs are accepted even when the chat
+    // list has not been opened on this install yet.
+    if (!kIsWeb) {
+      unawaited(() async {
+        try {
+          final conversations = await Supa.fetchConversations();
+          await NotificationChannels.precreateChannels(conversations);
+        } catch (_) {
+          // Channel pre-creation is best-effort; the foreground handler and
+          // chat list also create channels lazily.
+        }
+      }());
+    }
   }
 
   static Future<void> _deleteRegistration(String owner) async {
@@ -329,6 +344,11 @@ class PushNotifications {
         !_once(_shown, target.eventId)) {
       return;
     }
+    // Phase 2: make sure the per-conversation channel exists before we render
+    // (a channel created after the FCM send would still be unknown to the
+    // shade; foreground shows a SnackBar, but future notifications rely on it).
+    unawaited(
+        NotificationChannels.ensureConversationChannel(target.conversationId));
     // Foreground ringing is presented by the call coordinator, not a second notice.
     if (target.incoming) return;
     final messenger = appScaffoldMessengerKey.currentState;

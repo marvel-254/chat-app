@@ -24,6 +24,7 @@ import '../../services/push_notifications.dart';
 import '../../ui/motion.dart';
 import '../../widgets/search_highlight.dart';
 import '../../widgets/feature_nudge.dart';
+import '../../services/notification_channels.dart';
 
 class _ErrorState extends StatelessWidget {
   const _ErrorState(
@@ -950,6 +951,10 @@ class ConversationListPaneState extends State<ConversationListPane> {
                     _allConversations = allConversations;
                     Presence.setListPeers(
                         allConversations.map((c) => c.peerId));
+                    // Phase 2: pre-create per-conversation Android channels so
+                    // FCM payloads with dynamic channel IDs are never dropped.
+                    unawaited(NotificationChannels.precreateChannels(
+                        allConversations));
                     final rawQuery = _search.text.trim();
                     final normalizedQuery = sanitizeSearchTerm(rawQuery);
                     final filterQuery = normalizedQuery.toLowerCase();
