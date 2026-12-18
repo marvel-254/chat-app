@@ -140,6 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     final isSignUp = _isSignUp;
+    if (_loading) return;
     if (_cooldownSeconds > 0 && !isSignUp) return;
     setState(() {
       _loading = true;
