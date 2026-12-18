@@ -47,7 +47,8 @@ class ScheduledMessages {
 
   static SupabaseClient get _client => Supabase.instance.client;
 
-  /// Insert a message that will be delivered at [scheduledAt].
+  /// Insert a message that will be delivered by the server dispatcher at
+  /// [scheduledAt].
   static Future<ScheduledMessage> schedule({
     required String conversationId,
     required String content,
@@ -55,14 +56,26 @@ class ScheduledMessages {
     String? replyToId,
   }) async {
     final user = _client.auth.currentUser;
-    if (user == null) throw Exception('Not authenticated');
+    if (user == null) throw StateError('Not authenticated');
+
+    final trimmed = content.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Type a message first.');
+    }
+    if (trimmed.length > 4000) {
+      throw ArgumentError(
+          'Scheduled messages must be 4000 characters or less.');
+    }
+    if (!scheduledAt.isAfter(DateTime.now())) {
+      throw ArgumentError('Pick a time in the future.');
+    }
 
     final res = await _client
         .from('scheduled_messages')
         .insert({
           'sender_id': user.id,
           'conversation_id': conversationId,
-          'content': content,
+          'content': trimmed,
           if (replyToId != null) 'reply_to_id': replyToId,
           'scheduled_at': scheduledAt.toUtc().toIso8601String(),
         })
@@ -74,32 +87,24 @@ class ScheduledMessages {
 
   /// Fetch all scheduled messages for the current user.
   static Future<List<ScheduledMessage>> list() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Not authenticated');
     final res = await _client
         .from('scheduled_messages')
         .select()
+        .eq('sender_id', user.id)
         .order('scheduled_at', ascending: true);
     return (res as List).map((e) => ScheduledMessage.fromJson(e)).toList();
   }
 
-  /// Cancel (delete) a scheduled message.
+  /// Cancel (delete) one of the current user's scheduled messages.
   static Future<void> cancel(String id) async {
-    await _client.from('scheduled_messages').delete().eq('id', id);
-  }
-
-  /// Fetch and deliver any scheduled messages whose time has arrived.
-  /// Returns the list of messages that are due (caller should send them).
-  static Future<List<ScheduledMessage>> fetchDue() async {
-    final now = DateTime.now().toUtc().toIso8601String();
-    final res = await _client
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Not authenticated');
+    await _client
         .from('scheduled_messages')
-        .select()
-        .lte('scheduled_at', now)
-        .order('scheduled_at', ascending: true);
-    return (res as List).map((e) => ScheduledMessage.fromJson(e)).toList();
-  }
-
-  /// Delete a due message after it has been sent.
-  static Future<void> removeAfterSend(String id) async {
-    await _client.from('scheduled_messages').delete().eq('id', id);
+        .delete()
+        .eq('id', id)
+        .eq('sender_id', user.id);
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/cached_image.dart';
 
 const bg = Color(0xFF121318);
 const surface = Color(0xFF1E1F25);
@@ -18,7 +19,7 @@ const darkOnVolt = Color(0xFF000000); // text on lime accents (WCAG AA: 14.9:1)
 const adaptiveBreakpoint = 600.0;
 const desktopBreakpoint = 960.0;
 
-/// Width at which chats/circles switch to nav + list + detail panes.
+/// Width at which chats/groups switch to nav + list + detail panes.
 const desktopWideBreakpoint = 1200.0;
 
 /// Responsive layout tiers for Android/mobile, tablet, and desktop web views.
@@ -36,19 +37,19 @@ ScreenSizeClass screenSizeClassForWidth(double width) {
 class StatusPalette {
   // Wash gradients for status composer - subtle brand-tinted backgrounds
   static const washes = <List<Color>>[
-    [Color(0xFF1A1C12), Color(0xFF3D4A00)],  // volt-tinted
-    [Color(0xFF102438), Color(0xFF0D1724)],  // blue-tinted
-    [Color(0xFF241018), Color(0xFF4A1530)],  // red-tinted
-    [Color(0xFF142A24), Color(0xFF0E1B19)],  // teal-tinted
+    [Color(0xFF1A1C12), Color(0xFF3D4A00)], // volt-tinted
+    [Color(0xFF102438), Color(0xFF0D1724)], // blue-tinted
+    [Color(0xFF241018), Color(0xFF4A1530)], // red-tinted
+    [Color(0xFF142A24), Color(0xFF0E1B19)], // teal-tinted
   ];
 
   // Backdrop gradients for status viewer - richer brand-tinted backgrounds
   static const backdrops = <List<Color>>[
-    [Color(0xFF1A1C12), Color(0xFF3D4A00)],  // volt-tinted
-    [Color(0xFF102438), Color(0xFF0D1724)],  // blue-tinted
-    [Color(0xFF241018), Color(0xFF4A1530)],  // red-tinted
-    [Color(0xFF142A24), Color(0xFF0E1B19)],  // teal-tinted
-    [Color(0xFF2A1D35), Color(0xFF191521)],  // purple-tinted
+    [Color(0xFF1A1C12), Color(0xFF3D4A00)], // volt-tinted
+    [Color(0xFF102438), Color(0xFF0D1724)], // blue-tinted
+    [Color(0xFF241018), Color(0xFF4A1530)], // red-tinted
+    [Color(0xFF142A24), Color(0xFF0E1B19)], // teal-tinted
+    [Color(0xFF2A1D35), Color(0xFF191521)], // purple-tinted
   ];
 }
 
@@ -66,9 +67,9 @@ class P {
   static const surface = Color(0xFF1E1F25);
   static const surfaceHigh = Color(0xFF292A2F);
   static const surfaceLow = Color(0xFF0D0E13);
-  static const border = Color(0xFF3A3D42);  // #282: neutral slate
+  static const border = Color(0xFF3A3D42); // #282: neutral slate
   static const text = Color(0xFFE3E1E9);
-  static const muted = Color(0xFF9CA3AF);   // #282: neutral slate-400
+  static const muted = Color(0xFF9CA3AF); // #282: neutral slate-400
   static const success = Color(0xFF22C55E);
   static const primary = Color(0xFFD4FF00);
   static const volt = Color(0xFFD4FF00);
@@ -77,7 +78,7 @@ class P {
 
   // #283: Semantic colour tokens
   static const warning = Color(0xFFF59E0B); // amber-500
-  static const info = Color(0xFF3B82F6);    // blue-500
+  static const info = Color(0xFF3B82F6); // blue-500
 
   // Light theme palette
   static const lightBg = Color(0xFFF8F9FA);
@@ -90,7 +91,8 @@ class P {
   static const lightSuccess = Color(0xFF198754);
   static const lightPrimary = Color(0xFFD4FF00);
   static const lightVolt = Color(0xFFD4FF00);
-  static const lightOnVolt = Color(0xFF000000); // pure black on volt for contrast
+  static const lightOnVolt =
+      Color(0xFF000000); // pure black on volt for contrast
   static const lightError = Color(0xFFDC3545);
 }
 
@@ -98,7 +100,7 @@ BoxDecoration chatCanvas(String name, {String? imageUrl}) {
   if (imageUrl != null) {
     return BoxDecoration(
         image: DecorationImage(
-      image: NetworkImage(imageUrl),
+      image: cachedImageProvider(imageUrl),
       fit: BoxFit.cover,
       colorFilter: ColorFilter.mode(
           Colors.black.withValues(alpha: 0.28), BlendMode.darken),

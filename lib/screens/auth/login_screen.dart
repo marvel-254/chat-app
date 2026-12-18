@@ -50,6 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   String? _error;
   String? _notice;
+  String? _unconfirmedEmail; // email that needs confirmation
   final Map<String, String?> _fieldErrors = {};
   int _failedSignInAttempts = 0;
   int _cooldownSeconds = 0;
@@ -111,6 +112,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _guideTarget = isSignUp ? 'username' : 'email';
       _error = null;
       _notice = null;
+      _unconfirmedEmail = null;
       _fieldErrors.clear();
     });
   }
@@ -180,7 +182,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   email,
                   password,
                   _username.text.trim(),
-                )).session != null;
+                ))
+                    .session !=
+                null;
         // Supabase may require email confirmation before sign-in is allowed.
         // If no session was created, the user must confirm their email first.
         if (!sessionCreated) {
@@ -189,17 +193,34 @@ class _LoginScreenState extends State<LoginScreen> {
           }
           return;
         }
+      } else if (widget.onSignIn != null) {
+        // Custom sign-in hook (tests/pre-auth): the caller owns rate limiting.
+        await widget.onSignIn!(email, password);
+        _failedSignInAttempts = 0;
+        return;
       } else {
-        if (widget.onSignIn != null) {
-          await widget.onSignIn!(email, password);
-          _failedSignInAttempts = 0;
+        // Server-side rate limit check
+        final guard = await Supa.authGuardCheck(email);
+        if (!guard['allowed']) {
+          final retry = (guard['retry_in_seconds'] as int? ?? 0);
+          if (mounted) {
+            setState(
+                () => _error = 'Too many attempts. Try again in ${retry}s.');
+          }
+          _startCooldown(Duration(seconds: retry));
           return;
         }
-        await Supa.signIn(email, password);
-        _failedSignInAttempts = 0;
-        if (Supa.needsMfaChallenge()) {
-          if (mounted) context.go('/mfa-challenge');
-          return;
+        try {
+          await Supa.signIn(email, password);
+          _failedSignInAttempts = 0;
+          await Supa.authGuardReset(email);
+          if (Supa.needsMfaChallenge()) {
+            if (mounted) context.go('/mfa-challenge');
+            return;
+          }
+        } catch (e) {
+          await Supa.authGuardFail(email);
+          rethrow;
         }
       }
       if (mounted) {
@@ -209,13 +230,19 @@ class _LoginScreenState extends State<LoginScreen> {
       // Handle special cases that should NOT show a generic error banner
       if (e is AuthApiException && e.code == 'email_not_confirmed') {
         // The account exists but the email hasn't been confirmed yet (#49).
-        // Route to the confirmation screen (which can resend the email)
-        // instead of surfacing a raw exception.
-        if (mounted) context.go('/confirm', extra: _email.text.trim());
+        // Show inline notice with resend button instead of routing away.
+        if (mounted) {
+          setState(() {
+            _unconfirmedEmail = _email.text.trim();
+            _notice =
+                'This email needs to be confirmed. Check your inbox or resend below.';
+          });
+        }
         return;
       }
+      // Track consecutive sign-in failures and apply the client cooldown.
       if (!isSignUp) {
-        _failedSignInAttempts += 1;
+        _failedSignInAttempts++;
         final cooldown = loginCooldownForFailures(_failedSignInAttempts);
         if (cooldown > Duration.zero) {
           _startCooldown(cooldown);
@@ -275,6 +302,30 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _resendConfirmation() async {
+    if (_unconfirmedEmail == null) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await Supa.resendConfirmation(_unconfirmedEmail!);
+      if (mounted) {
+        setState(() => _notice = 'Confirmation email sent. Check your inbox.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = friendlyErrorMessage(
+              e,
+              fallback: "Couldn't resend confirmation. Please try again.",
+            ));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   void dispose() {
     _cooldownTimer?.cancel();
@@ -326,6 +377,51 @@ class _LoginScreenState extends State<LoginScreen> {
             onChanged: _switchMode,
             enabled: !_loading,
           ),
+          const SizedBox(height: 16),
+          Center(
+            child: Text(
+              'or',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _OAuthButton(
+            loading: _loading,
+            onPressed: _signInWithX,
+            leading: Image.asset(
+              'assets/icons/x_logo.png',
+              width: 20,
+              height: 20,
+              errorBuilder: (_, __, ___) => const Icon(Icons.close, size: 20),
+            ),
+            label: 'Continue with X',
+          ),
+          const SizedBox(height: 8),
+          _OAuthButton(
+            loading: _loading,
+            onPressed: _signInWithGoogle,
+            leading: Icon(
+              Icons.g_mobiledata_rounded,
+              size: 20,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+            label: 'Continue with Google',
+          ),
+          const SizedBox(height: 8),
+          _OAuthButton(
+            loading: _loading,
+            onPressed: _signInWithGitHub,
+            leading: Icon(
+              Icons.code_rounded,
+              size: 20,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+            label: 'Continue with GitHub',
+          ),
           const SizedBox(height: 24),
 
           ValueListenableBuilder<bool>(
@@ -340,7 +436,16 @@ class _LoginScreenState extends State<LoginScreen> {
             },
           ),
           if (_error != null) AuthErrorSummary(message: _error!),
-          if (_notice != null) AuthNoticeBanner(message: _notice!),
+          if (_notice != null)
+            AuthNoticeBanner(
+              message: _notice!,
+              action: _unconfirmedEmail != null && !_loading
+                  ? TextButton(
+                      onPressed: _resendConfirmation,
+                      child: const Text('Resend'),
+                    )
+                  : null,
+            ),
 
           // Fields
           if (_isSignUp) ...[
@@ -570,6 +675,49 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _signInWithX() => _runOAuth(
+        Supa.signInWithX,
+        "Couldn't sign in with X. Please try again.",
+      );
+
+  Future<void> _signInWithGoogle() => _runOAuth(
+        Supa.signInWithGoogle,
+        "Couldn't sign in with Google. Please try again.",
+      );
+
+  Future<void> _signInWithGitHub() => _runOAuth(
+        Supa.signInWithGitHub,
+        "Couldn't sign in with GitHub. Please try again.",
+      );
+
+  Future<void> _runOAuth(
+    Future<void> Function() action,
+    String fallback,
+  ) async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      if (!ConnectionMonitor.isOnline.value) {
+        if (mounted) {
+          setState(
+              () => _error = "You're offline. Signing in needs a connection.");
+        }
+        return;
+      }
+      await action();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = friendlyErrorMessage(e, fallback: fallback));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   String _redirectDestination(BuildContext context) {
     final redirect = GoRouterState.of(context).uri.queryParameters['redirect'];
     if (redirect != null &&
@@ -578,5 +726,73 @@ class _LoginScreenState extends State<LoginScreen> {
       return redirect;
     }
     return '/conversations';
+  }
+}
+
+class _OAuthButton extends StatelessWidget {
+  const _OAuthButton({
+    required this.leading,
+    required this.label,
+    required this.loading,
+    required this.onPressed,
+  });
+
+  final Widget leading;
+  final String label;
+  final bool loading;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: loading ? null : onPressed,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: loading
+                  ? theme.colorScheme.outline.withValues(alpha: 0.5)
+                  : theme.colorScheme.outline,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              if (loading)
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.colorScheme.primary,
+                  ),
+                )
+              else
+                leading,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: loading
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

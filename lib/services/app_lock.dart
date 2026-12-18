@@ -20,7 +20,8 @@ class AppLock {
   static const _keyLength = 32;
   static final _migrationLock = _MigrationLock();
 
-  static Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
+  static Future<SharedPreferences> get _prefs =>
+      SharedPreferences.getInstance();
 
   static Future<void> bootstrap() async {
     enabled.value = (await _prefs).getBool(enabledKey) ?? false;
@@ -124,13 +125,23 @@ class AppLock {
   }
 
   static Future<int> timeoutSeconds() async =>
-      (await _prefs).getInt(timeoutKey) ?? 60; // Default to 1 minute to match settings
+      (await _prefs).getInt(timeoutKey) ??
+      60; // Default to 1 minute to match settings
 
   static Future<void> setTimeoutSeconds(int seconds) async =>
       (await _prefs).setInt(timeoutKey, seconds);
 
   /// Try OS biometrics / device credentials. Returns false if unavailable
   /// or the user cancels — caller should fall back to the PIN pad.
+  static Future<bool> isDeviceSupported() async {
+    try {
+      final auth = LocalAuthentication();
+      return await auth.isDeviceSupported();
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> authenticate({required String reason}) async {
     try {
       final auth = LocalAuthentication();

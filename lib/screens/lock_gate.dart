@@ -3,16 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../services/app_lock.dart';
 
-class _C {
-  static const bg = Color(0xFF121318);
-  static const surface = Color(0xFF1E1F25);
-  static const text = Color(0xFFE3E1E9);
-  static const muted = Color(0xFFC5C9AC);
-  static const primary = Color(0xFFD4FF00);
-  static const darkOnAccent = Color(0xFF0C0D12);
-}
-
-/// Full-screen lock: biometrics, then a PIN pad.
 class LockGate extends StatefulWidget {
   const LockGate({
     super.key,
@@ -36,6 +26,7 @@ class _LockGateState extends State<LockGate> {
   String? _error;
   bool _busy = false;
   bool _hasPin = false;
+  bool _supportsBiometrics = false;
 
   @override
   void initState() {
@@ -46,6 +37,8 @@ class _LockGateState extends State<LockGate> {
   Future<void> _bootstrap() async {
     final hasPin = await AppLock.hasPin();
     if (mounted) setState(() => _hasPin = hasPin);
+    _supportsBiometrics = await AppLock.isDeviceSupported();
+    if (!_supportsBiometrics) return;
     final ok = await AppLock.authenticate(reason: widget.reason);
     if (ok && mounted) widget.onUnlocked();
   }
@@ -66,9 +59,7 @@ class _LockGateState extends State<LockGate> {
       _busy = true;
       _error = null;
     });
-    final ok = _hasPin
-        ? await AppLock.verifyPin(value)
-        : true;
+    final ok = _hasPin ? await AppLock.verifyPin(value) : true;
     if (!_hasPin && ok) await AppLock.setPin(value);
     if (!mounted) return;
     setState(() => _busy = false);
@@ -82,30 +73,42 @@ class _LockGateState extends State<LockGate> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: _C.bg,
+      backgroundColor: cs.surface,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
               const Spacer(),
-              const Icon(Icons.lock_outline_rounded,
-                  size: 72, color: _C.primary),
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 72,
+                color: cs.primary,
+              ),
               const SizedBox(height: 20),
-              Text(widget.title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: _C.text,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700)),
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 8),
               Text(
-                _hasPin
-                    ? 'Use biometrics or your BRO PIN'
-                    : 'Set a 4+ digit PIN so you can unlock without biometrics',
+                _supportsBiometrics
+                    ? (_hasPin
+                        ? 'Use biometrics or your BRO PIN'
+                        : 'Set a 4+ digit PIN so you can unlock without biometrics')
+                    : 'Set a 4+ digit PIN',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _C.muted, fontSize: 15),
+                style: TextStyle(
+                  color: cs.onSurfaceVariant,
+                  fontSize: 15,
+                ),
               ),
               const SizedBox(height: 28),
               TextField(
@@ -114,15 +117,21 @@ class _LockGateState extends State<LockGate> {
                 keyboardType: TextInputType.number,
                 maxLength: 8,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: const TextStyle(
-                    color: _C.text, fontSize: 22, letterSpacing: 8),
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 22,
+                  letterSpacing: 8,
+                ),
                 textAlign: TextAlign.center,
                 decoration: InputDecoration(
                   counterText: '',
                   hintText: 'PIN',
-                  hintStyle: const TextStyle(color: _C.muted, letterSpacing: 2),
+                  hintStyle: TextStyle(
+                    color: cs.onSurfaceVariant,
+                    letterSpacing: 2,
+                  ),
                   filled: true,
-                  fillColor: _C.surface,
+                  fillColor: cs.surfaceContainerHighest,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide.none,
@@ -132,31 +141,38 @@ class _LockGateState extends State<LockGate> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                Text(
+                  _error!,
+                  style: TextStyle(color: cs.error),
+                ),
               ],
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _busy ? null : _submitPin,
                 style: FilledButton.styleFrom(
-                  backgroundColor: _C.primary,
-                  foregroundColor: _C.darkOnAccent,
+                  backgroundColor: cs.primary,
+                  foregroundColor: cs.onPrimary,
                   minimumSize: const Size.fromHeight(48),
                 ),
-                child: Text(_hasPin ? 'Unlock' : 'Set PIN and unlock',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                child: Text(
+                  _hasPin ? 'Unlock' : 'Set PIN and unlock',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
               ),
-              const SizedBox(height: 10),
-              TextButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        final ok = await AppLock.authenticate(
-                            reason: widget.reason);
-                        if (ok && mounted) widget.onUnlocked();
-                      },
-                icon: const Icon(Icons.fingerprint),
-                label: const Text('Try biometrics'),
-              ),
+              if (_supportsBiometrics) ...[
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final ok =
+                              await AppLock.authenticate(reason: widget.reason);
+                          if (ok && mounted) widget.onUnlocked();
+                        },
+                  icon: const Icon(Icons.fingerprint),
+                  label: const Text('Try biometrics'),
+                ),
+              ],
               if (widget.allowSkip)
                 TextButton(
                   onPressed: widget.onUnlocked,

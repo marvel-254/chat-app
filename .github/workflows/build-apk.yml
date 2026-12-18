@@ -32,6 +32,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
@@ -66,6 +67,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           REQUIRE_RELEASE_SIGNING: 'true'
         run: |
           flutter build apk --release --split-per-abi \
@@ -74,7 +76,8 @@ jobs:
             --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
             --dart-define=APP_RELEASE="bro@${{ steps.version.outputs.version }}" \
             --dart-define=APP_VERSION="${{ steps.version.outputs.version }}" \
-            --dart-define=BUILD_NUMBER="${{ github.run_number }}"
+            --dart-define=BUILD_NUMBER="${{ github.run_number }}" \
+            --dart-define=GIPHY_API_KEY="${GIPHY_API_KEY}"
       - name: Generate APK SHA-256 checksums
         run: |
           set -euo pipefail

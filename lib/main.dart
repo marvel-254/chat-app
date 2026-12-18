@@ -9,9 +9,11 @@ import 'services/logfire_telemetry.dart';
 import 'services/app_lock.dart';
 import 'services/app_update.dart';
 import 'screens/call_screen.dart';
+import 'screens/livekit_call_screen.dart';
 import 'screens/recent_calls_screen.dart';
 import 'services/push_message_target.dart';
-import 'screens/circles_screen.dart';
+import 'screens/groups_screen.dart';
+import 'screens/group_detail_screen.dart';
 import 'screens/lock_gate.dart';
 import 'screens/status_composer.dart';
 import 'screens/status_screen.dart';
@@ -20,12 +22,14 @@ import 'screens/status_insights.dart';
 import 'services/supabase.dart';
 import 'services/presence.dart';
 import 'services/theme_mode.dart';
+import 'services/appearance_settings.dart';
 import 'services/push_notifications.dart';
 import 'services/connection_monitor.dart';
 import 'services/push_navigation.dart';
 import 'services/incoming_call_poller.dart';
 import 'models/profile.dart';
 import 'ui/states.dart';
+import 'ui/page_transitions.dart';
 import 'app_constants.dart';
 import 'theme/app_colors.dart' as app_colors;
 export 'theme/app_colors.dart';
@@ -39,10 +43,7 @@ import 'screens/auth/auth_callback_screen.dart';
 import 'screens/chat/conversation_list_screen.dart';
 import 'screens/chat/suggest_friends_screen.dart';
 import 'screens/chat/chat_screen.dart';
-import 'screens/chat/ai_chat_screen.dart';
 
-import 'screens/bro_music_screen.dart';
-import 'screens/explore_screen.dart';
 import 'screens/profile/user_profile_screen.dart';
 import 'screens/settings/friendship_timeline_screen.dart';
 import 'routes/settings_routes.dart';
@@ -79,6 +80,7 @@ void main() async {
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
   await onboarding.loadOnboardingStatus();
   await ThemeModeService.init();
+  await AppearanceSettingsService.init();
   _setupAuthGateCallback();
   final launchUri = Uri.base;
   runApp(const BroApp());
@@ -244,9 +246,13 @@ final _router = GoRouter(
       path: '/onboarding',
       builder: (_, __) => const onboarding.OnboardingScreen(),
     ),
-    GoRoute(path: '/circles', builder: (_, __) => const CirclesScreen()),
-
-    GoRoute(path: '/music', builder: (_, __) => const BroMusicScreen()),
+    GoRoute(path: '/circles', redirect: (_, __) => '/groups'),
+    GoRoute(path: '/groups', builder: (_, __) => const GroupsScreen()),
+    GoRoute(
+      path: '/groups/:groupId',
+      builder: (_, state) =>
+          GroupDetailScreen(groupId: state.pathParameters['groupId']!),
+    ),
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
     GoRoute(
       path: '/reset-password',
@@ -270,16 +276,13 @@ final _router = GoRouter(
       path: '/conversations',
       builder: (_, __) => const ConversationListScreen(),
     ),
-    GoRoute(
-      path: '/bestie',
-      builder: (_, __) => const AiChatScreen(),
-    ),
+    GoRoute(path: '/bestie', redirect: (_, __) => '/conversations'),
     GoRoute(
       path: '/suggest-friends',
       builder: (_, __) => const SuggestFriendsScreen(),
     ),
     GoRoute(path: '/status', builder: (_, __) => const StatusScreen()),
-    GoRoute(path: '/explore', builder: (_, __) => const ExploreScreen()),
+    GoRoute(path: '/explore', redirect: (_, __) => '/conversations'),
     GoRoute(
       path: '/status/new',
       builder: (_, state) => StatusComposerScreen(
@@ -315,14 +318,28 @@ final _router = GoRouter(
     ),
     GoRoute(
       path: '/call/:conversationId',
-      redirect: (context, state) => state.extra is Profile ? null : '/recent-calls',
-      builder: (_, state) => CallScreen(
-        conversationId: state.pathParameters['conversationId']!,
-        peer: state.extra as Profile,
-        callId: state.uri.queryParameters['id']!,
-        video: state.uri.queryParameters['video'] == 'true',
-        outgoing: state.uri.queryParameters['outgoing'] == 'true',
-      ),
+      redirect: (context, state) =>
+          state.extra is Profile ? null : '/recent-calls',
+      builder: (_, state) {
+        final useLiveKit = const bool.fromEnvironment('USE_LIVEKIT');
+        if (useLiveKit) {
+          return LiveKitCallScreen(
+            conversationId: state.pathParameters['conversationId']!,
+            peer: state.extra as Profile,
+            callId: state.uri.queryParameters['id']!,
+            video: state.uri.queryParameters['video'] == 'true',
+            outgoing: state.uri.queryParameters['outgoing'] == 'true',
+            autoAccept: state.uri.queryParameters['autoAccept'] == 'true',
+          );
+        }
+        return CallScreen(
+          conversationId: state.pathParameters['conversationId']!,
+          peer: state.extra as Profile,
+          callId: state.uri.queryParameters['id']!,
+          video: state.uri.queryParameters['video'] == 'true',
+          outgoing: state.uri.queryParameters['outgoing'] == 'true',
+        );
+      },
     ),
     GoRoute(
       path: '/chat/:conversationId',
@@ -518,172 +535,226 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         ValueListenableBuilder<AppThemeMode>(
           valueListenable: ThemeModeService.mode,
           builder: (context, mode, _) {
-            return MaterialApp.router(
-              title: 'BRO',
-              debugShowCheckedModeBanner: false,
-              scaffoldMessengerKey: appScaffoldMessengerKey,
-              routerConfig: _router,
-              themeMode: mode.toThemeMode,
-              theme: ThemeData(
-                useMaterial3: true,
-                brightness: Brightness.light,
-                fontFamily: 'Space Grotesk',
-                scaffoldBackgroundColor: _P.lightBg,
-                colorScheme: ColorScheme.light(
-                  primary: _P.lightPrimary,
-                  onPrimary: _P.lightOnVolt,
-                  surface: _P.lightSurface,
-                  surfaceContainerHighest: _P.lightSurfaceHigh,
-                  onSurface: _P.lightText,
-                  outline: _P.lightBorder,
-                ),
-                appBarTheme: const AppBarTheme(
-                  backgroundColor: _P.lightSurface,
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 0,
-                  titleTextStyle: TextStyle(
-                    color: _P.lightText,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                cardTheme: CardThemeData(
-                  color: _P.lightSurface,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: _P.lightBorder.withValues(alpha: 0.35)),
-                  ),
-                ),
-                dialogTheme: DialogThemeData(
-                  backgroundColor: _P.lightSurface,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(color: _P.lightBorder.withValues(alpha: 0.4)),
-                  ),
-                  titleTextStyle: const TextStyle(
-                    color: _P.lightText,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                bottomSheetTheme: const BottomSheetThemeData(
-                  backgroundColor: _P.lightSurface,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                ),
-                snackBarTheme: SnackBarThemeData(
-                  backgroundColor: _P.lightSurfaceHigh,
-                  contentTextStyle: const TextStyle(color: _P.lightText),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  behavior: SnackBarBehavior.floating,
-                ),
-                dividerTheme: DividerThemeData(
-                  color: _P.lightBorder.withValues(alpha: 0.4),
-                  space: 1,
-                  thickness: 1,
-                ),
-                floatingActionButtonTheme: FloatingActionButtonThemeData(
-                  backgroundColor: _P.lightPrimary,
-                  foregroundColor: _P.lightOnVolt,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 4,
-                ),
-                textTheme: const TextTheme(bodyMedium: TextStyle(color: _P.lightText)),
-              ),
-              darkTheme: ThemeData(
-                useMaterial3: true,
-                brightness: Brightness.dark,
-                fontFamily: 'Space Grotesk',
-                scaffoldBackgroundColor: _P.bg,
-                colorScheme: ColorScheme.dark(
-                  primary: _P.primary,
-                  onPrimary: _P.darkOnAccent,
-                  surface: _P.surface,
-                  surfaceContainerHighest: _P.surfaceHigh,
-                  onSurface: _P.text,
-                  outline: _P.border,
-                ),
-                appBarTheme: const AppBarTheme(
-                  backgroundColor: _P.bg,
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 0,
-                  titleTextStyle: TextStyle(
-                    color: _P.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                cardTheme: CardThemeData(
-                  color: _P.surface,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: _P.border.withValues(alpha: 0.35)),
-                  ),
-                ),
-                dialogTheme: DialogThemeData(
-                  backgroundColor: _P.surface,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(color: _P.border.withValues(alpha: 0.4)),
-                  ),
-                  titleTextStyle: const TextStyle(
-                    color: _P.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                bottomSheetTheme: const BottomSheetThemeData(
-                  backgroundColor: _P.surface,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                ),
-                snackBarTheme: SnackBarThemeData(
-                  backgroundColor: _P.surfaceHigh,
-                  contentTextStyle: const TextStyle(color: _P.text),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  behavior: SnackBarBehavior.floating,
-                ),
-                dividerTheme: DividerThemeData(
-                  color: _P.border.withValues(alpha: 0.4),
-                  space: 1,
-                  thickness: 1,
-                ),
-                floatingActionButtonTheme: FloatingActionButtonThemeData(
-                  backgroundColor: _P.primary,
-                  foregroundColor: _P.darkOnAccent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 4,
-                ),
-                textTheme: const TextTheme(bodyMedium: TextStyle(color: _P.text)),
-              ),
-              builder: (context, child) {
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (child != null) child,
-                    const Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: OfflineBanner(),
-                    ),
-                  ],
+            return ValueListenableBuilder<AppearanceSettings>(
+              valueListenable: AppearanceSettingsService.settings,
+              builder: (context, appearance, _) {
+                return MaterialApp.router(
+                  title: 'BRO',
+                  debugShowCheckedModeBanner: false,
+                  scaffoldMessengerKey: appScaffoldMessengerKey,
+                  routerConfig: _router,
+                  themeMode: mode.toThemeMode,
+                  theme: applyAppearanceTheme(
+                      ThemeData(
+                        useMaterial3: true,
+                        brightness: Brightness.light,
+                        pageTransitionsTheme: const PageTransitionsTheme(
+                          builders: {
+                            TargetPlatform.android: BroPageTransitionsBuilder(),
+                            TargetPlatform.iOS: BroPageTransitionsBuilder(),
+                            TargetPlatform.linux: BroPageTransitionsBuilder(),
+                            TargetPlatform.macOS: BroPageTransitionsBuilder(),
+                            TargetPlatform.windows: BroPageTransitionsBuilder(),
+                            TargetPlatform.fuchsia: BroPageTransitionsBuilder(),
+                          },
+                        ),
+                        fontFamily: 'Space Grotesk',
+                        scaffoldBackgroundColor: _P.lightBg,
+                        colorScheme: ColorScheme.light(
+                          primary: _P.lightPrimary,
+                          onPrimary: _P.lightOnVolt,
+                          surface: _P.lightSurface,
+                          surfaceContainerHighest: _P.lightSurfaceHigh,
+                          onSurface: _P.lightText,
+                          outline: _P.lightBorder,
+                        ),
+                        appBarTheme: const AppBarTheme(
+                          backgroundColor: _P.lightSurface,
+                          surfaceTintColor: Colors.transparent,
+                          elevation: 0,
+                          titleTextStyle: TextStyle(
+                            color: _P.lightText,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        cardTheme: CardThemeData(
+                          color: _P.lightSurface,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                                color: _P.lightBorder.withValues(alpha: 0.35)),
+                          ),
+                        ),
+                        dialogTheme: DialogThemeData(
+                          backgroundColor: _P.lightSurface,
+                          surfaceTintColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: BorderSide(
+                                color: _P.lightBorder.withValues(alpha: 0.4)),
+                          ),
+                          titleTextStyle: const TextStyle(
+                            color: _P.lightText,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        bottomSheetTheme: const BottomSheetThemeData(
+                          backgroundColor: _P.lightSurface,
+                          surfaceTintColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.vertical(top: Radius.circular(24)),
+                          ),
+                        ),
+                        snackBarTheme: SnackBarThemeData(
+                          backgroundColor: _P.lightSurfaceHigh,
+                          contentTextStyle:
+                              const TextStyle(color: _P.lightText),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                        dividerTheme: DividerThemeData(
+                          color: _P.lightBorder.withValues(alpha: 0.4),
+                          space: 1,
+                          thickness: 1,
+                        ),
+                        floatingActionButtonTheme:
+                            FloatingActionButtonThemeData(
+                          backgroundColor: _P.lightPrimary,
+                          foregroundColor: _P.lightOnVolt,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          elevation: 4,
+                        ),
+                        textTheme: const TextTheme(
+                            bodyMedium: TextStyle(color: _P.lightText)),
+                      ),
+                      appearance),
+                  darkTheme: applyAppearanceTheme(
+                      ThemeData(
+                        useMaterial3: true,
+                        brightness: Brightness.dark,
+                        pageTransitionsTheme: const PageTransitionsTheme(
+                          builders: {
+                            TargetPlatform.android: BroPageTransitionsBuilder(),
+                            TargetPlatform.iOS: BroPageTransitionsBuilder(),
+                            TargetPlatform.linux: BroPageTransitionsBuilder(),
+                            TargetPlatform.macOS: BroPageTransitionsBuilder(),
+                            TargetPlatform.windows: BroPageTransitionsBuilder(),
+                            TargetPlatform.fuchsia: BroPageTransitionsBuilder(),
+                          },
+                        ),
+                        fontFamily: 'Space Grotesk',
+                        scaffoldBackgroundColor: _P.bg,
+                        colorScheme: ColorScheme.dark(
+                          primary: _P.primary,
+                          onPrimary: _P.darkOnAccent,
+                          surface: _P.surface,
+                          surfaceContainerHighest: _P.surfaceHigh,
+                          onSurface: _P.text,
+                          outline: _P.border,
+                        ),
+                        appBarTheme: const AppBarTheme(
+                          backgroundColor: _P.bg,
+                          surfaceTintColor: Colors.transparent,
+                          elevation: 0,
+                          titleTextStyle: TextStyle(
+                            color: _P.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        cardTheme: CardThemeData(
+                          color: _P.surface,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                                color: _P.border.withValues(alpha: 0.35)),
+                          ),
+                        ),
+                        dialogTheme: DialogThemeData(
+                          backgroundColor: _P.surface,
+                          surfaceTintColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: BorderSide(
+                                color: _P.border.withValues(alpha: 0.4)),
+                          ),
+                          titleTextStyle: const TextStyle(
+                            color: _P.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        bottomSheetTheme: const BottomSheetThemeData(
+                          backgroundColor: _P.surface,
+                          surfaceTintColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.vertical(top: Radius.circular(24)),
+                          ),
+                        ),
+                        snackBarTheme: SnackBarThemeData(
+                          backgroundColor: _P.surfaceHigh,
+                          contentTextStyle: const TextStyle(color: _P.text),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                        dividerTheme: DividerThemeData(
+                          color: _P.border.withValues(alpha: 0.4),
+                          space: 1,
+                          thickness: 1,
+                        ),
+                        floatingActionButtonTheme:
+                            FloatingActionButtonThemeData(
+                          backgroundColor: _P.primary,
+                          foregroundColor: _P.darkOnAccent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          elevation: 4,
+                        ),
+                        textTheme: const TextTheme(
+                            bodyMedium: TextStyle(color: _P.text)),
+                      ),
+                      appearance),
+                  builder: (context, child) {
+                    final media = MediaQuery.of(context);
+                    final reduced = appearance.reduceMotion;
+                    final textScaler = appearance.textScale == 1.0
+                        ? media.textScaler
+                        : TextScaler.linear(
+                            media.textScaler.scale(1.0) * appearance.textScale);
+                    return MediaQuery(
+                      data: media.copyWith(
+                        disableAnimations: reduced,
+                        highContrast:
+                            appearance.highContrast || media.highContrast,
+                        textScaler: textScaler,
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (child != null) child,
+                          const Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: OfflineBanner(),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 );
               },
             );

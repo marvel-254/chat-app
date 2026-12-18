@@ -39,19 +39,42 @@ class FriendshipTimelineService {
   }
 
   /// All photos shared with [peerId], oldest first (gallery order).
+  ///
+  /// Reads through the same definer RPC as [load] so both friends' photos
+  /// are visible even though the table RLS restricts direct reads to owners.
   static Future<List<FriendshipPhoto>> photos(String peerId) async {
-    final rows = await _select('friendship_photos', peerId);
-    return rows
-        .map((row) => FriendshipPhoto.fromJson(Map<String, dynamic>.from(row)))
+    final entries = await load(peerId, limit: 1000);
+    return entries
+        .where((entry) => entry.isPhoto)
+        .map((entry) => FriendshipPhoto(
+              id: entry.id,
+              conversationId: entry.conversationId,
+              objectPath: entry.photoPath ?? '',
+              caption: entry.photoCaption,
+              takenFromMessageId: entry.photoMessageId,
+              createdAt: entry.createdAt,
+            ))
+        .toList()
+        .reversed
         .toList();
   }
 
   /// All important dates tracked with [peerId], soonest first.
   static Future<List<FriendshipDate>> dates(String peerId) async {
-    final rows = await _select('friendship_dates', peerId);
-    return rows
-        .map((row) => FriendshipDate.fromJson(Map<String, dynamic>.from(row)))
-        .toList();
+    final entries = await load(peerId, limit: 1000);
+    final result = entries
+        .where((entry) => entry.isDate && entry.occursOn != null)
+        .map((entry) => FriendshipDate(
+              id: entry.id,
+              conversationId: entry.conversationId,
+              title: entry.dateTitle ?? '',
+              occursOn: entry.occursOn!,
+              remindAnnually: entry.remindAnnually ?? true,
+              createdAt: entry.createdAt,
+            ))
+        .toList()
+      ..sort((a, b) => a.occursOn.compareTo(b.occursOn));
+    return result;
   }
 
   /// Upload [bytes] and pin it to the timeline.
@@ -126,40 +149,21 @@ class FriendshipTimelineService {
   /// any date (not just the one who added it), matching the "delete for both"
   /// contract. Uses the new `delete_friendship_date` RPC.
   static Future<void> deleteDate(String dateId) async {
-    await Supa.client.rpc('delete_friendship_date', params: {'p_date_id': dateId});
+    await Supa.client
+        .rpc('delete_friendship_date', params: {'p_date_id': dateId});
   }
 
-  /// Remove a photo the caller added. The DB row is deleted first so a
-  /// storage failure can never leave an orphaned row; the stored object is
-  /// then removed on a best-effort basis.
+  /// Remove a photo for both friends. Either participant may remove it; the
+  /// definer RPC deletes the row and returns its storage path so the object
+  /// is cleaned up on a best-effort basis afterward.
   static Future<void> removePhoto(FriendshipPhoto photo) async {
-    await Supa.client.from('friendship_photos').delete().eq('id', photo.id);
-    await Supa.deleteAttachment(photo.objectPath);
-  }
-
-  /// Legacy: remove a date the current user owns. Prefer [deleteDate] for
-  /// the "delete for both" behavior.
-  static Future<void> removeDate(FriendshipDate date) async {
-    await Supa.client.from('friendship_dates').delete().eq('id', date.id);
-  }
-
-  /// Rows from [table] that belong to the friendship with [peerId], filtered
-  /// down to the caller's 1:1 conversation.
-  static Future<List<Map<String, dynamic>>> _select(
-      String table, String peerId) async {
-    final me = Supa.currentUser?.id;
-    if (me == null || me == peerId) return const [];
-    final shared = await Supa.client
-        .rpc('shares_conversation', params: {'a': me, 'b': peerId});
-    if (shared != true) return const [];
-    final rows = await Supa.client
-        .from(table)
-        .select()
-        .eq('owner_id', me)
-        .order('created_at', ascending: true);
-    return (rows as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    final path = await Supa.client.rpc(
+      'delete_friendship_photo',
+      params: {'p_photo_id': photo.id},
+    );
+    if (path is String && path.isNotEmpty) {
+      await Supa.deleteAttachment(path);
+    }
   }
 
   /// Resolve the 1:1 conversation id shared with [peerId], or null.

@@ -7,9 +7,17 @@ import 'package:go_router/go_router.dart';
 import 'package:bro_chat/screens/auth/login_screen.dart';
 
 Finder _fieldWithHint(String hint) => find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.hintText == hint,
+      (widget) => widget is TextField && widget.decoration?.hintText == hint,
     );
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.tap(finder);
+}
+
+Future<void> _tapCta(WidgetTester tester) =>
+    _tapVisible(tester, find.byKey(const Key('auth-cta')));
 
 Widget _app({
   bool disableAnimations = false,
@@ -90,7 +98,7 @@ void main() {
     await tester.pump();
 
     await tester.enterText(_fieldWithHint('you@bro.network'), 'not-an-email');
-    await tester.tap(find.byKey(const Key('auth-cta')));
+    await _tapCta(tester);
     await tester.pump();
 
     expect(
@@ -99,13 +107,12 @@ void main() {
     );
   });
 
-  testWidgets('forgot password requires a valid email first',
-      (tester) async {
+  testWidgets('forgot password requires a valid email first', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pump();
 
     await tester.enterText(_fieldWithHint('you@bro.network'), 'nope');
-    await tester.tap(find.text('Forgot password?'));
+    await _tapVisible(tester, find.text('Forgot password?'));
     await tester.pump();
 
     expect(
@@ -118,10 +125,10 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pump();
 
-    await tester
-        .enterText(_fieldWithHint('you@bro.network'), 'bro@example.com');
+    await tester.enterText(
+        _fieldWithHint('you@bro.network'), 'bro@example.com');
     await tester.enterText(_fieldWithHint('••••••••'), '123');
-    await tester.tap(find.byKey(const Key('auth-cta')));
+    await _tapCta(tester);
     await tester.pump();
 
     expect(
@@ -130,8 +137,7 @@ void main() {
     );
   });
 
-  testWidgets('reduce-motion build disables the hero loop',
-      (tester) async {
+  testWidgets('reduce-motion build disables the hero loop', (tester) async {
     await tester.pumpWidget(_app(disableAnimations: true));
     await tester.pumpAndSettle();
 
@@ -175,12 +181,12 @@ void main() {
     ));
     await tester.pump();
 
-    await tester
-        .enterText(_fieldWithHint('you@bro.network'), 'bro@example.com');
+    await tester.enterText(
+        _fieldWithHint('you@bro.network'), 'bro@example.com');
     await tester.enterText(_fieldWithHint('••••••••'), 'wrongpass1');
 
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byKey(const Key('auth-cta')));
+      await _tapCta(tester);
       await tester.pump();
     }
 
@@ -193,13 +199,14 @@ void main() {
     expect(find.text('Sign In'), findsWidgets);
   });
 
-  testWidgets('offers email and password auth without social buttons',
+  testWidgets('offers email/password and X, Google, GitHub auth options',
       (tester) async {
     await tester.pumpWidget(_app());
     await tester.pump();
 
-    expect(find.text('Google'), findsNothing);
-    expect(find.text('GitHub'), findsNothing);
+    expect(find.text('Continue with X'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with GitHub'), findsOneWidget);
     expect(_fieldWithHint('you@bro.network'), findsOneWidget);
     expect(_fieldWithHint('••••••••'), findsOneWidget);
     expect(find.byKey(const Key('auth-cta')), findsOneWidget);
@@ -213,13 +220,13 @@ void main() {
     ));
     await tester.pump();
 
-    await tester
-        .enterText(_fieldWithHint('you@bro.network'), 'bro@example.com');
+    await tester.enterText(
+        _fieldWithHint('you@bro.network'), 'bro@example.com');
     await tester.enterText(_fieldWithHint('••••••••'), 'password1');
-    await tester.tap(find.byKey(const Key('auth-cta')));
+    await _tapCta(tester);
     await tester.pump();
 
-    await tester.tap(find.text('Create Account'));
+    await _tapVisible(tester, find.text('Create Account'));
     await tester.pump();
     expect(find.text('WHAT THEY CALL YOU'), findsNothing);
     expect(find.text('Good to see you, Bro.'), findsOneWidget);
@@ -246,10 +253,10 @@ void main() {
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
     await tester.enterText(_fieldWithHint('alex_vance'), 'bro_tester');
-    await tester
-        .enterText(_fieldWithHint('you@bro.network'), 'tester@example.com');
+    await tester.enterText(
+        _fieldWithHint('you@bro.network'), 'tester@example.com');
     await tester.enterText(_fieldWithHint('••••••••'), 'BroTest123');
-    await tester.tap(find.byKey(const Key('auth-cta')));
+    await _tapCta(tester);
     await tester.pumpAndSettle();
 
     expect(capturedEmail, 'tester@example.com');
@@ -269,10 +276,10 @@ void main() {
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
     await tester.enterText(_fieldWithHint('alex_vance'), 'bro_tester');
-    await tester
-        .enterText(_fieldWithHint('you@bro.network'), 'tester@example.com');
+    await tester.enterText(
+        _fieldWithHint('you@bro.network'), 'tester@example.com');
     await tester.enterText(_fieldWithHint('••••••••'), 'BroTest123');
-    await tester.tap(find.byKey(const Key('auth-cta')));
+    await _tapCta(tester);
     await tester.pumpAndSettle();
 
     expect(

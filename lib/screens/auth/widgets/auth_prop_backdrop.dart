@@ -61,14 +61,12 @@ class AuthPropBackdrop extends StatelessWidget {
                     aspectRatio: AuthArt.mascotAspect,
                     child: Transform.flip(
                       flipX: wide,
-                      child: Opacity(
-                        opacity: wide ? 1 : 0.8,
-                        child: Image.asset(
-                          AuthArt.mascot,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.medium,
-                          gaplessPlayback: true,
-                        ),
+                      child: Image.asset(
+                        AuthArt.mascot,
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.medium,
+                        gaplessPlayback: true,
+                        opacity: AlwaysStoppedAnimation(wide ? 1 : 0.8),
                       ),
                     ),
                   ),

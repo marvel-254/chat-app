@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart' as app_colors;
 import '../../../models/avatar_config.dart';
 import '../../../widgets/digital_avatar.dart';
+import '../../../widgets/cached_image.dart';
 
 class Avatar extends StatelessWidget {
   const Avatar(
@@ -50,14 +51,13 @@ class Avatar extends StatelessWidget {
               config: digitalConfig!, size: size, interactive: false)
           : photo == null || photo.isEmpty
               ? fallback
-              : Image.network(
-                  photo,
+              : CachedImage(
+                  url: photo,
                   width: size,
                   height: size,
                   fit: BoxFit.cover,
-                  frameBuilder: (_, child, frame, __) =>
-                      frame == null ? fallback : child,
-                  errorBuilder: (_, __, ___) => fallback,
+                  placeholder: fallback,
+                  errorWidget: fallback,
                 ),
     );
 

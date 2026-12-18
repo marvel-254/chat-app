@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart' as app_colors;
 import 'home_nav_bar.dart';
 import '../screens/navigation/nav_sidebar.dart';
-import 'music_mini_player.dart';
 
 /// Shared responsive frame for authenticated BRO surfaces.
 ///
@@ -40,7 +39,8 @@ class ResponsiveAppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final sizeClass = app_colors.screenSizeClassForWidth(constraints.maxWidth);
+        final sizeClass =
+            app_colors.screenSizeClassForWidth(constraints.maxWidth);
         if (sizeClass == app_colors.ScreenSizeClass.compact) {
           return Scaffold(
             backgroundColor: backgroundColor,
@@ -52,7 +52,6 @@ class ResponsiveAppShell extends StatelessWidget {
             body: Column(
               children: [
                 Expanded(child: body),
-                const MusicMiniPlayer(),
               ],
             ),
             floatingActionButton: floatingActionButton,
@@ -71,7 +70,7 @@ class ResponsiveAppShell extends StatelessWidget {
           backgroundColor: backgroundColor,
           body: Row(
             children: [
-              NavSidebar(compact: isTablet),
+              NavSidebar(compact: isTablet, collapsible: !isTablet),
               Expanded(
                 child: Column(
                   children: [
@@ -85,7 +84,8 @@ class ResponsiveAppShell extends StatelessWidget {
                     Expanded(
                       child: Center(
                         child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: contentMaxWidth),
+                          constraints:
+                              BoxConstraints(maxWidth: contentMaxWidth),
                           child: SizedBox.expand(
                             child: Padding(
                               padding: contentPadding,
@@ -95,8 +95,6 @@ class ResponsiveAppShell extends StatelessWidget {
                         ),
                       ),
                     ),
-                    // MusicMiniPlayer for tablet/desktop
-                    const MusicMiniPlayer(),
                   ],
                 ),
               ),
@@ -129,7 +127,8 @@ class WorkspaceHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       constraints: const BoxConstraints(minHeight: 68),
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
+      padding:
+          EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
       decoration: BoxDecoration(
         color: app_colors.bg,
         border: Border(

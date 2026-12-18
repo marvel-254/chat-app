@@ -385,10 +385,12 @@ class AuthNoticeBanner extends StatelessWidget {
     super.key,
     required this.message,
     this.icon = Icons.mark_email_read_outlined,
+    this.action,
   });
 
   final String message;
   final IconData icon;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -416,6 +418,10 @@ class AuthNoticeBanner extends StatelessWidget {
               ),
             ),
           ),
+          if (action != null) ...[
+            const SizedBox(width: 8),
+            action!,
+          ],
         ],
       ),
     );

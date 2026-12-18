@@ -18,9 +18,9 @@ import '../call/call_settings.dart';
 import '../call/call_interactions.dart';
 import '../widgets/call_device_picker.dart';
 import '../services/calls.dart';
-import '../services/music_player_controller.dart';
 import '../services/supabase.dart';
 import '../ui/motion.dart';
+import '../widgets/cached_image.dart';
 
 /// One-to-one WebRTC call. Supabase Realtime carries only the SDP/ICE setup;
 /// audio and video stay peer-to-peer.
@@ -111,7 +111,6 @@ class _CallScreenState extends State<CallScreen> {
     _auth = Supa.authStateChanges.listen((_) {
       if (Supa.currentUser?.id != _myId) unawaited(_finish());
     });
-    unawaited(MusicPlayerController.instance.pauseForCall());
     _armDeadline(const Duration(seconds: 30), 'Could not prepare the call.');
     unawaited(_start());
   }
@@ -1268,49 +1267,277 @@ class _CallScreenState extends State<CallScreen> {
           );
         },
         child: Scaffold(
-        backgroundColor: const Color(0xFF121318),
-        body: SafeArea(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                top: 16,
-                left: 0,
-                right: 0,
-                child: Center(child: _buildStatusPill()),
-              ),
-              if (_status != 'Connected' && !_turnAvailable && !_finished)
+          backgroundColor: const Color(0xFF121318),
+          body: SafeArea(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
                 Positioned(
-                  top: 64,
+                  top: 16,
                   left: 0,
                   right: 0,
-                  child: Center(
-                    child: Semantics(
-                      label: 'Relay unavailable. Calls may fail on restricted networks.',
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 24),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0x66B45309),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0x66F59E0B)),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.warning_amber_rounded,
-                                size: 14, color: Color(0xFFFFB74D)),
-                            SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                'Relay unavailable · calls may fail on restricted networks',
-                                style: TextStyle(
-                                  color: Color(0xFFFFE0B2),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
+                  child: Center(child: _buildStatusPill()),
+                ),
+                if (_status != 'Connected' && !_turnAvailable && !_finished)
+                  Positioned(
+                    top: 64,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Semantics(
+                        label:
+                            'Relay unavailable. Calls may fail on restricted networks.',
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 24),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0x66B45309),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0x66F59E0B)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.warning_amber_rounded,
+                                  size: 14, color: Color(0xFFFFB74D)),
+                              SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Relay unavailable · calls may fail on restricted networks',
+                                  style: TextStyle(
+                                    color: Color(0xFFFFE0B2),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_videoActive &&
+                    _remoteRenderer.srcObject != null &&
+                    !_remoteCameraOff)
+                  RTCVideoView(
+                    _remoteRenderer,
+                    objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                  )
+                else if (_videoActive &&
+                    _remoteRenderer.srcObject != null &&
+                    _remoteCameraOff)
+                  Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF292A2F),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white12),
+                          ),
+                          child: Icon(
+                            Icons.videocam_off_outlined,
+                            size: 42,
+                            color: Colors.white54,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          '${widget.peer.label} turned off their camera',
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 15),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'You can keep talking',
+                          style: TextStyle(color: Colors.white38, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 58,
+                          backgroundColor: const Color(0xFF292A2F),
+                          backgroundImage: widget.peer.avatarUrl == null
+                              ? null
+                              : cachedImageProvider(widget.peer.avatarUrl!),
+                          child: widget.peer.avatarUrl == null
+                              ? Text(
+                                  widget.peer.peerInitial,
+                                  style: const TextStyle(
+                                    fontSize: 42,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          widget.peer.label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '@${widget.peer.username}',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                    ),
+                  ),
+                if (_videoActive && _signalingReady) _buildLocalPip(box),
+                Positioned(
+                  left: 20,
+                  right: 20,
+                  bottom: 16,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xF01C1E24),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: Colors.white12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.42),
+                              blurRadius: 28,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _CallControl(
+                                      label: _muted
+                                          ? 'Unmute microphone'
+                                          : 'Mute microphone',
+                                      caption: _muted ? 'Unmute' : 'Mute',
+                                      icon: _muted ? Icons.mic_off : Icons.mic,
+                                      color: _muted
+                                          ? Colors.red.withValues(alpha: 0.8)
+                                          : const Color(0xFF292A2F),
+                                      onTap: () {
+                                        setState(() => _muted = !_muted);
+                                        _feedback.setEnabled(!_muted);
+                                        for (final track
+                                            in _localStream?.getAudioTracks() ??
+                                                <MediaStreamTrack>[]) {
+                                          track.enabled = !_muted;
+                                        }
+                                      },
+                                    ),
+                                    if (_videoActive) ...[
+                                      _CallControl(
+                                        label: _cameraOff
+                                            ? 'Turn camera on'
+                                            : 'Turn camera off',
+                                        caption:
+                                            _cameraOff ? 'Camera on' : 'Camera',
+                                        icon: _cameraOff
+                                            ? Icons.videocam_off
+                                            : Icons.videocam,
+                                        color: _cameraOff
+                                            ? Colors.red.withValues(alpha: 0.8)
+                                            : const Color(0xFF292A2F),
+                                        onTap: () {
+                                          setState(
+                                              () => _cameraOff = !_cameraOff);
+                                          _videoTrack?.enabled = !_cameraOff;
+                                        },
+                                      ),
+                                      _CallControl(
+                                        label: 'Switch camera',
+                                        caption: 'Flip',
+                                        icon: Icons.flip_camera_ios_outlined,
+                                        busy: _switching,
+                                        onTap: _canSwitch && !_switching
+                                            ? _switchCamera
+                                            : null,
+                                      ),
+                                    ],
+                                    if (!kIsWeb &&
+                                        (defaultTargetPlatform ==
+                                                TargetPlatform.android ||
+                                            defaultTargetPlatform ==
+                                                TargetPlatform.iOS))
+                                      _CallControl(
+                                        label: _speaker
+                                            ? 'Use earpiece'
+                                            : 'Use speaker',
+                                        caption:
+                                            _speaker ? 'Earpiece' : 'Speaker',
+                                        icon: _speaker
+                                            ? Icons.volume_up
+                                            : Icons.hearing,
+                                        onTap: !_signalingReady
+                                            ? null
+                                            : () async {
+                                                try {
+                                                  final next = !_speaker;
+                                                  if (next) {
+                                                    await Helper
+                                                        .setSpeakerphoneOnButPreferBluetooth();
+                                                  } else {
+                                                    await Helper
+                                                        .setSpeakerphoneOn(
+                                                            false);
+                                                  }
+                                                  if (mounted && !_finished) {
+                                                    setState(
+                                                        () => _speaker = next);
+                                                  }
+                                                } catch (_) {}
+                                              },
+                                      ),
+                                    _CallControl(
+                                      label: 'Select call devices',
+                                      caption: 'Devices',
+                                      icon: Icons.devices_other_rounded,
+                                      onTap: !_signalingReady || _finished
+                                          ? null
+                                          : _openDevicePicker,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            if (_everConnected)
+                              _CallControl(
+                                label: 'Reactions',
+                                caption: 'React',
+                                icon: Icons.emoji_emotions_outlined,
+                                onTap: _toggleReactions,
+                              ),
+                            const SizedBox(width: 10),
+                            _CallControl(
+                              label: 'End call',
+                              caption: 'End',
+                              icon: Icons.call_end,
+                              color: Colors.redAccent,
+                              onTap: () => _finish(action: 'end'),
+                              prominent: true,
                             ),
                           ],
                         ),
@@ -1318,238 +1545,12 @@ class _CallScreenState extends State<CallScreen> {
                     ),
                   ),
                 ),
-              if (_videoActive &&
-                  _remoteRenderer.srcObject != null &&
-                  !_remoteCameraOff)
-                RTCVideoView(
-                  _remoteRenderer,
-                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                )
-              else if (_videoActive &&
-                  _remoteRenderer.srcObject != null &&
-                  _remoteCameraOff)
-                Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF292A2F),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: Icon(
-                          Icons.videocam_off_outlined,
-                          size: 42,
-                          color: Colors.white54,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '${widget.peer.label} turned off their camera',
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 15),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'You can keep talking',
-                        style: TextStyle(color: Colors.white38, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 58,
-                        backgroundColor: const Color(0xFF292A2F),
-                        backgroundImage: widget.peer.avatarUrl == null
-                            ? null
-                            : NetworkImage(widget.peer.avatarUrl!),
-                        child: widget.peer.avatarUrl == null
-                            ? Text(
-                                widget.peer.peerInitial,
-                                style: const TextStyle(
-                                  fontSize: 42,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        widget.peer.label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        '@${widget.peer.username}',
-                        style: const TextStyle(color: Colors.white70),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                  ),
-                ),
-              if (_videoActive && _signalingReady) _buildLocalPip(box),
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 16,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xF01C1E24),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: Colors.white12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.42),
-                            blurRadius: 28,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _CallControl(
-                                    label: _muted
-                                        ? 'Unmute microphone'
-                                        : 'Mute microphone',
-                                    caption: _muted ? 'Unmute' : 'Mute',
-                                    icon: _muted ? Icons.mic_off : Icons.mic,
-                                    color: _muted
-                                        ? Colors.red.withValues(alpha: 0.8)
-                                        : const Color(0xFF292A2F),
-                                    onTap: () {
-                                      setState(() => _muted = !_muted);
-                                      _feedback.setEnabled(!_muted);
-                                      for (final track
-                                          in _localStream?.getAudioTracks() ??
-                                              <MediaStreamTrack>[]) {
-                                        track.enabled = !_muted;
-                                      }
-                                    },
-                                  ),
-                                  if (_videoActive) ...[
-                                    _CallControl(
-                                      label: _cameraOff
-                                          ? 'Turn camera on'
-                                          : 'Turn camera off',
-                                      caption:
-                                          _cameraOff ? 'Camera on' : 'Camera',
-                                      icon: _cameraOff
-                                          ? Icons.videocam_off
-                                          : Icons.videocam,
-                                      color: _cameraOff
-                                          ? Colors.red.withValues(alpha: 0.8)
-                                          : const Color(0xFF292A2F),
-                                      onTap: () {
-                                        setState(
-                                            () => _cameraOff = !_cameraOff);
-                                        _videoTrack?.enabled = !_cameraOff;
-                                      },
-                                    ),
-                                    _CallControl(
-                                      label: 'Switch camera',
-                                      caption: 'Flip',
-                                      icon: Icons.flip_camera_ios_outlined,
-                                      busy: _switching,
-                                      onTap: _canSwitch && !_switching
-                                          ? _switchCamera
-                                          : null,
-                                    ),
-                                  ],
-                                  if (!kIsWeb &&
-                                      (defaultTargetPlatform ==
-                                              TargetPlatform.android ||
-                                          defaultTargetPlatform ==
-                                              TargetPlatform.iOS))
-                                    _CallControl(
-                                      label: _speaker
-                                          ? 'Use earpiece'
-                                          : 'Use speaker',
-                                      caption:
-                                          _speaker ? 'Earpiece' : 'Speaker',
-                                      icon: _speaker
-                                          ? Icons.volume_up
-                                          : Icons.hearing,
-                                      onTap: !_signalingReady
-                                          ? null
-                                          : () async {
-                                              try {
-                                                final next = !_speaker;
-                                                if (next) {
-                                                  await Helper
-                                                      .setSpeakerphoneOnButPreferBluetooth();
-                                                } else {
-                                                  await Helper
-                                                      .setSpeakerphoneOn(false);
-                                                }
-                                                if (mounted && !_finished) {
-                                                  setState(
-                                                      () => _speaker = next);
-                                                }
-                                              } catch (_) {}
-                                            },
-                                    ),
-                                  _CallControl(
-                                    label: 'Select call devices',
-                                    caption: 'Devices',
-                                    icon: Icons.devices_other_rounded,
-                                    onTap: !_signalingReady || _finished
-                                        ? null
-                                        : _openDevicePicker,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          if (_everConnected)
-                            _CallControl(
-                              label: 'Reactions',
-                              caption: 'React',
-                              icon: Icons.emoji_emotions_outlined,
-                              onTap: _toggleReactions,
-                            ),
-                          const SizedBox(width: 10),
-                          _CallControl(
-                            label: 'End call',
-                            caption: 'End',
-                            icon: Icons.call_end,
-                            color: Colors.redAccent,
-                            onTap: () => _finish(action: 'end'),
-                            prominent: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              _buildQuickRepliesOverlay(),
-              _buildReactionsOverlay(),
-            ],
+                _buildQuickRepliesOverlay(),
+                _buildReactionsOverlay(),
+              ],
+            ),
           ),
         ),
-      ),
       );
     });
   }
@@ -1582,7 +1583,10 @@ class _CallScreenState extends State<CallScreen> {
             children: [
               const Text(
                 'Decline with message',
-                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -1594,7 +1598,8 @@ class _CallScreenState extends State<CallScreen> {
                     onTap: () => _declineWithReply(reply),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
                         color: const Color(0xFF292A2F),
                         borderRadius: BorderRadius.circular(12),
@@ -1602,7 +1607,8 @@ class _CallScreenState extends State<CallScreen> {
                       ),
                       child: Text(
                         reply.template,
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 13),
                       ),
                     ),
                   );
@@ -1789,7 +1795,11 @@ class _CallScreenState extends State<CallScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
+            AnimatedContainer(
+              duration: reduceMotionOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               width: 8,
               height: 8,
               decoration: BoxDecoration(
@@ -1798,12 +1808,29 @@ class _CallScreenState extends State<CallScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              shown,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+            AnimatedSwitcher(
+              duration: reduceMotionOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: animation.drive(
+                    Tween<double>(begin: 0.96, end: 1),
+                  ),
+                  child: child,
+                ),
+              ),
+              child: Text(
+                shown,
+                key: ValueKey('$_status-$_remoteCameraOff'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -1844,29 +1871,57 @@ class _CallControl extends StatelessWidget {
           children: [
             Tooltip(
               message: label,
-              child: Material(
-                color: color,
-                borderRadius: BorderRadius.circular(prominent ? 27 : 18),
-                child: InkWell(
-                  onTap: onTap,
+              child: AnimatedContainer(
+                duration: reduceMotionOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 150),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  color: color,
                   borderRadius: BorderRadius.circular(prominent ? 27 : 18),
-                  child: SizedBox.square(
-                    dimension: size,
-                    child: Center(
-                      child: busy
-                          ? const SizedBox.square(
-                              dimension: 19,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              icon,
-                              size: prominent ? 25 : 22,
-                              color:
-                                  onTap == null ? Colors.white38 : Colors.white,
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(prominent ? 27 : 18),
+                  child: InkWell(
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(prominent ? 27 : 18),
+                    child: SizedBox.square(
+                      dimension: size,
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: reduceMotionOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 140),
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(
+                            scale: animation.drive(
+                              Tween<double>(begin: 0.82, end: 1),
                             ),
+                            child: FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            ),
+                          ),
+                          child: busy
+                              ? const SizedBox.square(
+                                  key: ValueKey('busy'),
+                                  dimension: 19,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Icon(
+                                  icon,
+                                  key: ValueKey(icon),
+                                  size: prominent ? 25 : 22,
+                                  color: onTap == null
+                                      ? Colors.white38
+                                      : Colors.white,
+                                ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

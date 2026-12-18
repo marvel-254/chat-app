@@ -68,16 +68,11 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    expect(find.text('Private chat for your\ninner circle.'), findsOneWidget);
+    expect(find.text('Private chat for your\nclosest people.'), findsOneWidget);
 
-    await tester.tap(find.text('Show me circles'));
+    await tester.tap(find.text('Show me groups'));
     await tester.pumpAndSettle();
-    expect(find.text('Create circles for\nfamily, squad, work.'),
-        findsOneWidget);
-
-    await tester.tap(find.text('Show me music'));
-    await tester.pumpAndSettle();
-    expect(find.text('Share tracks, voice notes,\nreplies — instant.'),
+    expect(find.text('Create private groups for\nfamily, squad, work.'),
         findsOneWidget);
 
     await tester.tap(find.text('Personalize'));
@@ -109,15 +104,14 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Go to page 1 of 4'), findsOneWidget);
-    expect(find.bySemanticsLabel('Go to page 3 of 4'), findsOneWidget);
-    expect(find.bySemanticsLabel('Go to page 4 of 4'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 1 of 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 2 of 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 3 of 3'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Go to page 3 of 4'));
+    await tester.tap(find.bySemanticsLabel('Go to page 3 of 3'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Share tracks, voice notes,\nreplies — instant.'),
-        findsOneWidget);
+    expect(find.text('Tailor your space.'), findsOneWidget);
   });
 
   testWidgets('each page carries its own 3D prop', (tester) async {
@@ -127,13 +121,9 @@ void main() {
     expect(_image(AuthArt.chat), findsOneWidget);
     expect(_image(AuthArt.bolt), findsNothing);
 
-    await tester.tap(find.text('Show me circles'));
+    await tester.tap(find.text('Show me groups'));
     await tester.pumpAndSettle();
     expect(_image(AuthArt.circle), findsOneWidget);
-
-    await tester.tap(find.text('Show me music'));
-    await tester.pumpAndSettle();
-    expect(_image(AuthArt.bolt), findsOneWidget);
   });
 
   testWidgets('first-run route renders before animation completes',
@@ -141,7 +131,7 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: false));
     await tester.pump();
 
-    expect(find.text('Private chat for your\ninner circle.'), findsOneWidget);
+    expect(find.text('Private chat for your\nclosest people.'), findsOneWidget);
 
     // Let the staggered entrance finish so no timers are left pending.
     await tester.pump(const Duration(seconds: 2));
@@ -157,9 +147,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Advance to last page and tap "Let's go"
-      await tester.tap(find.text('Show me circles'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Show me music'));
+      await tester.tap(find.text('Show me groups'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Personalize'));
       await tester.pumpAndSettle();
@@ -185,9 +173,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Advance to last page and tap "Let's go"
-      await tester.tap(find.text('Show me circles'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Show me music'));
+      await tester.tap(find.text('Show me groups'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Personalize'));
       await tester.pumpAndSettle();

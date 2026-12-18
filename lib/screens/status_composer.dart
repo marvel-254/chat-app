@@ -163,7 +163,8 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       final tempDir = await getTemporaryDirectory();
       final tempFile = File('${tempDir.path}/$fileName');
       await tempFile.writeAsBytes(bytes, flush: true);
-      
+      if (!mounted) return;
+
       final editedBytes = await Navigator.push<Uint8List>(
         context,
         MaterialPageRoute(

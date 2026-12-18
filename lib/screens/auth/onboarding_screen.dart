@@ -40,7 +40,7 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const int _pageCount = 4;
+  static const int _pageCount = 3;
   bool _continuing = false;
   String? _persistenceError;
   PageController? _pageController;
@@ -194,35 +194,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_currentPage == 0) {
       OnboardingAnalytics.logEvent(
         OnboardingAnalytics.eventTryDemo,
-        params: {'page': 0, 'demo': 'circles'},
+        params: {'page': 0, 'demo': 'groups'},
       );
-      _showCircleBuilderDemo();
-    } else if (_currentPage == 1) {
-      OnboardingAnalytics.logEvent(
-        OnboardingAnalytics.eventTryDemo,
-        params: {'page': 1, 'demo': 'music_share'},
-      );
-      _showMusicShareDemo();
+      _showGroupBuilderDemo();
     }
   }
 
-  void _showCircleBuilderDemo() {
+  void _showGroupBuilderDemo() {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const _CircleBuilderDemo(),
-    );
-  }
-
-  void _showMusicShareDemo() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _MusicShareDemo(),
+      builder: (_) => const _GroupBuilderDemo(),
     );
   }
 
@@ -252,7 +236,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       pagePosition: _pagePosition,
                       onTap: () => _jumpOrAnimateTo(0, reduce),
                       child: _OnboardingPage(
-                        title: 'Private chat for your\ninner circle.',
+                        title: 'Private chat for your\nclosest people.',
                         subtitle:
                             'No ads. No algorithms. Just the people who feel like home.',
                         artwork: _PropArtwork(
@@ -269,7 +253,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       pagePosition: _pagePosition,
                       onTap: () => _jumpOrAnimateTo(1, reduce),
                       child: _OnboardingPage(
-                        title: 'Create circles for\nfamily, squad, work.',
+                        title:
+                            'Create private groups for\nfamily, squad, work.',
                         subtitle:
                             'Each with its own vibe. Drag to reorder. Long-press for options.',
                         artwork: _PropArtwork(
@@ -285,24 +270,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       pageIndex: 2,
                       pagePosition: _pagePosition,
                       onTap: () => _jumpOrAnimateTo(2, reduce),
-                      child: _OnboardingPage(
-                        title: 'Share tracks, voice notes,\nreplies — instant.',
-                        subtitle:
-                            'Even offline. Music, messages, moments. All in one thread.',
-                        artwork: _PropArtwork(
-                          asset: AuthArt.bolt,
-                          aspectRatio: AuthArt.boltAspect,
-                          height: 244,
-                          shadow: false,
-                          pageIndex: 2,
-                          pagePosition: _pagePosition,
-                        ),
-                      ),
-                    ),
-                    _Carousel3DCard(
-                      pageIndex: 3,
-                      pagePosition: _pagePosition,
-                      onTap: () => _jumpOrAnimateTo(3, reduce),
                       child: _OnboardingSurveyPage(
                         selections: _surveySelections,
                         onToggle: (option) {
@@ -343,16 +310,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 child: InkWell(
                                   onTap: () => _jumpOrAnimateTo(i, reduce),
                                   borderRadius: BorderRadius.circular(20),
-                                  hoverColor: Theme.of(context).colorScheme.primary
+                                  hoverColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary
                                       .withValues(alpha: 0.08),
-                                  focusColor: Theme.of(context).colorScheme.primary
+                                  focusColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary
                                       .withValues(alpha: 0.15),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 18, horizontal: 8),
                                     child: _PageIndicatorDot(
                                       isActive: _currentPage == i,
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ),
@@ -382,18 +354,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         onPressed:
                                             _continuing ? null : _nextPage,
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              Theme.of(context).colorScheme.primary,
-                                          foregroundColor:
-                                              Theme.of(context).colorScheme.onPrimary,
+                                          backgroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          foregroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .onPrimary,
                                           disabledBackgroundColor:
-                                              Theme.of(context).colorScheme.primary
+                                              Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
                                                   .withValues(alpha: 0.7),
                                           shape: const StadiumBorder(),
                                           elevation: 0,
                                           animationDuration:
-                                              const Duration(
-                                                  milliseconds: 200),
+                                              const Duration(milliseconds: 200),
                                         ),
                                         child: _continuing
                                             ? SizedBox(
@@ -401,11 +376,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                 height: 21,
                                                 child:
                                                     CircularProgressIndicator(
-                                                      strokeWidth: 2.3,
-                                                      color:
-                                                          app_colors.P
-                                                              .darkOnAccent,
-                                                    ),
+                                                  strokeWidth: 2.3,
+                                                  color:
+                                                      app_colors.P.darkOnAccent,
+                                                ),
                                               )
                                             : Row(
                                                 mainAxisAlignment:
@@ -413,9 +387,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                 children: [
                                                   Text(
                                                     switch (_currentPage) {
-                                                      0 => 'Show me circles',
-                                                      1 => 'Show me music',
-                                                      2 => 'Personalize',
+                                                      0 => 'Show me groups',
+                                                      1 => 'Personalize',
                                                       _ => "Let's go",
                                                     },
                                                     style: AppText.button,
@@ -424,12 +397,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                   Icon(
                                                     switch (_currentPage) {
                                                       0 =>
-                                                          Icons.group_add_rounded,
-                                                      1 =>
-                                                          Icons.music_note_rounded,
-                                                      2 => Icons.tune_rounded,
-                                                      _ =>
-                                                          Icons.rocket_launch_rounded,
+                                                        Icons.group_add_rounded,
+                                                      1 => Icons.tune_rounded,
+                                                      _ => Icons
+                                                          .rocket_launch_rounded,
                                                     },
                                                     size: 20,
                                                   ),
@@ -443,23 +414,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         width: double.infinity,
                                         height: 48,
                                         child: OutlinedButton.icon(
-                                          onPressed:
-                                              () => goToSignUp(context),
+                                          onPressed: () => goToSignUp(context),
                                           icon: const Icon(
                                               Icons.person_add_rounded,
                                               size: 18),
                                           label: Text(
                                             'Create account',
-                                            style:
-                                                AppText.button.copyWith(
+                                            style: AppText.button.copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor:
-                                                Theme.of(context).colorScheme.primary,
+                                            foregroundColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                             side: BorderSide(
-                                              color: Theme.of(context).colorScheme.primary,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
                                               width: 1.5,
                                             ),
                                             shape: const StadiumBorder(),
@@ -471,23 +443,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         width: double.infinity,
                                         height: 48,
                                         child: OutlinedButton.icon(
-                                          onPressed:
-                                              () => goToSignIn(context),
-                                          icon: const Icon(
-                                              Icons.login_rounded,
+                                          onPressed: () => goToSignIn(context),
+                                          icon: const Icon(Icons.login_rounded,
                                               size: 18),
                                           label: Text(
                                             'Sign in',
-                                            style:
-                                                AppText.button.copyWith(
+                                            style: AppText.button.copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor:
-                                                Theme.of(context).colorScheme.primary,
+                                            foregroundColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                             side: BorderSide(
-                                              color: Theme.of(context).colorScheme.primary,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
                                               width: 1.5,
                                             ),
                                             shape: const StadiumBorder(),
@@ -495,32 +467,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         ),
                                       ),
                                     ],
-                                    if (_currentPage < 2) ...[
+                                    if (_currentPage == 0) ...[
                                       SizedBox(height: 10),
                                       SizedBox(
                                         width: double.infinity,
                                         height: 48,
                                         child: OutlinedButton.icon(
                                           onPressed: _openDemo,
-                                          icon: Icon(
-                                            _currentPage == 0
-                                                ? Icons.group_add_rounded
-                                                : Icons.music_note_rounded,
+                                          icon: const Icon(
+                                            Icons.group_add_rounded,
                                             size: 18,
                                           ),
                                           label: Text(
-                                            _currentPage == 0
-                                                ? 'Try circles demo'
-                                                : 'Try music share demo',
+                                            'Try groups demo',
                                             style: AppText.button.copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor:
-                                                Theme.of(context).colorScheme.primary,
+                                            foregroundColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                             side: BorderSide(
-                                              color: Theme.of(context).colorScheme.primary,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
                                               width: 1.5,
                                             ),
                                             shape: const StadiumBorder(),
@@ -532,15 +503,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     if (_persistenceError != null)
                                       Container(
                                         width: double.infinity,
-                                        padding:
-                                            const EdgeInsets.all(12),
+                                        padding: const EdgeInsets.all(12),
                                         margin:
                                             const EdgeInsets.only(bottom: 10),
                                         decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.error
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error
                                               .withValues(alpha: 0.10),
                                           border: Border.all(
-                                              color: Theme.of(context).colorScheme.error
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .error
                                                   .withValues(alpha: 0.35)),
                                           borderRadius:
                                               BorderRadius.circular(14),
@@ -550,14 +524,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Icon(Icons.error_outline,
-                                                color: Theme.of(context).colorScheme.error,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .error,
                                                 size: 20),
                                             SizedBox(width: 10),
                                             Expanded(
                                               child: Text(
                                                 _persistenceError!,
                                                 style: TextStyle(
-                                                  color: Theme.of(context).colorScheme.error,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .error,
                                                   fontSize: 13,
                                                   height: 1.35,
                                                 ),
@@ -608,7 +586,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 18, vertical: 12),
-                              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -720,51 +700,47 @@ class _OnboardingPageState extends State<_OnboardingPage>
                 children: [
                   // Title with fade + slide
                   AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) {
-                      return Opacity(
-                        opacity: _fadeTitle.value,
-                        child: Transform.translate(
-                          offset: Offset(0, _slideTitle.value),
-                          child: Text(
-                            widget.title,
-                            style:
-                                compact ? AppText.displayLG : AppText.displayXL,
-                          ),
-                        ),
-                      );
-                    },
+                    animation: _slideTitle,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(0, _slideTitle.value),
+                      child: child,
+                    ),
+                    child: FadeTransition(
+                      opacity: _fadeTitle,
+                      child: Text(
+                        widget.title,
+                        style: compact ? AppText.displayLG : AppText.displayXL,
+                      ),
+                    ),
                   ),
                   SizedBox(height: 13),
                   // Subtitle with fade + slide
                   AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) {
-                      return Opacity(
-                        opacity: _fadeSubtitle.value,
-                        child: Transform.translate(
-                          offset: Offset(0, _slideSubtitle.value),
-                          child: Text(
-                            widget.subtitle,
-                            style: AppText.body,
-                          ),
-                        ),
-                      );
-                    },
+                    animation: _slideSubtitle,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(0, _slideSubtitle.value),
+                      child: child,
+                    ),
+                    child: FadeTransition(
+                      opacity: _fadeSubtitle,
+                      child: Text(
+                        widget.subtitle,
+                        style: AppText.body,
+                      ),
+                    ),
                   ),
                   SizedBox(height: compact ? 16 : 28),
                   // Artwork with fade + slide
                   AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) {
-                      return Opacity(
-                        opacity: _fadeArtwork.value,
-                        child: Transform.translate(
-                          offset: Offset(0, _slideArtwork.value),
-                          child: widget.artwork,
-                        ),
-                      );
-                    },
+                    animation: _slideArtwork,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(0, _slideArtwork.value),
+                      child: child,
+                    ),
+                    child: FadeTransition(
+                      opacity: _fadeArtwork,
+                      child: widget.artwork,
+                    ),
                   ),
                 ],
               ),
@@ -782,7 +758,6 @@ class _PropArtwork extends StatelessWidget {
     required this.asset,
     required this.aspectRatio,
     required this.height,
-    this.shadow = true,
     this.pageIndex = 0,
     this.pagePosition,
   });
@@ -790,7 +765,6 @@ class _PropArtwork extends StatelessWidget {
   final String asset;
   final double aspectRatio;
   final double height;
-  final bool shadow;
   final int pageIndex;
   final ValueNotifier<double>? pagePosition;
 
@@ -824,7 +798,6 @@ class _PropArtwork extends StatelessWidget {
       asset: asset,
       height: height,
       aspectRatio: aspectRatio,
-      shadow: shadow,
       floatAmplitude: 5,
       parallax: 12,
     );
@@ -1013,20 +986,21 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
 
-/// Interactive circle builder demo for onboarding page 2.
-class _CircleBuilderDemo extends StatefulWidget {
-  const _CircleBuilderDemo();
+/// Interactive group builder demo for onboarding page 2.
+class _GroupBuilderDemo extends StatefulWidget {
+  const _GroupBuilderDemo();
 
   @override
-  State<_CircleBuilderDemo> createState() => _CircleBuilderDemoState();
+  State<_GroupBuilderDemo> createState() => _GroupBuilderDemoState();
 }
 
-class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
+class _GroupBuilderDemoState extends State<_GroupBuilderDemo> {
   final List<_DemoMember> _members = [
     _DemoMember(
       name: 'You',
       isCurrentUser: true,
-      avatarColor: const Color(0xFFD4FF00), // volt - default, will be overridden in initState
+      avatarColor: const Color(
+          0xFFD4FF00), // volt - default, will be overridden in initState
     ),
   ];
   final TextEditingController _nameController = TextEditingController();
@@ -1093,7 +1067,7 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
               children: [
                 Expanded(
                   child: Text(
-                    'Try Circles',
+                    'Try Groups',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 20,
@@ -1110,8 +1084,9 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
             ),
             SizedBox(height: 8),
             Text(
-              'Add people to your circle. Drag to reorder (in the app).',
-              style: AppText.body.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              'Add people to your group. Drag to reorder (in the app).',
+              style: AppText.body.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             SizedBox(height: 20),
             // Member avatars
@@ -1134,10 +1109,13 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
                   Expanded(
                     child: TextField(
                       controller: _nameController,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         hintText: 'Add a name...',
-                        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        hintStyle: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant),
                         filled: true,
                         fillColor: Theme.of(context).colorScheme.surface,
                         border: OutlineInputBorder(
@@ -1146,8 +1124,9 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 2),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 14),
@@ -1171,19 +1150,19 @@ class _CircleBuilderDemoState extends State<_CircleBuilderDemo> {
                 ],
               ),
             SizedBox(height: 16),
-            // Preview of the circle card
+            // Preview of the group card
             if (_members.length > 1) ...[
               Divider(color: Theme.of(context).colorScheme.outline),
               SizedBox(height: 12),
               Text(
-                'Circle Preview',
+                'Group Preview',
                 style: AppText.body.copyWith(
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               SizedBox(height: 12),
-              _CircleCardPreview(members: _members),
+              _GroupCardPreview(members: _members),
             ],
           ],
         ),
@@ -1269,7 +1248,8 @@ class _DemoAvatar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
-                border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
+                border: Border.all(
+                    color: Theme.of(context).colorScheme.surface, width: 2),
               ),
               child: const Icon(Icons.check_rounded,
                   size: 12, color: Colors.white),
@@ -1280,8 +1260,8 @@ class _DemoAvatar extends StatelessWidget {
   }
 }
 
-class _CircleCardPreview extends StatelessWidget {
-  const _CircleCardPreview({required this.members});
+class _GroupCardPreview extends StatelessWidget {
+  const _GroupCardPreview({required this.members});
 
   final List<_DemoMember> members;
 
@@ -1324,7 +1304,7 @@ class _CircleCardPreview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'My Circle',
+                  'My Group',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 16,
@@ -1351,471 +1331,6 @@ class _CircleCardPreview extends StatelessWidget {
     );
   }
 }
-
-/// Music share demo for onboarding page 3.
-class _MusicShareDemo extends StatefulWidget {
-  const _MusicShareDemo();
-
-  @override
-  State<_MusicShareDemo> createState() => _MusicShareDemoState();
-}
-
-class _MusicShareDemoState extends State<_MusicShareDemo>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 400),
-  );
-  late final Animation<double> _slideAnimation =
-      Tween<double>(begin: 1.0, end: 0.0).animate(
-          CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-  late final Animation<double> _fadeAnimation =
-      Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(
-          parent: _controller, curve: const Interval(0.2, 1.0)));
-
-  bool _showShareSheet = false;
-  int _selectedCircle = 0;
-
-  static final _demoTrack = _DemoTrack(
-    title: 'Late Night Drive',
-    artist: 'Synthwave Collective',
-    artworkUrl: 'https://picsum.photos/seed/bro-music/300/300.jpg',
-    duration: 234,
-  );
-
-  static final _demoCircles = [
-    _DemoCircle(name: 'Family', memberCount: 4, color: Color(0xFF64B5F6)),
-    _DemoCircle(name: 'Squad', memberCount: 6, color: Color(0xFF00E676)),
-    _DemoCircle(name: 'Work', memberCount: 8, color: Color(0xFFFFB74D)),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) setState(() => _showShareSheet = true);
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Stack(
-        children: [
-          // Background track card
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Try Music Share',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 16),
-                _TrackCard(
-                    track: _demoTrack,
-                    onTap: () {
-                      setState(() => _showShareSheet = true);
-                      _controller.forward(from: 0);
-                    }),
-              ],
-            ),
-          ),
-          // Share sheet overlay
-          if (_showShareSheet)
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                return Positioned.fill(
-                  child: Material(
-                    color: Colors.black
-                        .withValues(alpha: 0.4 * _fadeAnimation.value),
-                    child: GestureDetector(
-                      onTap: () {
-                        _controller.reverse().then((_) {
-                          if (mounted) setState(() => _showShareSheet = false);
-                        });
-                      },
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Transform.translate(
-                          offset: Offset(0, _slideAnimation.value * 400),
-                          child: _ShareSheetContent(
-                            track: _demoTrack,
-                            circles: _demoCircles,
-                            selectedCircle: _selectedCircle,
-                            onCircleChanged: (i) =>
-                                setState(() => _selectedCircle = i),
-                            onShare: () {
-                              _controller.reverse().then((_) {
-                                if (mounted) {
-                                  setState(() => _showShareSheet = false);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                          'Shared to ${_demoCircles[_selectedCircle].name}!'),
-                                      backgroundColor: Theme.of(context).colorScheme.primary,
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              });
-                            },
-                            onClose: () {
-                              _controller.reverse().then((_) {
-                                if (mounted) {
-                                  setState(() => _showShareSheet = false);
-                                }
-                              });
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DemoTrack {
-  const _DemoTrack({
-    required this.title,
-    required this.artist,
-    required this.artworkUrl,
-    required this.duration,
-  });
-  final String title;
-  final String artist;
-  final String artworkUrl;
-  final int duration;
-}
-
-class _DemoCircle {
-  const _DemoCircle({
-    required this.name,
-    required this.memberCount,
-    required this.color,
-  });
-  final String name;
-  final int memberCount;
-  final Color color;
-}
-
-class _TrackCard extends StatelessWidget {
-  const _TrackCard({
-    required this.track,
-    required this.onTap,
-  });
-
-  final _DemoTrack track;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return PressScale(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).colorScheme.outline),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.network(
-                track.artworkUrl,
-                width: 64,
-                height: 64,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 64,
-                  height: 64,
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child:
-                      Icon(Icons.music_note, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
-              ),
-            ),
-            SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.title,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    track.artist,
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    '${track.duration ~/ 60}:${(track.duration % 60).toString().padLeft(2, '0')}',
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.ios_share_rounded,
-              color: Theme.of(context).colorScheme.primary,
-              size: 24,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ShareSheetContent extends StatelessWidget {
-  const _ShareSheetContent({
-    required this.track,
-    required this.circles,
-    required this.selectedCircle,
-    required this.onCircleChanged,
-    required this.onShare,
-    required this.onClose,
-  });
-
-  final _DemoTrack track;
-  final List<_DemoCircle> circles;
-  final int selectedCircle;
-  final ValueChanged<int> onCircleChanged;
-  final VoidCallback onShare;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Handle bar
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.outline,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          // Track info
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    track.artworkUrl,
-                    width: 56,
-                    height: 56,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 56,
-                      height: 56,
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      child: Icon(Icons.music_note,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Share to circle',
-                        style:
-                            TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                      Text(
-                        track.title,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        track.artist,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.close_rounded,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  onPressed: onClose,
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: Theme.of(context).colorScheme.outline),
-          // Circle selection
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    'Choose a circle',
-                    style: AppText.body.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-                SizedBox(height: 12),
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: circles.length,
-                  separatorBuilder: (_, __) => Divider(
-                    height: 1,
-                    color: Theme.of(context).colorScheme.outline,
-                    indent: 64,
-                    endIndent: 20,
-                  ),
-                  itemBuilder: (context, i) {
-                    final circle = circles[i];
-                    final isSelected = i == selectedCircle;
-                    return InkWell(
-                      onTap: () => onCircleChanged(i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 14),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: circle.color.withValues(alpha: 0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.group_rounded,
-                                color: circle.color,
-                                size: 22,
-                              ),
-                            ),
-                            SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    circle.name,
-                                    style: TextStyle(
-                                      color: Theme.of(context).colorScheme.onSurface,
-                                      fontSize: 16,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${circle.memberCount} members',
-                                    style: TextStyle(
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                        fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (isSelected)
-                              Icon(
-                                Icons.check_circle_rounded,
-                                color: Theme.of(context).colorScheme.primary,
-                                size: 24,
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: Theme.of(context).colorScheme.outline),
-          // Share button
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: FilledButton.icon(
-              onPressed: onShare,
-              icon: const Icon(Icons.send_rounded, size: 20),
-              label: const Text('Share Track'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                minimumSize: const Size(double.infinity, 52),
-                shape: const StadiumBorder(),
-                textStyle: AppText.button,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 
 class _Carousel3DCard extends StatelessWidget {
   const _Carousel3DCard({
@@ -1869,12 +1384,15 @@ class _Carousel3DCard extends StatelessWidget {
                       vertical: 16,
                     ),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.78),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surface
+                          .withValues(alpha: 0.78),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
                         color: Theme.of(context).colorScheme.primary.withValues(
-                          alpha: isActive ? 0.28 : 0.08,
-                        ),
+                              alpha: isActive ? 0.28 : 0.08,
+                            ),
                         width: isActive ? 1.5 : 1.0,
                       ),
                       boxShadow: [
@@ -1927,14 +1445,14 @@ class _OnboardingSurveyPage extends StatelessWidget {
     (
       id: 'work',
       label: 'Work & Projects',
-      subtitle: 'Focused circles without the noise',
+      subtitle: 'Focused groups without the noise',
       icon: Icons.work_rounded,
     ),
     (
-      id: 'music',
-      label: 'Music & Hangouts',
-      subtitle: 'Share tracks and listen together',
-      icon: Icons.headphones_rounded,
+      id: 'hangouts',
+      label: 'Hobbies & Hangouts',
+      subtitle: 'Share photos, plans, and everyday moments',
+      icon: Icons.photo_camera_back_rounded,
     ),
   ];
 
@@ -1963,7 +1481,10 @@ class _OnboardingSurveyPage extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -1983,7 +1504,7 @@ class _OnboardingSurveyPage extends StatelessWidget {
                   ),
                   SizedBox(height: 10),
                   Text(
-                    'Pick what matters most so we can set up your first circles.',
+                    'Pick what matters most so we can set up your first groups.',
                     textAlign: TextAlign.center,
                     style: AppText.body.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2005,13 +1526,22 @@ class _OnboardingSurveyPage extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: selected
-                                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.14)
-                                : Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.14)
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .surface
+                                    .withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: selected
                                   ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.16),
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withValues(alpha: 0.16),
                               width: selected ? 1.5 : 1.0,
                             ),
                           ),
@@ -2043,13 +1573,17 @@ class _OnboardingSurveyPage extends StatelessWidget {
                                       opt.label,
                                       style: AppText.body.copyWith(
                                         fontWeight: FontWeight.w600,
-                                        color: Theme.of(context).colorScheme.onSurface,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
                                       ),
                                     ),
                                     Text(
                                       opt.subtitle,
                                       style: AppText.caption.copyWith(
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                       ),
                                     ),
                                   ],
@@ -2061,7 +1595,10 @@ class _OnboardingSurveyPage extends StatelessWidget {
                                     : Icons.radio_button_unchecked_rounded,
                                 color: selected
                                     ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                        .withValues(alpha: 0.5),
                                 size: 22,
                               ),
                             ],

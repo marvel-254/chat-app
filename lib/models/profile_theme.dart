@@ -5,8 +5,6 @@ class ProfileTheme {
     this.coverImagePath,
     this.musicPath,
     this.musicName,
-    this.animatedAvatarEnabled = false,
-    this.animatedAvatarPath,
     this.statusMessage,
   });
 
@@ -14,8 +12,6 @@ class ProfileTheme {
   final String? coverImagePath;
   final String? musicPath;
   final String? musicName;
-  final bool animatedAvatarEnabled;
-  final String? animatedAvatarPath;
   final String? statusMessage;
 
   factory ProfileTheme.fromJson(Map<String, dynamic> json) => ProfileTheme(
@@ -23,9 +19,6 @@ class ProfileTheme {
         coverImagePath: json['cover_image_path'] as String?,
         musicPath: json['profile_music_path'] as String?,
         musicName: json['profile_music_name'] as String?,
-        animatedAvatarEnabled:
-            json['animated_avatar_enabled'] as bool? ?? false,
-        animatedAvatarPath: json['animated_avatar_path'] as String?,
         statusMessage: json['profile_status'] as String?,
       );
 
@@ -34,8 +27,6 @@ class ProfileTheme {
         'cover_image_path': coverImagePath,
         'profile_music_path': musicPath,
         'profile_music_name': musicName,
-        'animated_avatar_enabled': animatedAvatarEnabled,
-        'animated_avatar_path': animatedAvatarPath,
         'profile_status': statusMessage,
       };
 }

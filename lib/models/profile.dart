@@ -108,6 +108,9 @@ class Profile {
     return user.isNotEmpty ? user : 'User';
   }
 
+  /// The profile's persisted status message, if any.
+  String? get statusMessage => theme.statusMessage;
+
   /// First character used for the avatar, uppercased.
   String get peerInitial {
     final name = label;
@@ -129,6 +132,10 @@ class Conversation {
   final int unreadCount;
   final bool isLocked;
   final int missedCallCount;
+  final bool isGroup;
+  final String? groupId;
+  final String? groupName;
+  final String? groupAvatarPath;
 
   Conversation({
     required this.id,
@@ -144,6 +151,10 @@ class Conversation {
     this.unreadCount = 0,
     this.isLocked = false,
     this.missedCallCount = 0,
+    this.isGroup = false,
+    this.groupId,
+    this.groupName,
+    this.groupAvatarPath,
   });
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
@@ -164,16 +175,39 @@ class Conversation {
         unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
         isLocked: (json['is_locked'] as bool?) ?? false,
         missedCallCount: (json['missed_call_count'] as num?)?.toInt() ?? 0,
+        isGroup: json['is_group'] as bool? ?? false,
+        groupId: json['group_id'] as String?,
+        groupName: json['group_name'] as String?,
+        groupAvatarPath: json['group_avatar_path'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
+        if (messages != null)
+          'messages': messages!.map((message) => message.toJson()).toList(),
+        'last_message': lastMessage,
+        'last_message_at': lastMessageAt?.toIso8601String(),
+        'peer_id': peerId,
+        'peer_username': peerUsername,
+        'peer_display_name': peerDisplayName,
+        'peer_avatar_url': peerAvatarUrl,
+        'unread_count': unreadCount,
+        'is_locked': isLocked,
+        'missed_call_count': missedCallCount,
+        'is_group': isGroup,
+        'group_id': groupId,
+        'group_name': groupName,
+        'group_avatar_path': groupAvatarPath,
       };
 
-  /// The display name to show for the other participant of this DM.
+  /// The display name for the other participant, or the group name.
   String get peerLabel {
+    if (isGroup) {
+      final group = groupName?.trim();
+      return group != null && group.isNotEmpty ? group : 'Group';
+    }
     final name = peerDisplayName?.trim();
     if (name != null && name.isNotEmpty) return name;
     final user = peerUsername?.trim();
@@ -186,6 +220,10 @@ class Conversation {
   /// (e.g. "Chat") never produces a misleading initial; returns '?' if the
   /// peer has no display name or username.
   String get peerInitial {
+    if (isGroup) {
+      final group = groupName?.trim();
+      return group != null && group.isNotEmpty ? group[0].toUpperCase() : 'G';
+    }
     final name = peerDisplayName?.trim();
     if (name != null && name.isNotEmpty) return name[0].toUpperCase();
     final user = peerUsername?.trim();
@@ -195,6 +233,7 @@ class Conversation {
 
   /// Enough of a Profile to render the chat header before the full fetch.
   Profile? toPeerProfile() {
+    if (isGroup) return null;
     final id = peerId;
     if (id == null || id.isEmpty) return null;
     return Profile(
@@ -289,6 +328,10 @@ class Message {
         'pinned_at': pinnedAt?.toIso8601String(),
         'edited_at': editedAt?.toIso8601String(),
         'original_content': originalContent,
+        'read_by_peer': readByPeer,
+        'reply_to_id': replyToId,
+        'forward_from_id': forwardFromId,
+        'reactions': reactions,
       };
 }
 
