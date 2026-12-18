@@ -229,7 +229,8 @@ token_verifications = 30
 web3 = 30
 
 [auth.captcha]
-# Turnstile was removed from the app; server-side auth_guard migration replaces bot protection.
+# CAPTCHA remains disabled until its provider and client challenge are configured.
+# Sign-in and sign-up abuse is limited by the Auth per-IP rate limit above.
 enabled = false
 
 [auth.email]
