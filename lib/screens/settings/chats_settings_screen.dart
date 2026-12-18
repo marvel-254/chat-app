@@ -7,6 +7,7 @@ import '../../models/profile.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../ui/states.dart';
+import '../../widgets/cached_image.dart';
 
 class ChatsSettingsScreen extends StatefulWidget {
   const ChatsSettingsScreen({super.key, this.loadProfile});
@@ -30,7 +31,11 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
     ('solid_light', 'Solid Light', [Color(0xFFF8F9FA), Color(0xFFF8F9FA)]),
     ('gradient_volt', 'Volt Gradient', [Color(0xFFD4FF00), Color(0xFF9BFF00)]),
     ('gradient_blue', 'Blue Gradient', [Color(0xFF3B82F6), Color(0xFF06B6D4)]),
-    ('gradient_purple', 'Purple Gradient', [Color(0xFF8B5CF6), Color(0xFFEC4899)]),
+    (
+      'gradient_purple',
+      'Purple Gradient',
+      [Color(0xFF8B5CF6), Color(0xFFEC4899)]
+    ),
   ];
   Duration? _defaultMessageExpiry;
   bool _saving = false;
@@ -178,7 +183,9 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                         children: [
                           Text('Message expiry',
                               style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 10),
                           DropdownButtonFormField<Duration?>(
@@ -207,7 +214,9 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                           const SizedBox(height: 24),
                           Text('Chat background',
                               style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 10),
                           Wrap(spacing: 10, runSpacing: 10, children: [
@@ -225,12 +234,17 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                   width: 112,
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.surface,
+                                    color:
+                                        Theme.of(context).colorScheme.surface,
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
                                         color: _chatBackground == option.$1
-                                            ? Theme.of(context).colorScheme.primary
-                                            : Theme.of(context).colorScheme.outline,
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .outline,
                                         width: _chatBackground == option.$1
                                             ? 2
                                             : 1),
@@ -260,16 +274,19 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                  color: Theme.of(context).colorScheme.onSurface,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurface,
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w500,
                                                 ),
                                               ),
                                             ),
                                             if (_chatBackground == option.$1)
-                                              Icon(
-                                                  Icons.check_circle_rounded,
-                                                  color: Theme.of(context).colorScheme.primary,
+                                              Icon(Icons.check_circle_rounded,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
                                                   size: 14),
                                           ],
                                         ),
@@ -287,8 +304,12 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                       color: _chatBackground == 'custom'
-                                          ? Theme.of(context).colorScheme.primary
-                                          : Theme.of(context).colorScheme.outline,
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .outline,
                                       width:
                                           _chatBackground == 'custom' ? 2 : 1),
                                 ),
@@ -299,13 +320,15 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                       Container(
                                         height: 48,
                                         decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .surfaceContainerHighest,
                                           borderRadius:
                                               BorderRadius.circular(8),
                                           image: _chatBackgroundImageUrl == null
                                               ? null
                                               : DecorationImage(
-                                                  image: NetworkImage(
+                                                  image: cachedImageProvider(
                                                       _chatBackgroundImageUrl!),
                                                   fit: BoxFit.cover),
                                         ),
@@ -314,7 +337,9 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                                 child: Icon(
                                                     Icons
                                                         .add_photo_alternate_outlined,
-                                                    color: Theme.of(context).colorScheme.onSurfaceVariant))
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant))
                                             : null,
                                       ),
                                       const SizedBox(height: 6),
@@ -330,16 +355,19 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface,
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w500,
                                               ),
                                             ),
                                           ),
                                           if (_chatBackground == 'custom')
-                                            Icon(
-                                                Icons.check_circle_rounded,
-                                                color: Theme.of(context).colorScheme.primary,
+                                            Icon(Icons.check_circle_rounded,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
                                                 size: 14),
                                         ],
                                       ),
@@ -356,8 +384,10 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                           FilledButton(
                               onPressed: _saving ? null : _save,
                               style: FilledButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
-                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.primary,
+                                foregroundColor:
+                                    Theme.of(context).colorScheme.onPrimary,
                                 minimumSize: const Size.fromHeight(50),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14)),
@@ -366,7 +396,10 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                               ),
                               child: _saving
                                   ? BroSpinner(
-                                      size: 20, color: Theme.of(context).colorScheme.onPrimary)
+                                      size: 20,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimary)
                                   : const Text('Save changes')),
                         ],
                       ),

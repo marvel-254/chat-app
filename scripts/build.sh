@@ -8,7 +8,6 @@
 # Usage:
 #   ./scripts/build.sh            # release APK (split per-abi)
 #   ./scripts/build.sh web        # consumer web build
-#   ./scripts/build.sh admin-web  # operator console web build
 #   ./scripts/build.sh --help
 #
 # .env.local must define SUPABASE_URL and SUPABASE_ANON_KEY with the
@@ -27,7 +26,7 @@ if [[ -f .env.local ]]; then
     key="$(echo "$key" | xargs)"
     value="$(echo "$value" | sed 's/^"\(.*\)"$/\1/; s/^'\''\(.*\)'\''$/\1/')"
     case "$key" in
-      SUPABASE_URL|SUPABASE_ANON_KEY|CLOUD_STORAGE_URL|CALL_RELAY_ONLY|FIREBASE_WEB_API_KEY|FIREBASE_WEB_APP_ID|FIREBASE_WEB_SENDER_ID|FIREBASE_WEB_PROJECT_ID|FIREBASE_WEB_VAPID_KEY|TURNSTILE_SITE_KEY)
+      SUPABASE_URL|SUPABASE_ANON_KEY|CLOUD_STORAGE_URL|CALL_RELAY_ONLY|FIREBASE_WEB_API_KEY|FIREBASE_WEB_APP_ID|FIREBASE_WEB_SENDER_ID|FIREBASE_WEB_PROJECT_ID|FIREBASE_WEB_VAPID_KEY|TURNSTILE_SITE_KEY|USE_LIVEKIT|LIVEKIT_URL|GIPHY_API_KEY)
         if [[ -z "${!key:-}" ]]; then export "$key=$value"; fi ;;
     esac
   done < .env.local
@@ -35,7 +34,7 @@ fi
 
 # CI and shell environments can provide the public Supabase client config too.
 # These values are safe for client apps; never pass a service-role key here.
-for key in SUPABASE_URL SUPABASE_ANON_KEY CLOUD_STORAGE_URL CALL_RELAY_ONLY FIREBASE_WEB_API_KEY FIREBASE_WEB_APP_ID FIREBASE_WEB_SENDER_ID FIREBASE_WEB_PROJECT_ID FIREBASE_WEB_VAPID_KEY TURNSTILE_SITE_KEY; do
+for key in SUPABASE_URL SUPABASE_ANON_KEY CLOUD_STORAGE_URL CALL_RELAY_ONLY FIREBASE_WEB_API_KEY FIREBASE_WEB_APP_ID FIREBASE_WEB_SENDER_ID FIREBASE_WEB_PROJECT_ID FIREBASE_WEB_VAPID_KEY TURNSTILE_SITE_KEY USE_LIVEKIT LIVEKIT_URL GIPHY_API_KEY; do
   value="${!key:-}"
   if [[ -n "$value" ]]; then
     DEFINES+=(--dart-define="${key}=${value}")
@@ -117,26 +116,14 @@ case "$TARGET" in
     test -s build/web/app/icons/Icon-192.png
     # Landing page links to the PWA under /app/ and contains no private-only design docs.
     ;;
-  admin-web)
-    ADMIN_BASE_HREF="${ADMIN_BASE_HREF:-/}"
-    ADMIN_OUTPUT_DIR="${ADMIN_OUTPUT_DIR:-build/admin-web}"
-    flutter build web --release \
-      --target lib/admin_main.dart \
-      --base-href "$ADMIN_BASE_HREF" \
-      --output "$ADMIN_OUTPUT_DIR" \
-      "${DEFINES[@]}"
-    test -s "$ADMIN_OUTPUT_DIR/index.html"
-    node scripts/admin-web-index.mjs "$ADMIN_OUTPUT_DIR/index.html"
-    ;;
   --help|-h)
-    echo "Usage: ./scripts/build.sh [apk|web|admin-web]"
+    echo "Usage: ./scripts/build.sh [apk|web]"
     echo "  apk (default): release APK, split per ABI, secrets from .env"
     echo "  web:           web release build (landing page + PWA at /app/), secrets from .env"
-    echo "  admin-web:     separate operator console web build"
     echo "  Env: BASE_HREF defaults to /app/ (override for project-site subpaths)"
     ;;
   *)
-    echo "Unknown target: $TARGET (use: apk, web, admin-web, --help)" >&2
+    echo "Unknown target: $TARGET (use: apk, web, --help)" >&2
     exit 1
     ;;
 esac

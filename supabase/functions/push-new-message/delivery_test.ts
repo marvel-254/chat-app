@@ -58,11 +58,14 @@ Deno.test("message and call pushes route to the correct Android channel", () => 
   const time = Date.parse("2030-01-01T00:00:00.000Z");
   const message = payload({ ...base, kind: "message" as const }, time);
   const call = payload({ ...base, source_id: "c1", kind: "incoming_call" as const }, time);
-  type AndroidEnvelope = { android?: { notification?: { channel_id?: string; sound?: string } } };
+  type AndroidEnvelope = { android?: { notification?: { channel_id?: string; sound?: string; group?: string; groupSummary?: string } } };
   const android = (message as unknown as AndroidEnvelope).android;
   const callAndroid = (call as unknown as AndroidEnvelope).android;
   strictEqual(android?.notification?.channel_id, "bro_messages");
+  strictEqual(android?.notification?.group, "dm");
+  strictEqual(android?.notification?.groupSummary, "New messages");
   strictEqual(callAndroid?.notification?.channel_id, "bro_calls");
+  strictEqual(callAndroid?.notification?.group, undefined);
   strictEqual(callAndroid?.notification?.sound, "default");
   strictEqual("sound" in (android?.notification ?? {}), false);
 });

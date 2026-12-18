@@ -3,6 +3,8 @@ package com.omixsystems.pulsechat
 import android.content.Intent
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -14,6 +16,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileNotFoundException
+import java.security.MessageDigest
 
 class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
@@ -77,6 +80,16 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("INVALID_ARGS", "Missing APK path", null)
                             return@setMethodCallHandler
                         }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            !packageManager.canRequestPackageInstalls()
+                        ) {
+                            result.error(
+                                "INSTALL_PERMISSION_REQUIRED",
+                                "Allow BRO to install unknown apps first.",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
                         try {
                             installApk(path)
                             result.success(true)
@@ -84,9 +97,72 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("INSTALL_FAILED", e.message, null)
                         }
                     }
+                    "verifyApkSignature" -> {
+                        val path = call.argument<String>("path")
+                        if (path == null) {
+                            result.error("INVALID_ARGS", "Missing APK path", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            result.success(verifyApkSignature(path))
+                        } catch (e: Exception) {
+                            result.error("SIGNATURE_CHECK_FAILED", e.message, null)
+                        }
+                    }
+                    "supportedAbis" -> {
+                        result.success(supportedAbis())
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun supportedAbis(): List<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            Build.SUPPORTED_ABIS.toList()
+        } else {
+            listOf(Build.CPU_ABI, Build.CPU_ABI2).filterNotNull()
+        }
+    }
+
+    private fun verifyApkSignature(filePath: String): Boolean {
+        val apkFile = File(filePath)
+        if (!apkFile.exists()) {
+            throw FileNotFoundException("APK not found: $filePath")
+        }
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val archiveInfo = packageManager.getPackageArchiveInfo(filePath, flags)
+        val installedInfo = packageManager.getPackageInfo(packageName, flags)
+        val archiveSignatures = signatureHashes(archiveInfo)
+        val installedSignatures = signatureHashes(installedInfo)
+        return archiveSignatures.isNotEmpty() &&
+            archiveSignatures == installedSignatures
+    }
+
+    private fun signatureHashes(info: PackageInfo?): Set<String> {
+        if (info == null) return emptySet()
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo ?: return emptySet()
+            signingInfo.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        }
+        return signatures
+            ?.map { signature -> sha256(signature.toByteArray()) }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    private fun sha256(bytes: ByteArray): String {
+        return MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { byte -> "%02x".format(byte) }
     }
 
     private fun installApk(filePath: String) {

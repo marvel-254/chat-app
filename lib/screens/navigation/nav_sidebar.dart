@@ -3,11 +3,18 @@ import 'package:go_router/go_router.dart';
 import '../../services/supabase.dart';
 import '../../ui/motion.dart';
 
-class NavSidebar extends StatelessWidget {
-  const NavSidebar({super.key, this.compact = false});
+class NavSidebar extends StatefulWidget {
+  const NavSidebar({
+    super.key,
+    this.compact = false,
+    this.collapsible = false,
+  });
 
   /// Renders a narrow 76 px icon-and-label rail for tablet widths.
   final bool compact;
+
+  /// When true, a rail toggle lets the user collapse/expand the sidebar.
+  final bool collapsible;
 
   static String _currentEmail() {
     try {
@@ -18,32 +25,55 @@ class NavSidebar extends StatelessWidget {
   }
 
   @override
+  State<NavSidebar> createState() => _NavSidebarState();
+}
+
+class _NavSidebarState extends State<NavSidebar> {
+  late bool _collapsed = widget.compact;
+
+  @override
+  void didUpdateWidget(covariant NavSidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.compact != oldWidget.compact) {
+      _collapsed = widget.compact;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final compact = _collapsed;
     final location = GoRouter.maybeOf(context)
             ?.routerDelegate
             .currentConfiguration
             .uri
-            .path ?? ''
-        ;
-    final email = _currentEmail();
+            .path ??
+        '';
+    final email = NavSidebar._currentEmail();
     final initial = email.isNotEmpty ? email[0].toUpperCase() : '?';
 
     void go(String route) => GoRouter.maybeOf(context)?.go(route);
 
-    final items = <({IconData icon, IconData selectedIcon, String label, bool selected, String route})>[
+    final items = <({
+      IconData icon,
+      IconData selectedIcon,
+      String label,
+      bool selected,
+      String route
+    })>[
       (
         icon: Icons.chat_bubble_outline_rounded,
         selectedIcon: Icons.chat_bubble_rounded,
         label: 'Chats',
-        selected: location.startsWith('/conversations') || location.startsWith('/chat'),
+        selected: location.startsWith('/conversations') ||
+            location.startsWith('/chat'),
         route: '/conversations',
       ),
       (
         icon: Icons.groups_outlined,
         selectedIcon: Icons.groups_rounded,
-        label: 'Circles',
-        selected: location.startsWith('/circles'),
-        route: '/circles',
+        label: 'Groups',
+        selected: location.startsWith('/groups'),
+        route: '/groups',
       ),
       (
         icon: Icons.call_outlined,
@@ -60,15 +90,6 @@ class NavSidebar extends StatelessWidget {
         route: '/status',
       ),
       (
-        icon: Icons.explore_outlined,
-        selectedIcon: Icons.explore_rounded,
-        label: 'Explore',
-        selected: location.startsWith('/explore') ||
-            location.startsWith('/bestie') ||
-            location.startsWith('/music'),
-        route: '/explore',
-      ),
-      (
         icon: Icons.settings_outlined,
         selectedIcon: Icons.settings_rounded,
         label: 'Settings',
@@ -82,7 +103,8 @@ class NavSidebar extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         border: Border(
-          right: BorderSide(color: Theme.of(context).colorScheme.outline, width: 1),
+          right: BorderSide(
+              color: Theme.of(context).colorScheme.outline, width: 1),
         ),
       ),
       child: SafeArea(
@@ -96,14 +118,18 @@ class NavSidebar extends StatelessWidget {
                 18,
               ),
               child: Row(
-                mainAxisAlignment:
-                    compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+                mainAxisAlignment: compact
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
                 children: [
                   Container(
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Image.asset(
@@ -134,6 +160,50 @@ class NavSidebar extends StatelessWidget {
               ),
             ),
             Divider(color: Theme.of(context).colorScheme.outline, height: 1),
+            if (widget.collapsible)
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => setState(() => _collapsed = !_collapsed),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Tooltip(
+                    message:
+                        compact ? 'Expand navigation' : 'Collapse navigation',
+                    child: SizedBox(
+                      height: 34,
+                      child: Row(
+                        mainAxisAlignment: compact
+                            ? MainAxisAlignment.center
+                            : MainAxisAlignment.start,
+                        children: [
+                          if (!compact) const SizedBox(width: 16),
+                          Icon(
+                            compact
+                                ? Icons.chevron_right_rounded
+                                : Icons.chevron_left_rounded,
+                            size: 18,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                          if (!compact) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              'Collapse',
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 8),
             Expanded(
               child: ListView(
@@ -165,18 +235,25 @@ class NavSidebar extends StatelessWidget {
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .outline
+                        .withValues(alpha: 0.2),
                   ),
                 ),
                 child: Row(
-                  mainAxisAlignment:
-                      compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+                  mainAxisAlignment: compact
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.start,
                   children: [
                     Container(
                       width: 28,
                       height: 28,
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Center(
@@ -237,69 +314,88 @@ class NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 2),
-      child: PressScale(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 4 : 12,
-            vertical: compact ? 8 : 10,
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)
-                  : Colors.transparent,
-              width: 1,
+    final color = selected
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Padding(
+          padding:
+              EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 2),
+          child: PressScale(
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 4 : 12,
+                vertical: compact ? 8 : 10,
+              ),
+              decoration: BoxDecoration(
+                color: selected
+                    ? Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: selected
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.25)
+                      : Colors.transparent,
+                  width: 1,
+                ),
+              ),
+              child: compact
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          selected ? selectedIcon : icon,
+                          size: 20,
+                          color: color,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: color,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Icon(
+                          selected ? selectedIcon : icon,
+                          size: 18,
+                          color: color,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: color,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
-          child: compact
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      selected ? selectedIcon : icon,
-                      size: 20,
-                      color: color,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Icon(
-                      selected ? selectedIcon : icon,
-                      size: 18,
-                      color: color,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
         ),
       ),
     );

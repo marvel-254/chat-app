@@ -3,6 +3,8 @@
 /// Sends traces to Logfire EU region via OTLP over HTTP.
 /// Project: twistedoliver211fs/starter-project
 /// Token: pylf_v1_eu_lxK45rByBmKJF3WZyF8RDXcfD7kx7sscr2vbcsvQ8mkZ
+library;
+
 import 'dart:async';
 
 import 'package:dartastic_opentelemetry/dartastic_opentelemetry.dart' as otel;

@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../ui/errors.dart';
 import '../../services/search_safety.dart';
 import '../../services/supabase.dart';
+import '../../services/connection_monitor.dart';
+import '../../services/groups.dart';
 import '../../services/people_search_history.dart';
 import '../../services/presence.dart';
 import '../../models/profile.dart';
@@ -21,6 +23,7 @@ import '../../widgets/recent_people_searches.dart';
 import '../../services/push_notifications.dart';
 import '../../ui/motion.dart';
 import '../../widgets/search_highlight.dart';
+import '../../widgets/feature_nudge.dart';
 
 class _ErrorState extends StatelessWidget {
   const _ErrorState(
@@ -37,18 +40,24 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 48),
+            Icon(Icons.cloud_off_outlined,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 48),
             SizedBox(height: 12),
             Text(message,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600)),
             if (detail != null) ...[
               SizedBox(height: 6),
               Text(detail!,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4)),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 13,
+                      height: 1.4)),
             ],
             SizedBox(height: 20),
             OutlinedButton.icon(
@@ -89,24 +98,6 @@ class ConversationListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
-      PopupMenuButton<String>(
-        icon: Icon(Icons.explore_outlined),
-        tooltip: 'Explore',
-        onSelected: (route) => context.go(route),
-        itemBuilder: (context) => const [
-          PopupMenuItem(
-            value: '/bestie',
-            child: Row(
-              children: [
-                Icon(Icons.auto_awesome_outlined, size: 18),
-                SizedBox(width: 10),
-                Text('Bestie'),
-              ],
-            ),
-          ),
-          PopupMenuItem(value: '/music', child: Text('Music')),
-        ],
-      ),
       IconButton(
         icon: Icon(Icons.settings_outlined),
         tooltip: 'Settings',
@@ -130,8 +121,8 @@ class ConversationListScreen extends StatelessWidget {
           listPane: ConversationListPane(
             key: paneKey,
             embedded: true,
-            onConversationSelected: (conv) => context.go('/chat/${conv.id}',
-                extra: conv.toPeerProfile()),
+            onConversationSelected: (conv) =>
+                context.go('/chat/${conv.id}', extra: conv.toPeerProfile()),
           ),
         );
       }
@@ -204,14 +195,18 @@ class _MessageRequestTile extends StatelessWidget {
       title: Text(label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
+          style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w600)),
       subtitle: Text(
         (request['last_message'] as String?)?.trim().isNotEmpty == true
             ? request['last_message'] as String
             : 'Wants to start a conversation',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+        style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12),
       ),
       trailing: Wrap(
         spacing: 2,
@@ -219,7 +214,9 @@ class _MessageRequestTile extends StatelessWidget {
           IconButton(
             tooltip: 'Decline',
             onPressed: () => onDecline(),
-            icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
+            icon: Icon(Icons.close,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 20),
           ),
           IconButton(
             tooltip: 'Accept',
@@ -247,15 +244,22 @@ class ConversationListPaneState extends State<ConversationListPane> {
 
   Future<List<FriendSuggestion>>? _suggestions;
   List<Profile> _searchResults = [];
+  List<Map<String, dynamic>> _messageSearchResults = [];
+  List<Conversation> _allConversations = [];
   Timer? _searchDebounce;
   int _searchRequestId = 0;
   bool _searchLoading = false;
   bool _searchCompleted = false;
   String? _searchError;
+  void _onConnectivityChanged() {
+    if (!mounted || !ConnectionMonitor.isOnline.value) return;
+    Supa.triggerConversationRefresh();
+  }
 
   @override
   void initState() {
     super.initState();
+    ConnectionMonitor.isOnline.addListener(_onConnectivityChanged);
     _searchFocusNode.addListener(_onSearchFocusChanged);
     _suggestions = Supa.getFriendSuggestions(limit: 8).catchError((e) {
       debugPrint('Failed to load chat suggestions: $e');
@@ -279,6 +283,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
     final query = value.trim();
     setState(() {
       _searchResults = [];
+      _messageSearchResults = [];
       _searchError = null;
       _searchLoading = false;
       _searchCompleted = false;
@@ -289,28 +294,36 @@ class ConversationListPaneState extends State<ConversationListPane> {
     _searchDebounce = Timer(delay, () async {
       if (!mounted || requestId != _searchRequestId) return;
       setState(() => _searchLoading = true);
+      List<Profile> people = [];
+      List<Map<String, dynamic>> messages = [];
+      var peopleFailed = false;
       try {
-        final results = await Supa.searchUsers(query);
-        if (!mounted || requestId != _searchRequestId) return;
-        setState(() {
-          _searchResults = results;
-          _searchLoading = false;
-          _searchCompleted = true;
-        });
+        people = await Supa.searchUsers(query);
       } catch (e) {
-        debugPrint('Search failed: $e');
-        if (!mounted || requestId != _searchRequestId) return;
-        setState(() {
-          _searchError = kLoadFailedDetail;
-          _searchLoading = false;
-          _searchCompleted = true;
-        });
+        peopleFailed = true;
+        debugPrint('People search failed: $e');
       }
+      try {
+        messages = await Supa.searchAllMessages(query: query);
+      } catch (e) {
+        // The RPC may not be deployed yet; people search still works.
+        debugPrint('Message search failed: $e');
+      }
+      if (!mounted || requestId != _searchRequestId) return;
+      setState(() {
+        _searchResults = people;
+        _messageSearchResults = messages;
+        _searchError =
+            peopleFailed && messages.isEmpty ? kLoadFailedDetail : null;
+        _searchLoading = false;
+        _searchCompleted = true;
+      });
     });
   }
 
   @override
   void dispose() {
+    ConnectionMonitor.isOnline.removeListener(_onConnectivityChanged);
     _searchRequestId++;
     _statusSub?.cancel();
     _searchDebounce?.cancel();
@@ -366,6 +379,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
   }
 
   Widget _conversationAvatar(BuildContext context, Conversation conv) {
+    if (conv.isGroup) {
+      return Avatar(
+        name: conv.peerInitial,
+        url: Groups.avatarUrl(conv.groupAvatarPath),
+        size: 46,
+      );
+    }
     final hasStatus =
         conv.peerId != null && _statusUserIds.contains(conv.peerId);
     final avatar = ValueListenableBuilder<int>(
@@ -404,7 +424,11 @@ class ConversationListPaneState extends State<ConversationListPane> {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.28)),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.28)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -478,11 +502,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
         event.logicalKey == LogicalKeyboardKey.arrowUp) {
       final step = event.logicalKey == LogicalKeyboardKey.arrowDown ? 1 : -1;
       setState(() {
-        _keyboardIndex = (_keyboardIndex + step)
-            .clamp(0, _visibleConversations.length - 1);
+        _keyboardIndex =
+            (_keyboardIndex + step).clamp(0, _visibleConversations.length - 1);
       });
       _listScrollController.animateTo(
-        (_keyboardIndex * 76).clamp(0.0, _listScrollController.position.maxScrollExtent).toDouble(),
+        (_keyboardIndex * 76)
+            .clamp(0.0, _listScrollController.position.maxScrollExtent)
+            .toDouble(),
         duration: const Duration(milliseconds: 150),
         curve: Curves.easeOut,
       );
@@ -525,7 +551,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
         ],
       );
     }
-    if (_searchCompleted && _searchResults.isEmpty) {
+    final hasPeople = _searchResults.isNotEmpty;
+    final hasMessages = _messageSearchResults.isNotEmpty;
+    if (_searchCompleted && !hasPeople && !hasMessages) {
       return ListView(
         shrinkWrap: true,
         children: [
@@ -533,30 +561,16 @@ class ConversationListPaneState extends State<ConversationListPane> {
         ],
       );
     }
-    if (_searchResults.isEmpty) return const SizedBox.shrink();
+    if (!hasPeople && !hasMessages) return const SizedBox.shrink();
 
-    return ListView.builder(
-      key: const ValueKey('chats-people-search-results'),
-      shrinkWrap: true,
-      itemCount: _searchResults.length + 1,
-      padding: const EdgeInsets.only(bottom: 8),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return Padding(
-            padding: EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Text('People',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.4,
-                )),
-          );
-        }
-        final user = _searchResults[index - 1];
-        return FadeSlideIn(
-          key: ValueKey(user.id),
-          index: (index - 1).clamp(0, 7),
+    final children = <Widget>[];
+    if (hasPeople) {
+      children.add(_searchSectionHeader('People', _searchResults.length));
+      for (var i = 0; i < _searchResults.length; i++) {
+        final user = _searchResults[i];
+        children.add(FadeSlideIn(
+          key: ValueKey('person-${user.id}'),
+          index: i.clamp(0, 7),
           child: _searchResultTile(
             user: user,
             query: sanitizeSearchTerm(_search.text),
@@ -567,8 +581,143 @@ class ConversationListPaneState extends State<ConversationListPane> {
               context.push('/profile/${user.id}');
             },
           ),
-        );
-      },
+        ));
+      }
+    }
+    if (hasMessages) {
+      children
+          .add(_searchSectionHeader('Messages', _messageSearchResults.length));
+      for (var i = 0; i < _messageSearchResults.length; i++) {
+        final hit = _messageSearchResults[i];
+        children.add(FadeSlideIn(
+          key: ValueKey('message-${hit['id']}'),
+          index: i.clamp(0, 7),
+          child: _messageSearchTile(hit),
+        ));
+      }
+    }
+    return ListView(
+      key: const ValueKey('chats-search-results'),
+      shrinkWrap: true,
+      padding: const EdgeInsets.only(bottom: 8),
+      children: children,
+    );
+  }
+
+  Widget _searchSectionHeader(String label, int count) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$count',
+            style: TextStyle(
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.65),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Conversation? _conversationFor(String? id) {
+    if (id == null) return null;
+    for (final conversation in _allConversations) {
+      if (conversation.id == id) return conversation;
+    }
+    return null;
+  }
+
+  Widget _messageSearchTile(Map<String, dynamic> hit) {
+    final conversationId = hit['conversation_id'] as String?;
+    final conversation = _conversationFor(conversationId);
+    final rawSnippet = (hit['snippet'] as String?)?.trim();
+    final content = (hit['content'] as String?)?.trim() ?? '';
+    final snippet =
+        (rawSnippet == null || rawSnippet.isEmpty) ? content : rawSnippet;
+    final plainSnippet =
+        snippet.replaceAll('<mark>', '').replaceAll('</mark>', '');
+    final createdAt = DateTime.tryParse(hit['created_at'] as String? ?? '');
+    final query = sanitizeSearchTerm(_search.text);
+    final title = conversation?.peerLabel ?? 'Conversation';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      child: PressScale(
+        scaleFactor: 0.98,
+        child: ListTile(
+          leading: conversation != null
+              ? _conversationAvatar(context, conversation)
+              : CircleAvatar(
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: Icon(
+                    Icons.chat_bubble_outline,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 20,
+                  ),
+                ),
+          title: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          subtitle: SearchHighlightText(
+            text: plainSnippet,
+            query: query,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+              height: 1.35,
+            ),
+            highlightStyle: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          trailing: createdAt == null
+              ? null
+              : Text(
+                  _formatConversationTimestamp(createdAt),
+                  style: TextStyle(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.7),
+                    fontSize: 10,
+                  ),
+                ),
+          onTap: () {
+            if (conversation != null) {
+              _openConversation(conversation);
+            } else if (conversationId != null) {
+              context.go('/chat/$conversationId');
+            }
+          },
+        ),
+      ),
     );
   }
 
@@ -578,483 +727,680 @@ class ConversationListPaneState extends State<ConversationListPane> {
         constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
           children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: _searchFocusNode.hasFocus
-                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
-                    : Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: TextField(
-              controller: _search,
-              focusNode: _searchFocusNode,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Search people or @username...',
-                hintStyle: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 14),
-                prefixIcon: Icon(Icons.search_rounded,
-                    color: Theme.of(context).colorScheme.primary, size: 22),
-                filled: false,
-                border: InputBorder.none,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                suffixIcon: _search.text.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(Icons.clear_rounded,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
-                        onPressed: _clearSearch,
-                        tooltip: 'Clear search',
-                      )
-                    : null,
-              ),
-              textInputAction: TextInputAction.search,
-              onSubmitted: _rememberSearch,
-              onChanged: _onSearchChanged,
-              onTapOutside: (_) => _searchFocusNode.unfocus(),
-            ),
-          ),
-        ),
-        RecentPeopleSearches(
-          controller: _search,
-          focusNode: _searchFocusNode,
-          accountId: _searchAccountId,
-          onSelected: _selectRecentSearch,
-        ),
-        if (_search.text.trim().isNotEmpty)
-          Flexible(flex: 2, child: _buildPeopleSearchResults()),
-        if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
-          FutureBuilder<List<FriendSuggestion>>(
-            future: _suggestions,
-            builder: (context, snapshot) {
-              final people = snapshot.data ?? const <FriendSuggestion>[];
-              if (people.isEmpty) return const SizedBox.shrink();
-              return SizedBox(
-                height: 136,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-                      child: Row(
-                        children: [
-                          Text(
-                            'People you may know',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                          SizedBox(width: 8),
-                          Icon(Icons.psychology_outlined,
-                              size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () => context.push('/suggest-friends'),
-                            icon: Icon(Icons.chevron_right,
-                                size: 16, color: Theme.of(context).colorScheme.primary),
-                            label: Text('See all',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                )),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        physics: const BouncingScrollPhysics(),
-                        children: [
-                          for (int idx = 0; idx < people.take(8).length; idx++)
-                            FadeSlideIn(
-                              index: idx,
-                              offset: const Offset(0.08, 0),
-                              child: _suggestionTile(
-                                user: people[idx],
-                                onTap: () => _startDM(people[idx].userId),
-                                onLongPress: () => context
-                                    .push('/profile/${people[idx].userId}'),
-                              ),
-                            ),
-                        ],
-                      ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: _searchFocusNode.hasFocus
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.6)
+                        : Theme.of(context)
+                            .colorScheme
+                            .outline
+                            .withValues(alpha: 0.35),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-        if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
-          _messageRequestsSection(context),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              Text('Chats',
+                child: TextField(
+                  controller: _search,
+                  focusNode: _searchFocusNode,
                   style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-              const Spacer(),
-              StreamBuilder<AuthState>(
-                stream: Supa.authStateChanges,
-                builder: (_, __) => Text(Supa.currentUser?.email ?? '',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            key: _refreshKey,
-            onRefresh: _onRefresh,
-            color: Theme.of(context).colorScheme.primary,
-            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-            child: StreamBuilder<List<Conversation>>(
-              stream: _conversations,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) {
-                  return const ListSkeleton(label: 'Loading chats');
-                }
-                if (snapshot.hasError) {
-                  return _ErrorState(
-                      message: "Your chats didn't load",
-                      detail: kLoadFailedDetail,
-                      onRetry: _reloadConversations);
-                }
-                final allConversations =
-                    Supa.sortConversationsByRecent(snapshot.data ?? []);
-                Presence.setListPeers(allConversations.map((c) => c.peerId));
-                final rawQuery = _search.text.trim();
-                final normalizedQuery = sanitizeSearchTerm(rawQuery);
-                final filterQuery = normalizedQuery.toLowerCase();
-                final conversations = rawQuery.isEmpty
-                    ? allConversations
-                    : filterQuery.isEmpty
-                        ? <Conversation>[]
-                        : allConversations.where((c) {
-                            final name = c.peerLabel.toLowerCase();
-                            final username = c.peerUsername?.toLowerCase();
-                            return name.contains(filterQuery) ||
-                                (username?.contains(filterQuery) ?? false);
-                          }).toList();
-                _visibleConversations = conversations;
-                if (_keyboardIndex >= conversations.length) {
-                  _keyboardIndex = conversations.isEmpty
-                      ? 0
-                      : conversations.length - 1;
-                }
-                if (conversations.isEmpty && allConversations.isNotEmpty) {
-                  return Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.search_off_rounded,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant, size: 40),
-                          SizedBox(height: 14),
-                          Text(
-                            'No chats match\n"${_search.text.trim()}"',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                height: 1.4),
-                          ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Try searching by username above to find them.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-                if (allConversations.isEmpty) {
-                  return Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Theme.of(context).colorScheme.outline),
-                            ),
-                            child: Center(
-                              child: Icon(Icons.forum_outlined,
-                                  color: Theme.of(context).colorScheme.primary, size: 36),
-                            ),
-                          ),
-                          SizedBox(height: 18),
-                          Text('No chats yet',
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600)),
-                          SizedBox(height: 6),
-                          Text(
-                              'Search for users or pick from suggestions above to start messaging.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4)),
-                          SizedBox(height: 16),
-                          FilledButton.tonalIcon(
-                            onPressed: () => _searchFocusNode.requestFocus(),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.surface,
-                              foregroundColor: Theme.of(context).colorScheme.primary,
-                            ),
-                            icon: Icon(Icons.person_search_outlined,
-                                size: 18),
-                            label: Text('Find someone',
-                                style: TextStyle(fontWeight: FontWeight.w600)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: ListView.builder(
-                      controller: _listScrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: conversations.length,
-                      itemBuilder: (_, i) {
-                        final conv = conversations[i];
-                        final lastMessage = conv.lastMessage;
-                        final lastMessageAt = conv.lastMessageAt;
-                        final unread = conv.unreadCount > 0;
-                        return FadeSlideIn(
-                          key: ValueKey(conv.id),
-                          index: i.clamp(0, 8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 3),
-                            child: PressScale(
-                              scaleFactor: 0.98,
-                              child: ListTile(
-                                leading: _conversationAvatar(context, conv),
-                                title: Row(
-                                  children: [
-                                    Expanded(
-                                      child: SearchHighlightText(
-                                        text: conv.peerLabel,
-                                        query: normalizedQuery,
-                                        style: TextStyle(
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                          fontWeight: unread
-                                              ? FontWeight.w700
-                                              : FontWeight.w600,
-                                          fontSize: 15,
-                                        ),
-                                        highlightStyle: TextStyle(
-                                          color: Theme.of(context).colorScheme.primary,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 15,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (lastMessageAt != null)
-                                      Text(
-                                        _formatConversationTimestamp(
-                                            lastMessageAt),
-                                        style: TextStyle(
-                                          color: unread ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-                                          fontWeight: unread
-                                              ? FontWeight.w600
-                                              : FontWeight.normal,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ValueListenableBuilder<int>(
-                                      valueListenable: Presence.epoch,
-                                      builder: (_, __, ___) {
-                                        final game = Presence.game(conv.peerId);
-                                        final label = game?.playingLabel;
-                                        if (label == null) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return Text(
-                                          label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: Theme.of(context).colorScheme.primary
-                                                .withValues(alpha: 0.9),
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    if (conv.peerUsername != null &&
-                                        lastMessage == null)
-                                      Text(
-                                        '@${conv.peerUsername}',
-                                        style: TextStyle(
-                                          color:
-                                              Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    if (lastMessage != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 2),
-                                        child: Text(
-                                          lastMessage.startsWith('attachment:')
-                                              ? '📎 Attachment'
-                                              : (lastMessage
-                                                      .startsWith('voice:')
-                                                  ? '🎤 Voice note'
-                                                  : lastMessage),
-                                          style: TextStyle(
-                                            color: unread ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
-                                            fontWeight: unread
-                                                ? FontWeight.w500
-                                                : FontWeight.normal,
-                                            fontSize: 13,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                trailing: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    if (conv.isLocked)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 4),
-                                        child: Icon(Icons.lock_outline_rounded,
-                                            size: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                      ),
-                                    if (conv.missedCallCount > 0)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 4),
-                                        child: Icon(Icons.call_missed,
-                                            size: 16,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .error),
-                                      ),
-                                    if (unread)
-                                      PulseScale(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 7, vertical: 3),
-                                          constraints: const BoxConstraints(
-                                              minWidth: 20, minHeight: 20),
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context).colorScheme.primary,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Theme.of(context).colorScheme.primary
-                                                    .withValues(alpha: 0.4),
-                                                blurRadius: 8,
-                                                offset: const Offset(0, 1),
-                                              ),
-                                            ],
-                                          ),
-                                          child: Text(
-                                            conv.unreadCount > 99
-                                                ? '99+'
-                                                : '${conv.unreadCount}',
-                                            style: TextStyle(
-                                                color: Theme.of(context).colorScheme.onPrimary,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800),
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                tileColor: unread
-                                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.04)
-                                    : Colors.transparent,
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 4),
-                                onTap: () => _openConversation(conv),
-                                hoverColor:
-                                    Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
-                                focusColor:
-                                    Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
-                                selected: widget.selectedId == conv.id,
-                                selectedTileColor:
-                                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-                                onLongPress: conv.peerId != null
-                                    ? () =>
-                                        context.push('/profile/${conv.peerId}')
-                                    : null,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: 'Search people, chats, or messages...',
+                    hintStyle: TextStyle(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.7),
+                        fontSize: 14),
+                    prefixIcon: Icon(Icons.search_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
+                    filled: false,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 13),
+                    suffixIcon: _search.text.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(Icons.clear_rounded,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                size: 20),
+                            onPressed: _clearSearch,
+                            tooltip: 'Clear search',
+                          )
+                        : null,
                   ),
-                );
-              },
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _rememberSearch,
+                  onChanged: _onSearchChanged,
+                  onTapOutside: (_) => _searchFocusNode.unfocus(),
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+            RecentPeopleSearches(
+              controller: _search,
+              focusNode: _searchFocusNode,
+              accountId: _searchAccountId,
+              onSelected: _selectRecentSearch,
+            ),
+            if (_search.text.trim().isNotEmpty)
+              Flexible(flex: 2, child: _buildPeopleSearchResults()),
+            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+              FutureBuilder<List<FriendSuggestion>>(
+                future: _suggestions,
+                builder: (context, snapshot) {
+                  final people = snapshot.data ?? const <FriendSuggestion>[];
+                  if (people.isEmpty) return const SizedBox.shrink();
+                  return SizedBox(
+                    height: 136,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                          child: Row(
+                            children: [
+                              Text(
+                                'People you may know',
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Icon(Icons.psychology_outlined,
+                                  size: 13,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant
+                                      .withValues(alpha: 0.6)),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    context.push('/suggest-friends'),
+                                icon: Icon(Icons.chevron_right,
+                                    size: 16,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                label: Text('See all',
+                                    style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    )),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            physics: const BouncingScrollPhysics(),
+                            children: [
+                              for (int idx = 0;
+                                  idx < people.take(8).length;
+                                  idx++)
+                                FadeSlideIn(
+                                  index: idx,
+                                  offset: const Offset(0.08, 0),
+                                  child: _suggestionTile(
+                                    user: people[idx],
+                                    onTap: () => _startDM(people[idx].userId),
+                                    onLongPress: () => context
+                                        .push('/profile/${people[idx].userId}'),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+              _messageRequestsSection(context),
+            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: FeatureNudge(
+                  flagKey: 'discover',
+                  title: 'Explore what BRO can do',
+                  body:
+                      'Groups, status, voice & video calls, and social discovery — all in one app.',
+                  actionLabel: 'Find people',
+                  actionRoute: '/suggest-friends',
+                  icon: Icons.explore_outlined,
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Text('Chats',
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600)),
+                  const Spacer(),
+                  StreamBuilder<AuthState>(
+                    stream: Supa.authStateChanges,
+                    builder: (_, __) => Text(Supa.currentUser?.email ?? '',
+                        style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontSize: 11)),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                key: _refreshKey,
+                onRefresh: _onRefresh,
+                color: Theme.of(context).colorScheme.primary,
+                backgroundColor: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.12),
+                child: StreamBuilder<List<Conversation>>(
+                  stream: _conversations,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData) {
+                      return const ListSkeleton(label: 'Loading chats');
+                    }
+                    if (snapshot.hasError) {
+                      return _ErrorState(
+                          message: "Your chats didn't load",
+                          detail: kLoadFailedDetail,
+                          onRetry: _reloadConversations);
+                    }
+                    final allConversations =
+                        Supa.sortConversationsByRecent(snapshot.data ?? []);
+                    _allConversations = allConversations;
+                    Presence.setListPeers(
+                        allConversations.map((c) => c.peerId));
+                    final rawQuery = _search.text.trim();
+                    final normalizedQuery = sanitizeSearchTerm(rawQuery);
+                    final filterQuery = normalizedQuery.toLowerCase();
+                    final conversations = rawQuery.isEmpty
+                        ? allConversations
+                        : filterQuery.isEmpty
+                            ? <Conversation>[]
+                            : allConversations.where((c) {
+                                final name = c.peerLabel.toLowerCase();
+                                final username = c.peerUsername?.toLowerCase();
+                                return name.contains(filterQuery) ||
+                                    (username?.contains(filterQuery) ?? false);
+                              }).toList();
+                    _visibleConversations = conversations;
+                    if (_keyboardIndex >= conversations.length) {
+                      _keyboardIndex =
+                          conversations.isEmpty ? 0 : conversations.length - 1;
+                    }
+                    if (conversations.isEmpty && allConversations.isNotEmpty) {
+                      return Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.search_off_rounded,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  size: 40),
+                              SizedBox(height: 14),
+                              Text(
+                                'No chats match\n"${_search.text.trim()}"',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    color:
+                                        Theme.of(context).colorScheme.onSurface,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.4),
+                              ),
+                              SizedBox(height: 6),
+                              Text(
+                                'Try searching by username above to find them.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    fontSize: 13,
+                                    height: 1.4),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    if (allConversations.isEmpty) {
+                      return Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 72,
+                                height: 72,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline),
+                                ),
+                                child: Center(
+                                  child: Icon(Icons.forum_outlined,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                      size: 36),
+                                ),
+                              ),
+                              SizedBox(height: 18),
+                              Text('No chats yet',
+                                  style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600)),
+                              SizedBox(height: 6),
+                              Text(
+                                  'Search for users or pick from suggestions above to start messaging.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      fontSize: 13,
+                                      height: 1.4)),
+                              SizedBox(height: 16),
+                              FilledButton.tonalIcon(
+                                onPressed: () =>
+                                    _searchFocusNode.requestFocus(),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.surface,
+                                  foregroundColor:
+                                      Theme.of(context).colorScheme.primary,
+                                ),
+                                icon: Icon(Icons.person_search_outlined,
+                                    size: 18),
+                                label: Text('Find someone',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: ListView.builder(
+                          controller: _listScrollController,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          itemCount: conversations.length,
+                          itemBuilder: (_, i) {
+                            final conv = conversations[i];
+                            final lastMessage = conv.lastMessage;
+                            final lastMessageAt = conv.lastMessageAt;
+                            final unread = conv.unreadCount > 0;
+                            final unreadLabel = conv.unreadCount > 99
+                                ? '99+'
+                                : '${conv.unreadCount}';
+                            return FadeSlideIn(
+                              key: ValueKey(conv.id),
+                              index: i.clamp(0, 8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 3),
+                                child: PressScale(
+                                  scaleFactor: 0.98,
+                                  child: ListTile(
+                                    leading: _conversationAvatar(context, conv),
+                                    title: Row(
+                                      children: [
+                                        Expanded(
+                                          child: SearchHighlightText(
+                                            text: conv.peerLabel,
+                                            query: normalizedQuery,
+                                            style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface,
+                                              fontWeight: unread
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w600,
+                                              fontSize: 15,
+                                            ),
+                                            highlightStyle: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 15,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        if (lastMessageAt != null)
+                                          Text(
+                                            _formatConversationTimestamp(
+                                                lastMessageAt),
+                                            style: TextStyle(
+                                              color: unread
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                              fontWeight: unread
+                                                  ? FontWeight.w600
+                                                  : FontWeight.normal,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        ValueListenableBuilder<int>(
+                                          valueListenable: Presence.epoch,
+                                          builder: (_, __, ___) {
+                                            final game =
+                                                Presence.game(conv.peerId);
+                                            final label = game?.playingLabel;
+                                            if (label == null) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            return Text(
+                                              label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                    .withValues(alpha: 0.9),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                        if (conv.peerUsername != null &&
+                                            lastMessage == null)
+                                          Text(
+                                            '@${conv.peerUsername}',
+                                            style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant
+                                                  .withValues(alpha: 0.8),
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        if (lastMessage != null)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 2),
+                                            child: AnimatedSwitcher(
+                                              duration: reduceMotionOf(context)
+                                                  ? Duration.zero
+                                                  : const Duration(
+                                                      milliseconds: 180),
+                                              transitionBuilder:
+                                                  (child, animation) =>
+                                                      FadeTransition(
+                                                opacity: animation,
+                                                child: SlideTransition(
+                                                  position: animation.drive(
+                                                    Tween<Offset>(
+                                                      begin:
+                                                          const Offset(0, 0.08),
+                                                      end: Offset.zero,
+                                                    ),
+                                                  ),
+                                                  child: child,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                lastMessage.startsWith(
+                                                        'attachment:')
+                                                    ? '📎 Attachment'
+                                                    : (lastMessage.startsWith(
+                                                            'voice:')
+                                                        ? '🎤 Voice note'
+                                                        : lastMessage),
+                                                key: ValueKey(lastMessage),
+                                                style: TextStyle(
+                                                  color: unread
+                                                      ? Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurface
+                                                      : Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                  fontWeight: unread
+                                                      ? FontWeight.w500
+                                                      : FontWeight.normal,
+                                                  fontSize: 13,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    trailing: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        if (conv.isLocked)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                                bottom: 4),
+                                            child: Icon(
+                                                Icons.lock_outline_rounded,
+                                                size: 15,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant),
+                                          ),
+                                        if (conv.missedCallCount > 0)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                                bottom: 4),
+                                            child: Icon(Icons.call_missed,
+                                                size: 16,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .error),
+                                          ),
+                                        AnimatedSwitcher(
+                                          duration: reduceMotionOf(context)
+                                              ? Duration.zero
+                                              : const Duration(
+                                                  milliseconds: 180),
+                                          transitionBuilder:
+                                              (child, animation) =>
+                                                  ScaleTransition(
+                                            scale: animation.drive(
+                                              Tween<double>(
+                                                begin: 0.88,
+                                                end: 1,
+                                              ),
+                                            ),
+                                            child: FadeTransition(
+                                              opacity: animation,
+                                              child: child,
+                                            ),
+                                          ),
+                                          child: unread
+                                              ? Container(
+                                                  key: const ValueKey('unread'),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 3),
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                          minWidth: 20,
+                                                          minHeight: 20),
+                                                  decoration: BoxDecoration(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .primary,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            10),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .primary
+                                                            .withValues(
+                                                                alpha: 0.4),
+                                                        blurRadius: 8,
+                                                        offset:
+                                                            const Offset(0, 1),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: AnimatedSwitcher(
+                                                    duration:
+                                                        reduceMotionOf(context)
+                                                            ? Duration.zero
+                                                            : const Duration(
+                                                                milliseconds:
+                                                                    160),
+                                                    transitionBuilder:
+                                                        (child, animation) =>
+                                                            ScaleTransition(
+                                                      scale: animation.drive(
+                                                        Tween<double>(
+                                                          begin: 0.8,
+                                                          end: 1,
+                                                        ),
+                                                      ),
+                                                      child: FadeTransition(
+                                                        opacity: animation,
+                                                        child: child,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      unreadLabel,
+                                                      key:
+                                                          ValueKey(unreadLabel),
+                                                      style: TextStyle(
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .onPrimary,
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w800),
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                    ),
+                                                  ),
+                                                )
+                                              : const SizedBox.shrink(
+                                                  key: ValueKey('read'),
+                                                ),
+                                        ),
+                                      ],
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    tileColor: unread
+                                        ? Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.04)
+                                        : Colors.transparent,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 4),
+                                    onTap: () => _openConversation(conv),
+                                    hoverColor: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest
+                                        .withValues(alpha: 0.7),
+                                    focusColor: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest
+                                        .withValues(alpha: 0.7),
+                                    selected: widget.selectedId == conv.id,
+                                    selectedTileColor: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.08),
+                                    onLongPress: conv.peerId != null
+                                        ? () => context
+                                            .push('/profile/${conv.peerId}')
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1127,18 +1473,29 @@ class ConversationListPaneState extends State<ConversationListPane> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.1),
+        color: Theme.of(context)
+            .colorScheme
+            .onSurfaceVariant
+            .withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.2)),
+        border: Border.all(
+            color: Theme.of(context)
+                .colorScheme
+                .onSurfaceVariant
+                .withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
+          Icon(Icons.cloud_off_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
           SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                  height: 1.4),
             ),
           ),
           TextButton(
@@ -1147,8 +1504,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
               foregroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
-            child: Text('Retry',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+            child: Text('Retry', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -1168,9 +1524,15 @@ class ConversationListPaneState extends State<ConversationListPane> {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               shape: BoxShape.circle,
-              border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outline
+                      .withValues(alpha: 0.3)),
             ),
-            child: Icon(Icons.person_search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 32),
+            child: Icon(Icons.person_search_rounded,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 32),
           ),
           SizedBox(height: 14),
           Text(
@@ -1187,7 +1549,10 @@ class ConversationListPaneState extends State<ConversationListPane> {
           Text(
             'Try a different name or @username',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+                height: 1.4),
           ),
           SizedBox(height: 16),
           OutlinedButton.icon(
@@ -1197,7 +1562,11 @@ class ConversationListPaneState extends State<ConversationListPane> {
                 style: TextStyle(fontWeight: FontWeight.w600)),
             style: OutlinedButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.primary,
-              side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
+              side: BorderSide(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.5)),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24)),
@@ -1224,7 +1593,11 @@ class ConversationListPaneState extends State<ConversationListPane> {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.25)),
+          border: Border.all(
+              color: Theme.of(context)
+                  .colorScheme
+                  .outline
+                  .withValues(alpha: 0.25)),
         ),
         child: Material(
           color: Colors.transparent,
@@ -1256,10 +1629,16 @@ class ConversationListPaneState extends State<ConversationListPane> {
                               decoration: BoxDecoration(
                                 color: Theme.of(context).colorScheme.tertiary,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
+                                border: Border.all(
+                                    color:
+                                        Theme.of(context).colorScheme.surface,
+                                    width: 2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .tertiary
+                                        .withValues(alpha: 0.4),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
                                   ),
@@ -1296,9 +1675,16 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         SearchHighlightText(
                           text: '@${user.username}',
                           query: query,
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5),
+                          style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              fontSize: 12.5),
                           highlightStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.85),
                             fontSize: 12.5,
                           ),
                           maxLines: 1,
@@ -1316,17 +1702,24 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.chat_bubble_outline_rounded,
-                              size: 16, color: Theme.of(context).colorScheme.primary),
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 6),
                           Text(
                             'Message',
@@ -1373,7 +1766,10 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.3),
                       width: 1.5,
                     ),
                   ),
@@ -1393,7 +1789,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.tertiary,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
+                        border: Border.all(
+                            color: Theme.of(context).colorScheme.surface,
+                            width: 2),
                       ),
                     ),
                   ),
@@ -1438,7 +1836,8 @@ class _DetailEmptyState extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Theme.of(context).colorScheme.outline),
+                  border:
+                      Border.all(color: Theme.of(context).colorScheme.outline),
                 ),
                 child: Center(
                   child: Icon(Icons.forum_outlined,

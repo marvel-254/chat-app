@@ -164,9 +164,9 @@ class _FeatureNudgeState extends State<FeatureNudge>
 ///
 /// Usage in a screen State:
 /// ```dart
-/// class _CirclesScreenState extends State<CirclesScreen> with NudgeHostMixin {
+/// class _GroupsScreenState extends State<GroupsScreen> with NudgeHostMixin {
 ///   @override
-///   bool get nudgeFlagSeen => _circlesNudgeSeen;
+///   bool get nudgeFlagSeen => _groupsNudgeSeen;
 ///   ...
 /// }
 /// ```

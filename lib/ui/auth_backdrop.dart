@@ -62,14 +62,12 @@ class AuthBackdrop extends StatelessWidget {
         ),
         // Film grain
         Positioned.fill(
-          child: Opacity(
-            opacity: 0.55,
-            child: Image.asset(
-              'assets/images/noise_tile.png',
-              repeat: ImageRepeat.repeat,
-              filterQuality: FilterQuality.none,
-              gaplessPlayback: true,
-            ),
+          child: Image.asset(
+            'assets/images/noise_tile.png',
+            repeat: ImageRepeat.repeat,
+            filterQuality: FilterQuality.none,
+            gaplessPlayback: true,
+            opacity: const AlwaysStoppedAnimation(0.55),
           ),
         ),
         // Center-weighted vignette

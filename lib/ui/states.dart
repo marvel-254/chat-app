@@ -581,7 +581,7 @@ class OfflineBanner extends StatelessWidget {
 
 /// Simple loading state widget used by admin tabs.
 class StatusLoading extends StatelessWidget {
-  const StatusLoading();
+  const StatusLoading({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -605,6 +605,7 @@ class StatusLoading extends StatelessWidget {
 /// Simple panel widget for empty states.
 class Panel extends StatelessWidget {
   const Panel({
+    super.key,
     required this.icon,
     required this.title,
     required this.child,

@@ -8,8 +8,6 @@ class OnboardingFlags {
   static const _coreComplete = 'bro_onboarding_seen';
 
   // Progressive feature flags (shown after core onboarding)
-  static const _circlesSeen = 'bro_onboarding_circles_seen';
-  static const _musicSeen = 'bro_onboarding_music_seen';
   static const _statusSeen = 'bro_onboarding_status_seen';
   static const _callsSeen = 'bro_onboarding_calls_seen';
   static const _discoverSeen = 'bro_onboarding_discover_seen';
@@ -19,6 +17,9 @@ class OnboardingFlags {
 
   // Quick survey response
   static const _surveySelections = 'bro_onboarding_survey_selections';
+
+  // Starter group suggestions from survey
+  static const _starterGroupsSeen = 'bro_onboarding_starter_groups_seen';
 
   static Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -30,18 +31,6 @@ class OnboardingFlags {
       (await _prefs()).setBool(_coreComplete, true);
 
   // Progressive feature nudges
-  static Future<bool> hasSeenCirclesNudge() async =>
-      (await _prefs()).getBool(_circlesSeen) ?? false;
-
-  static Future<void> markCirclesNudgeSeen() async =>
-      (await _prefs()).setBool(_circlesSeen, true);
-
-  static Future<bool> hasSeenMusicNudge() async =>
-      (await _prefs()).getBool(_musicSeen) ?? false;
-
-  static Future<void> markMusicNudgeSeen() async =>
-      (await _prefs()).setBool(_musicSeen, true);
-
   static Future<bool> hasSeenStatusNudge() async =>
       (await _prefs()).getBool(_statusSeen) ?? false;
 
@@ -80,12 +69,49 @@ class OnboardingFlags {
   static Future<void> setSurveySelections(List<String> selections) async =>
       (await _prefs()).setStringList(_surveySelections, selections);
 
+  // Starter group suggestions from survey
+  static const Map<String, StarterGroupSuggestion> _starterGroupMap = {
+    'family': StarterGroupSuggestion(
+      name: 'Family',
+      description: 'Private group for family & close friends',
+    ),
+    'squad': StarterGroupSuggestion(
+      name: 'Squad',
+      description: 'Voice drops, clips, and late-night hangs',
+    ),
+    'work': StarterGroupSuggestion(
+      name: 'Work',
+      description: 'Focused group without the noise',
+    ),
+    'hangouts': StarterGroupSuggestion(
+      name: 'Hangouts',
+      description: 'Share photos, plans, and everyday moments',
+    ),
+  };
+
+  /// Get starter group suggestions from saved survey selections.
+  /// Returns list of suggestions for selections not yet created.
+  static Future<List<StarterGroupSuggestion>> getStarterGroupSuggestions() async {
+    final selections = await getSurveySelections();
+    if (selections.isEmpty) return const [];
+    final seen = await hasSeenStarterGroups();
+    if (seen) return const [];
+    return selections
+        .map((id) => _starterGroupMap[id])
+        .whereType<StarterGroupSuggestion>()
+        .toList();
+  }
+
+  static Future<bool> hasSeenStarterGroups() async =>
+      (await _prefs()).getBool(_starterGroupsSeen) ?? false;
+
+  static Future<void> markStarterGroupsSeen() async =>
+      (await _prefs()).setBool(_starterGroupsSeen, true);
+
   // Convenience: check if any progressive nudge is pending
   static Future<bool> hasAnyPendingNudge() async {
     final prefs = await _prefs();
-    return !(prefs.getBool(_circlesSeen) ?? false) ||
-        !(prefs.getBool(_musicSeen) ?? false) ||
-        !(prefs.getBool(_statusSeen) ?? false) ||
+    return !(prefs.getBool(_statusSeen) ?? false) ||
         !(prefs.getBool(_callsSeen) ?? false) ||
         !(prefs.getBool(_discoverSeen) ?? false);
   }
@@ -94,14 +120,20 @@ class OnboardingFlags {
   static Future<void> resetAll() async {
     final prefs = await _prefs();
     await prefs.remove(_coreComplete);
-    await prefs.remove(_circlesSeen);
-    await prefs.remove(_musicSeen);
     await prefs.remove(_statusSeen);
     await prefs.remove(_callsSeen);
     await prefs.remove(_discoverSeen);
     await prefs.remove(_deepLinkPage);
     await prefs.remove(_surveySelections);
+    await prefs.remove(_starterGroupsSeen);
   }
+}
+
+/// A suggested starter group derived from an onboarding survey selection.
+class StarterGroupSuggestion {
+  const StarterGroupSuggestion({required this.name, required this.description});
+  final String name;
+  final String description;
 }
 
 /// Simple local event log for onboarding funnel analysis.

@@ -19,8 +19,8 @@ void main() {
     });
 
     expect(conversation.lastMessage, 'See you soon');
-    expect(conversation.lastMessageAt,
-        DateTime.parse('2026-10-30T10:05:00.000Z'));
+    expect(
+        conversation.lastMessageAt, DateTime.parse('2026-10-30T10:05:00.000Z'));
     expect(conversation.peerId, 'user-maya');
     expect(conversation.toPeerProfile()?.avatarUrl, 'https://example/maya.png');
     expect(conversation.toPeerProfile()?.label, 'Maya');
@@ -59,15 +59,13 @@ void main() {
       'cover_image_path': 'user-theme/cover.png',
       'profile_music_path': 'user-theme/profile-music.mp3',
       'profile_music_name': 'Night Drive',
-      'animated_avatar_enabled': true,
-      'animated_avatar_path': 'user-theme/animated-avatar.gif',
       'profile_status': 'Heads down, building.',
     });
 
     expect(profile.theme.colorHex, '#123ABC');
     expect(profile.theme.coverImagePath, 'user-theme/cover.png');
     expect(profile.theme.musicName, 'Night Drive');
-    expect(profile.theme.animatedAvatarEnabled, isTrue);
+    expect(profile.theme.musicPath, 'user-theme/profile-music.mp3');
     expect(profile.theme.statusMessage, 'Heads down, building.');
   });
 
@@ -138,8 +136,20 @@ void main() {
       'expires_at': '2026-12-25T12:00:00.000Z',
       'created_at': '2026-12-20T10:00:00.000Z',
       'options': [
-        {'id': 'opt-1', 'text': 'Red', 'position': 1, 'vote_count': 3, 'voted_by_me': true},
-        {'id': 'opt-2', 'text': 'Blue', 'position': 2, 'vote_count': 2, 'voted_by_me': false},
+        {
+          'id': 'opt-1',
+          'text': 'Red',
+          'position': 1,
+          'vote_count': 3,
+          'voted_by_me': true
+        },
+        {
+          'id': 'opt-2',
+          'text': 'Blue',
+          'position': 2,
+          'vote_count': 2,
+          'voted_by_me': false
+        },
       ],
       'total_votes': 5,
     });
@@ -161,7 +171,8 @@ void main() {
   });
 
   test('PollOption parses from JSON with defaults', () {
-    final opt = PollOption.fromJson({'id': 'opt-1', 'text': 'Yes', 'position': 1});
+    final opt =
+        PollOption.fromJson({'id': 'opt-1', 'text': 'Yes', 'position': 1});
     expect(opt.id, 'opt-1');
     expect(opt.text, 'Yes');
     expect(opt.position, 1);

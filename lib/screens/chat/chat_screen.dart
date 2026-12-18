@@ -20,6 +20,8 @@ import '../../services/attachment_media.dart';
 import '../../services/presence.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/message_outbox.dart';
+import '../../services/local_cache.dart';
+import '../../services/offline_blob_store.dart';
 import '../../chat/widgets.dart';
 import '../../models/avatar_config.dart';
 import '../../services/voice_note.dart';
@@ -27,10 +29,10 @@ import '../../services/voice_note_codec.dart';
 import '../../services/voice_note_send.dart';
 import '../../services/scheduled_messages.dart' as scheduled;
 import '../../services/legacy_message_codec.dart';
-import '../../models/mini_app.dart';
-import 'mini_app_cards.dart';
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
+import '../../models/group.dart';
+import '../../services/groups.dart';
 import '../../models/pending_message.dart';
 import '../../ui/states.dart';
 import '../../ui/errors.dart';
@@ -43,6 +45,7 @@ import '../../widgets/desktop_workspace_shell.dart';
 import 'conversation_list_screen.dart';
 import '../lock_gate.dart';
 import '../../services/app_lock.dart';
+import '../../widgets/cached_image.dart';
 
 const _adaptiveBreakpoint = 600.0;
 
@@ -66,6 +69,9 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _sendingMessage = false;
   Timer? _typingTimer;
   late Profile? _peer = widget.initialPeer;
+  ChatGroup? _group;
+  Map<String, ChatGroupMember> _groupMembers = {};
+  StreamSubscription<void>? _groupChangesSub;
   bool _conversationLocked = false;
   bool _conversationUnlocked = false;
   bool _lockReady = false;
@@ -87,6 +93,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _unreadDividerResolved = false;
   String? _searchHighlightId;
   Timer? _searchHighlightTimer;
+  final Map<String, DateTime?> _muteEnds = <String, DateTime?>{};
   bool _hasInitialScrolled = false;
   // ignore: prefer_function_declarations_over_variables
   late final VoidCallback _chatBackgroundListener = () => _loadChatBackground();
@@ -105,7 +112,10 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _onConnectivityChanged() {
-    if (ConnectionMonitor.isOnline.value) unawaited(_flushOutbox());
+    if (!ConnectionMonitor.isOnline.value) return;
+    unawaited(_flushOutbox());
+    unawaited(Supa.refreshMessages(widget.conversationId));
+    Supa.triggerConversationRefresh();
   }
 
   List<PendingMessage> _outboxFor(String senderId) =>
@@ -126,6 +136,62 @@ class _ChatScreenState extends State<ChatScreen> {
     if (ConnectionMonitor.isOnline.value) unawaited(_flushOutbox());
   }
 
+  Future<void> _deliverPending(PendingMessage item) async {
+    const offlinePrefix = 'offline_attachment:';
+    if (item.content.startsWith(offlinePrefix)) {
+      final bytes = await OfflineBlobStore.read(item.localId);
+      if (bytes == null) {
+        throw StateError('The saved attachment is no longer available.');
+      }
+      final meta = jsonDecode(item.content.substring(offlinePrefix.length))
+          as Map<String, dynamic>;
+      final name = meta['name'] as String? ?? 'attachment';
+      final mime = meta['mime_type'] as String? ?? 'application/octet-stream';
+      final uploaded = await Supa.uploadAttachment(
+        item.conversationId,
+        bytes,
+        name,
+        mime,
+      );
+      try {
+        final content = 'attachment:${jsonEncode(uploaded)}';
+        final now = DateTime.now();
+        Duration? expiry;
+        if (item.expiresAt != null && item.expiresAt!.isAfter(now)) {
+          expiry = item.expiresAt!.difference(now);
+        }
+        await Supa.sendMessage(
+          item.conversationId,
+          content,
+          expiry: expiry,
+          replyToId: item.replyToId,
+          expectedSenderId: item.senderId,
+          messageId: item.localId,
+        );
+      } catch (e) {
+        try {
+          await Supa.deleteAttachment(uploaded['path'] as String);
+        } catch (_) {}
+        rethrow;
+      }
+      return;
+    }
+
+    final now = DateTime.now();
+    Duration? expiry;
+    if (item.expiresAt != null && item.expiresAt!.isAfter(now)) {
+      expiry = item.expiresAt!.difference(now);
+    }
+    await Supa.sendMessage(
+      item.conversationId,
+      item.content,
+      expiry: expiry,
+      replyToId: item.replyToId,
+      expectedSenderId: item.senderId,
+      messageId: item.localId,
+    );
+  }
+
   Future<void> _flushOutbox() async {
     final senderId = Supa.currentUser?.id;
     if (senderId == null || !ConnectionMonitor.isOnline.value) {
@@ -134,19 +200,7 @@ class _ChatScreenState extends State<ChatScreen> {
     bool isSenderActive() => Supa.currentUser?.id == senderId;
     await MessageOutbox.flush(
       (item) async {
-        final now = DateTime.now();
-        Duration? expiry;
-        if (item.expiresAt != null && item.expiresAt!.isAfter(now)) {
-          expiry = item.expiresAt!.difference(now);
-        }
-        await Supa.sendMessage(
-          item.conversationId,
-          item.content,
-          expiry: expiry,
-          replyToId: item.replyToId,
-          expectedSenderId: item.senderId,
-          messageId: item.localId,
-        );
+        await _deliverPending(item);
         if (mounted &&
             isSenderActive() &&
             item.conversationId == widget.conversationId) {
@@ -218,10 +272,29 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _loadDraft() async {
+    final senderId = Supa.currentUser?.id;
+    if (senderId == null) return;
     try {
+      // Local encrypted drafts are authoritative: an empty local draft means
+      // the user cleared it and must not be overwritten by an older server one.
+      final local = await LocalCache.loadDraft(senderId, widget.conversationId);
+      if (local != null) {
+        if (local.isNotEmpty &&
+            mounted &&
+            Supa.currentUser?.id == senderId &&
+            _ctrl.text.isEmpty) {
+          _ctrl.text = local;
+        }
+        return;
+      }
       final draft = await Supa.loadDraft(widget.conversationId);
-      if (mounted && draft != null && draft.isNotEmpty) {
+      if (mounted &&
+          Supa.currentUser?.id == senderId &&
+          draft != null &&
+          draft.isNotEmpty &&
+          _ctrl.text.isEmpty) {
         _ctrl.text = draft;
+        await LocalCache.saveDraft(senderId, widget.conversationId, draft);
       }
     } catch (_) {}
   }
@@ -229,6 +302,10 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onDraftChanged() {
     _draftSaveTimer?.cancel();
     final text = _ctrl.text;
+    final senderId = Supa.currentUser?.id;
+    if (senderId != null) {
+      unawaited(LocalCache.saveDraft(senderId, widget.conversationId, text));
+    }
     if (text.isEmpty) {
       // Clear draft when text is empty. This also fires on programmatic
       // clears (_ctrl.clear()) where the field's onChanged never runs, so
@@ -243,6 +320,7 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
     _draftSaveTimer = Timer(const Duration(seconds: 1), () {
+      if (senderId == null || Supa.currentUser?.id != senderId) return;
       Supa.saveDraft(widget.conversationId, text).catchError((_) {});
     });
   }
@@ -380,6 +458,10 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _startCall({required bool video}) {
+    if (_group != null) {
+      _unsupported('Calls are currently available in direct chats only.');
+      return;
+    }
     final peer = _peer;
     if (peer == null) {
       _unsupported(
@@ -394,10 +476,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final currentUserId = Supa.currentUser?.id;
     if (!mounted || currentUserId == null || userId == currentUserId) return;
 
-    // Additional verification: ensure the typing user is actually the peer
-    // in this conversation (defense in depth against cross-conversation leaks)
-    if (_peer != null && userId != _peer!.id) {
-      // Typing event from unexpected user - ignore
+    // A direct chat accepts typing only from its peer. Group chats accept any
+    // signed-in member; the server only routes typing events to participants.
+    if (_group == null && _peer != null && userId != _peer!.id) {
       return;
     }
 
@@ -417,6 +498,22 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _loadPeer() async {
     try {
+      final group = await Groups.getGroupForConversation(widget.conversationId);
+      if (!mounted) return;
+      if (group != null) {
+        final members = await Groups.getGroupMembers(group.id);
+        if (!mounted) return;
+        setState(() {
+          _group = group;
+          _groupMembers = {for (final m in members) m.userId: m};
+          _peer = null;
+          _callsSupported = false;
+        });
+        _groupChangesSub ??= Groups.watchGroupChanges(group.id).listen((_) {
+          if (mounted) unawaited(_loadPeer());
+        });
+        return;
+      }
       final ids = await Supa.client
           .from('conversation_participants')
           .select('user_id')
@@ -449,6 +546,33 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {}
   }
 
+  _MessageRow _messageRowFor(List<Message> display, int index) {
+    final msg = display[index];
+    final member = _groupMembers[msg.senderId];
+    return _MessageRow(
+      msg: msg,
+      prev: index > 0 ? display[index - 1] : null,
+      next: index + 1 < display.length ? display[index + 1] : null,
+      peerId: _group == null ? _peer?.id : msg.senderId,
+      peerAvatarUrl: _group == null ? _peer?.avatarUrl : member?.avatarUrl,
+      peerName: _group == null
+          ? (_peer?.peerInitial ?? '?')
+          : (member?.displayName.isNotEmpty == true
+              ? member!.displayName
+              : 'Member'),
+      peerDigitalConfig: _group == null ? _peer?.avatarConfig : null,
+      isGroup: _group != null,
+      senderName: _group == null ? null : member?.displayName,
+      senderAvatarUrl: _group == null ? null : member?.avatarUrl,
+      me: Supa.currentUser!.id,
+      onLongPress: _showMessageActions,
+      onReactionTap: _toggleReaction,
+      messages: display,
+      pendingStatus: _pendingMessages[msg.id]?.status,
+      highlightId: _searchHighlightId,
+    );
+  }
+
   @override
   void dispose() {
     _ctrl.removeListener(_onDraftChanged);
@@ -461,7 +585,8 @@ class _ChatScreenState extends State<ChatScreen> {
       unawaited(Supa.broadcastTyping(widget.conversationId, false));
     }
     Supa.unsubscribeTyping(widget.conversationId);
-    Presence.unfocus(_peer?.id ?? widget.initialPeer?.id);
+    _groupChangesSub?.cancel();
+    Presence.unfocus(_group == null ? _peer?.id : null);
     _ctrl.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
@@ -564,6 +689,7 @@ class _ChatScreenState extends State<ChatScreen> {
       Supa.triggerConversationRefresh();
       if (!mounted) return;
       if (_ctrl.text == draft) _ctrl.clear();
+      unawaited(LocalCache.saveDraft(senderId, widget.conversationId, ''));
       setState(() => _replyTo = null);
       unawaited(Supa.saveDraft(widget.conversationId, ''));
       _rollToBottom();
@@ -607,7 +733,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final pending = _pendingMessages.values
         .where((pm) =>
             pm.senderId == senderId &&
-            (pm.status == 'sending' || pm.status == 'failed'))
+            (pm.status == 'sending' ||
+                pm.status == 'queued' ||
+                pm.status == 'failed'))
         .toList();
     final byId = <String, Message>{};
     for (final m in serverMessages) {
@@ -692,7 +820,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Scroll to roughly the position of [messageIndex] out of [totalMessages].
   /// Optionally highlight the message at [highlightId] after scroll.
-  void _scrollToMessage(int messageIndex, int totalMessages, {String? highlightId}) {
+  void _scrollToMessage(int messageIndex, int totalMessages,
+      {String? highlightId}) {
     if (!_scroll.hasClients || totalMessages == 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
@@ -878,10 +1007,129 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
 
-  void _showChatMenu(BuildContext context) {
+  Future<Map<String, DateTime?>> _fetchMuteEnds() async {
+    final user = Supa.currentUser;
+    if (user == null) return <String, DateTime?>{};
+    try {
+      final row = await Supabase.instance.client
+          .from('bro_notification_preferences')
+          .select('muted_conversations')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      final raw = row?['muted_conversations'];
+      if (raw is! Map) return <String, DateTime?>{};
+      final result = <String, DateTime?>{};
+      raw.forEach((key, value) {
+        if (key is! String) return;
+        final until = value is Map ? value['until'] : null;
+        result[key] = until == null ? null : DateTime.tryParse('$until');
+      });
+      return result;
+    } catch (e) {
+      debugPrint('Could not load notification mutes: $e');
+      return <String, DateTime?>{};
+    }
+  }
+
+  Future<void> _setConversationMute(DateTime? until) async {
+    final conversationId = widget.conversationId;
+    try {
+      await Supabase.instance.client.rpc('set_conversation_mute', params: {
+        'p_conversation_id': conversationId,
+        'p_until': until?.toUtc().toIso8601String(),
+      });
+      if (!mounted) return;
+      setState(() {
+        if (until == null) {
+          _muteEnds.remove(conversationId);
+        } else {
+          _muteEnds[conversationId] = until;
+        }
+      });
+    } catch (e) {
+      if (mounted) {
+        _unsupported(friendlyErrorMessage(e,
+            fallback: "Couldn't update notification mutes. Please try again."));
+      }
+    }
+  }
+
+  Future<void> _showMuteOptions(BuildContext sheetContext) async {
+    final options = <(String, DateTime?, IconData)>[
+      ('Unmute', null, Icons.notifications_active_outlined),
+      (
+        'Mute for 8 hours',
+        DateTime.now().add(const Duration(hours: 8)),
+        Icons.timer_outlined
+      ),
+      (
+        'Mute for 1 week',
+        DateTime.now().add(const Duration(days: 7)),
+        Icons.event_outlined
+      ),
+      (
+        'Mute always',
+        DateTime(2099, 12, 31, 23, 59),
+        Icons.notifications_off_outlined
+      ),
+    ];
+    await showModalBottomSheet<void>(
+      context: sheetContext,
+      backgroundColor: Theme.of(sheetContext).colorScheme.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Notifications',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            for (final option in options)
+              ListTile(
+                leading: Icon(option.$3),
+                title: Text(option.$1),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_setConversationMute(option.$2));
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _muteLabel(DateTime? until) {
+    if (until == null) return '';
+    final now = DateTime.now();
+    if (until.isAfter(now)) {
+      final diff = until.difference(now);
+      if (diff < const Duration(hours: 1)) return ' · ${diff.inMinutes}m';
+      if (diff < const Duration(days: 1)) return ' · ${diff.inHours}h';
+      if (diff < const Duration(days: 30)) return ' · ${diff.inDays}d';
+    }
+    return ' · always';
+  }
+
+  Future<void> _showChatMenu(BuildContext context) async {
+    final muteEnds = await _fetchMuteEnds();
+    if (!mounted) return;
+    final conversationId = widget.conversationId;
+    final mutedUntil = muteEnds[conversationId];
+    final dialogContext = context;
+    // ignore: use_build_context_synchronously
     showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      // ignore: use_build_context_synchronously
+      context: dialogContext,
+      // ignore: use_build_context_synchronously
+      backgroundColor: Theme.of(dialogContext).colorScheme.surface,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -896,6 +1144,16 @@ class _ChatScreenState extends State<ChatScreen> {
                   _showOutbox();
                 },
               ),
+            _MenuTile(
+              icon: Icons.notifications_off_outlined,
+              label: mutedUntil == null
+                  ? 'Mute notifications'
+                  : 'Notifications muted${_muteLabel(mutedUntil)}',
+              onTap: () {
+                Navigator.pop(context);
+                _showMuteOptions(context);
+              },
+            ),
             _MenuTile(
               icon: Icons.schedule_send_outlined,
               label: 'Scheduled messages',
@@ -916,13 +1174,18 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             _MenuTile(
-              icon: Icons.person_outlined,
-              label: 'View profile',
+              icon: _group != null ? Icons.info_outline : Icons.person_outlined,
+              label: _group != null ? 'Group info' : 'View profile',
               onTap: () {
                 Navigator.pop(context);
+                final group = _group;
                 final peer = _peer;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
+                  if (group != null) {
+                    context.push('/groups/${group.id}');
+                    return;
+                  }
                   if (peer == null) {
                     _unsupported(
                         "That profile is still loading. Try again in a moment.");
@@ -932,23 +1195,25 @@ class _ChatScreenState extends State<ChatScreen> {
                 });
               },
             ),
-            _MenuTile(
-              icon: Icons.auto_awesome_outlined,
-              label: 'Friendship timeline',
-              onTap: () {
-                Navigator.pop(context);
-                final peer = _peer;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  if (peer == null) {
-                    _unsupported(
-                        "That friendship is still loading. Try again in a moment.");
-                    return;
-                  }
-                  context.push('/friendship-timeline/${peer.id}', extra: peer);
-                });
-              },
-            ),
+            if (_group == null)
+              _MenuTile(
+                icon: Icons.auto_awesome_outlined,
+                label: 'Friendship timeline',
+                onTap: () {
+                  Navigator.pop(context);
+                  final peer = _peer;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    if (peer == null) {
+                      _unsupported(
+                          "That friendship is still loading. Try again in a moment.");
+                      return;
+                    }
+                    context.push('/friendship-timeline/${peer.id}',
+                        extra: peer);
+                  });
+                },
+              ),
             if (!_conversationLocked)
               _MenuTile(
                 icon: Icons.lock_outlined,
@@ -971,26 +1236,28 @@ class _ChatScreenState extends State<ChatScreen> {
                   });
                 },
               ),
-            _MenuTile(
-              icon: Icons.report_outlined,
-              label: 'Report user',
-              onTap: () {
-                Navigator.pop(context);
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _reportUser();
-                });
-              },
-            ),
-            _MenuTile(
-              icon: Icons.block_flipped,
-              label: 'Block user',
-              onTap: () {
-                Navigator.pop(context);
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _blockUser();
-                });
-              },
-            ),
+            if (_group == null) ...[
+              _MenuTile(
+                icon: Icons.report_outlined,
+                label: 'Report user',
+                onTap: () {
+                  Navigator.pop(context);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _reportUser();
+                  });
+                },
+              ),
+              _MenuTile(
+                icon: Icons.block_flipped,
+                label: 'Block user',
+                onTap: () {
+                  Navigator.pop(context);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _blockUser();
+                  });
+                },
+              ),
+            ],
             const SizedBox(height: 8),
           ],
         ),
@@ -999,6 +1266,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _reportUser() async {
+    if (_group != null) return;
     final peer = _peer;
     if (peer == null) {
       _unsupported("That profile is still loading. Try again in a moment.");
@@ -1013,14 +1281,17 @@ class _ChatScreenState extends State<ChatScreen> {
           builder: (ctx, setLocal) => AlertDialog(
             backgroundColor: Theme.of(context).colorScheme.surface,
             title: Text('Report @${peer.username}',
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+                style:
+                    TextStyle(color: Theme.of(context).colorScheme.onSurface)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Why are you reporting this person?',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 13)),
                   const SizedBox(height: 8),
                   RadioGroup<String>(
                     groupValue: chosen,
@@ -1041,7 +1312,10 @@ class _ChatScreenState extends State<ChatScreen> {
                             dense: true,
                             value: option.$1,
                             title: Text(option.$2,
-                                style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface)),
                           ),
                       ],
                     ),
@@ -1049,7 +1323,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   TextField(
                     controller: detailsCtrl,
                     maxLines: 3,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface),
                     decoration: const InputDecoration(
                       labelText: 'Details (optional)',
                       hintText: 'What happened?',
@@ -1089,6 +1364,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _blockUser() async {
+    if (_group != null) return;
     final peer = _peer;
     if (peer == null) return;
     final confirmed = await showDialog<bool>(
@@ -1099,7 +1375,8 @@ class _ChatScreenState extends State<ChatScreen> {
             style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         content: Text(
             'You will no longer receive messages or calls from this person.',
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -1131,7 +1408,9 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Text(
                 'React to message',
                 style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600),
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600),
               ),
             ),
             const Divider(height: 1),
@@ -1151,10 +1430,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   '👏',
                   '🙏',
                   '🔥',
-                ].asMap().entries.map((entry) => FadeSlideIn(
-                  index: entry.key,
-                  child: _ReactionPickerItem(emoji: entry.value),
-                )).toList(),
+                ]
+                    .asMap()
+                    .entries
+                    .map((entry) => FadeSlideIn(
+                          index: entry.key,
+                          child: _ReactionPickerItem(emoji: entry.value),
+                        ))
+                    .toList(),
               ),
             ),
             const SizedBox(height: 8),
@@ -1213,7 +1496,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       Text(
                         'Edit ${index + 1} · ${_formatDateTime(editedAt)}',
                         style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 12,
                             fontWeight: FontWeight.w500),
                       ),
@@ -1221,7 +1505,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Column(
@@ -1236,8 +1522,10 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             Text(
                               entry['previous_content'] as String,
-                              style:
-                                  TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
+                              style: TextStyle(
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface,
+                                  fontSize: 14),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -1249,8 +1537,10 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             Text(
                               entry['new_content'] as String,
-                              style:
-                                  TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
+                              style: TextStyle(
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface,
+                                  fontSize: 14),
                             ),
                           ],
                         ),
@@ -1307,9 +1597,9 @@ class _ChatScreenState extends State<ChatScreen> {
               title: Text(
                   message.pinnedAt == null ? 'Pin message' : 'Unpin message'),
               onTap: () {
-              HapticFeedback.selectionClick();
-              Navigator.pop(sheetContext, 'pin');
-            }),
+                HapticFeedback.selectionClick();
+                Navigator.pop(sheetContext, 'pin');
+              }),
         if (canDeleteForEveryone)
           ListTile(
               leading: const Icon(Icons.delete_forever_outlined,
@@ -1317,9 +1607,9 @@ class _ChatScreenState extends State<ChatScreen> {
               title: const Text('Delete for everyone',
                   style: TextStyle(color: Colors.redAccent)),
               onTap: () {
-              HapticFeedback.heavyImpact();
-              Navigator.pop(sheetContext, 'delete_for_everyone');
-            }),
+                HapticFeedback.heavyImpact();
+                Navigator.pop(sheetContext, 'delete_for_everyone');
+              }),
         ListTile(
             leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
             title: const Text('Delete for me',
@@ -1440,7 +1730,8 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       builder: (_) => SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.of(context).viewInsets.bottom),
+          padding: EdgeInsets.fromLTRB(
+              16, 12, 16, 24 + MediaQuery.of(context).viewInsets.bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1448,7 +1739,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1503,16 +1797,6 @@ class _ChatScreenState extends State<ChatScreen> {
                     },
                   ),
                   _AttachActionItem(
-                    icon: Icons.developer_mode_rounded,
-                    label: 'Apps & Bots',
-                    color: const Color(0xFF8B5CF6),
-                    onTap: () {
-                      Navigator.pop(context);
-                      showAppsBotsHub(
-                          context, conversationId: widget.conversationId);
-                    },
-                  ),
-                  _AttachActionItem(
                     icon: Icons.poll_rounded,
                     label: 'Poll',
                     color: const Color(0xFF10B981),
@@ -1551,13 +1835,117 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  /// Scheduling stays disabled until its server-side queue stores ciphertext.
+  /// Pick a date and time, then queue the current draft for server delivery.
   Future<void> _showSchedulePicker() async {
-    _unsupported('Scheduled messages are temporarily unavailable.');
+    final content = _ctrl.text.trim();
+    if (content.isEmpty) {
+      _unsupported('Type a message first.');
+      return;
+    }
+    if (content.length > 4000) {
+      _unsupported('Scheduled messages must be 4000 characters or less.');
+      return;
+    }
+
+    final now = DateTime.now();
+    final next = now.add(const Duration(hours: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: next,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(next),
+    );
+    if (time == null || !mounted) return;
+
+    final scheduledAt = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!scheduledAt.isAfter(DateTime.now())) {
+      _unsupported('Pick a time in the future.');
+      return;
+    }
+
+    final reply = _replyTo;
+    try {
+      await scheduled.ScheduledMessages.schedule(
+        conversationId: widget.conversationId,
+        content: content,
+        scheduledAt: scheduledAt,
+        replyToId: reply?.id,
+      );
+      if (!mounted) return;
+      _ctrl.clear();
+      setState(() => _replyTo = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Scheduled for ${DateFormat.yMMMd().add_jm().format(scheduledAt)}',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _unsupported(friendlyErrorMessage(e,
+          fallback: "Couldn't schedule that message. Please try again."));
+    }
   }
 
   Future<void> _showGifPicker() async {
-    _unsupported('GIF sharing is temporarily unavailable.');
+    if (!mounted) return;
+    final apiKey = String.fromEnvironment('GIPHY_API_KEY').trim();
+    if (apiKey.isEmpty) {
+      _unsupported(
+          'GIF search is not configured. Build with GIPHY_API_KEY to enable it.');
+      return;
+    }
+    final sheetHeight =
+        (MediaQuery.of(context).size.height * 0.78).clamp(280.0, 620.0);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: sheetHeight,
+          child: _GifPicker(
+            apiKey: apiKey,
+            onGifSelected: (url) async {
+              Navigator.pop(sheetContext);
+              await _sendGif(url);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendGif(String giphyUrl) async {
+    final senderId = Supa.currentUser?.id;
+    if (senderId == null) return;
+    try {
+      final attachment = await Supa.uploadAttachmentFromUrl(
+          widget.conversationId, giphyUrl, 'gif');
+      if (!mounted || Supa.currentUser?.id != senderId) return;
+      await Supa.sendMessage(
+          widget.conversationId, 'attachment:${jsonEncode(attachment)}');
+      if (mounted) _rollToBottom();
+    } catch (e) {
+      if (mounted) {
+        _unsupported(friendlyErrorMessage(e,
+            fallback: "Couldn't send that GIF. Please try again."));
+      }
+    }
   }
 
   /// Show a sticker picker and send the chosen sticker.
@@ -1589,10 +1977,56 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _sendAttachment(
       Uint8List bytes, String name, String mimeType) async {
+    final senderId = Supa.currentUser?.id;
+    if (senderId == null) return;
+    final kind = mimeType.startsWith('image/')
+        ? 'image'
+        : mimeType.startsWith('video/')
+            ? 'video'
+            : 'file';
+    final localId = const Uuid().v4();
+    final staged = await OfflineBlobStore.write(localId, bytes);
+    if (!staged) {
+      await _uploadAndSendAttachmentDirect(bytes, name, mimeType);
+      return;
+    }
+    final item = PendingMessage(
+      localId: localId,
+      conversationId: widget.conversationId,
+      senderId: senderId,
+      content: 'offline_attachment:${jsonEncode({
+            'name': name,
+            'mime_type': mimeType,
+            'kind': kind,
+            'size': bytes.length,
+          })}',
+      createdAt: DateTime.now(),
+      status: 'queued',
+    );
+    await _addPending(item);
+    if (!mounted || Supa.currentUser?.id != senderId) return;
+    setState(() {});
+    _rollToBottom();
+    if (!ConnectionMonitor.isOnline.value) {
+      _unsupported(
+          'No connection. The file is saved and will send when you are back online.');
+      return;
+    }
+    await _flushOutbox();
+    if (!mounted || Supa.currentUser?.id != senderId) return;
+    final failed = _pendingMessages[localId]?.status == 'failed';
+    if (failed) {
+      _unsupported(
+          "That file didn't go through. It's in the outbox so you can retry.");
+    }
+  }
+
+  Future<void> _uploadAndSendAttachmentDirect(
+      Uint8List bytes, String name, String mimeType) async {
     Map<String, dynamic>? uploadedAttachment;
     try {
       uploadedAttachment = await Supa.uploadAttachment(
-        widget.conversationId, bytes, name, mimeType);
+          widget.conversationId, bytes, name, mimeType);
       final content = 'attachment:${jsonEncode(uploadedAttachment)}';
       await Supa.sendMessage(widget.conversationId, content);
       if (mounted) _rollToBottom();
@@ -1709,45 +2143,46 @@ class _ChatScreenState extends State<ChatScreen> {
       );
     }
     return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go('/conversations');
-        }
-      },
-      child: Focus(
-        autofocus: true,
-        onKeyEvent: _onRootKeyEvent,
-        child: LayoutBuilder(builder: (context, outer) {
-        if (outer.maxWidth >= app_colors.desktopWideBreakpoint) {
-          return Scaffold(
-            body: DesktopWorkspaceShell(
-              navIndex: 0,
-              showDetailHeader: false,
-              listPane: ConversationListPane(
-                embedded: true,
-                selectedId: widget.conversationId,
-                onConversationSelected: (conv) => context.go(
-                  '/chat/${conv.id}',
-                  extra: conv.toPeerProfile(),
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/conversations');
+          }
+        },
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: _onRootKeyEvent,
+          child: LayoutBuilder(builder: (context, outer) {
+            if (outer.maxWidth >= app_colors.desktopWideBreakpoint) {
+              return Scaffold(
+                body: DesktopWorkspaceShell(
+                  navIndex: 0,
+                  showDetailHeader: false,
+                  detailPaneKey: ValueKey(widget.conversationId),
+                  listPane: ConversationListPane(
+                    embedded: true,
+                    selectedId: widget.conversationId,
+                    onConversationSelected: (conv) => context.go(
+                      '/chat/${conv.id}',
+                      extra: conv.toPeerProfile(),
+                    ),
+                  ),
+                  detailPane: Scaffold(
+                    appBar: _buildChatAppBar(showBackButton: false),
+                    body: _buildChatBody(embedded: true),
+                  ),
                 ),
-              ),
-              detailPane: Scaffold(
-                appBar: _buildChatAppBar(showBackButton: false),
-                body: _buildChatBody(embedded: true),
-              ),
-            ),
-          );
-        }
-        return Scaffold(
-          appBar: _buildChatAppBar(),
-          body: _buildChatBody(embedded: false),
-        );
-      }),
-    ));
+              );
+            }
+            return Scaffold(
+              appBar: _buildChatAppBar(),
+              body: _buildChatBody(embedded: false),
+            );
+          }),
+        ));
   }
 
   KeyEventResult _onRootKeyEvent(FocusNode node, KeyEvent event) {
@@ -1761,8 +2196,7 @@ class _ChatScreenState extends State<ChatScreen> {
       return KeyEventResult.handled;
     }
     // '?' = Shift + Slash, or Ctrl/Cmd + ? to show the shortcuts cheatsheet.
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.slash) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.slash) {
       final pressed = HardwareKeyboard.instance.logicalKeysPressed;
       final ctrl = pressed.contains(LogicalKeyboardKey.controlLeft) ||
           pressed.contains(LogicalKeyboardKey.controlRight);
@@ -1805,18 +2239,24 @@ class _ChatScreenState extends State<ChatScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(action,
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant)),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: Theme.of(context).colorScheme.outline),
+                          border: Border.all(
+                              color: Theme.of(context).colorScheme.outline),
                         ),
                         child: Text(key,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600)),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ],
                   ),
@@ -1853,6 +2293,11 @@ class _ChatScreenState extends State<ChatScreen> {
           : null,
       title: InkWell(
         onTap: () {
+          final group = _group;
+          if (group != null) {
+            context.push('/groups/${group.id}');
+            return;
+          }
           final peer = _peer;
           if (peer != null) context.push('/profile/${peer.id}');
         },
@@ -1861,17 +2306,26 @@ class _ChatScreenState extends State<ChatScreen> {
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
           child: Row(
             children: [
-              ValueListenableBuilder<int>(
-                valueListenable: Presence.epoch,
-                builder: (_, __, ___) => Avatar(
-                  name: _peer?.peerInitial ?? '?',
-                  url: _peer?.avatarUrl,
-                  digitalConfig: _peer?.avatarConfig,
+              if (_group != null)
+                Avatar(
+                  name: _group!.name.isEmpty
+                      ? 'G'
+                      : _group!.name[0].toUpperCase(),
+                  url: Groups.avatarUrl(_group!.avatarPath),
                   size: 38,
-                  showOnlineDot:
-                      _peerTyping == null && Presence.isOnline(_peer?.id),
+                )
+              else
+                ValueListenableBuilder<int>(
+                  valueListenable: Presence.epoch,
+                  builder: (_, __, ___) => Avatar(
+                    name: _peer?.peerInitial ?? '?',
+                    url: _peer?.avatarUrl,
+                    digitalConfig: _peer?.avatarConfig,
+                    size: 38,
+                    showOnlineDot:
+                        _peerTyping == null && Presence.isOnline(_peer?.id),
+                  ),
                 ),
-              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1879,7 +2333,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _peer?.label ?? 'Chat',
+                      _group?.name ?? _peer?.label ?? 'Chat',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -1887,13 +2341,24 @@ class _ChatScreenState extends State<ChatScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    _PeerStatusLine(
-                      typing: _peerTyping != null,
-                      peerId: _peer?.id,
-                      fallback: _peer != null
-                          ? '@${_peer!.username}'
-                          : 'Direct message',
-                    ),
+                    if (_group != null)
+                      Text(
+                        '${_group!.memberCount} ${_group!.memberCount == 1 ? 'member' : 'members'} · Private group',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    else
+                      _PeerStatusLine(
+                        typing: _peerTyping != null,
+                        peerId: _peer?.id,
+                        fallback: _peer != null
+                            ? '@${_peer!.username}'
+                            : 'Direct message',
+                      ),
                   ],
                 ),
               ),
@@ -2052,7 +2517,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   if (display.isEmpty) {
                     return _EmptyState(
                       focusNode: _focusNode,
-                      peerName: _peer?.label,
+                      peerName: _group?.name ?? _peer?.label,
                       onSayHello: () {
                         _ctrl.text = 'Hey! 👋';
                         _send();
@@ -2086,29 +2551,13 @@ class _ChatScreenState extends State<ChatScreen> {
                                     index == dividerIndex) {
                                   return const UnreadDivider();
                                 }
-                                final i = dividerIndex >= 0 && index > dividerIndex
-                                    ? index - 1
-                                    : index;
+                                final i =
+                                    dividerIndex >= 0 && index > dividerIndex
+                                        ? index - 1
+                                        : index;
                                 return FadeSlideIn(
                                   index: i,
-                                  child: _MessageRow(
-                                    msg: display[i],
-                                    prev: i > 0 ? display[i - 1] : null,
-                                    next: i + 1 < display.length
-                                        ? display[i + 1]
-                                        : null,
-                                    peerId: _peer?.id,
-                                    peerAvatarUrl: _peer?.avatarUrl,
-                                    peerName: _peer?.peerInitial ?? '?',
-                                    peerDigitalConfig: _peer?.avatarConfig,
-                                    me: Supa.currentUser!.id,
-                                    onLongPress: _showMessageActions,
-                                    onReactionTap: _toggleReaction,
-                                    messages: display,
-                                    pendingStatus: _pendingMessages[
-                                            display[i].id]?.status,
-                                    highlightId: _searchHighlightId,
-                                  ),
+                                  child: _messageRowFor(display, i),
                                 );
                               },
                             ),
@@ -2129,11 +2578,15 @@ class _ChatScreenState extends State<ChatScreen> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color:
-                                            Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.4),
                                         width: 1.2,
                                       ),
                                       boxShadow: [
@@ -2146,9 +2599,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                       ],
                                     ),
                                     child: Center(
-child: Icon(
+                                      child: Icon(
                                         Icons.keyboard_arrow_down_rounded,
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         size: 26,
                                       ),
                                     ),
@@ -2276,7 +2731,7 @@ child: Icon(
                   if (messages.isEmpty) {
                     return _EmptyState(
                       focusNode: _focusNode,
-                      peerName: _peer?.label,
+                      peerName: _group?.name ?? _peer?.label,
                       onSayHello: () {
                         _ctrl.text = 'Hey! 👋';
                         _send();
@@ -2312,29 +2767,13 @@ child: Icon(
                                     index == dividerIndex) {
                                   return const UnreadDivider();
                                 }
-                                final i = dividerIndex >= 0 && index > dividerIndex
-                                    ? index - 1
-                                    : index;
+                                final i =
+                                    dividerIndex >= 0 && index > dividerIndex
+                                        ? index - 1
+                                        : index;
                                 return FadeSlideIn(
                                   index: i,
-                                  child: _MessageRow(
-                                    msg: display[i],
-                                    prev: i > 0 ? display[i - 1] : null,
-                                    next: i + 1 < display.length
-                                        ? display[i + 1]
-                                        : null,
-                                    peerId: _peer?.id,
-                                    peerAvatarUrl: _peer?.avatarUrl,
-                                    peerName: _peer?.peerInitial ?? '?',
-                                    peerDigitalConfig: _peer?.avatarConfig,
-                                    me: Supa.currentUser!.id,
-                                    onLongPress: _showMessageActions,
-                                    onReactionTap: _toggleReaction,
-                                    messages: display,
-                                    pendingStatus: _pendingMessages[
-                                            display[i].id]?.status,
-                                    highlightId: _searchHighlightId,
-                                  ),
+                                  child: _messageRowFor(display, i),
                                 );
                               },
                             ),
@@ -2355,11 +2794,15 @@ child: Icon(
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color:
-                                            Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.4),
                                         width: 1.2,
                                       ),
                                       boxShadow: [
@@ -2372,9 +2815,11 @@ child: Icon(
                                       ],
                                     ),
                                     child: Center(
-child: Icon(
+                                      child: Icon(
                                         Icons.keyboard_arrow_down_rounded,
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         size: 26,
                                       ),
                                     ),
@@ -2413,7 +2858,7 @@ child: Icon(
     if (embedded) return content;
     return Row(
       children: [
-        NavSidebar(compact: compactRail),
+        NavSidebar(compact: compactRail, collapsible: !compactRail),
         Expanded(child: content),
       ],
     );
@@ -2440,10 +2885,11 @@ class _EmptyState extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
                 shape: BoxShape.circle,
-                border: Border.all(color: Theme.of(context).colorScheme.outline),
+                border:
+                    Border.all(color: Theme.of(context).colorScheme.outline),
               ),
               child: Center(
-child: Icon(Icons.waving_hand_outlined,
+                child: Icon(Icons.waving_hand_outlined,
                     color: Theme.of(context).colorScheme.primary, size: 36),
               ),
             ),
@@ -2460,7 +2906,9 @@ child: Icon(Icons.waving_hand_outlined,
             const SizedBox(height: 6),
             Text(
               'Break the ice with a message or a quick wave.',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13),
               textAlign: TextAlign.center,
             ),
             if (onSayHello != null) ...[
@@ -2471,7 +2919,8 @@ child: Icon(Icons.waving_hand_outlined,
                   focusNode?.requestFocus();
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainerHighest,
                   foregroundColor: Theme.of(context).colorScheme.onSurface,
                 ),
                 icon: const Text('👋', style: TextStyle(fontSize: 16)),
@@ -2501,18 +2950,24 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 48),
+            Icon(Icons.cloud_off_outlined,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 48),
             const SizedBox(height: 12),
             Text(message,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600)),
             if (detail != null) ...[
               const SizedBox(height: 6),
               Text(detail!,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13, height: 1.4)),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 13,
+                      height: 1.4)),
             ],
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -2547,9 +3002,12 @@ class _PeerStatusLine extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('typing',
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.primary)),
                 SizedBox(width: 4),
-                _TypingDots(color: Theme.of(context).colorScheme.primary, size: 4),
+                _TypingDots(
+                    color: Theme.of(context).colorScheme.primary, size: 4),
               ],
             )
           : ValueListenableBuilder<int>(
@@ -2558,7 +3016,9 @@ class _PeerStatusLine extends StatelessWidget {
               builder: (_, __, ___) {
                 final game = Presence.game(peerId)?.playingLabel;
                 if (game != null) {
-                  return GamePresenceTag(label: game, color: Theme.of(context).colorScheme.primary);
+                  return GamePresenceTag(
+                      label: game,
+                      color: Theme.of(context).colorScheme.primary);
                 }
                 final presence = Presence.label(peerId) ?? fallback;
                 final online = Presence.isOnline(peerId);
@@ -2566,7 +3026,9 @@ class _PeerStatusLine extends StatelessWidget {
                   presence,
                   style: TextStyle(
                     fontSize: 12,
-                    color: online ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: online
+                        ? Theme.of(context).colorScheme.tertiary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -2589,14 +3051,28 @@ class _TypingDots extends StatefulWidget {
 class _TypingDotsState extends State<_TypingDots>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
-  Color get dotColor => widget.color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+  bool? _reduceMotion;
+  Color get dotColor =>
+      widget.color ?? Theme.of(context).colorScheme.onSurfaceVariant;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900))
-      ..repeat();
+        vsync: this, duration: const Duration(milliseconds: 900));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = reduceMotionOf(context);
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _ctrl.stop();
+    } else {
+      _ctrl.repeat();
+    }
   }
 
   @override
@@ -2607,6 +3083,17 @@ class _TypingDotsState extends State<_TypingDots>
 
   @override
   Widget build(BuildContext context) {
+    if (reduceMotionOf(context)) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) SizedBox(width: widget.size * 0.45),
+            _dot(i, animate: false),
+          ],
+        ],
+      );
+    }
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (_, __) {
@@ -2615,7 +3102,7 @@ class _TypingDotsState extends State<_TypingDots>
           children: [
             for (var i = 0; i < 3; i++) ...[
               if (i > 0) SizedBox(width: widget.size * 0.45),
-              _dot(i),
+              _dot(i, animate: true),
             ],
           ],
         );
@@ -2623,11 +3110,11 @@ class _TypingDotsState extends State<_TypingDots>
     );
   }
 
-  Widget _dot(int index) {
+  Widget _dot(int index, {required bool animate}) {
     final t = (_ctrl.value + index / 3) % 1;
-    final bounce = (t < 0.5 ? t : 1 - t) * 2;
-    final lift = (bounce * 3) - 0.4;
-    final opacity = 0.35 + bounce * 0.65;
+    final bounce = animate ? (t < 0.5 ? t : 1 - t) * 2 : 0.0;
+    final lift = animate ? (bounce * 3) - 0.4 : 0.0;
+    final opacity = animate ? 0.35 + bounce * 0.65 : 0.65;
     return Transform.translate(
       offset: Offset(0, -lift),
       child: Container(
@@ -2652,7 +3139,8 @@ class _MessageStatusIndicator extends StatefulWidget {
   final bool readByPeer;
 
   @override
-  State<_MessageStatusIndicator> createState() => _MessageStatusIndicatorState();
+  State<_MessageStatusIndicator> createState() =>
+      _MessageStatusIndicatorState();
 }
 
 class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
@@ -2719,11 +3207,13 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
         ),
       );
     } else if (isQueued) {
-      icon = Icon(Icons.schedule_rounded, size: 13,
-          color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7));
+      icon = Icon(Icons.schedule_rounded,
+          size: 13,
+          color:
+              Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7));
     } else if (isFailed) {
-      icon = Icon(Icons.error_outline_rounded, size: 13,
-          color: Colors.red.shade900);
+      icon = Icon(Icons.error_outline_rounded,
+          size: 13, color: Colors.red.shade900);
     } else {
       icon = Icon(
         widget.readByPeer ? Icons.done_all_rounded : Icons.done_rounded,
@@ -2766,7 +3256,8 @@ class _TypingIndicator extends StatelessWidget {
             ),
             border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
-          child: _TypingDots(color: Theme.of(context).colorScheme.onSurfaceVariant, size: 7),
+          child: _TypingDots(
+              color: Theme.of(context).colorScheme.onSurfaceVariant, size: 7),
         ),
       ),
     );
@@ -2782,6 +3273,9 @@ class _MessageRow extends StatelessWidget {
       this.peerAvatarUrl,
       this.peerName = '?',
       this.peerDigitalConfig,
+      this.isGroup = false,
+      this.senderName,
+      this.senderAvatarUrl,
       required this.me,
       required this.onLongPress,
       this.onReactionTap,
@@ -2795,6 +3289,9 @@ class _MessageRow extends StatelessWidget {
   final String? peerAvatarUrl;
   final String peerName;
   final AvatarConfig? peerDigitalConfig;
+  final bool isGroup;
+  final String? senderName;
+  final String? senderAvatarUrl;
   final String me;
   final ValueChanged<Message> onLongPress;
   final void Function(String messageId, String emoji)? onReactionTap;
@@ -2817,12 +3314,16 @@ class _MessageRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showAvatar = showMessageBubbleAvatar(
-      mine: mine,
-      groupedNext: _groupNext,
-      peerId: peerId,
-      senderId: msg.senderId,
-    );
+    final showAvatar = isGroup
+        ? !mine && !_groupNext
+        : showMessageBubbleAvatar(
+            mine: mine,
+            groupedNext: _groupNext,
+            peerId: peerId,
+            senderId: msg.senderId,
+          );
+    final displayName = senderName ?? peerName;
+    final displayAvatar = senderAvatarUrl ?? peerAvatarUrl;
     final bubble = _Bubble(
       msg: msg,
       groupedTop: _groupPrev,
@@ -2842,9 +3343,9 @@ class _MessageRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               MessageBubbleAvatar(
-                name: peerName,
-                url: peerAvatarUrl,
-                digitalConfig: peerDigitalConfig,
+                name: displayName,
+                url: displayAvatar,
+                digitalConfig: isGroup ? null : peerDigitalConfig,
               ),
               Flexible(child: bubble),
             ],
@@ -2852,15 +3353,16 @@ class _MessageRow extends StatelessWidget {
         : bubble;
 
     // Swipe to reply: right-to-left for own messages, left-to-right for others
-    final onSwipeToReply = () {
+    void onSwipeToReply() {
       // Find the ChatScreen state and set reply target
       final chatState = context.findAncestorStateOfType<_ChatScreenState>();
       chatState?._setReplyTo(msg);
-    };
+    }
 
     final swipeChild = Dismissible(
       key: ValueKey('swipe_reply_${msg.id}'),
-      direction: mine ? DismissDirection.startToEnd : DismissDirection.endToStart,
+      direction:
+          mine ? DismissDirection.startToEnd : DismissDirection.endToStart,
       confirmDismiss: (_) async {
         onSwipeToReply();
         return false; // Don't actually dismiss, just trigger reply
@@ -2881,6 +3383,27 @@ class _MessageRow extends StatelessWidget {
       child: bubbleChild,
     );
 
+    final showSenderName = isGroup && !mine && !_groupPrev;
+    final content = showSenderName
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 36, bottom: 3),
+                child: Text(
+                  displayName,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+              swipeChild,
+            ],
+          )
+        : swipeChild;
+
     return Column(
       crossAxisAlignment:
           mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -2900,7 +3423,7 @@ class _MessageRow extends StatelessWidget {
               child: child,
             ),
           ),
-          child: swipeChild,
+          child: content,
         ),
       ],
     );
@@ -2933,7 +3456,9 @@ class _DateLine extends StatelessWidget {
             border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
           child: Text(label,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12)),
         ),
       ),
     );
@@ -2984,7 +3509,9 @@ class _ReactionsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final counts = _counts;
     final uniqueEmojis = counts.keys.toList();
-    final mutedColor = mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurfaceVariant;
+    final mutedColor = mine
+        ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5)
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     return Wrap(
       spacing: 4,
       runSpacing: 2,
@@ -2999,11 +3526,18 @@ class _ReactionsRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: hasReacted
-                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
-                  : Theme.of(context).colorScheme.surfaceContainerLowest.withValues(alpha: 0.5),
+                  ? Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15)
+                  : Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerLowest
+                      .withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(12),
               border: hasReacted
-                  ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1)
+                  ? Border.all(
+                      color: Theme.of(context).colorScheme.primary, width: 1)
                   : Border.all(
                       color: Colors.white.withValues(alpha: 0.08), width: 0.5),
             ),
@@ -3012,12 +3546,29 @@ class _ReactionsRow extends StatelessWidget {
               children: [
                 Text(emoji, style: const TextStyle(fontSize: 13)),
                 const SizedBox(width: 4),
-                Text(
-                  count.toString(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: hasReacted ? Theme.of(context).colorScheme.primary : mutedColor,
+                AnimatedSwitcher(
+                  duration: reduceMotionOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 140),
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: animation.drive(
+                      Tween<double>(begin: 0.8, end: 1),
+                    ),
+                    child: FadeTransition(
+                      opacity: animation,
+                      child: child,
+                    ),
+                  ),
+                  child: Text(
+                    count.toString(),
+                    key: ValueKey(count),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: hasReacted
+                          ? Theme.of(context).colorScheme.primary
+                          : mutedColor,
+                    ),
                   ),
                 ),
               ],
@@ -3125,7 +3676,9 @@ class _VoiceMessageState extends State<_VoiceMessage> {
     final url = _url!;
     final uri = Uri.tryParse(url);
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
-      if (mounted) setState(() => _error = 'Unsupported audio URL. Please try again.');
+      if (mounted) {
+        setState(() => _error = 'Unsupported audio URL. Please try again.');
+      }
       return;
     }
     try {
@@ -3221,9 +3774,12 @@ class _VoiceMessageState extends State<_VoiceMessage> {
 
   @override
   Widget build(BuildContext context) {
-    final barColor = widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface;
-    final mutedColor =
-        widget.mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurfaceVariant;
+    final barColor = widget.mine
+        ? Theme.of(context).colorScheme.onPrimary
+        : Theme.of(context).colorScheme.onSurface;
+    final mutedColor = widget.mine
+        ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5)
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     final progress = _duration.inMilliseconds > 0
         ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
@@ -3236,7 +3792,10 @@ class _VoiceMessageState extends State<_VoiceMessage> {
             ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
+                colors: [
+                  Theme.of(context).colorScheme.primary,
+                  Color(0xFFC7EF00)
+                ],
               )
             : LinearGradient(
                 begin: Alignment.topLeft,
@@ -3272,7 +3831,9 @@ class _VoiceMessageState extends State<_VoiceMessage> {
                 child: Text(
                   _filename(),
                   style: TextStyle(
-                      color: widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
+                      color: widget.mine
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.onSurface,
                       fontSize: 12,
                       fontWeight: FontWeight.w600),
                 ),
@@ -3281,7 +3842,9 @@ class _VoiceMessageState extends State<_VoiceMessage> {
                 icon: Icon(
                   _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                   size: 20,
-                  color: widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
+                  color: widget.mine
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
                 onPressed: _toggle,
                 tooltip: _playing ? 'Pause' : 'Play',
@@ -3492,10 +4055,15 @@ class _PollContentState extends State<_PollContent> {
 
   @override
   Widget build(BuildContext context) {
-    final barColor = widget.mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface;
-    final mutedColor =
-        widget.mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurfaceVariant;
-    final accentColor = widget.mine ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.primary;
+    final barColor = widget.mine
+        ? Theme.of(context).colorScheme.onPrimary
+        : Theme.of(context).colorScheme.onSurface;
+    final mutedColor = widget.mine
+        ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5)
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final accentColor = widget.mine
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.primary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 420),
@@ -3505,7 +4073,10 @@ class _PollContentState extends State<_PollContent> {
             ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
+                colors: [
+                  Theme.of(context).colorScheme.primary,
+                  Color(0xFFC7EF00)
+                ],
               )
             : LinearGradient(
                 begin: Alignment.topLeft,
@@ -3537,9 +4108,7 @@ class _PollContentState extends State<_PollContent> {
             Row(
               children: [
                 Icon(
-                  _poll.hasExpired
-                      ? Icons.lock_clock
-                      : Icons.schedule,
+                  _poll.hasExpired ? Icons.lock_clock : Icons.schedule,
                   size: 14,
                   color: mutedColor,
                 ),
@@ -3686,8 +4255,9 @@ class _VoiceLevelMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     if (reduceMotion) {
       return Center(
-child: Text('Recording',
-            style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 16)),
+        child: Text('Recording',
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onPrimary, fontSize: 16)),
       );
     }
     return AnimatedBuilder(
@@ -3698,15 +4268,19 @@ child: Text('Recording',
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text('Recording',
-                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 16)),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimary,
+                    fontSize: 16)),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: List.generate(bars, (i) {
                 final delay = i * 0.1;
-                final barLevel = (level * (0.7 + 0.3 * math.sin(
-                    controller.value * 20 + delay * 10))).clamp(0.0, 1.0);
+                final barLevel = (level *
+                        (0.7 +
+                            0.3 * math.sin(controller.value * 20 + delay * 10)))
+                    .clamp(0.0, 1.0);
                 final height = 6.0 + 30.0 * barLevel;
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -3850,14 +4424,18 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
               children: [
                 Text(
                   _recording ? 'Recording $_elapsed / 60 s' : 'Voice note',
-                  style: TextStyle(fontSize: 20, color: Theme.of(context).colorScheme.onSurface),
+                  style: TextStyle(
+                      fontSize: 20,
+                      color: Theme.of(context).colorScheme.onSurface),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   _recording
                       ? 'Tap to stop recording.'
                       : 'Tap to start recording, tap again to stop.',
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      height: 1.4),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 10),
@@ -3992,7 +4570,10 @@ class _LongPressVisualState extends State<_LongPressVisual>
                 boxShadow: _ctrl.isAnimating || _ctrl.value > 0
                     ? [
                         BoxShadow(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3 * _scaleAnim.value),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.3 * _scaleAnim.value),
                           blurRadius: 16 * _scaleAnim.value,
                           spreadRadius: 2 * _scaleAnim.value,
                         )
@@ -4070,7 +4651,10 @@ class _SearchHighlightState extends State<_SearchHighlight>
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: glowOpacity),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: glowOpacity),
                       blurRadius: 16 + 8 * _pulseAnim.value,
                       spreadRadius: 2 + 2 * _pulseAnim.value,
                     )
@@ -4082,6 +4666,15 @@ class _SearchHighlightState extends State<_SearchHighlight>
       },
     );
   }
+}
+
+Map<String, dynamic>? _decodeAttachmentMap(String content, String prefix) {
+  if (!content.startsWith(prefix)) return null;
+  try {
+    final decoded = jsonDecode(content.substring(prefix.length));
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+  } catch (_) {}
+  return null;
 }
 
 class _Bubble extends StatelessWidget {
@@ -4107,13 +4700,9 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Map<String, dynamic>? attachment;
-    if (msg.content.startsWith('attachment:')) {
-      try {
-        attachment = Map<String, dynamic>.from(
-            jsonDecode(msg.content.substring(11)) as Map);
-      } catch (_) {}
-    }
+    final attachment = _decodeAttachmentMap(msg.content, 'attachment:');
+    final offlineAttachment =
+        _decodeAttachmentMap(msg.content, 'offline_attachment:');
     final adjusted = BorderRadius.only(
       topLeft: Radius.circular(!mine && groupedTop ? 7 : 18),
       topRight: Radius.circular(mine && groupedTop ? 7 : 18),
@@ -4131,147 +4720,188 @@ class _Bubble extends StatelessWidget {
           right: mine ? 4 : 64,
         ),
         child: _LongPressVisual(
-        onLongPress: () {
-          HapticFeedback.mediumImpact();
-          onLongPress();
-        },
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth:
-                (MediaQuery.sizeOf(context).width * 0.68).clamp(180.0, 520.0),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            gradient: mine
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Theme.of(context).colorScheme.primary, Color(0xFFC7EF00)],
-                  )
-                : const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF292B32), Color(0xFF202127)],
-                  ),
-            borderRadius: adjusted,
-            border: Border.all(
-              color: mine
-                  ? Colors.white.withValues(alpha: 0.2)
-                  : Colors.white.withValues(alpha: 0.07),
+          onLongPress: () {
+            HapticFeedback.mediumImpact();
+            onLongPress();
+          },
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth:
+                  (MediaQuery.sizeOf(context).width * 0.68).clamp(180.0, 520.0),
             ),
-            boxShadow: [
-              BoxShadow(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              gradient: mine
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Theme.of(context).colorScheme.primary,
+                        Color(0xFFC7EF00)
+                      ],
+                    )
+                  : const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF292B32), Color(0xFF202127)],
+                    ),
+              borderRadius: adjusted,
+              border: Border.all(
                 color: mine
-                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.13)
-                    : Colors.black.withValues(alpha: 0.16),
-                blurRadius: mine ? 18 : 12,
-                offset: const Offset(0, 5),
+                    ? Colors.white.withValues(alpha: 0.2)
+                    : Colors.white.withValues(alpha: 0.07),
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (msg.forwardFromId != null) ...[
+              boxShadow: [
+                BoxShadow(
+                  color: mine
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.13)
+                      : Colors.black.withValues(alpha: 0.16),
+                  blurRadius: mine ? 18 : 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (msg.forwardFromId != null) ...[
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.forward_rounded,
+                          size: 14,
+                          color: mine
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .onPrimary
+                                  .withValues(alpha: 0.7)
+                              : Theme.of(context).colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Forwarded',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                          fontWeight: FontWeight.w600,
+                          color: mine
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .onPrimary
+                                  .withValues(alpha: 0.8)
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                if (replyTarget != null)
+                  _ReplyPreviewInline(msg: replyTarget!, mine: mine),
+                if (msg.contentFormat == LegacyMessageCodec.poll)
+                  _PollContent(
+                    poll: Poll.fromJson(
+                        jsonDecode(msg.content) as Map<String, dynamic>),
+                    mine: mine,
+                  )
+                else if (msg.content.startsWith('voice:'))
+                  _VoiceMessage(content: msg.content, mine: mine)
+                else if (attachment != null)
+                  _AttachmentContent(
+                    attachment: attachment,
+                    mine: mine,
+                    messageId: msg.id,
+                  )
+                else if (offlineAttachment != null)
+                  _PendingAttachmentContent(
+                    attachment: offlineAttachment,
+                    localId: msg.id,
+                    mine: mine,
+                    pendingStatus: pendingStatus,
+                  )
+                else if (msg.contentFormat ==
+                        LegacyMessageCodec.gameChallenge ||
+                    msg.contentFormat == LegacyMessageCodec.watchParty)
+                  const Text('This shared app is no longer available.')
+                else
+                  Text(msg.content,
+                      style: TextStyle(
+                          fontSize: 15,
+                          height: 1.3,
+                          color: mine
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : Theme.of(context).colorScheme.onSurface)),
+                if (msg.reactions.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  _ReactionsRow(
+                    reactions: msg.reactions,
+                    mine: mine,
+                    onTap: onReactionTap != null
+                        ? (emoji) => onReactionTap!(msg.id, emoji)
+                        : null,
+                  ),
+                ],
+                const SizedBox(height: 2),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.forward_rounded,
-                        size: 14,
-                        color: mine
-                            ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
-                            : Theme.of(context).colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Forwarded',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w600,
-                        color: mine
-                            ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8)
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-              ],
-              if (replyTarget != null)
-                _ReplyPreviewInline(msg: replyTarget!, mine: mine),
-              if (msg.contentFormat == LegacyMessageCodec.poll)
-                _PollContent(
-                  poll: Poll.fromJson(jsonDecode(msg.content) as Map<String, dynamic>),
-                  mine: mine,
-                )
-              else if (msg.content.startsWith('voice:'))
-                _VoiceMessage(content: msg.content, mine: mine)
-              else if (attachment != null)
-                _AttachmentContent(attachment: attachment, mine: mine)
-              else if (msg.contentFormat == LegacyMessageCodec.gameChallenge ||
-                  msg.contentFormat == LegacyMessageCodec.watchParty)
-                _miniAppContentOrText(msg)
-              else
-                Text(msg.content,
-                    style: TextStyle(
-                        fontSize: 15,
-                        height: 1.3,
-                        color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface)),
-              if (msg.reactions.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                _ReactionsRow(
-                  reactions: msg.reactions,
-                  mine: mine,
-                  onTap: onReactionTap != null
-                      ? (emoji) => onReactionTap!(msg.id, emoji)
-                      : null,
-                ),
-              ],
-              const SizedBox(height: 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (msg.pinnedAt != null) ...[
-                    Icon(Icons.push_pin,
-                        size: 11, color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 3),
-                  ],
-                  if (msg.editedAt != null) ...[
-                    Text('edited',
-                        style: TextStyle(
-                            fontSize: 10,
-                            color: mine
-                                ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
-                                : Theme.of(context).colorScheme.onSurfaceVariant)),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(_fmtTime(msg.createdAt),
-                      style: TextStyle(
-                          fontSize: 11,
+                    if (msg.pinnedAt != null) ...[
+                      Icon(Icons.push_pin,
+                          size: 11,
                           color: mine
-                              ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
-                              : Theme.of(context).colorScheme.onSurfaceVariant)),
-                  if (mine) ...[
-                    const SizedBox(width: 3),
-                    _MessageStatusIndicator(
-                      pendingStatus: pendingStatus,
-                      readByPeer: msg.readByPeer,
-                    ),
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 3),
+                    ],
+                    if (msg.editedAt != null) ...[
+                      Text('edited',
+                          style: TextStyle(
+                              fontSize: 10,
+                              color: mine
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .onPrimary
+                                      .withValues(alpha: 0.7)
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant)),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(_fmtTime(msg.createdAt),
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: mine
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary
+                                    .withValues(alpha: 0.7)
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)),
+                    if (mine) ...[
+                      const SizedBox(width: 3),
+                      _MessageStatusIndicator(
+                        pendingStatus: pendingStatus,
+                        readByPeer: msg.readByPeer,
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
   }
 
   static String _fmtTime(DateTime t) {
     final local = t.toLocal();
-    final h = local.hour == 0 ? 12 : (local.hour > 12 ? local.hour - 12 : local.hour);
+    final h =
+        local.hour == 0 ? 12 : (local.hour > 12 ? local.hour - 12 : local.hour);
     final m = local.minute.toString().padLeft(2, '0');
     final ap = local.hour >= 12 ? 'PM' : 'AM';
     return '$h:$m $ap';
@@ -4287,134 +4917,148 @@ Future<void> _showAttachmentActions(
   final isImage = kind == 'image';
   final isVideo = kind == 'video';
   await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(2),
+    context: context,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 8),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color:
+                  Theme.of(context).colorScheme.outline.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: Icon(Icons.download_outlined, color: Theme.of(context).colorScheme.primary),
-              title: const Text('Download'),
-              subtitle: Text(isImage || isVideo
-                  ? 'Save to gallery'
-                  : 'Save to files'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await _downloadAttachment(context, objectPath, name, isImage, isVideo);
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.share_outlined, color: Theme.of(context).colorScheme.primary),
-              title: const Text('Share'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await _shareAttachment(context, objectPath, name);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
+          ),
+          const SizedBox(height: 20),
+          ListTile(
+            leading: Icon(Icons.download_outlined,
+                color: Theme.of(context).colorScheme.primary),
+            title: const Text('Download'),
+            subtitle:
+                Text(isImage || isVideo ? 'Save to gallery' : 'Save to files'),
+            onTap: () async {
+              Navigator.pop(ctx);
+              await _downloadAttachment(
+                  context, objectPath, name, isImage, isVideo);
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.share_outlined,
+                color: Theme.of(context).colorScheme.primary),
+            title: const Text('Share'),
+            onTap: () async {
+              Navigator.pop(ctx);
+              await _shareAttachment(context, objectPath, name);
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
       ),
-    );
-  }
+    ),
+  );
+}
 
-  Future<void> _downloadAttachment(
-    BuildContext context,
-    String objectPath,
-    String name,
-    bool isImage,
-    bool isVideo,
-  ) async {
-    try {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Downloading…'), duration: Duration(seconds: 30)),
+Future<void> _downloadAttachment(
+  BuildContext context,
+  String objectPath,
+  String name,
+  bool isImage,
+  bool isVideo,
+) async {
+  try {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('Downloading…'), duration: Duration(seconds: 30)),
+    );
+    if (isImage || isVideo) {
+      final url = await Supa.attachmentUrl(objectPath);
+      Uint8List? bytes;
+      if (url.isNotEmpty) {
+        final response = await http.get(Uri.parse(url));
+        bytes = response.bodyBytes;
+      }
+      final error = await AttachmentMedia.saveToGallery(
+        bytes ?? Uint8List(0),
+        name,
       );
-      if (isImage || isVideo) {
-        final url = await Supa.attachmentUrl(objectPath);
-        Uint8List? bytes;
-        if (url.isNotEmpty) {
-          final response = await http.get(Uri.parse(url));
-          bytes = response.bodyBytes;
-        }
-        final error = await AttachmentMedia.saveToGallery(
-          bytes ?? Uint8List(0),
-          name,
-        );
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).clearSnackBars();
-        if (error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error)),
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isVideo ? 'Video saved to gallery' : 'Image saved to gallery')),
-          );
-        }
-      } else {
-        final file = await AttachmentMedia.download(objectPath, name);
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).clearSnackBars();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Saved to ${file.path}')),
+          SnackBar(content: Text(error)),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(isVideo
+                  ? 'Video saved to gallery'
+                  : 'Image saved to gallery')),
         );
       }
-    } catch (e) {
+    } else {
+      final file = await AttachmentMedia.download(objectPath, name);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Download failed'))),
+        SnackBar(content: Text('Saved to ${file.path}')),
       );
     }
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text(friendlyErrorMessage(e, fallback: 'Download failed'))),
+    );
   }
+}
 
-  Future<void> _shareAttachment(
-    BuildContext context,
-    String objectPath,
-    String name,
-  ) async {
-    try {
-      await AttachmentMedia.share(objectPath, name);
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Share failed'))),
-      );
-    }
+Future<void> _shareAttachment(
+  BuildContext context,
+  String objectPath,
+  String name,
+) async {
+  try {
+    await AttachmentMedia.share(objectPath, name);
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text(friendlyErrorMessage(e, fallback: 'Share failed'))),
+    );
   }
+}
 
 class _AttachmentContent extends StatelessWidget {
-  const _AttachmentContent({required this.attachment, required this.mine});
+  const _AttachmentContent({
+    required this.attachment,
+    required this.mine,
+    required this.messageId,
+  });
   final Map<String, dynamic> attachment;
   final bool mine;
+  final String messageId;
   @override
   Widget build(BuildContext context) {
     final previewWidth =
@@ -4422,7 +5066,8 @@ class _AttachmentContent extends StatelessWidget {
     final objectPath = attachment['path'] as String?;
     final name = attachment['name'] as String? ?? 'Shared file';
     if (objectPath == null) {
-      return Text(name, style: TextStyle(color: Theme.of(context).colorScheme.onSurface));
+      return Text(name,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface));
     }
     return FutureBuilder<String>(
       future: Supa.attachmentUrl(objectPath),
@@ -4459,67 +5104,62 @@ class _AttachmentContent extends StatelessWidget {
         }
         final url = Uri.parse(snapshot.data!);
         if (attachment['kind'] == 'image') {
+          final heroTag = 'chat-attachment-$messageId-$objectPath';
           return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 GestureDetector(
                   onTap: () {
-                    showDialog<void>(
-                      context: context,
-                      builder: (dialogContext) => Dialog.fullscreen(
-                        backgroundColor: Colors.black.withValues(alpha: 0.95),
-                        child: Stack(
-                          children: [
-                            InteractiveViewer(
-                              maxScale: 4.0,
-                              child: Center(
-                                child: Image.network(url.toString(),
-                                    fit: BoxFit.contain),
-                              ),
-                            ),
-                            Positioned(
-                              top: 24,
-                              right: 20,
-                              child: IconButton(
-                                icon: const Icon(Icons.close,
-                                    color: Colors.white, size: 28),
-                                onPressed: () => Navigator.pop(dialogContext),
-                              ),
-                            ),
-                          ],
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => _AttachmentImageViewer(
+                          url: url.toString(),
+                          heroTag: reduceMotionOf(context) ? null : heroTag,
                         ),
                       ),
                     );
                   },
-                  onLongPress: () => _showAttachmentActions(context, objectPath, name, attachment['kind'] as String?),
+                  onLongPress: () => _showAttachmentActions(
+                      context, objectPath, name, attachment['kind'] as String?),
                   child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.network(url.toString(),
-                          width: previewWidth,
-                          height: 190,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => SizedBox(
-                              width: previewWidth,
-                              height: 100,
-                              child: const Icon(Icons.broken_image_outlined)))),
+                      child: Hero(
+                        tag: heroTag,
+                        child: CachedImage(
+                            url: url.toString(),
+                            width: previewWidth,
+                            height: 190,
+                            fit: BoxFit.cover,
+                            errorWidget: SizedBox(
+                                width: previewWidth,
+                                height: 100,
+                                child:
+                                    const Icon(Icons.broken_image_outlined))),
+                      )),
                 ),
                 const SizedBox(height: 5),
                 Text(name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 12, color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface)),
+                        fontSize: 12,
+                        color: mine
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurface)),
               ]);
         }
         return InkWell(
             onTap: () => launchUrl(url, mode: LaunchMode.externalApplication),
-            onLongPress: () => _showAttachmentActions(context, objectPath, name, attachment['kind'] as String?),
+            onLongPress: () => _showAttachmentActions(
+                context, objectPath, name, attachment['kind'] as String?),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(
                   attachment['kind'] == 'video'
                       ? Icons.video_file_outlined
                       : Icons.insert_drive_file_outlined,
-                  color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.primary),
+                  color: mine
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Flexible(
                   child: Column(
@@ -4529,17 +5169,160 @@ class _AttachmentContent extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: mine ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
+                            color: mine
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600)),
                     Text('Tap to open',
                         style: TextStyle(
                             fontSize: 11,
                             color: mine
-                                ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
-                                : Theme.of(context).colorScheme.onSurfaceVariant)),
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary
+                                    .withValues(alpha: 0.7)
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)),
                   ])),
             ]));
       },
+    );
+  }
+}
+
+class _PendingAttachmentContent extends StatelessWidget {
+  const _PendingAttachmentContent({
+    required this.attachment,
+    required this.localId,
+    required this.mine,
+    this.pendingStatus,
+  });
+
+  final Map<String, dynamic> attachment;
+  final String localId;
+  final bool mine;
+  final String? pendingStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final previewWidth =
+        (MediaQuery.sizeOf(context).width * 0.58).clamp(120.0, 220.0);
+    final name = attachment['name'] as String? ?? 'Shared file';
+    final kind = attachment['kind'] as String?;
+    final failed = pendingStatus == 'failed';
+    final statusLabel = failed
+        ? 'Upload failed · retry from the outbox'
+        : pendingStatus == 'sending'
+            ? 'Uploading attachment…'
+            : 'Waiting to upload';
+    final foreground = mine
+        ? Theme.of(context).colorScheme.onPrimary
+        : Theme.of(context).colorScheme.onSurface;
+    final muted = foreground.withValues(alpha: 0.72);
+
+    if (kind == 'image') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: FutureBuilder<Uint8List?>(
+              future: OfflineBlobStore.read(localId),
+              builder: (context, snapshot) {
+                if (snapshot.hasData && snapshot.data != null) {
+                  return Image.memory(
+                    snapshot.data!,
+                    width: previewWidth,
+                    height: 190,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                  );
+                }
+                return SizedBox(
+                  width: previewWidth,
+                  height: 150,
+                  child: Center(
+                    child: failed
+                        ? Icon(Icons.broken_image_outlined, color: muted)
+                        : BroSpinner(size: 18),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: foreground)),
+          const SizedBox(height: 2),
+          Text(statusLabel, style: TextStyle(fontSize: 10, color: muted)),
+        ],
+      );
+    }
+
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(
+        kind == 'video'
+            ? Icons.video_file_outlined
+            : Icons.insert_drive_file_outlined,
+        color: muted,
+      ),
+      const SizedBox(width: 8),
+      Flexible(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    TextStyle(color: foreground, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(statusLabel, style: TextStyle(fontSize: 11, color: muted)),
+          ],
+        ),
+      ),
+    ]);
+  }
+}
+
+class _AttachmentImageViewer extends StatelessWidget {
+  const _AttachmentImageViewer({required this.url, this.heroTag});
+
+  final String url;
+  final String? heroTag;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget image = CachedImage(url: url, fit: BoxFit.contain);
+    if (heroTag != null) {
+      image = Hero(tag: heroTag!, child: image);
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          InteractiveViewer(
+            maxScale: 4.0,
+            child: Center(child: image),
+          ),
+          Positioned(
+            top: 0,
+            right: 12,
+            child: SafeArea(
+              child: IconButton(
+                tooltip: 'Close image',
+                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -4613,7 +5396,11 @@ class _ComposerState extends State<_Composer> {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35)),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outline
+                      .withValues(alpha: 0.35)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.22),
@@ -4633,7 +5420,8 @@ class _ComposerState extends State<_Composer> {
                     child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.add_circle_outline_rounded,
-                          color: Theme.of(context).colorScheme.primary, size: 24),
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 24),
                     ),
                   ),
                 ),
@@ -4645,7 +5433,8 @@ class _ComposerState extends State<_Composer> {
                     child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.emoji_emotions_outlined,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          size: 22),
                     ),
                   ),
                 ),
@@ -4657,7 +5446,8 @@ class _ComposerState extends State<_Composer> {
                     child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.schedule_outlined,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          size: 22),
                     ),
                   ),
                 ),
@@ -4697,21 +5487,26 @@ class _ComposerState extends State<_Composer> {
                                   width: 36,
                                   height: 36,
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
-                                        color:
-                                            Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.4),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
                                     ],
                                   ),
                                   child: Center(
-child: Icon(
+                                    child: Icon(
                                       Icons.arrow_upward_rounded,
-                                      color: Theme.of(context).colorScheme.onPrimary,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimary,
                                       size: 21,
                                     ),
                                   ),
@@ -4725,17 +5520,22 @@ child: Icon(
                                   width: 36,
                                   height: 36,
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color:
-                                          Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withValues(alpha: 0.35),
                                     ),
                                   ),
                                   child: Center(
-child: Icon(
+                                    child: Icon(
                                       Icons.mic_none_rounded,
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                       size: 20,
                                     ),
                                   ),
@@ -4755,12 +5555,19 @@ child: Icon(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Icon(Icons.keyboard_return_rounded,
-                      size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                      size: 13,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.7)),
                   const SizedBox(width: 4),
                   Text(
                     'Enter to send  -  Shift+Enter for new line',
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.75),
                       fontSize: 11,
                     ),
                   ),
@@ -4784,7 +5591,8 @@ class _ActionBtn extends StatelessWidget {
       tooltip: tooltip,
       hoverColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       focusColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-      icon: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
+      icon: Icon(icon,
+          color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
       onPressed: onTap ?? () {},
     );
   }
@@ -4800,8 +5608,11 @@ class _MenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
-      title: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15)),
+      leading: Icon(icon,
+          color: Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
+      title: Text(label,
+          style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface, fontSize: 15)),
       onTap: onTap,
     );
   }
@@ -4844,7 +5655,9 @@ class _AttachActionItem extends StatelessWidget {
             child: Center(
               child: Icon(
                 icon,
-                color: color == Theme.of(context).colorScheme.primary ? iconColor : color,
+                color: color == Theme.of(context).colorScheme.primary
+                    ? iconColor
+                    : color,
                 size: 24,
               ),
             ),
@@ -4903,8 +5716,10 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
     super.dispose();
   }
 
-  List<String> get _options =>
-      _optionCtrls.map((c) => c.text.trim()).where((t) => t.isNotEmpty).toList();
+  List<String> get _options => _optionCtrls
+      .map((c) => c.text.trim())
+      .where((t) => t.isNotEmpty)
+      .toList();
 
   bool get _canCreate =>
       _questionCtrl.text.trim().isNotEmpty && _options.length >= 2;
@@ -4980,7 +5795,10 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -4988,7 +5806,8 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
           const SizedBox(height: 18),
           Row(
             children: [
-              Icon(Icons.poll_rounded, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.poll_rounded,
+                  color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Create a poll',
@@ -5039,7 +5858,9 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                       decoration: InputDecoration(
                         labelText: 'Option ${index + 1}',
                         filled: true,
-                        fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        fillColor: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide.none,
@@ -5064,7 +5885,8 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               onPressed: _addOption,
               icon: const Icon(Icons.add),
               label: const Text('Add option'),
-              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.primary),
             ),
           const SizedBox(height: 8),
           Row(
@@ -5079,34 +5901,45 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               Expanded(
                 child: Text(
                   'Allow multiple answers',
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 14),
                 ),
               ),
               PopupMenuButton<String>(
                 initialValue: _duration,
                 onSelected: (v) => setState(() => _duration = v),
                 itemBuilder: (_) => _durations.entries
-                    .map((e) =>
-                        PopupMenuItem<String>(value: e.key, child: Text(e.value)))
+                    .map((e) => PopupMenuItem<String>(
+                        value: e.key, child: Text(e.value)))
                     .toList(),
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Theme.of(context).colorScheme.outline),
+                    border: Border.all(
+                        color: Theme.of(context).colorScheme.outline),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.schedule, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      Icon(Icons.schedule,
+                          size: 16,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Text(
                         'Ends: ${_durations[_duration]}',
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontSize: 13),
                       ),
                       Icon(Icons.arrow_drop_down,
-                          size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          size: 18,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                     ],
                   ),
                 ),
@@ -5125,7 +5958,8 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: _sending
-                  ? BroSpinner(size: 16, color: Theme.of(context).colorScheme.onPrimary)
+                  ? BroSpinner(
+                      size: 16, color: Theme.of(context).colorScheme.onPrimary)
                   : const Icon(Icons.send),
               label: const Text('Create poll',
                   style: TextStyle(fontWeight: FontWeight.w800)),
@@ -5214,7 +6048,10 @@ class _SearchSheetState extends State<_SearchSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -5227,7 +6064,8 @@ class _SearchSheetState extends State<_SearchSheet> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Search in this chat',
-                prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
                 suffixIcon: _searching
                     ? const Padding(
                         padding: EdgeInsets.all(12),
@@ -5235,7 +6073,10 @@ class _SearchSheetState extends State<_SearchSheet> {
                       )
                     : _searchCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                            icon: Icon(Icons.clear,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant),
                             onPressed: () {
                               _searchCtrl.clear();
                               _onChanged('');
@@ -5243,7 +6084,8 @@ class _SearchSheetState extends State<_SearchSheet> {
                           )
                         : null,
                 filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                fillColor:
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -5257,11 +6099,14 @@ class _SearchSheetState extends State<_SearchSheet> {
                 child: Text(_error!,
                     style: const TextStyle(color: Colors.redAccent)),
               )
-            else if (_results.isEmpty && !_searching && _searchCtrl.text.trim().isNotEmpty)
+            else if (_results.isEmpty &&
+                !_searching &&
+                _searchCtrl.text.trim().isNotEmpty)
               Padding(
                 padding: EdgeInsets.all(16),
                 child: Text('No messages found.',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
               )
             else
               Flexible(
@@ -5284,19 +6129,26 @@ class _SearchSheetState extends State<_SearchSheet> {
                     return ListTile(
                       dense: true,
                       leading: Icon(Icons.chat_bubble_outline,
-                          size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          size: 20,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                       title: Text(
                         _cleanSnippet(snippet, content, contentFormat),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+                        style: TextStyle(
+                            fontSize: 14,
+                            color: Theme.of(context).colorScheme.onSurface),
                       ),
                       subtitle: createdAt == null
                           ? null
                           : Text(
                               _formatSearchTime(createdAt),
                               style: TextStyle(
-                                  fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                  fontSize: 11,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant),
                             ),
                       onTap: () => Navigator.pop(context, row),
                     );
@@ -5311,8 +6163,7 @@ class _SearchSheetState extends State<_SearchSheet> {
 
   /// Use the DB snippet when available (has <mark> highlights); otherwise
   /// fall back to the raw content. Strip any markup if present.
-  String _cleanSnippet(
-      String snippet, String content, String? contentFormat) {
+  String _cleanSnippet(String snippet, String content, String? contentFormat) {
     final finalSnippet = snippet.isNotEmpty ? snippet : content;
     if (contentFormat == LegacyMessageCodec.poll) {
       return _pollSnippetText(content.isNotEmpty
@@ -5381,17 +6232,22 @@ class _ForwardSheetState extends State<_ForwardSheet> {
   Future<void> _loadConversations({String query = ''}) async {
     setState(() => _loading = true);
     try {
-      final raw = await Supa.fetchConversationsWithCircles();
+      final raw = await Supa.fetchConversationPreviews();
       var conversations = raw
           .whereType<Map<String, dynamic>>()
           .map(Conversation.fromJson)
-          .where((c) => c.id != widget.sourceMessage.conversationId)
+          .where((c) =>
+              (c.peerId != null || c.isGroup) &&
+              c.id != widget.sourceMessage.conversationId)
           .toList();
       if (query.isNotEmpty) {
+        final term = query.toLowerCase();
         conversations = conversations
-            .where((c) => (c.peerDisplayName ?? c.peerUsername ?? '')
-                .toLowerCase()
-                .contains(query.toLowerCase()))
+            .where((c) => c.isGroup
+                ? (c.groupName ?? '').toLowerCase().contains(term)
+                : (c.peerDisplayName ?? c.peerUsername ?? '')
+                    .toLowerCase()
+                    .contains(term))
             .toList();
       }
       if (!mounted) return;
@@ -5428,7 +6284,10 @@ class _ForwardSheetState extends State<_ForwardSheet> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Forward failed: $e')),
+        SnackBar(
+          content: Text(friendlyErrorMessage(e,
+              fallback: "Couldn't forward that message. Please try again.")),
+        ),
       );
     }
   }
@@ -5452,7 +6311,10 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -5460,7 +6322,8 @@ class _ForwardSheetState extends State<_ForwardSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Icon(Icons.forward_rounded, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.forward_rounded,
+                    color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   'Forward message',
@@ -5486,9 +6349,11 @@ class _ForwardSheetState extends State<_ForwardSheet> {
               autofocus: true,
               decoration: InputDecoration(
                 hintText: 'Search conversations',
-                prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
                 filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                fillColor:
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -5514,7 +6379,9 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                 padding: EdgeInsets.all(24),
                 child: Center(
                   child: Text('No conversations available.',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      style: TextStyle(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
               )
             else
@@ -5533,18 +6400,28 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                       dense: true,
                       leading: Avatar(
                         name: conv.peerInitial,
-                        url: conv.peerAvatarUrl,
+                        url: conv.isGroup
+                            ? Groups.avatarUrl(conv.groupAvatarPath)
+                            : conv.peerAvatarUrl,
                         size: 40,
                       ),
                       title: Text(
                         conv.peerLabel,
                         style: TextStyle(
-                            fontSize: 16, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600),
+                            fontSize: 16,
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontWeight: FontWeight.w600),
                       ),
-                      subtitle: conv.peerUsername != null
-                          ? Text('@${conv.peerUsername}',
-                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))
-                          : null,
+                      subtitle: conv.isGroup
+                          ? const Text('Private group')
+                          : conv.peerUsername != null
+                              ? Text('@${conv.peerUsername}',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant))
+                              : null,
                       onTap: () => _forwardTo(conv),
                     );
                   },
@@ -5601,11 +6478,14 @@ class _ReplyPreviewBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+          border: Border.all(
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
-            Icon(Icons.reply_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+            Icon(Icons.reply_outlined,
+                size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -5613,21 +6493,29 @@ class _ReplyPreviewBar extends StatelessWidget {
                 children: [
                   Text(
                     'Reply to',
-                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontSize: 11),
                   ),
                   Text(
                     _previewText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 13),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.7),
+                        fontSize: 13),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 4),
             IconButton(
-              icon: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              icon: Icon(Icons.close,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
               onPressed: onCancel,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
@@ -5654,7 +6542,9 @@ class _ReplyPreviewInline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = mine ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.6) : Theme.of(context).colorScheme.onSurfaceVariant;
+    final textColor = mine
+        ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.6)
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(
@@ -6120,7 +7010,9 @@ class _EmojiPicker extends StatelessWidget {
         children: [
           Text('Emoji',
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Expanded(
             child: SingleChildScrollView(
@@ -6134,7 +7026,9 @@ class _EmojiPicker extends StatelessWidget {
                             vertical: 4, horizontal: 4),
                         child: Text(entry.key,
                             style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500)),
                       ),
@@ -6170,7 +7064,8 @@ class _EmojiPicker extends StatelessWidget {
 /// GIF picker using the Giphy API (trending + search).
 
 class _GifPicker extends StatefulWidget {
-  const _GifPicker({required this.onGifSelected});
+  const _GifPicker({required this.apiKey, required this.onGifSelected});
+  final String apiKey;
   final ValueChanged<String> onGifSelected;
 
   @override
@@ -6215,20 +7110,21 @@ class _GifPickerState extends State<_GifPicker> {
     }
   }
 
-  static Future<List<Map<String, dynamic>>> _fetchGifs(
+  Future<List<Map<String, dynamic>>> _fetchGifs(
     String type, {
     String? query,
   }) async {
-    // Use Giphy's public API. The key is a demo key; for production, use your own.
-    final apiKey = 'dc6FjTznNgl7dPyRzO9cYI7zF2fCHP0s';
+    if (widget.apiKey.isEmpty) {
+      throw Exception('GIF search is not configured.');
+    }
     final uri = switch (type) {
       'trending' => Uri.https('api.giphy.com', '/v1/gifs/trending', {
-          'api_key': apiKey,
+          'api_key': widget.apiKey,
           'limit': '20',
           'rating': 'g',
         }),
       'search' => Uri.https('api.giphy.com', '/v1/gifs/search', {
-          'api_key': apiKey,
+          'api_key': widget.apiKey,
           'q': query!,
           'limit': '20',
           'rating': 'g',
@@ -6268,17 +7164,23 @@ class _GifPickerState extends State<_GifPicker> {
         children: [
           Text('GIF',
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           TextField(
             controller: _search,
             decoration: InputDecoration(
               hintText: 'Search GIFs...',
-              hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              hintStyle: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
+              prefixIcon: Icon(Icons.search,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
               suffixIcon: _search.text.isNotEmpty
                   ? IconButton(
-                      icon: Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      icon: Icon(Icons.clear,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                       onPressed: () {
                         _search.clear();
                         _loadTrending();
@@ -6287,13 +7189,16 @@ class _GifPickerState extends State<_GifPicker> {
                   : null,
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Theme.of(context).colorScheme.outline)),
+                  borderSide:
+                      BorderSide(color: Theme.of(context).colorScheme.outline)),
               enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Theme.of(context).colorScheme.outline)),
+                  borderSide:
+                      BorderSide(color: Theme.of(context).colorScheme.outline)),
               focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                  borderSide:
+                      BorderSide(color: Theme.of(context).colorScheme.primary)),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
@@ -6306,8 +7211,11 @@ class _GifPickerState extends State<_GifPicker> {
                 ? const Center(child: CircularProgressIndicator())
                 : _gifs.isEmpty
                     ? Center(
-child: Text('No GIFs found',
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)))
+                        child: Text('No GIFs found',
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)))
                     : GridView.builder(
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
@@ -6324,13 +7232,18 @@ child: Text('No GIFs found',
                                 widget.onGifSelected(gif['url'] as String),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: Image.network(
-                                url,
+                              child: CachedImage(
+                                url: url.toString(),
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
-                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                memCacheWidth: 240,
+                                errorWidget: Container(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest,
                                   child: Icon(Icons.broken_image,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant),
                                 ),
                               ),
                             ),
@@ -7062,7 +7975,9 @@ class _StickerPicker extends StatelessWidget {
         children: [
           Text('Stickers',
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600)),
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Expanded(
             child: SingleChildScrollView(
@@ -7076,7 +7991,9 @@ class _StickerPicker extends StatelessWidget {
                             vertical: 4, horizontal: 4),
                         child: Text(entry.key,
                             style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500)),
                       ),
@@ -7092,7 +8009,9 @@ class _StickerPicker extends StatelessWidget {
                               height: 56,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(sticker,
@@ -7148,15 +8067,21 @@ class _PinnedMessagesBanner extends StatelessWidget {
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             border: Border(
-              bottom: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.6)),
-              left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
+              bottom: BorderSide(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outline
+                      .withValues(alpha: 0.6)),
+              left: BorderSide(
+                  color: Theme.of(context).colorScheme.primary, width: 3),
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
               // Pin icon
-              Icon(Icons.push_pin, size: 15, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.push_pin,
+                  size: 15, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 10),
               // Message preview
               Expanded(
@@ -7182,7 +8107,10 @@ class _PinnedMessagesBanner extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -7204,7 +8132,10 @@ class _PinnedMessagesBanner extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.85),
                         height: 1.3,
                       ),
                     ),
@@ -7218,7 +8149,11 @@ class _PinnedMessagesBanner extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(left: 8),
                   child: Icon(Icons.close,
-                      size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                      size: 16,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.7)),
                 ),
               ),
             ],
@@ -7293,7 +8228,8 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: Row(
               children: [
-                Icon(Icons.push_pin, size: 18, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.push_pin,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   'Pinned messages',
@@ -7308,7 +8244,10 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -7331,8 +8270,8 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(vertical: 4),
               itemCount: msgs.length,
-              separatorBuilder: (_, __) =>
-                  Divider(height: 1, color: Theme.of(context).colorScheme.outline),
+              separatorBuilder: (_, __) => Divider(
+                  height: 1, color: Theme.of(context).colorScheme.outline),
               itemBuilder: (_, i) {
                 final msg = msgs[i];
                 final isUnpinning = _unpinning.contains(msg.id);
@@ -7343,7 +8282,10 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
@@ -7361,16 +8303,26 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                     msg.content.replaceAll('\n', ' '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+                    style: TextStyle(
+                        fontSize: 14,
+                        color: Theme.of(context).colorScheme.onSurface),
                   ),
                   subtitle: Text(
                     _fmtBannerTime(msg.pinnedAt ?? msg.createdAt),
-                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   trailing: isUnpinning
-                      ? BroSpinner(size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant)
+                      ? BroSpinner(
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)
                       : IconButton(
-                          icon: Icon(Icons.push_pin, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          icon: Icon(Icons.push_pin,
+                              size: 18,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant),
                           tooltip: 'Unpin',
                           onPressed: () async {
                             setState(() => _unpinning.add(msg.id));
@@ -7410,14 +8362,4 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
     if (diff.inDays < 7) return 'Pinned ${diff.inDays} days ago';
     return 'Pinned ${t.day}/${t.month}/${t.year}';
   }
-}
-
-/// Renders a mini-app card for [msg], or a plain text fallback if the
-/// embedded payload can't be decoded.
-Widget _miniAppContentOrText(Message msg) {
-  final game = GameChallengeContent.parse(msg.content, msg.contentFormat);
-  if (game != null) return GameChallengeCard(content: game);
-  final watch = WatchPartyContent.parse(msg.content, msg.contentFormat);
-  if (watch != null) return WatchPartyCard(content: watch);
-  return Text(msg.content);
 }

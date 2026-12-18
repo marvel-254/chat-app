@@ -77,11 +77,11 @@ class ConnectionMonitor {
     _checking = true;
     final client = http.Client();
     try {
-      final uri = Uri.tryParse(_probeUrl);
-      final host = uri?.host ?? 'supabase.co';
-      await client
-          .get(Uri.https(host, '/rest/v1/'))
-          .timeout(const Duration(seconds: 6));
+      final parsed = Uri.tryParse(_probeUrl);
+      final probe = parsed != null && parsed.hasScheme && parsed.host.isNotEmpty
+          ? parsed.replace(path: '/rest/v1/', query: null, fragment: null)
+          : Uri.https('supabase.co', '/rest/v1/');
+      await client.get(probe).timeout(const Duration(seconds: 6));
       return true;
     } catch (_) {
       return false;

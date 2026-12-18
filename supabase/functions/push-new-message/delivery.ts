@@ -72,6 +72,13 @@ export function payload(job: Delivery, now = Date.now()) {
             tag: eventTag,
             visibility: "PRIVATE",
             channel_id: call ? "bro_calls" : "bro_messages",
+            // Collapse messages per conversation while keeping calls distinct.
+            ...(call
+              ? {}
+              : {
+                  group: job.conversation_id,
+                  groupSummary: "New messages",
+                }),
             ...(call ? { sound: "default" } : {}),
           },
         },

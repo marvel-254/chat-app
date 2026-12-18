@@ -9,6 +9,7 @@ import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../navigation/app_destinations.dart';
 import '../widgets/responsive_app_shell.dart';
+import '../widgets/cached_image.dart';
 
 class StatusInsightsScreen extends StatefulWidget {
   const StatusInsightsScreen({
@@ -67,8 +68,7 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
       }
 
       final viewCount = await widget.loadViewCount(widget.statusId);
-      final reactions =
-          await widget.loadReactions(widget.statusId);
+      final reactions = await widget.loadReactions(widget.statusId);
       final viewers = await widget.loadViewers(widget.statusId);
 
       if (!mounted) return;
@@ -82,8 +82,7 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = friendlyErrorMessage(e,
-            fallback: "Couldn't load insights.");
+        _error = friendlyErrorMessage(e, fallback: "Couldn't load insights.");
         _loading = false;
       });
     }
@@ -120,7 +119,8 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                         padding: EdgeInsets.all(24),
                         child: Text(
                           'Only the status owner can see who viewed it.',
-                          style: TextStyle(color: app_colors.P.muted, fontSize: 14),
+                          style: TextStyle(
+                              color: app_colors.P.muted, fontSize: 14),
                         ),
                       )
                     else ...[
@@ -147,7 +147,8 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                                 SizedBox(height: 4),
                                 Text(
                                   'Views will appear here when people watch your status.',
-                                  style: TextStyle(color: app_colors.P.muted, fontSize: 13),
+                                  style: TextStyle(
+                                      color: app_colors.P.muted, fontSize: 13),
                                 ),
                               ],
                             ),
@@ -156,13 +157,13 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                     ],
                   ],
                 ),
-            actions: [
-              IconButton(
-                tooltip: 'Back to status',
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-              ),
-            ],
+      actions: [
+        IconButton(
+          tooltip: 'Back to status',
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+        ),
+      ],
     );
   }
 
@@ -302,8 +303,9 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                 leading: CircleAvatar(
                   radius: 18,
-                  backgroundImage:
-                      (viewer.avatarUrl ?? '').isEmpty ? null : NetworkImage(viewer.avatarUrl!),
+                  backgroundImage: (viewer.avatarUrl ?? '').isEmpty
+                      ? null
+                      : cachedImageProvider(viewer.avatarUrl!),
                   backgroundColor: app_colors.surfaceHigh,
                   child: (viewer.avatarUrl ?? '').isEmpty
                       ? Text(viewer.peerInitial,
@@ -320,8 +322,8 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                         fontSize: 14)),
                 subtitle: viewer.username.isNotEmpty
                     ? Text('@${viewer.username}',
-                        style:
-                            const TextStyle(color: app_colors.P.muted, fontSize: 12))
+                        style: const TextStyle(
+                            color: app_colors.P.muted, fontSize: 12))
                     : null,
               ),
             ),

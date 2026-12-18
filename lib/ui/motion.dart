@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 /// Reusable micro-interactions and motion primitives for a polished feel.
 ///
@@ -8,7 +9,7 @@ import 'package:flutter/material.dart';
 ///
 /// Easing:
 ///   - default: Curves.easeOutCubic
-///   - spring: SpringDescription(damping: 0.8, response: 0.35)
+///   - spring: SpringSimulation(mass: 1, stiffness: 220, damping: 18)
 ///   - entrance: Curves.easeOutCubic
 ///   - exit: Curves.easeInCubic
 ///   - pulse: Curves.easeInOutSine
@@ -20,10 +21,10 @@ import 'package:flutter/material.dart';
 ///   - stagger interval: 35ms (lists), 50ms (lists, alt), 80ms (hero)
 ///   - pulse loop: 1400ms (700ms each direction)
 ///
-/// Spring config:
-///   - standard: damping 0.8, response 0.35
-///   - bouncy: damping 0.6, response 0.4
-///   - stiff: damping 0.9, response 0.25
+/// Spring config (raw physics — no damping-ratio/response abstraction):
+///   - mass: 1
+///   - stiffness: 220
+///   - damping: 18
 ///
 /// Scale factors:
 ///   - press: 0.96
@@ -48,8 +49,14 @@ class MotionTokens {
   static const entranceEasing = Curves.easeOutCubic;
   static const exitEasing = Curves.easeInCubic;
   static const pulseEasing = Curves.easeInOutSine;
-  static const springDamping = 0.8;
-  static const springResponse = 0.35;
+  static const springMass = 1.0;
+  static const springStiffness = 220.0;
+  static const springDamping = 18.0;
+  static const spring = SpringDescription(
+    mass: springMass,
+    stiffness: springStiffness,
+    damping: springDamping,
+  );
 
   // Durations (milliseconds)
   static const micro = 100;
@@ -104,6 +111,7 @@ class _PressScaleState extends State<PressScale>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _scaleAnimation;
+  bool _showFocusHighlight = false;
 
   @override
   void initState() {
@@ -111,15 +119,11 @@ class _PressScaleState extends State<PressScale>
     _controller = AnimationController(
       vsync: this,
       duration: widget.duration,
-      reverseDuration: const Duration(milliseconds: 140),
+      lowerBound: -0.08,
+      upperBound: 1.08,
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: widget.scaleFactor).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeInOutCubic,
-        reverseCurve: Curves.easeOutBack,
-      ),
-    );
+    _scaleAnimation =
+        Tween<double>(begin: 1.0, end: widget.scaleFactor).animate(_controller);
   }
 
   @override
@@ -128,21 +132,41 @@ class _PressScaleState extends State<PressScale>
     super.dispose();
   }
 
+  void _animateTo(double target) {
+    if (!mounted) return;
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduce) {
+      _controller.value = target.clamp(
+        _controller.lowerBound,
+        _controller.upperBound,
+      );
+      return;
+    }
+    _controller.animateWith(
+      SpringSimulation(
+        buildSpring(),
+        _controller.value,
+        target,
+        _controller.velocity,
+      ),
+    );
+  }
+
   void _onTapDown(TapDownDetails _) {
     if (widget.onTap != null || widget.onLongPress != null) {
-      _controller.forward();
+      _animateTo(1.0);
     }
   }
 
   void _onTapUp(TapUpDetails _) {
     if (widget.onTap != null || widget.onLongPress != null) {
-      _controller.reverse();
+      _animateTo(0.0);
     }
   }
 
   void _onTapCancel() {
     if (widget.onTap != null || widget.onLongPress != null) {
-      _controller.reverse();
+      _animateTo(0.0);
     }
   }
 
@@ -152,16 +176,46 @@ class _PressScaleState extends State<PressScale>
       return widget.child;
     }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      child: ScaleTransition(
-        scale: _scaleAnimation,
+    final scheme = Theme.of(context).colorScheme;
+    final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
+    final content = ScaleTransition(
+      scale: _scaleAnimation,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: _showFocusHighlight
+              ? Border.all(
+                  color: scheme.primary,
+                  width: highContrast ? 3 : 2,
+                )
+              : null,
+        ),
         child: widget.child,
+      ),
+    );
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (value) {
+        if (!mounted || value == _showFocusHighlight) return;
+        setState(() => _showFocusHighlight = value);
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap?.call();
+            return null;
+          },
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: _onTapDown,
+        onTapUp: _onTapUp,
+        onTapCancel: _onTapCancel,
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: content,
       ),
     );
   }
@@ -205,7 +259,8 @@ class _FadeSlideInState extends State<FadeSlideIn>
     );
     final curved = CurvedAnimation(parent: _controller, curve: widget.curve);
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(curved);
-    _slideAnimation = Tween<Offset>(begin: widget.offset, end: Offset.zero).animate(curved);
+    _slideAnimation =
+        Tween<Offset>(begin: widget.offset, end: Offset.zero).animate(curved);
 
     final delay = widget.staggerDelay * widget.index;
     if (delay == Duration.zero) {
@@ -225,6 +280,7 @@ class _FadeSlideInState extends State<FadeSlideIn>
 
   @override
   Widget build(BuildContext context) {
+    if (reduceMotionOf(context)) return widget.child;
     return FadeTransition(
       opacity: _fadeAnimation,
       child: SlideTransition(
@@ -260,6 +316,7 @@ class _PulseScaleState extends State<PulseScale>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
+  bool? _reduceMotion;
 
   @override
   void initState() {
@@ -268,7 +325,8 @@ class _PulseScaleState extends State<PulseScale>
       vsync: this,
       duration: widget.duration,
     );
-    _animation = Tween<double>(begin: widget.minScale, end: widget.maxScale).animate(
+    _animation =
+        Tween<double>(begin: widget.minScale, end: widget.maxScale).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine),
     );
 
@@ -281,12 +339,26 @@ class _PulseScaleState extends State<PulseScale>
   void didUpdateWidget(PulseScale oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.active != oldWidget.active) {
-      if (widget.active) {
+      if (widget.active && _reduceMotion != true) {
         _controller.repeat(reverse: true);
       } else {
         _controller.stop();
         _controller.value = 0.5;
       }
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = reduceMotionOf(context);
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _controller.stop();
+      _controller.value = 0.5;
+    } else if (widget.active) {
+      _controller.repeat(reverse: true);
     }
   }
 
@@ -298,7 +370,7 @@ class _PulseScaleState extends State<PulseScale>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.active) return widget.child;
+    if (!widget.active || reduceMotionOf(context)) return widget.child;
     return ScaleTransition(
       scale: _animation,
       child: widget.child,
@@ -306,15 +378,17 @@ class _PulseScaleState extends State<PulseScale>
   }
 }
 
-/// Creates a spring simulation for natural bouncy motion.
+/// Creates a spring description from raw physical parameters.
 ///
-/// Returns a [SpringDescription] that can be used with
-/// [AnimationController] and [SpringSimulation] for spring-based animations.
+/// Deliberately avoids the damping-ratio/response abstraction: callers get a
+/// real [SpringSimulation] with mass, stiffness, and damping, so motion feels
+/// physical instead of being another easing curve.
 SpringDescription buildSpring({
-  double damping = 0.8,
-  double response = 0.35,
+  double mass = MotionTokens.springMass,
+  double stiffness = MotionTokens.springStiffness,
+  double damping = MotionTokens.springDamping,
 }) {
-  return SpringDescription(mass: 1, damping: damping, stiffness: 1 / (response * response));
+  return SpringDescription(mass: mass, stiffness: stiffness, damping: damping);
 }
 
 /// Animate a widget sliding in with staggered timing.
@@ -341,6 +415,7 @@ class _AnimatedSlideItemState extends State<AnimatedSlideItem>
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  bool? _reduceMotion;
 
   @override
   void initState() {
@@ -351,17 +426,26 @@ class _AnimatedSlideItemState extends State<AnimatedSlideItem>
     );
     final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(curved);
-    _slideAnimation = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(curved);
+    _slideAnimation =
+        Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
+            .animate(curved);
+  }
 
-    if (!(MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = reduceMotionOf(context);
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _controller.stop();
+      _controller.value = 1.0;
+    } else {
+      _controller.value = 0.0;
       final delay = widget.staggerDelay * widget.index;
       Future.delayed(delay, () {
         if (mounted) _controller.forward();
       });
-    } else {
-      if (mounted) {
-        _controller.value = 1.0;
-      }
     }
   }
 
@@ -373,9 +457,7 @@ class _AnimatedSlideItemState extends State<AnimatedSlideItem>
 
   @override
   Widget build(BuildContext context) {
-    if (!(MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
-      return widget.child;
-    }
+    if (reduceMotionOf(context)) return widget.child;
     return FadeTransition(
       opacity: _fadeAnimation,
       child: SlideTransition(

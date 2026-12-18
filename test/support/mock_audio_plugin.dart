@@ -2,8 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stubs the audioplayers platform channels so widget tests mounting
-/// `ResponsiveAppShell` / `MusicMiniPlayer` do not invoke unmocked audio
-/// plugin platform calls.
+/// voice/audio widgets do not invoke unmocked plugin platform calls.
 void mockAudioPlugin() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

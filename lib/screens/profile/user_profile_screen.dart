@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:audioplayers/audioplayers.dart';
 
 import '../../services/supabase.dart';
 import '../../services/presence.dart';
@@ -12,10 +11,13 @@ import '../../followers_following_screen.dart';
 import '../../widgets/digital_avatar.dart';
 import '../chat/widgets/avatar.dart';
 import '../../ui/states.dart';
+import '../../widgets/cached_image.dart';
 
 Color _profileThemeColor(ProfileTheme theme) {
   final value = theme.colorHex;
-  if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) return const Color(0xFFD4FF00);
+  if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) {
+    return const Color(0xFFD4FF00);
+  }
   return Color(int.parse('FF${value.substring(1)}', radix: 16));
 }
 
@@ -38,17 +40,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   int _followingCount = 0;
   bool _followLoading = false;
   String? _error;
-  final _profileMusicPlayer = AudioPlayer();
-  bool _musicPlaying = false;
 
   bool get _isSelf => Supa.currentUser?.id == widget.userId;
 
   @override
   void initState() {
     super.initState();
-    _profileMusicPlayer.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _musicPlaying = false);
-    });
     Presence.focus(widget.userId);
     _load();
   }
@@ -56,7 +53,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   void dispose() {
     Presence.unfocus(widget.userId);
-    _profileMusicPlayer.dispose();
     super.dispose();
   }
 
@@ -110,30 +106,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       return await Supa.getDigitalAvatarConfig(uid);
     } catch (_) {
       return null;
-    }
-  }
-
-  Future<void> _toggleMusic() async {
-    final path = _profile?.theme.musicPath;
-    if (path == null || path.isEmpty) return;
-    try {
-      if (_musicPlaying) {
-        await _profileMusicPlayer.stop();
-        if (mounted) setState(() => _musicPlaying = false);
-        return;
-      }
-      await _profileMusicPlayer.play(
-        UrlSource(Supa.profileMediaUrl(path)),
-      );
-      if (mounted) setState(() => _musicPlaying = true);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _musicPlaying = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text("This profile track couldn't be played here."),
-          behavior: SnackBarBehavior.floating,
-        ));
-      }
     }
   }
 
@@ -209,7 +181,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             : Text(
                 _profile!.label,
                 style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700, fontSize: 17),
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 17),
               ),
       ),
       body: _loading
@@ -220,27 +194,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.person_off_outlined,
-                          size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          size: 48,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(height: 12),
                       Text('Profile not found',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15)),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                          onPressed: _load, child: const Text('Try again')),
-                    ],
-                  ),
-                )
-          : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.error_outline,
-                          size: 48, color: Theme.of(context).colorScheme.error),
-                      const SizedBox(height: 12),
-                      Text(_error!,
                           style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontSize: 15)),
                       const SizedBox(height: 16),
                       FilledButton(
@@ -248,7 +208,26 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ],
                   ),
                 )
-              : _buildBody(),
+              : _error != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.error_outline,
+                              size: 48,
+                              color: Theme.of(context).colorScheme.error),
+                          const SizedBox(height: 12),
+                          Text(_error!,
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                  fontSize: 15)),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                              onPressed: _load, child: const Text('Try again')),
+                        ],
+                      ),
+                    )
+                  : _buildBody(),
     );
   }
 
@@ -256,10 +235,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final profile = _profile!;
     final isMe = _isSelf;
     final themeColor = _profileThemeColor(profile.theme);
-    final avatarUrl = profile.theme.animatedAvatarEnabled &&
-            profile.theme.animatedAvatarPath != null
-        ? Supa.profileMediaUrl(profile.theme.animatedAvatarPath!)
-        : profile.avatarUrl;
+    final avatarUrl = profile.avatarUrl;
 
     return SingleChildScrollView(
       child: Column(
@@ -274,7 +250,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 image: DecorationImage(
-                  image: NetworkImage(
+                  image: cachedImageProvider(
                       Supa.profileMediaUrl(profile.theme.coverImagePath!)),
                   fit: BoxFit.cover,
                   colorFilter: ColorFilter.mode(
@@ -321,13 +297,28 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           Text(
             profile.label,
             style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface, fontSize: 22, fontWeight: FontWeight.w800),
+                color: Theme.of(context).colorScheme.onSurface,
+                fontSize: 22,
+                fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
             '@${profile.username}',
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 14),
           ),
+          if (profile.statusMessage != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              profile.statusMessage!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.tertiary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
           if (!isMe) ...[
             const SizedBox(height: 6),
             ValueListenableBuilder<int>(
@@ -344,12 +335,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       height: 7,
                       margin: const EdgeInsets.only(right: 5),
                       decoration: BoxDecoration(
-                        color: online ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
+                        color: online
+                            ? Theme.of(context).colorScheme.tertiary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                         shape: BoxShape.circle,
                         boxShadow: online
                             ? [
                                 BoxShadow(
-                                  color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.5),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .tertiary
+                                      .withValues(alpha: 0.5),
                                   blurRadius: 4,
                                 ),
                               ]
@@ -359,7 +355,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     Text(
                       presence,
                       style: TextStyle(
-                        color: online ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
+                        color: online
+                            ? Theme.of(context).colorScheme.tertiary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 13,
                       ),
                     ),
@@ -400,8 +398,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: _followPending
-                            ? Theme.of(context).colorScheme.surfaceContainerHighest
-                            : (_isFollowing ? Theme.of(context).colorScheme.surfaceContainerHighest : Theme.of(context).colorScheme.primary),
+                            ? Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest
+                            : (_isFollowing
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest
+                                : Theme.of(context).colorScheme.primary),
                         foregroundColor: _followPending || _isFollowing
                             ? Theme.of(context).colorScheme.onSurface
                             : Theme.of(context).colorScheme.onPrimary,
@@ -438,8 +442,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.onSurface,
-                        side: BorderSide(color: Theme.of(context).colorScheme.outline),
+                        foregroundColor:
+                            Theme.of(context).colorScheme.onSurface,
+                        side: BorderSide(
+                            color: Theme.of(context).colorScheme.outline),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
@@ -475,21 +481,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             const SizedBox(height: 24),
           ],
 
-          if (profile.theme.musicPath != null && profile.theme.musicPath!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: FilledButton.tonalIcon(
-                onPressed: _toggleMusic,
-                icon: Icon(
-                    _musicPlaying ? Icons.pause_circle_outline : Icons.play_circle_outline,
-                    size: 18),
-                label: Text(_musicPlaying ? 'Pause track' : 'Play track'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-              ),
-            ),
-
           const SizedBox(height: 32),
         ],
       ),
@@ -508,7 +499,9 @@ class _GamePresenceCard extends StatelessWidget {
     final gameStatus = profile.gameStatus ?? '';
     final gameVisibility = profile.gameVisibility;
 
-    if (gamePlatform == null || gameUsername.isEmpty) return const SizedBox.shrink();
+    if (gamePlatform == null || gameUsername.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     final platformLabel = gamePlatformLabel(gamePlatform) ?? gamePlatform;
     final isPlaying = gameStatus.isNotEmpty;
@@ -520,7 +513,9 @@ class _GamePresenceCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
+          border: Border.all(
+              color:
+                  Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,9 +532,13 @@ class _GamePresenceCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
