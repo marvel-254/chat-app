@@ -93,6 +93,14 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
       bodyHex: pick(AvatarConfig.bodyColors),
       auraHex: pick(AvatarConfig.auraColors),
       reaction: pick(AvatarConfig.reactions),
+      hairStyle: pick(AvatarConfig.hairStyles),
+      hairColor: pick(AvatarConfig.hairColors),
+      renderProfile: pick(const [
+        AvatarRenderProfile.high,
+        AvatarRenderProfile.balanced,
+        AvatarRenderProfile.lite,
+        AvatarRenderProfile.static,
+      ]),
     ));
   }
 
@@ -174,6 +182,36 @@ class _DigitalAvatarScreenState extends State<DigitalAvatarScreen> {
                       selected: _config.accessory,
                       onChanged: (v) =>
                           _update(_config.copyWith(accessory: v)),
+                    ),
+                    const SizedBox(height: 16),
+                    const _SectionLabel('Hair style'),
+                    _ChoiceRow(
+                      values: AvatarConfig.hairStyles,
+                      selected: _config.hairStyle,
+                      onChanged: (v) =>
+                          _update(_config.copyWith(hairStyle: v)),
+                    ),
+                    const SizedBox(height: 16),
+                    const _SectionLabel('Hair colour'),
+                    _SwatchRow(
+                      values: AvatarConfig.hairColors,
+                      selected: _config.hairColor,
+                      onChanged: (v) =>
+                          _update(_config.copyWith(hairColor: v)),
+                    ),
+                    const SizedBox(height: 16),
+                    const _SectionLabel('Render quality'),
+                    _ChoiceRow(
+                      values: const [
+                        'high',
+                        'balanced',
+                        'lite',
+                        'static',
+                      ],
+                      selected: _config.renderProfile.toJson(),
+                      onChanged: (v) => _update(
+                          _config.copyWith(
+                              renderProfile: AvatarRenderProfile.fromJson(v))),
                     ),
                     const SizedBox(height: 16),
                     const _SectionLabel('Body colour'),

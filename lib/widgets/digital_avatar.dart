@@ -12,6 +12,10 @@ import '../models/avatar_config.dart';
 /// motion, and the character is a floating head rather than a full body. That
 /// keeps the widget dependency-free, rasterised on the GPU and cheap enough to
 /// drop into a profile header.
+///
+/// **Performance Features:**
+/// - Render profiles (high/balanced/lite/static) for device adaptation
+/// - Hair layer support for enhanced customization
 class DigitalAvatar extends StatefulWidget {
   const DigitalAvatar({
     super.key,
@@ -82,7 +86,7 @@ class _DigitalAvatarState extends State<DigitalAvatar>
       behavior: HitTestBehavior.opaque,
       onTap: widget.interactive ? _handleTap : null,
       child: Semantics(
-        label: 'Digital avatar',
+        label: 'Digital avatar - ${widget.config.preset}, expression: ${widget.config.expression}',
         button: widget.interactive,
         child: SizedBox(
           width: widget.size,
@@ -130,14 +134,19 @@ class _DigitalAvatarPainter extends CustomPainter {
     final r = s * 0.30;
 
     final body = _parseHex(config.bodyHex);
+    final hairColor = _parseHex(config.hairColor);
     final aura = _parseHex(config.auraHex);
     final face = body.computeLuminance() > 0.45
         ? _faceDark
         : Colors.white.withValues(alpha: 0.92);
 
     final t = idle * 2 * math.pi;
-    final bob = math.sin(t) * s * 0.012;
-    final breath = 1 + math.sin(t + math.pi / 2) * 0.012;
+    // Adjust animation intensity based on render profile
+    final animFactor = config.renderProfile == AvatarRenderProfile.lite
+        ? 0.5
+        : 1.0;
+    final bob = math.sin(t) * s * 0.012 * animFactor;
+    final breath = 1 + math.sin(t + math.pi / 2) * 0.012 * animFactor;
     final pulse = react < 1 ? math.sin(react * math.pi) : 0.0;
 
     canvas.save();
@@ -147,6 +156,9 @@ class _DigitalAvatarPainter extends CustomPainter {
 
     _drawAura(canvas, center, r, aura);
     _drawContactShadow(canvas, center, r);
+
+    // Draw hair FIRST (as base layer) before head
+    _drawHair(canvas, center, r, hairColor);
 
     final headPath = _headPath(center, r);
     // The halo sits behind the head so it never covers the ears or face.
@@ -186,6 +198,127 @@ class _DigitalAvatarPainter extends CustomPainter {
     if (react > 0 && react < 1) {
       _drawReactionParticles(canvas, center, r, s);
     }
+  }
+
+  // -----------------------------------------------------------------------
+  // Hair Layer (NEW)
+  // -----------------------------------------------------------------------
+
+  void _drawHair(Canvas canvas, Offset c, double r, Color hairColor) {
+    final style = config.hairStyle;
+
+    // Skip if no hair or static profile with no hair
+    if (style == 'none' ||
+        config.renderProfile == AvatarRenderProfile.static) {
+      return;
+    }
+
+    final paint = Paint()
+      ..color = hairColor
+      ..style = PaintingStyle.fill;
+
+    // Hair shapes based on style
+    switch (style) {
+      case 'short':
+        // Simple hairline/bowl cut - draw above face area
+        final path = Path()
+          ..addOval(Rect.fromCircle(
+              center: Offset(c.dx, c.dy - r * 0.38),
+              radius: r * 0.85));
+        canvas.drawPath(path, paint);
+      case 'medium':
+        // Medium length hair with slight curl
+        final path = Path()
+          ..addOval(Rect.fromCircle(
+              center: Offset(c.dx, c.dy - r * 0.35),
+              radius: r * 1.1))
+          ..addOval(Rect.fromCircle(
+              center: Offset(c.dx, c.dy - r * 0.25),
+              radius: r * 0.9));
+        canvas.drawPath(path, paint);
+      case 'long':
+        // Long hair with flow
+        final path = Path()
+          ..moveTo(c.dx - r * 0.95, c.dy - r * 0.25)
+          ..quadraticBezierTo(
+              c.dx - r * 1.1, c.dy + r * 0.1, c.dx - r * 1.15, c.dy + r * 0.5)
+          ..quadraticBezierTo(
+              c.dx - r * 1.1, c.dy + r * 0.7, c.dx - r * 1.0, c.dy + r * 0.9)
+          ..lineTo(c.dx - r * 0.95, c.dy + r * 1.2)
+          ..quadraticBezierTo(
+              c.dx - r * 0.9, c.dy + r * 1.4, c.dx, c.dy + r * 1.15)
+          ..quadraticBezierTo(
+              c.dx + r * 0.9, c.dy + r * 1.4, c.dx + r * 0.95, c.dy + r * 1.2)
+          ..quadraticBezierTo(
+              c.dx + r * 1.0, c.dy + r * 0.9, c.dx + r * 1.1, c.dy + r * 0.7)
+          ..quadraticBezierTo(
+              c.dx + r * 1.1, c.dy + r * 0.1, c.dx + r * 0.95, c.dy - r * 0.25)
+          ..close();
+        canvas.drawPath(path, paint);
+      case 'buzz':
+        // Buzz cut - minimal
+        final path = Path()
+          ..addOval(Rect.fromCircle(
+              center: Offset(c.dx, c.dy - r * 0.45), radius: r * 0.65));
+        canvas.drawPath(path, paint);
+      case 'pony':
+        // High ponytail
+        _drawPony(canvas, c, r, hairColor);
+        break;
+      case 'braid':
+        _drawBraid(canvas, c, r, hairColor);
+        break;
+      case 'bun':
+        _drawBun(canvas, c, r, hairColor);
+        break;
+      default:
+        // No hair
+    }
+  }
+
+  void _drawPony(Canvas canvas, Offset c, double r, Color hairColor) {
+    // Base head shape
+    final headPaint = Paint()..color = hairColor;
+    canvas.drawOval(Rect.fromCircle(center: c, radius: r), headPaint);
+
+    // Ponytail
+    final tailPaint = Paint()
+      ..color = hairColor
+      ..style = PaintingStyle.fill;
+
+    final tailPath = Path()
+      ..moveTo(c.dx + r * 1.3, c.dy)
+      ..quadraticBezierTo(
+          c.dx + r * 1.5, c.dy + r * 0.5, c.dx + r * 1.3, c.dy + r * 1.3)
+      ..quadraticBezierTo(
+          c.dx + r * 1.1, c.dy + r * 1.5, c.dx + r * 0.8, c.dy + r * 1.3)
+      ..close();
+    canvas.drawPath(tailPath, tailPaint);
+  }
+
+  void _drawBraid(Canvas canvas, Offset c, double r, Color hairColor) {
+    // Simplified braid - three loops
+    for (var i = 0; i < 3; i++) {
+      final offset = Offset(c.dx + r * (0.6 + i * 0.15), c.dy + r * 0.3);
+      canvas.drawOval(
+          Rect.fromCircle(center: offset, radius: r * 0.25),
+          Paint()
+            ..color = hairColor
+            ..style = PaintingStyle.fill);
+    }
+  }
+
+  void _drawBun(Canvas canvas, Offset c, double r, Color hairColor) {
+    // Bun at nape of neck
+    final bunPaint = Paint()..color = hairColor;
+    canvas.drawCircle(Offset(c.dx, c.dy + r * 0.7), r * 0.45, bunPaint);
+
+    // Hairline around
+    final hairlinePaint = Paint()
+      ..color = hairColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.08;
+    canvas.drawCircle(Offset(c.dx, c.dy + r * 0.5), r * 0.65, hairlinePaint);
   }
 
   // -----------------------------------------------------------------------
@@ -298,8 +431,6 @@ class _DigitalAvatarPainter extends CustomPainter {
   }
 
   void _drawRobotDetails(Canvas canvas, Offset c, double r, Color face) {
-    // The antenna is skipped when an accessory already owns the top of the
-    // head (cap, halo, headphones band).
     final topTaken = config.accessory == 'cap' ||
         config.accessory == 'halo' ||
         config.accessory == 'headphones';
@@ -514,8 +645,8 @@ class _DigitalAvatarPainter extends CustomPainter {
   // Accessories
   // -----------------------------------------------------------------------
 
-  void _drawAccessory(Canvas canvas, Offset c, double r, List<Offset> eyes,
-      Color aura, Color face) {
+  void _drawAccessory(
+    Canvas canvas, Offset c, double r, List<Offset> eyes, Color aura, Color face) {
     final er = r * 0.11;
     switch (config.accessory) {
       case 'glasses':
@@ -554,10 +685,9 @@ class _DigitalAvatarPainter extends CustomPainter {
         for (final eye in eyes) {
           canvas.drawRRect(
             RRect.fromRectAndRadius(
-              Rect.fromCenter(
-                  center: eye, width: er * 3.5, height: er * 2.7),
-              Radius.circular(er * 0.7),
-            ),
+                Rect.fromCenter(
+                    center: eye, width: er * 3.5, height: er * 2.7),
+                Radius.circular(er * 0.7)),
             lens,
           );
           canvas.drawLine(
@@ -609,23 +739,21 @@ class _DigitalAvatarPainter extends CustomPainter {
         final capPaint = Paint()..color = _lerp(aura, Colors.black, 0.08);
         final dome = Path()
           ..addArc(
-            Rect.fromCenter(
-                center: Offset(c.dx, c.dy - r * 0.34),
-                width: r * 2.02,
-                height: r * 2.02),
-            math.pi,
-            math.pi,
-          )
+              Rect.fromCenter(
+                  center: Offset(c.dx, c.dy - r * 0.34),
+                  width: r * 2.02,
+                  height: r * 2.02),
+              math.pi,
+              math.pi)
           ..close();
         canvas.drawPath(dome, capPaint);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(
-                center: Offset(c.dx, c.dy - r * 0.32),
-                width: r * 2.16,
-                height: r * 0.24),
-            Radius.circular(r * 0.12),
-          ),
+              Rect.fromCenter(
+                  center: Offset(c.dx, c.dy - r * 0.32),
+                  width: r * 2.16,
+                  height: r * 0.24),
+              Radius.circular(r * 0.12)),
           capPaint,
         );
         canvas.drawCircle(
