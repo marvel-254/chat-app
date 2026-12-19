@@ -102,10 +102,14 @@ flutter:
     - assets/icons/github.png
     - assets/icons/x.png
     - assets/images/bro_logo.png
+    - assets/images/bro_logo-ec9050.png
     - assets/images/prop_mascot.webp
     - assets/images/prop_chat.webp
+    - assets/images/prop_chat-6446be.webp
     - assets/images/prop_circle.webp
+    - assets/images/prop_circle-20ee51.webp
     - assets/images/prop_bolt.webp
+    - assets/images/prop_bolt-e7a7c6.webp
     - assets/images/noise_tile.png
     - assets/branding/bro/logo.svg
 

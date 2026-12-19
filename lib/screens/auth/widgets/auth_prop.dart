@@ -25,11 +25,36 @@ abstract final class AuthArt {
   /// Onboarding 3 — quick and personal.
   static const bolt = 'assets/images/prop_bolt.webp';
 
+  /// NEW — Onboarding Speed screen (wireframe node_2456217720577495032).
+  static const chatNew = 'assets/images/prop_chat-6446be.webp';
+
+  /// NEW — Onboarding Security screen (wireframe node_17879720348077935101).
+  static const boltNew = 'assets/images/prop_bolt-e7a7c6.webp';
+
+  /// NEW — Onboarding Circle screen (wireframe node_12127719344789721653).
+  static const circleNew = 'assets/images/prop_circle-20ee51.webp';
+
+  /// NEW — BRO logo for Onboarding Block Permissions screen.
+  static const logo = 'assets/images/bro_logo-ec9050.png';
+
   /// width / height for each render, so a prop keeps its proportions.
   static const mascotAspect = 533 / 800;
   static const chatAspect = 520 / 417;
   static const circleAspect = 510 / 462;
   static const boltAspect = 300 / 507;
+
+  /// NEW — aspect ratios for redesigned onboarding assets.
+  /// prop_chat-6446be.webp: same dimensions as prop_chat (520×417).
+  static const chatNewAspect = 520 / 417;
+
+  /// prop_bolt-e7a7c6.webp: same dimensions as prop_bolt (300×507).
+  static const boltNewAspect = 300 / 507;
+
+  /// prop_circle-20ee51.webp: same dimensions as prop_circle (510×462).
+  static const circleNewAspect = 510 / 462;
+
+  /// bro_logo-ec9050.png: 256×256.
+  static const logoAspect = 1.0;
 }
 
 /// A single 3D prop standing in an auth scene.
