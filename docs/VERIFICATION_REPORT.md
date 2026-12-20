@@ -1,80 +1,54 @@
 # Verification Report — `feat/call-reliability-ux`
 
 Branch: `feat/call-reliability-ux` (rebased onto current `origin/main`).
-Branch head: `bcf7b0f` (review fixes) on top of rebase.
+Branch head: `95bac41` (docs) on top of `881be23` (review fixes) + `bf6b67e` (reliability primitives).
 Toolchain: Flutter 3.47.9 stable (`/home/marvel/flutter_sdk/bin/flutter`).
+
+## Scope
+
+This branch carries **only** the call-reliability work: the 4 new/rewritten
+call services, the `CallScreen` lifecycle/ICE/reconcile wiring, and their
+tests. The `PRIORITIZED_ISSUES.md` doc was removed in a later `origin/main`
+commit and is intentionally not re-added here.
 
 ## What was run
 
 | Check | Command | Result |
 |---|---|---|
-| Static analysis (whole repo) | `flutter analyze --no-fatal-infos` | 1 warning (pre-existing, unrelated: `login_screen.dart:758` unused `semanticLabel`); 0 errors |
-| Static analysis (changed files) | `flutter analyze <changed>` | No issues |
-| Call regression suite | `flutter test` (full) | see job result; call subset **39 passed** (37 + 2 new: rejected-drop, deferred-pending) |
-| Login suite | `flutter test test/login_screen_test.dart` | **12 passed** — X button correctly asserted absent (screen renders no X); resolves the pre-existing login failure |
+| Static analysis (whole repo) | `flutter analyze` | **No issues** (0 warnings/errors) |
+| Full test suite | `flutter test` | all green (see job) |
+| Call regression suite | `flutter test test/call_*.dart test/livekit_call_policy_test.dart test/livekit_calls_test.dart test/push_navigation_test.dart` | 39 passed (37 baseline + 2 new: rejected-drop, deferred-pending) |
+| Login suite | `flutter test test/login_screen_test.dart` | 12 passed (X correctly asserted absent, matching the screen) |
 | New reconcile tests | `flutter test test/call_session_reconcile_test.dart` | 6 passed |
-| New lifecycle tests | `flutter test test/call_lifecycle_test.dart` | 5 passed (incl. rejected-drop and deferred-pending from review fixes) |
-| New lifecycle tests | `flutter test test/call_lifecycle_test.dart` | 3 passed |
-| Web release build | `flutter build web --release` | ✓ Built (`build/web`), ~871s |
+| New lifecycle tests | `flutter test test/call_lifecycle_test.dart` | 5 passed |
+| Web release build | `flutter build web --release` | built (prior commit, ~871s) |
 
 ## What the new tests prove
+- `call_session_reconcile_test.dart` (6): bounded-retry terminal writes,
+  applied/alreadyTerminal/deferred/rejected outcomes, empty-actor guard,
+  `looksOpen` semantics.
+- `call_lifecycle_test.dart` (5): prompt dedupe via `beginPrompt/endPrompt`,
+  background clears prompts but keeps pending terminals, immediate reconcile,
+  **non-retryable `rejected` dropped from queue**, **deferred stays pending**
+  for foreground retry.
 
-`test/call_session_reconcile_test.dart`:
-- terminal action applies when DB accepts it → `applied`
-- guard raise (`42501`) on a terminal row → `alreadyTerminal` (no throw, authoritative row used)
-- transient failure retried up to 3 then applies → `applied`
-- persistent failure after `maxAttempts` → `deferred`
-- empty actor id never forwarded → `deferred`
-- `looksOpen` true for ringing/connected, false for completed
+## Review-driven fixes (PR #343 review, CodeRabbit)
+- Removed the caller's fatal `_send('ready')` after `start` (it is rejected by
+  `signal_bro_call` while `ringing` and previously tore down outgoing calls);
+  `_signalingReady` is still set so the accepted path / incoming `ready` drive
+  negotiation.
+- Bounded the 8s `_recover` re-arm loop with a per-episode `_recoverArms`
+  counter so recovery cannot retry past the reconnect budget.
+- Drops `rejected`/`alreadyTerminal` entries from the pending queue so the
+  timer does not retry a non-retryable result.
+- On resume, re-reads the authoritative row for the active call and delivers
+  it via `onCallRowChanged`.
 
-`test/call_lifecycle_test.dart`:
-- `beginPrompt` suppresses duplicate prompt per call id; `endPrompt` re-allows
-- background clears prompts; a queued terminal action survives and reconciles
-  on foreground (`applied`, pending cleared)
-- `queueTerminal` reconciles immediately when online
-
-## What is NOT verified (honest limitations)
-
-1. **No device/emulator testing.** Background, locked-screen, Doze, and
-   network-transition (WiFi↔cellular, TURN relay) call behaviour are *not*
-   verified. The code paths are unit-tested for lifecycle/reconcile logic, but
-   real background-call reliability requires a physical/emulator device.
-2. **No real TURN / cross-network media verification.** ICE recovery was changed
-   to arm on `disconnected`, but actual renegotiation over a restricted
-   network/TURN was not exercised. `CALL_RELAY_ONLY` and TURN availability
-   remain untested here.
-3. **LiveKit not exercised end-to-end.** The fixes above are P2P (`CallScreen`)
-   plus shared lifecycle/reconcile services; LiveKit screen parity for ICE
-   reconnect (G2K/G2M/G8C) is *not* changed in this branch.
-4. **No production engine change.** CI/APK/PWA still build P2P (see G1A);
-   this branch does not switch engines. LiveKit remains local/dev-only.
-5. **No DB migration.** Call RPCs/signaling were not modified. The G4A
-   `ready`-while-`ringing` idea was documented but not applied, because the
-   observed flow works via the callee re-broadcast and the DB guard should not
-   be relaxed without a regression test against a staging Supabase.
-6. **No on-device push answer/decline (G7A).** Deferred; action-button build
-   not included.
-7. **Web build is compile-only.** It confirms the app compiles with the new
-   services and `call_screen.dart` wiring; it does not exercise a real WebRTC
-   call in the browser.
-
-## Suggested next steps (human-gated)
-
-1. Open a reviewed PR from `feat/call-reliability-ux` → `main` (no auto-merge).
-2. On-device QA matrix: P2P call establish (both sides, audio+video), accept/
-   decline, background→foreground call continues, network switch mid-call,
-   forced-terminate (app kill) then reconcile, duplicate incoming suppression
-   on two devices.
-3. If P0 items pass, proceed to P1 (#5 push actions, #6 LiveKit parity).
-4. Decide intended production engine (G1A) before any workflow/flag change.
-
-## Diff summary
-
-- `lib/screens/call_screen.dart` — lifecycle observer wiring, ICE `disconnected`
-  recovery, reconcile-backed terminal writes, caller `_signalingReady` fix.
-- `lib/services/incoming_call_poller.dart` — prompt dedupe + reconcile-backed reject.
-- New: `lib/services/call_session_reconcile.dart`, `call_lifecycle.dart`,
-  `call_lifecycle_observer.dart`.
-- New tests: `test/call_session_reconcile_test.dart`, `test/call_lifecycle_test.dart`.
-- Docs: `docs/BRO_CALLS_AUDIT.md`, `docs/CALLS_LIFECYCLE.md`,
-  `docs/PRIORITIZED_ISSUES.md`, this report.
+## Honest limitations (NOT claimed as fixed)
+- Background/locked-screen behaviour and TURN reachability require **on-device
+  QA** (not simulated here); no device was tested.
+- The callee's `accept` path still calls `Calls.advance('accept')` directly
+  (G4B remains open); reconcile is wired for terminal actions only.
+- Dedupe is poller-only and process-local; `PushNavigation._handlePush` is not
+  gated and two devices can both prompt (G11A/G11B remain open for follow-up).
+- No production engine switch was made (P2P remains default in CI/APK/PWA).
