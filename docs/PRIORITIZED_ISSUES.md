@@ -14,7 +14,10 @@ Legend: P0 = blocks real calls today; P1 = reliability/UX regressions; P2 = cons
    - Impact: outgoing P2P calls could stall at "Calling…" until deadline when
      the callee's `ready` broadcast was lost; `_offerInitial()` could not run
      for the outgoing side. **Fixed in this branch** (caller sets
-     `_signalingReady = true` after `start`).
+     `_signalingReady = true` after `start`; the caller does **not** send
+     `ready` — that RPC is rejected while `ringing`, so a throwing send would
+     tear the call down. Negotiation runs from the accepted-status path and the
+     callee's `ready` broadcast, which now has the gate open on the caller).
    - Needs: on-device verify call connects on both P2P builds.
 
 2. **Lost terminal write leaves phantom active call (G10A)**
@@ -36,12 +39,13 @@ Legend: P0 = blocks real calls today; P1 = reliability/UX regressions; P2 = cons
 
 ## P1 (reliability / UX regressions)
 
-4. **Duplicate incoming prompts (G11A/G11B)**
+4. **Duplicate incoming prompts — poller-only dedupe (G11A/G11B)**
    - Files: `lib/services/incoming_call_poller.dart`, new `call_lifecycle.dart`
-   - Impact: poller + push handler could both prompt the same call; two
-     devices both prompt. **Fixed** in this branch with
-     `CallSessionLifecycle.beginPrompt/endPrompt`.
-   - Needs: two-device sim; verify the poller does not re-prompt after answer.
+   - Impact: the poller can double-prompt on rapid polls. **Mitigated** in this
+     branch via `beginPrompt/endPrompt`, **but push `_handlePush` is not gated
+     and the registry is process-local (two devices can both prompt)**.
+   - Needs: push/poller coordination (gate `_handlePush` too), two-device sim;
+     verify the poller does not re-prompt after answer.
 
 5. **No Answer/Decline notification actions (G7A)**
    - Files: `supabase/functions/push-new-message/delivery.ts`,

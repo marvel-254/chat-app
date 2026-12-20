@@ -1,7 +1,10 @@
 import 'package:bro_chat/models/call_record.dart';
 import 'package:bro_chat/services/call_lifecycle.dart';
+import 'package:bro_chat/models/call_exception.dart';
 import 'package:bro_chat/services/call_session_reconcile.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 CallRecord record(String id, CallStatus status) => CallRecord({
@@ -73,5 +76,31 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(applied, isTrue);
     expect(lifecycle.hasPending('call-3'), isFalse);
+  });
+
+  test('a non-retryable rejected action is dropped from the queue', () async {
+    // reject against an accepted call: guard raises, but the row is NOT
+    // terminal -> the reconciler returns `rejected` (no row surfaced).
+    CallSessionReconcile.fakeAdvance = (id, action) async {
+      throw const CallException('Call is no longer ringing', code: '42501');
+    };
+    // Row stays non-terminal (accepted) so the result is `rejected`, not
+    // `alreadyTerminal`.
+    CallSessionReconcile.fakeGet = (id) async => record(id, CallStatus.accepted);
+
+    lifecycle.queueTerminal('call-4', 'callee', 'reject');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Must NOT be retried by the periodic timer: the entry is gone.
+    expect(lifecycle.hasPending('call-4'), isFalse);
+  });
+
+  test('a deferred action stays pending for retry on foreground', () async {
+    CallSessionReconcile.fakeAdvance = (id, action) async {
+      throw TimeoutException('timeout');
+    };
+    lifecycle.queueTerminal('call-5', 'caller', 'end');
+    // Immediate attempt deferred but retained for the reconciler timer.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(lifecycle.hasPending('call-5'), isTrue);
   });
 }

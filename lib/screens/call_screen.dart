@@ -104,6 +104,12 @@ class _CallScreenState extends State<CallScreen>
   CallStatus? _serverStatus;
   String get _peerId => widget.peer.id;
 
+  /// Recovery arms consumed within the current disconnect episode. Separate
+  /// from `_machine.reconnectionAttempts` (which counts transitions into the
+  /// `reconnecting` phase) so the 8s re-arm loop in `_recover` has a hard
+  /// ceiling and cannot retry indefinitely within a single episode.
+  int _recoverArms = 0;
+
   @override
   String get callId => widget.callId;
 
@@ -208,14 +214,16 @@ class _CallScreenState extends State<CallScreen>
         }
         _applyRecord(record);
         if (_finished) return;
-        // Mark signaling ready so the caller can send its initial `ready`
-        // (and therefore an offer) as soon as its channel is subscribed and
-        // its row exists. Previously this was only set on the callee path, so
-        // `_offerInitial()` could never run for the caller and negotiation
-        // depended on a single broadcast from the callee.
+        // Mark signaling ready so the caller can start negotiation as soon as
+        // its channel is subscribed and its row exists. Previously this was
+        // only set on the callee path, so `_offerInitial()` could never run
+        // for the caller. NOTE: the caller must NOT send `ready` here —
+        // `signal_bro_call` rejects a caller `ready` while the row is
+        // `ringing` (only the callee may send `ready` once accepted), and a
+        // throwing send would tear the call down in the catch below. The
+        // callee re-broadcasts `ready` from `_refresh` and the caller starts
+        // its offer from the accepted-status path / the incoming `ready`.
         _signalingReady = true;
-        // Signal readiness; callee will respond with 'ready' when subscribed.
-        await _send('ready', {});
       } else {
         // Callee: validate incoming call, then accept.
         final record = await Calls.get(widget.callId);
@@ -885,6 +893,7 @@ class _CallScreenState extends State<CallScreen>
     _transition(CallPhase.reconnecting);
     if (_finished) return;
     _setStatus('Reconnecting…');
+    _recoverArms = 0;
     _recovery = Timer(const Duration(seconds: 3), () => unawaited(_recover()));
   }
 
@@ -897,6 +906,16 @@ class _CallScreenState extends State<CallScreen>
       );
       return;
     }
+    // Bound the 8s re-arm loop so a single disconnect episode cannot retry
+    // indefinitely (CodeRabbit). Reset on each new `_beginRecovery`.
+    if (_recoverArms >= _machine.maxReconnectAttempts) {
+      await _finish(
+        action: 'fail',
+        error: 'Connection lost. Please try again.',
+      );
+      return;
+    }
+    _recoverArms++;
     _diagnostic('reconnect_attempt_$_restarts');
     try {
       if (widget.outgoing) {
