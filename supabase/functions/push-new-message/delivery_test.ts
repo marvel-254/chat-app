@@ -61,7 +61,9 @@ Deno.test("message and call pushes route to the correct Android channel", () => 
   type AndroidEnvelope = { android?: { notification?: { channel_id?: string; sound?: string; group?: string; groupSummary?: string } } };
   const android = (message as unknown as AndroidEnvelope).android;
   const callAndroid = (call as unknown as AndroidEnvelope).android;
-  strictEqual(android?.notification?.channel_id, "bro_messages");
+  // Per-conversation channels (Phase 2): messages route to bro_conv_<id>,
+  // calls keep the shared high-priority bro_calls channel.
+  strictEqual(android?.notification?.channel_id, "bro_conv_dm");
   strictEqual(android?.notification?.group, "dm");
   strictEqual(android?.notification?.groupSummary, "New messages");
   strictEqual(callAndroid?.notification?.channel_id, "bro_calls");
