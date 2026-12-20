@@ -80,7 +80,8 @@ class CallSessionLifecycle {
     for (final e in entries) {
       final status = await _reconcileOne(e.key);
       if (status == CallReconcileStatus.applied ||
-          status == CallReconcileStatus.alreadyTerminal) {
+          status == CallReconcileStatus.alreadyTerminal ||
+          status == CallReconcileStatus.rejected) {
         _pending.remove(e.key);
       }
     }
@@ -95,10 +96,10 @@ class CallSessionLifecycle {
       actorId: action.actorId,
       action: action.action,
     );
+    _pending.remove(callId);
     if (status != CallReconcileStatus.applied) {
       return status;
     }
-    _pending.remove(callId);
     // Reconcile the authoritative row and notify so callers can reflect it.
     final row = await CallSessionReconcile.readAuthoritative(callId);
     if (row != null && row.status.terminal) {

@@ -78,14 +78,27 @@ A terminal action (`end`/`reject`/`fail`) may fail to reach the DB (offline,
 timeout, JWT expiry). `CallSessionReconcile` retries a bounded number of times
 and, if still deferred, `CallSessionLifecycle` queues it and reconciles on the
 next timer tick or when the app returns foreground and `ConnectionMonitor`
-reports online. If the row already moved to a terminal state (caller
-cancelled / callee accepted), the authoritative record is returned and shown
-instead of throwing.
+reports online. Outcomes:
+
+* `applied` — the DB accepted the action.
+* `alreadyTerminal` — the DB guard raised `42501` and a re-read shows the row is
+  terminal (e.g. caller cancelled); the authoritative row is returned and the
+  screen shows it instead of throwing.
+* `rejected` — the action is not retryable (e.g. a `reject` against an
+  `accepted`/`connected` call, which is not terminal). **No authoritative row
+  is surfaced for this path**; the queue drops the entry so the periodic timer
+  does not retry it. Callers must not assume a row is returned here.
+* `deferred` — the write could not reach the DB (offline/timeout/JWT); the row
+  may still be non-terminal, so reconciliation stays pending.
+
+`CallSessionReconcile` is wired for terminal actions only; the callee's
+`accept` path still calls `Calls.advance('accept')` directly (G4B remains open).
 
 ## Duplicate-prompt suppression
 
-`CallSessionLifecycle.beginPrompt(callId)` is the single gate used by both the
-poller and the push open-handler. Only one UI prompt per call id can exist at a
-time; on background all prompts are cleared, and on resume the poller decides
-whether the call is still ringing. This prevents duplicate incoming-call
-dialogs and duplicate answered sessions per device.
+`CallSessionLifecycle.beginPrompt(callId)` gates the **poller's** dialog: only
+one UI prompt per call id can exist at a time within a single process. On
+background prompts are cleared; on resume the poller decides whether the call
+is still ringing. It is **not** a global gate — `PushNavigation._handlePush`
+opens the call screen without it, and two devices can each prompt (see G11A/G11B
+in the audit; cross-device and push/poller coordination remain open).
