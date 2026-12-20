@@ -174,35 +174,23 @@ jobs:
         run: |
           set -euo pipefail
           : "${EXPECTED_CERT_FINGERPRINT:?missing RELEASE_CERT_FINGERPRINT secret}"
+          # apksigner ships in the Android SDK build-tools but is not on PATH
+          # by default. Prefer a current build-tools (35.x) whose apksigner
+          # reliably verifies APKs built with compileSdk 37 / AGP 9.x; the
+          # runner's default 34.0.0 is too old.
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          # The runner's default build-tools (34.0.0) is too old to reliably
-          # verify APKs built with compileSdk 37 / AGP 9.x. Ensure a current
-          # build-tools and use its apksigner (the NEWEST, not the first glob match).
-          if ! ls "$SDK"/build-tools/35.0.0/apksigner >/dev/null 2>&1; then
-            if command -v sdkmanager >/dev/null 2>&1; then
-              yes | sdkmanager "build-tools;35.0.0" >/dev/null 2>&1 \
-                || "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" >/dev/null 2>&1 \
-                || echo "::warning::could not install build-tools 35.0.0; falling back"
-            fi
-          fi
           APKSIGNER=""
-          # Prefer an explicit current version, then the newest by version sort.
           for candidate in \
             "$SDK/build-tools/35.0.0/apksigner" \
             $(ls -1d "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1) \
             "$(command -v apksigner 2>/dev/null || true)"; do
-            if [[ -n "$candidate" && -x "$candidate" ]]; then
-              APKSIGNER="$candidate"; break
-            fi
+            if [[ -n "$candidate" && -x "$candidate" ]]; then APKSIGNER="$candidate"; break; fi
           done
           : "${APKSIGNER:?could not locate apksigner in the Android SDK}"
           echo "Using apksigner: $APKSIGNER"
-          "$APKSIGNER" version || true
           # Derive the expected fingerprint from the keystore that was just
-          # installed (the same key the build signed with) so the check is
-          # self-consistent and does not depend on a separately-stored secret
-          # that might refer to a different key. If the pinned secret is set,
-          # it must match this keystore too.
+          # installed (the key the build signed with) so the check is
+          # self-consistent; the pinned secret must also match if present.
           KEYSTORE_FP="$(keytool -list -v -keystore android/app/release.keystore \
             -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null \
             | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'a-f' 'A-F')"
@@ -225,22 +213,23 @@ jobs:
           for apk in "${apks[@]}"; do
             echo "== Verifying $apk =="
             # apksigner must report a valid signature...
-            # build-tools 35 apksigner needs --enable-native-access on modern
-            # JDKs; without it verification can fail or emit incomplete output.
-            if ! "$APKSIGNER" verify --verbose --print-certs \
-                 --enable-native-access=ALL-UNNAMED "$apk" > apksigner.out 2>&1; then
-              echo "::error::$apk failed signature verification"
-              cat apksigner.out || true
-              exit 1
-            fi
-            # Always print the apksigner output so any mismatch is diagnosable.
+            # NOTE: do not pass --enable-native-access here; some build-tools
+            # apksigner builds (e.g. 35.0.0 on the runner) reject that flag.
+            if ! "$APKSIGNER" verify --verbose --print-certs "$apk" > apksigner.out 2>&1; then
+              echo "::error::$apk failed signature verification"; cat apksigner.out; exit 1;
+            }
+            # Always print apksigner output so a mismatch is diagnosable.
             cat apksigner.out
-            # ...and the signer must be that same release key (fingerprint match).
-            actual="$(grep -oE 'SHA-256: [0-9A-F:]{64,}' apksigner.out | head -1 | sed 's/SHA-256: //' | tr -d ':' | tr 'a-f' 'A-F')"
-            if [[ "$actual" != "$KEYSTORE_FP" ]]; then
+            # ...and the signer must be our release key (fingerprint match).
+            # apksigner prints "Signer #1 certificate SHA-256 digest: <hex>".
+            actual="$(grep -iE 'certificate SHA-256 digest:' apksigner.out \
+              | head -1 | sed -E 's/.*SHA-256 digest:[[:space:]]*//' \
+              | tr -d ':[:space:]' | tr 'a-f' 'A-F')"
+            echo "  extracted signer fingerprint: ${actual:-<none found>}"
+            if [[ -z "$actual" || "$actual" != "$KEYSTORE_FP" ]]; then
               echo "::error::$apk signer fingerprint does not match the release key"
               echo "expected: $KEYSTORE_FP"
-              echo "actual:   $actual"
+              echo "actual:   ${actual:-<none found>}"
               exit 1
             fi
             echo "OK: $apk signed with release key ($actual)"
