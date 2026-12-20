@@ -1,0 +1,221 @@
+name: Release (per-commit signed APK)
+
+# Every push to main produces a signed, tagged, distributed release artifact.
+# A meaningful (core-version-bumping) release can be triggered manually with a
+# bump choice (patch/minor/major); the default build-only release leaves the
+# core untouched and only advances the monotonic build counter.
+#
+# Version scheme: CORE+BUILD  (e.g. 1.9.2+2127)
+#   CORE = major.minor.patch — compared by the in-app updater.
+#   BUILD= monotonic counter — Android versionCode base; never decreases.
+#
+# In-app auto-updates fire when the CORE changes (build-only releases do not,
+# by design). Sideload/manual installs always pick up the newest build because
+# the build (versionCode) increases and GitHub Releases/latest points here.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump for a meaningful release (build-only when 'none')"
+        type: choice
+        options: [none, patch, minor, major]
+        default: none
+
+# Never run two releases at once: a concurrent build could publish a lower
+# build number or race on the GitHub Release.
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create tags and GitHub Releases
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: need the last published build to guard monotonicity
+
+      - name: Read last published build number
+        id: last
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Find the highest build number among existing semver build tags
+          # (e.g. v1.9.2+2126). Bare numeric tags (v77) and older semver tags
+          # without a build are ignored so they can't poison the monotonic guard.
+          last_build=0
+          while IFS= read -r tag; do
+            [[ -z "$tag" ]] && continue
+            ver="${tag#v}"
+            build="${ver##*+}"
+            if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]; then
+              if (( build > last_build )); then last_build="$build"; fi
+            fi
+          done < <(git tag --list 'v*')
+          echo "last_build=$last_build" >> "$GITHUB_OUTPUT"
+          echo "Last published build: $last_build"
+
+      - name: Compute next version
+        id: ver
+        env:
+          BUMP: ${{ inputs.bump || 'none' }}
+          LAST_BUILD: ${{ steps.last.outputs.last_build }}
+        run: |
+          set -euo pipefail
+          # Never reuse a versionCode. The floor is the highest of:
+          #   - the highest build among published semver build tags, and
+          #   - the build currently checked into pubspec.yaml
+          # (pubspec may lag the last release or be the first run of this
+          # pipeline, where no +BUILD tag exists yet).
+          pubspec_full="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+          current_core="${pubspec_full%%+*}"
+          if [[ "$pubspec_full" == *+* ]]; then
+            pubspec_build="${pubspec_full##*+}"
+          else
+            pubspec_build=0
+          fi
+          if ! [[ "$pubspec_build" =~ ^[0-9]+$ ]]; then pubspec_build=0; fi
+          floor="$LAST_BUILD"
+          if (( pubspec_build > floor )); then floor="$pubspec_build"; fi
+          # Seed pubspec build to the floor so the script continues from it.
+          sed -i -E "s/^version:.*/version: ${current_core}+${floor}/" pubspec.yaml
+          new_version="$(scripts/bump_version.sh "${BUMP}")"
+          echo "new_version=$new_version" >> "$GITHUB_OUTPUT"
+          echo "New version: $new_version"
+
+      - name: Set version in pubspec and show it
+        run: |
+          set -euo pipefail
+          echo "pubspec version: $(grep '^version:' pubspec.yaml)"
+
+      - name: Ensure target tag does not already exist
+        run: |
+          set -euo pipefail
+          tag="v${{ steps.ver.outputs.new_version }}"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::error::Tag $tag already exists; refusing to overwrite. Bump the build or dispatch with a different version."
+            exit 1
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Set up release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?missing KEYSTORE_BASE64}"
+          : "${KEYSTORE_PASSWORD:?missing KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?missing KEY_ALIAS}"
+          : "${KEY_PASSWORD:?missing KEY_PASSWORD}"
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+          {
+            echo "storeFile=release.keystore"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/app/key.properties
+
+      - name: Build release APKs (signed, split per ABI)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
+          REQUIRE_RELEASE_SIGNING: 'true'
+          VERSION: ${{ steps.ver.outputs.new_version }}
+        run: |
+          set -euo pipefail
+          CORE="${VERSION%%+*}"
+          BUILD="${VERSION##*+}"
+          flutter build apk --release --split-per-abi \
+            --build-number="$BUILD" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
+            --dart-define=APP_RELEASE="bro@${CORE}" \
+            --dart-define=APP_VERSION="${CORE}" \
+            --dart-define=BUILD_NUMBER="${BUILD}" \
+            --dart-define=GIPHY_API_KEY="${GIPHY_API_KEY}"
+
+      - name: Verify APKs are release-signed with the expected key
+        env:
+          EXPECTED_CERT_FINGERPRINT: ${{ secrets.RELEASE_CERT_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          : "${EXPECTED_CERT_FINGERPRINT:?missing RELEASE_CERT_FINGERPRINT secret}"
+          shopt -s nullglob
+          apks=(build/app/outputs/flutter-apk/*-release.apk)
+          if (( ${#apks[@]} == 0 )); then
+            echo "::error::No release APKs produced"; exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            echo "== Verifying $apk =="
+            # apksigner must report a valid signature...
+            apksigner verify --verbose --print-certs "$apk" > apksigner.out 2>&1 || {
+              echo "::error::$apk failed signature verification"; cat apksigner.out; exit 1;
+            }
+            # ...and the signer must be our release key (fingerprint match).
+            actual="$(grep -oE 'SHA-256: [0-9A-F:]{64,}' apksigner.out | head -1 | sed 's/SHA-256: //' | tr -d ':' | tr 'a-f' 'A-F')"
+            expected="$(echo "$EXPECTED_CERT_FINGERPRINT" | tr -d ':' | tr 'a-f' 'A-F')"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::$apk signer fingerprint does not match the release key"
+              echo "expected: $expected"
+              echo "actual:   $actual"
+              exit 1
+            fi
+            echo "OK: $apk signed with release key ($actual)"
+          done
+
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          cd build/app/outputs/flutter-apk
+          sha256sum *-release.apk > checksums.txt
+          cat checksums.txt
+
+      - name: Create/update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.new_version }}
+          name: BRO v${{ steps.ver.outputs.new_version }}
+          # Non-draft and NOT prerelease so /releases/latest resolves to it.
+          draft: false
+          prerelease: false
+          make_latest: true
+          body: |
+            BRO v${{ steps.ver.outputs.new_version }}
+
+            Build: ${{ steps.ver.outputs.new_version }}
+            Trigger: ${{ github.event_name }} (bump: ${{ inputs.bump || 'none' }})
+            Commit: ${{ github.sha }}
+
+            Signed APKs (split per ABI) with SHA-256 checksums.
+          files: |
+            build/app/outputs/flutter-apk/*-release.apk
+            build/app/outputs/flutter-apk/checksums.txt
+          env:
+            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chat-app-apk-${{ steps.ver.outputs.new_version }}
+          path: |
+            build/app/outputs/flutter-apk/*-release.apk
+            build/app/outputs/flutter-apk/checksums.txt
+          if-no-files-found: error

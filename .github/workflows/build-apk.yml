@@ -1,8 +1,11 @@
 name: Build APK
-
+#
+# DEPRECATED as an automated release path: .github/workflows/release.yml now
+# owns per-commit releases (tags, signing verification, monotonic build guard,
+# and GitHub Release publishing). This workflow no longer auto-triggers on
+# tags, so it cannot race/duplicate release.yml. It is kept only as a manual
+# smoke build (workflow_dispatch) that does not create releases.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 jobs:
