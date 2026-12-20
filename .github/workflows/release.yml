@@ -23,6 +23,10 @@ on:
         type: choice
         options: [none, patch, minor, major]
         default: none
+      dry_run:
+        description: "Dry run: build + verify APKs but do NOT publish a GitHub Release or upload artifacts"
+        type: boolean
+        default: false
 
 # Never run two releases at once: a concurrent build could publish a lower
 # build number or race on the GitHub Release.
@@ -94,6 +98,15 @@ jobs:
         run: |
           set -euo pipefail
           echo "pubspec version: $(grep '^version:' pubspec.yaml)"
+
+      - name: Announce mode
+        run: |
+          set -euo pipefail
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            echo "::notice::DRY RUN — building and verifying APKs, but NOT publishing a GitHub Release or artifacts."
+          else
+            echo "Release mode — will publish GitHub Release ${{ steps.ver.outputs.new_version }}."
+          fi
 
       - name: Ensure target tag does not already exist
         run: |
@@ -181,6 +194,7 @@ jobs:
           cat checksums.txt
 
       - name: Create/update GitHub Release
+        if: ${{ !inputs.dry_run }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.new_version }}
@@ -202,6 +216,7 @@ jobs:
             build/app/outputs/flutter-apk/checksums.txt
 
       - name: Upload APK artifacts
+        if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
           name: chat-app-apk-${{ steps.ver.outputs.new_version }}
