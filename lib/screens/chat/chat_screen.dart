@@ -28,6 +28,7 @@ import '../../services/voice_note.dart';
 import '../../services/voice_note_codec.dart';
 import '../../services/voice_note_send.dart';
 import '../../services/scheduled_messages.dart' as scheduled;
+import '../../services/notification_preferences.dart';
 import '../../services/legacy_message_codec.dart';
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
@@ -1117,6 +1118,88 @@ class _ChatScreenState extends State<ChatScreen> {
     return ' · always';
   }
 
+  /// Per-conversation alert overrides (sound + previews). These live in
+  /// `bro_notification_preferences.per_conversation` and feed the same
+  /// deterministic policy the push layer uses — but they are presentation
+  /// only, so no message content is ever stored.
+  Future<void> _showNotificationControls(BuildContext sheetContext) async {
+    final conversationId = widget.conversationId;
+    final user = Supa.currentUser;
+    if (user == null) return;
+    late final NotificationPreferences prefs;
+    try {
+      prefs = await NotificationPreferencesService.load(user.id);
+    } catch (_) {
+      prefs = const NotificationPreferences();
+    }
+    if (!mounted || !sheetContext.mounted) return;
+    final current =
+        prefs.forConversation(conversationId) ?? const <String, dynamic>{};
+    final sound = current['sound'] as bool? ?? prefs.soundEnabled;
+    final previews = current['previews'] as bool? ?? prefs.previewsEnabled;
+
+    // Captured into a local so the sheet builder is not built from a context
+    // that is stale across the async gap above.
+    final dialogContext = sheetContext;
+    await showModalBottomSheet<void>(
+      context: dialogContext,
+      backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Conversation notifications',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.volume_up_outlined),
+              title: const Text('Sound'),
+              subtitle: Text(sound == prefs.soundEnabled
+                  ? 'Using global setting'
+                  : 'Overrides the global sound setting'),
+              value: sound,
+              onChanged: (v) async {
+                await NotificationPreferencesService.setConversationSound(
+                    user.id, conversationId, v);
+                if (mounted) setState(() {});
+              },
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.visibility_outlined),
+              title: const Text('Message previews'),
+              subtitle: Text(previews == prefs.previewsEnabled
+                  ? 'Using global setting'
+                  : 'Overrides the global preview setting'),
+              value: previews,
+              onChanged: (v) async {
+                await NotificationPreferencesService.setConversationPreviews(
+                    user.id, conversationId, v);
+                if (mounted) setState(() {});
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.notifications_off_outlined),
+              title: const Text('Mute this conversation'),
+              subtitle: const Text('Stop all alerts, even mentions'),
+              onTap: () {
+                Navigator.pop(context);
+                _showMuteOptions(context);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _showChatMenu(BuildContext context) async {
     final muteEnds = await _fetchMuteEnds();
     if (!mounted) return;
@@ -1151,6 +1234,16 @@ class _ChatScreenState extends State<ChatScreen> {
               onTap: () {
                 Navigator.pop(context);
                 _showMuteOptions(context);
+              },
+            ),
+            _MenuTile(
+              icon: Icons.tune_outlined,
+              label: 'Notification controls',
+              onTap: () {
+                Navigator.pop(context);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _showNotificationControls(context);
+                });
               },
             ),
             _MenuTile(

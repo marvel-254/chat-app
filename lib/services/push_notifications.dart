@@ -13,6 +13,9 @@ import 'calls.dart';
 import 'push_message_target.dart';
 import 'supabase.dart';
 
+import 'push_actions_stub.dart'
+    if (dart.library.js_interop) 'push_actions_web.dart';
+
 final appScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 @pragma('vm:entry-point')
@@ -43,6 +46,12 @@ class PushNotifications {
   static Future<void> _work = Future.value();
   static DateTime? _lastRefresh;
   static StreamSubscription<AuthState>? _authSub;
+
+  /// When set, [candidateLocation] returns the app's current route location.
+  /// Used to suppress notifications while the user is already viewing the
+  /// relevant conversation (smart foreground suppression).
+  static String Function()? locationProvider;
+  static String get _currentLocation => locationProvider?.call() ?? '/';
 
   static bool get configured => kIsWeb
       ? [
@@ -123,6 +132,7 @@ class PushNotifications {
       }
     });
     if (kIsWeb) {
+      registerWebNotificationActions();
       final query = (launchUri ?? Uri.base).queryParameters;
       if (query['bro_push'] == '1') _receive(query);
     } else {
@@ -319,6 +329,15 @@ class PushNotifications {
     }
   }
 
+  static bool _isViewingConversation(String conversationId) {
+    final location = _currentLocation;
+    // /chat/<conversationId>
+    if (location.startsWith('/chat/')) {
+      return location.substring('/chat/'.length) == conversationId;
+    }
+    return false;
+  }
+
   static Future<void> _foreground(RemoteMessage message) async {
     final owner = _activeUserId;
     final target = PushMessageTarget.fromData(message.data);
@@ -331,6 +350,15 @@ class PushNotifications {
     }
     // Foreground ringing is presented by the call coordinator, not a second notice.
     if (target.incoming) return;
+
+    // Smart suppression: if the user is already viewing this conversation,
+    // do not raise a foreground SnackBar — the conversation is on screen.
+    if (_isViewingConversation(target.conversationId)) {
+      // Record it in the persistent center history so it stays in activity.
+      unawaited(_recordForHistory(target, message.data));
+      return;
+    }
+
     final messenger = appScaffoldMessengerKey.currentState;
     messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(
@@ -345,5 +373,27 @@ class PushNotifications {
         ),
       ),
     );
+  }
+
+  /// Records a persistent history event for a foreground notice that was
+  /// suppressed (or shown) — decoupling the in-app center from the transient
+  /// push queue. References only; no content.
+  static Future<void> _recordForHistory(
+    PushMessageTarget target,
+    Map<String, dynamic> data,
+  ) async {
+    final category =
+        (data['category'] as String?) ?? (target.isCall ? 'call' : 'dm');
+    final source = data['source_id'];
+    try {
+      await Supa.client.rpc('record_bro_notification', params: {
+        'p_category': category,
+        'p_kind': target.kind,
+        'p_conversation_id': target.conversationId,
+        'p_source_id': source is String && source.length == 36 ? source : null,
+      });
+    } catch (_) {
+      // Best-effort history capture; push still works.
+    }
   }
 }

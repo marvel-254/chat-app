@@ -149,8 +149,8 @@ function broPushData(value) {
     kind: value.kind,
     recipient_user_id: value.recipient_user_id,
     conversation_id: value.conversation_id,
-    [call ? 'call_id' : 'message_id']: id,
-    expires_at: value.expires_at,
+    source_id: id,
+    ...(call ? { call_id: id } : {}), // Dart reads call_id for incoming/missed calls
     event_id: `${value.kind}-${id}`,
   };
 }
@@ -161,7 +161,23 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = broPushData(event.notification.data.bro);
   if (!data) return;
+  const action = event.action; // '' (default), 'open', or 'mark_read'
   event.waitUntil((async () => {
+    // Quick action: dismiss locally and tell the app it can mark the event read.
+    if (action === 'mark_read') {
+      // Tell the open BRO window to mark the matching persistent history
+      // event read. Identifiers only — no message content.
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const existing = windows.find(client => client.url.startsWith(self.registration.scope));
+      if (existing) {
+        existing.postMessage({
+          type: 'BRO_NOTIFICATION_MARK_READ',
+          source_id: data.source_id ?? data.sourceId ?? null,
+          kind: data.kind ?? null,
+        });
+      }
+      return;
+    }
     const url = new URL(self.registration.scope);
     url.search = new URLSearchParams({ bro_push: '1', ...data }).toString();
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -182,10 +198,20 @@ try {
     firebase.messaging().onBackgroundMessage(({ data }) => {
       const bro = broPushData(data);
       if (!bro) return;
+      const category = data.category === 'mention' ? 'mentions'
+        : data.category === 'call' ? 'calls'
+        : 'messages';
       return self.registration.showNotification('BRO', {
         body: BRO_PUSH_BODY[bro.kind],
         icon: new URL('icons/Icon-192.png', self.registration.scope).href,
-        tag: bro.event_id, renotify: false, data: { bro },
+        tag: bro.event_id,
+        renotify: false,
+        badge: new URL('icons/Icon-192.png', self.registration.scope).href,
+        actions: [
+          { action: 'open', title: 'Open' },
+          { action: 'mark_read', title: 'Mark read' },
+        ],
+        data: { bro, category },
       });
     });
   }
