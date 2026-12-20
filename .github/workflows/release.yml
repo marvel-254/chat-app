@@ -225,11 +225,16 @@ jobs:
           for apk in "${apks[@]}"; do
             echo "== Verifying $apk =="
             # apksigner must report a valid signature...
-            if ! "$APKSIGNER" verify --verbose --print-certs "$apk" > apksigner.out 2>&1; then
+            # build-tools 35 apksigner needs --enable-native-access on modern
+            # JDKs; without it verification can fail or emit incomplete output.
+            if ! "$APKSIGNER" verify --verbose --print-certs \
+                 --enable-native-access=ALL-UNNAMED "$apk" > apksigner.out 2>&1; then
               echo "::error::$apk failed signature verification"
               cat apksigner.out || true
               exit 1
             fi
+            # Always print the apksigner output so any mismatch is diagnosable.
+            cat apksigner.out
             # ...and the signer must be that same release key (fingerprint match).
             actual="$(grep -oE 'SHA-256: [0-9A-F:]{64,}' apksigner.out | head -1 | sed 's/SHA-256: //' | tr -d ':' | tr 'a-f' 'A-F')"
             if [[ "$actual" != "$KEYSTORE_FP" ]]; then
