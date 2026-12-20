@@ -26,9 +26,9 @@ val keystoreProperties: Map<String, String> = if (keystorePropertiesFile.exists(
 
 android {
     namespace = "com.omixsystems.pulsechat"
-    // flutter_local_notifications and androidx.core 1.19 require compileSdk 37,
-    // otherwise the release build fails checkReleaseAarMetadata with a
-    // "requires libraries and applications that compileSdk of at least 37" error.
+    // flutter_local_notifications 23.2.0 is built against API 37 (it also
+    // needs core library desugaring), so compileSdk must be 37. AGP
+    // auto-downloads the missing platform on CI when licenses are accepted.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
