@@ -112,6 +112,34 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Ensure Android platform 37 is installed
+        # The release build compiles against compileSdk 37 (required by
+        # flutter_local_notifications and androidx.core). AGP would normally
+        # auto-download the missing platform, but we install it explicitly so
+        # the build never fails on an SDK-availability race.
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "SDK=$SDK"
+          ls "$SDK/platforms" 2>/dev/null || true
+          # Accept licenses and install the required platform (and matching
+          # build-tools when the runner image offers them).
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SM=sdkmanager
+          elif [[ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          elif [[ -x "$SDK/cmdline-tools/latest/bin/sdkmanager.sh" ]]; then
+            SM="$SDK/cmdline-tools/latest/bin/sdkmanager.sh"
+          else
+            echo "::notice::sdkmanager not found; relying on AGP auto-download"
+            exit 0
+          fi
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-37" "build-tools;37.0.0" 2>&1 | tail -3 || \
+            "$SM" "platforms;android-37" 2>&1 | tail -3
+          test -d "$SDK/platforms/android-37" && echo "android-37 installed" \
+            || echo "::warning::android-37 platform not confirmed installed; AGP may still auto-download"
+
       - name: Set up release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
