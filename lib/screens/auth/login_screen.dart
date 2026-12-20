@@ -755,7 +755,6 @@ class _OAuthButton extends StatelessWidget {
     required this.loading,
     required this.onPressed,
     this.googleStyle = false,
-    this.semanticLabel,
   });
 
   final Widget leading;
@@ -763,7 +762,6 @@ class _OAuthButton extends StatelessWidget {
   final bool loading;
   final VoidCallback onPressed;
   final bool googleStyle;
-  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -775,7 +773,7 @@ class _OAuthButton extends StatelessWidget {
     final fgColor = googleStyle ? (isDark ? Colors.white : const Color(0xFF3C4043)) : theme.colorScheme.onSurface;
     return Semantics(
       button: true,
-      label: semanticLabel ?? label,
+      label: label,
       enabled: !loading,
       child: Material(
         color: bgColor,

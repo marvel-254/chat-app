@@ -13,7 +13,6 @@ import '../../services/people_search_history.dart';
 import '../../services/presence.dart';
 import '../../models/profile.dart';
 import '../../ui/states.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 import '../../theme/app_colors.dart' as app_colors;
 import 'widgets/avatar.dart';
 import '../../widgets/status_ring_avatar.dart';
@@ -138,7 +137,11 @@ class ConversationListScreen extends StatelessWidget {
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
           tooltip: 'New message',
           elevation: 4,
-          onPressed: () => paneKey.currentState?.focusSearch(),
+          // "New message" now opens the discovery flow so it matches its
+          // label. Search remains one tap away via the visible search field
+          // and the "/" shortcut, so we intentionally no longer call
+          // focusSearch() here.
+          onPressed: () => context.push('/suggest-friends'),
           child: Icon(Icons.edit_outlined, size: 22),
         ),
       );
@@ -424,7 +427,8 @@ class ConversationListPaneState extends State<ConversationListPane> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius:
+                  BorderRadius.circular(app_colors.componentRadius(context)),
               border: Border.all(
                   color: Theme.of(context)
                       .colorScheme
@@ -734,7 +738,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                 duration: const Duration(milliseconds: 200),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
                   border: Border.all(
                     color: _searchFocusNode.hasFocus
                         ? Theme.of(context)
@@ -809,12 +813,12 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   final people = snapshot.data ?? const <FriendSuggestion>[];
                   if (people.isEmpty) return const SizedBox.shrink();
                   return SizedBox(
-                    height: 136,
+                    height: 104,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
                           child: Row(
                             children: [
                               Text(
@@ -823,9 +827,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSurfaceVariant,
-                                  fontSize: 12,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.3,
+                                  letterSpacing: 0.4,
                                 ),
                               ),
                               SizedBox(width: 8),
@@ -852,7 +856,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                     )),
                                 style: TextButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
+                                      horizontal: 6, vertical: 2),
                                   minimumSize: Size.zero,
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
@@ -864,7 +868,8 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         Expanded(
                           child: ListView(
                             scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 2),
                             physics: const BouncingScrollPhysics(),
                             children: [
                               for (int idx = 0;
@@ -903,27 +908,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   icon: Icons.explore_outlined,
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Text('Chats',
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600)),
-                  const Spacer(),
-                  StreamBuilder<AuthState>(
-                    stream: Supa.authStateChanges,
-                    builder: (_, __) => Text(Supa.currentUser?.email ?? '',
-                        style: TextStyle(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                            fontSize: 11)),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: 4),
             Expanded(
               child: RefreshIndicator(
                 key: _refreshKey,
@@ -1759,7 +1744,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
       onTap: onTap,
       onLongPress: onLongPress,
       child: SizedBox(
-        width: 78,
+        width: 72,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1767,7 +1752,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(2),
+                  padding: const EdgeInsets.all(1.5),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
@@ -1775,13 +1760,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
                           .colorScheme
                           .primary
                           .withValues(alpha: 0.3),
-                      width: 1.5,
+                      width: 1.2,
                     ),
                   ),
                   child: Avatar(
                     name: user.peerInitial,
                     url: user.avatarUrl,
-                    size: 46,
+                    size: 42,
                   ),
                 ),
                 if (isOnline)
@@ -1789,27 +1774,27 @@ class ConversationListPaneState extends State<ConversationListPane> {
                     right: -2,
                     bottom: -2,
                     child: Container(
-                      width: 12,
-                      height: 12,
+                      width: 11,
+                      height: 11,
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.tertiary,
                         shape: BoxShape.circle,
                         border: Border.all(
                             color: Theme.of(context).colorScheme.surface,
-                            width: 2),
+                            width: 1.5),
                       ),
                     ),
                   ),
               ],
             ),
-            SizedBox(height: 6),
+            SizedBox(height: 4),
             Text(
               '@${user.username}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface,
-                fontSize: 11.5,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w500,
               ),
             ),

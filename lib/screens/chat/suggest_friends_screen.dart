@@ -10,6 +10,7 @@ import '../../ui/motion.dart';
 import 'widgets/avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../widgets/recent_people_searches.dart';
+import '../../theme/app_colors.dart' as app_colors;
 
 class SuggestFriendsScreen extends StatefulWidget {
   const SuggestFriendsScreen({
@@ -302,7 +303,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
               border: Border.all(
                 color: _searchFocusNode.hasFocus
                     ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)

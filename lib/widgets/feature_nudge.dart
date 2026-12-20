@@ -111,7 +111,7 @@ class _FeatureNudgeState extends State<FeatureNudge> {
         child: Icon(Icons.close_rounded, color: scheme.onErrorContainer),
       ),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
         decoration: BoxDecoration(
           color: scheme.primaryContainer.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(12),
@@ -124,14 +124,14 @@ class _FeatureNudgeState extends State<FeatureNudge> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: scheme.primary.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(widget.icon, color: scheme.primary, size: 22),
+              child: Icon(widget.icon, color: scheme.primary, size: 20),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,28 +147,32 @@ class _FeatureNudgeState extends State<FeatureNudge> {
                   const SizedBox(height: 4),
                   Text(
                     widget.body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                       height: 1.3,
                     ),
                   ),
-                  if (widget.actionLabel != null) ...[
-                    const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: _handleAction,
-                      style: TextButton.styleFrom(
-                        foregroundColor: scheme.primary,
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(widget.actionLabel!,
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                  ],
                 ],
               ),
             ),
+            if (widget.actionLabel != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: TextButton(
+                  onPressed: _handleAction,
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.primary,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(widget.actionLabel!,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
             if (widget.dismissible)
               IconButton(
                 icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),

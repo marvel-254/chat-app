@@ -1133,6 +1133,16 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _MenuTile(
+              icon: Icons.search_rounded,
+              label: 'Search in conversation',
+              onTap: () {
+                Navigator.pop(context);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _showSearchSheet(context);
+                });
+              },
+            ),
             if (_pendingMessages.values.any(
                 (item) => item.status == 'failed' || item.status == 'queued'))
               _MenuTile(
@@ -1730,7 +1740,7 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (_) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-              16, 12, 16, 24 + MediaQuery.of(context).viewInsets.bottom),
+              20, 12, 20, 24 + MediaQuery.of(context).viewInsets.bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1746,8 +1756,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              // Wrap grid so the sheet never overflows on narrow screens and
+              // consume the full width on tablets/desktop. Each tile keeps a
+              // comfortable minimum tap target.
+              Wrap(
+                spacing: 8,
+                runSpacing: 16,
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _AttachActionItem(
                     icon: Icons.photo_library_rounded,
@@ -1802,6 +1818,15 @@ class _ChatScreenState extends State<ChatScreen> {
                     onTap: () {
                       Navigator.pop(context);
                       _showPollComposer();
+                    },
+                  ),
+                  _AttachActionItem(
+                    icon: Icons.schedule_send_outlined,
+                    label: 'Schedule',
+                    color: const Color(0xFF64748B),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showSchedulePicker();
                     },
                   ),
                 ],
@@ -2373,8 +2398,6 @@ class _ChatScreenState extends State<ChatScreen> {
           _ActionBtn(Icons.phone_rounded,
               tooltip: 'Voice call', onTap: () => _startCall(video: false)),
         ],
-        _ActionBtn(Icons.search_rounded,
-            tooltip: 'Search messages', onTap: () => _showSearchSheet(context)),
         _ActionBtn(Icons.more_vert,
             tooltip: 'More options', onTap: () => _showChatMenu(context)),
         const SizedBox(width: 6),
@@ -2633,7 +2656,6 @@ class _ChatScreenState extends State<ChatScreen> {
               onAttach: () => _showAttachSheet(context),
               onVoice: () => _openVoiceNote(),
               onEmoji: _showEmojiPicker,
-              onSchedule: _showSchedulePicker,
             ),
           ],
         );
@@ -2849,7 +2871,6 @@ class _ChatScreenState extends State<ChatScreen> {
               onAttach: () => _showAttachSheet(context),
               onVoice: () => _openVoiceNote(),
               onEmoji: _showEmojiPicker,
-              onSchedule: _showSchedulePicker,
             ),
           ],
         );
@@ -5341,7 +5362,6 @@ class _Composer extends StatefulWidget {
     this.onAttach,
     this.onVoice,
     this.onEmoji,
-    this.onSchedule,
   });
   final FocusNode? focusNode;
   final TextEditingController controller;
@@ -5350,7 +5370,6 @@ class _Composer extends StatefulWidget {
   final VoidCallback? onAttach;
   final VoidCallback? onVoice;
   final VoidCallback? onEmoji;
-  final VoidCallback? onSchedule;
 
   @override
   State<_Composer> createState() => _ComposerState();
@@ -5400,7 +5419,7 @@ class _ComposerState extends State<_Composer> {
           Container(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
               border: Border.all(
                   color: Theme.of(context)
                       .colorScheme
@@ -5417,6 +5436,10 @@ class _ComposerState extends State<_Composer> {
             child: Row(
               children: [
                 const SizedBox(width: 4),
+                // Mobile-first leading action: a single "+" that opens the full
+                // attachment menu (gallery, camera, document, GIF, sticker,
+                // poll). The Schedule action lives inside that sheet so the
+                // composer's leading edge stays uncluttered on small screens.
                 Tooltip(
                   message: 'Attach a file',
                   child: PressScale(
@@ -5425,7 +5448,7 @@ class _ComposerState extends State<_Composer> {
                     child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.add_circle_outline_rounded,
-                          color: Theme.of(context).colorScheme.primary,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           size: 24),
                     ),
                   ),
@@ -5438,19 +5461,6 @@ class _ComposerState extends State<_Composer> {
                     child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.emoji_emotions_outlined,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          size: 22),
-                    ),
-                  ),
-                ),
-                Tooltip(
-                  message: 'Schedule message',
-                  child: PressScale(
-                    scaleFactor: 0.88,
-                    onTap: widget.onSchedule,
-                    child: Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.schedule_outlined,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                           size: 22),
                     ),
@@ -5517,31 +5527,36 @@ class _ComposerState extends State<_Composer> {
                                   ),
                                 ),
                               )
-                            : PressScale(
-                                key: const ValueKey('mic-btn'),
-                                scaleFactor: 0.88,
-                                onTap: widget.onVoice,
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
+                            : Tooltip(
+                                message: 'Record voice note',
+                                child: PressScale(
+                                  key: const ValueKey('mic-btn'),
+                                  scaleFactor: 0.88,
+                                  onTap: widget.onVoice,
+                                  child: Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
                                       color: Theme.of(context)
                                           .colorScheme
-                                          .outline
-                                          .withValues(alpha: 0.35),
+                                          .primary
+                                          .withValues(alpha: 0.14),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.4),
+                                      ),
                                     ),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.mic_none_rounded,
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
-                                      size: 20,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.mic_none_rounded,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        size: 20,
+                                      ),
                                     ),
                                   ),
                                 ),

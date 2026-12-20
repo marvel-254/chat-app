@@ -96,6 +96,23 @@ class P {
   static const lightError = Color(0xFFDC3545);
 }
 
+/// Resolves BRO's active component corner radius from the current ThemeData.
+///
+/// `applyAppearanceTheme` writes the user's chosen corner radius into
+/// `cardTheme.shape`, so reading it back here keeps every chat surface
+/// (search bar, composer, tiles, banners) on the same token instead of each
+/// component hand-tuning its own radius. Falls back to 16 when the shape is
+/// not a rounded-rectangle border.
+double componentRadius(BuildContext context) {
+  final shape = Theme.of(context).cardTheme.shape;
+  if (shape is RoundedRectangleBorder &&
+      shape.borderRadius is BorderRadius) {
+    final radius = shape.borderRadius as BorderRadius;
+    return radius.topLeft.x;
+  }
+  return 16;
+}
+
 BoxDecoration chatCanvas(String name, {String? imageUrl}) {
   if (imageUrl != null) {
     return BoxDecoration(
