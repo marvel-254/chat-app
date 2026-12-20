@@ -236,7 +236,15 @@ jobs:
             # Always print the apksigner output so any mismatch is diagnosable.
             cat apksigner.out
             # ...and the signer must be that same release key (fingerprint match).
-            actual="$(grep -oE 'SHA-256: [0-9A-F:]{64,}' apksigner.out | head -1 | sed 's/SHA-256: //' | tr -d ':' | tr 'a-f' 'A-F')"
+            # apksigner prints the certificate digest in LOWERCASE hex on a line
+            # like "Signer #1 certificate SHA-256 digest: <hex>". Match that
+            # line case-insensitively and strip colons/spaces so the capture can
+            # never be empty (an empty capture would spuriously fail the check).
+            actual="$(grep -iE 'certificate SHA-256 digest:' apksigner.out \
+              | head -1 \
+              | sed -E 's/.*SHA-256 digest:[[:space:]]*//' \
+              | tr -d ':[:space:]' \
+              | tr 'a-f' 'A-F')"
             if [[ "$actual" != "$KEYSTORE_FP" ]]; then
               echo "::error::$apk signer fingerprint does not match the release key"
               echo "expected: $KEYSTORE_FP"
