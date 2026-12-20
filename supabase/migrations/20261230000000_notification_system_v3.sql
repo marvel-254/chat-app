@@ -256,14 +256,17 @@ begin
     else 'social'
   end;
 
-  -- Mention: the recipient's username appears as @mention in the source message.
-  if p_kind = 'message' and p_source_id is not null then
+  -- Mention: the RECIPIENT's username appears as @mention in the source
+  -- message. Checking the recipient (not every participant) avoids
+  -- false positives when a sender's username happens to appear in text.
+  if p_kind = 'message' and p_source_id is not null and p_recipient_id is not null then
     v_mention := exists (
       select 1
         from public.messages m
         join public.conversation_participants cp on cp.conversation_id = m.conversation_id
         join public.profiles pr on pr.id = cp.user_id
        where m.id = p_source_id
+         and cp.user_id = p_recipient_id
          and pr.username <> ''
          and m.content like '%@' || pr.username || '%'
     );
