@@ -151,4 +151,77 @@ void main() {
     expect(find.text('👍'), findsOneWidget);
     expect(find.text('❤️'), findsOneWidget);
   });
+
+  testWidgets('a media status renders a player or fallback without crashing',
+      (tester) async {
+    final now = DateTime.now();
+    // A video status whose signed URL cannot be fetched in the test environment
+    // must degrade to the replay fallback instead of throwing during init.
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: StatusViewerScreen(
+          userId: 'peer',
+          currentUserId: () => 'me',
+          loadStatuses: () async => [
+            StatusPost(
+              id: 'vid',
+              userId: 'peer',
+              content: 'video status',
+              mediaPath: 'peer/video.mp4',
+              mediaType: 'video/mp4',
+              createdAt: now.subtract(const Duration(minutes: 1)),
+              expiresAt: now.add(const Duration(hours: 47)),
+            ),
+          ],
+          recordView: (id) async {},
+          statusMediaUrl: (path) async => 'https://example.invalid/$path',
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('viewer replays photo framing so preview matches (#243)',
+      (tester) async {
+    final now = DateTime.now();
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: StatusViewerScreen(
+          userId: 'peer',
+          currentUserId: () => 'me',
+          loadStatuses: () async => [
+            StatusPost(
+              id: 'img',
+              userId: 'peer',
+              mediaPath: 'peer/photo.jpg',
+              mediaType: 'image',
+              createdAt: now.subtract(const Duration(minutes: 1)),
+              expiresAt: now.add(const Duration(hours: 47)),
+              mediaScale: 2.0,
+              mediaOffsetX: 0.5,
+              mediaOffsetY: -0.25,
+            ),
+          ],
+          recordView: (id) async {},
+          statusMediaUrl: (path) async => 'https://example.invalid/$path',
+        ),
+      ),
+    ));
+    await tester.pump();
+    // Let the async media URL resolve and the image paint.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // The viewer must apply the persisted zoom and pan to the image.
+    // The viewer must apply the persisted zoom (scale 2.0) to the image.
+    final scales = tester
+        .widgetList<Transform>(find.byType(Transform))
+        .map((t) => t.transform.getMaxScaleOnAxis())
+        .toList();
+    expect(scales, contains(2.0));
+  });
 }

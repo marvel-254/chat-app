@@ -1,22 +1,23 @@
-import 'dart:io';
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import 'package:video_player/video_player.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../services/status_video_preview.dart';
+
 import '../services/status_feed.dart';
+import '../services/status_framing.dart';
 import '../services/supabase.dart';
 import '../services/voice_note.dart';
 import '../services/voice_note_codec.dart';
 import '../ui/errors.dart';
 import '../ui/states.dart';
+import '../widgets/status_framing_sheet.dart';
 import '../widgets/responsive_app_shell.dart';
 
 const _moods = ['🔥', '😊', '💭', '🎉', '😴', '💪', '❤️', '✨'];
@@ -69,6 +70,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   String? _backgroundColor;
   String _textAlign = 'center';
   bool _editingPhoto = false;
+  StatusFraming _framing = StatusFraming.identity;
 
   /// Selectable text-status backgrounds (#251). The chosen value is stored as
   /// `background_color` and rendered by the viewer with the same rules.
@@ -146,13 +148,13 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
-      _picking = false;
       await _openPhotoEditor(bytes, file.name);
     } catch (e) {
-      _picking = false;
       if (!mounted) return;
       _toast(friendlyErrorMessage(e,
           fallback: "We couldn't open the camera. Try the gallery instead."));
+    } finally {
+      _picking = false;
     }
   }
 
@@ -160,16 +162,13 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
     if (!mounted) return;
     setState(() => _editingPhoto = true);
     try {
-      final tempDir = await getTemporaryDirectory();
-      final tempFile = File('${tempDir.path}/$fileName');
-      await tempFile.writeAsBytes(bytes, flush: true);
-      if (!mounted) return;
-
+      // ProImageEditor accepts bytes directly so the editor works on web as
+      // well as on mobile (no temp file / dart:io).
       final editedBytes = await Navigator.push<Uint8List>(
         context,
         MaterialPageRoute(
-          builder: (_) => ProImageEditor.file(
-            tempFile,
+          builder: (_) => ProImageEditor.memory(
+            bytes,
             callbacks: ProImageEditorCallbacks(
               onImageEditingComplete: (Uint8List editedBytes) async {
                 Navigator.pop(context, editedBytes);
@@ -188,11 +187,31 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
           _photoName = fileName;
           _video = null;
           _voiceBytes = null;
+          _framing = StatusFraming.identity;
         });
+        // After retouching, let the creator adjust framing/zoom before posting.
+        await _openFramingSheet();
       }
     } finally {
       if (mounted) setState(() => _editingPhoto = false);
     }
+  }
+
+  /// Opens the framing editor for the current photo. Returns the adjusted
+  /// framing (or null if the creator cancels/back out). The returned framing
+  /// is kept in [_framing] and applied to the preview and persisted on post.
+  Future<void> _openFramingSheet() async {
+    final photo = _photo;
+    if (photo == null || !mounted) return;
+    final framing = await StatusFramingSheet.show(
+      context,
+      imageBytes: photo,
+      initial: _framing,
+    );
+    if (!mounted) return;
+    setState(() {
+      _framing = framing ?? _framing;
+    });
   }
 
   Future<void> _pickVideo() async {
@@ -206,16 +225,17 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (bytes.length > 20 * 1024 * 1024) {
-        if (!mounted) return;
         _toast('That video is too large. Try a shorter one (max 20 MB).');
         return;
       }
       if (!mounted) return;
       _videoPreviewController?.dispose();
-      _videoPreviewController = VideoPlayerController.file(File(file.path))
-        ..initialize().then((_) {
-          if (mounted) setState(() {});
-        });
+      final preview = buildVideoPreviewController(file);
+      _videoPreviewController = preview;
+      await preview.initialize().catchError((_) {
+        // Preview playback is best-effort; the bytes above still upload.
+      });
+      if (!mounted) return;
       setState(() {
         _video = bytes;
         _videoName = file.name;
@@ -294,6 +314,9 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         backgroundStyle: style.backgroundStyle,
         backgroundColor: style.backgroundColor,
         textAlign: _textAlign == 'center' ? null : _textAlign,
+        mediaScale: _photo != null ? _framing.scale : 1.0,
+        mediaOffsetX: _photo != null ? _framing.offsetX : 0.0,
+        mediaOffsetY: _photo != null ? _framing.offsetY : 0.0,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -355,7 +378,21 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
           Stack(
             fit: StackFit.expand,
             children: [
-              Image.memory(_photo!, fit: BoxFit.cover),
+              Center(
+                child: Transform.scale(
+                  scale: _framing.scale,
+                  alignment: Alignment.center,
+                  child: Align(
+                    alignment: Alignment(_framing.offsetX, _framing.offsetY),
+                    child: Image.memory(
+                      _photo!,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    ),
+                  ),
+                ),
+              ),
               if (!_editingPhoto)
                 Positioned(
                   top: 12,

@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/attachment_media.dart';
+import '../../services/chat_mime_type.dart';
 import '../../services/presence.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/message_outbox.dart';
@@ -2067,24 +2068,6 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  String _mimeType(String filename) {
-    final ext = filename.split('.').last.toLowerCase();
-    return switch (ext) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'gif' => 'image/gif',
-      'webp' => 'image/webp',
-      'mp4' || 'mov' => 'video/$ext',
-      'pdf' => 'application/pdf',
-      'doc' => 'application/msword',
-      'docx' =>
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'txt' => 'text/plain',
-      'zip' => 'application/zip',
-      _ => 'application/octet-stream',
-    };
-  }
-
   Future<void> _pickPhoto({bool camera = false}) async {
     try {
       final picker = ImagePicker();
@@ -2094,7 +2077,7 @@ class _ChatScreenState extends State<ChatScreen> {
           : await picker.pickMedia(imageQuality: 85, maxWidth: 1920);
       if (file == null) return;
       await _sendAttachment(
-          await file.readAsBytes(), file.name, _mimeType(file.name));
+          await file.readAsBytes(), file.name, chatMimeType(file.name));
     } catch (_) {
       _unsupported("We couldn't open your photos. Please try again.");
     }
@@ -2110,7 +2093,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _unsupported('Files must be 20 MB or smaller.');
         return;
       }
-      await _sendAttachment(bytes, file.name, _mimeType(file.name));
+      await _sendAttachment(bytes, file.name, chatMimeType(file.name));
     } catch (_) {
       _unsupported("We couldn't open that file. Please try again.");
     }
