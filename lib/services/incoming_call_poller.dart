@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../services/call_feedback.dart';
+import '../services/call_lifecycle.dart';
+import '../services/call_session_reconcile.dart';
 import '../models/call_record.dart';
 import '../services/calls.dart';
 import '../services/connection_monitor.dart';
@@ -65,8 +67,12 @@ class IncomingCallPoller {
     unawaited(_feedback.stop());
     final route = _incomingDialog;
     if (route?.isActive == true) route!.navigator?.removeRoute(route);
+    final prompted = _promptedCall;
     _incomingDialog = null;
     _promptedCall = null;
+    if (prompted != null) {
+      CallSessionLifecycle.instance.endPrompt(prompted.id);
+    }
   }
 
   static String get _activeLocation {
@@ -247,8 +253,12 @@ class IncomingCallPoller {
           ),
         ),
       );
-      // Final check before pushing dialog: don't show incoming call over lock screen.
+      // Final check before pushing dialog: don't show incoming call over lock screen,
+      // and suppress a duplicate prompt for the same call (G11A/G11B).
       if (!_foreground || _appLocked) {
+        return;
+      }
+      if (!CallSessionLifecycle.instance.beginPrompt(record.id)) {
         return;
       }
       _promptedCall = record;
@@ -271,6 +281,7 @@ class IncomingCallPoller {
           _ringTimer = null;
           unawaited(_feedback.stop());
           _promptedCall = null;
+          CallSessionLifecycle.instance.endPrompt(record.id);
           if (Supa.currentUser?.id != owner ||
               !_foreground ||
               _appLocked ||
@@ -294,9 +305,18 @@ class IncomingCallPoller {
               );
             }
           } else {
-            try {
-              await Calls.advance(record.id, 'reject');
-            } catch (_) {}
+            final status = await CallSessionReconcile.applyTerminal(
+              callId: record.id,
+              actorId: owner,
+              action: 'reject',
+            );
+            if (status == CallReconcileStatus.deferred) {
+              CallLifecycleSync.scheduleTerminal(
+                callId: record.id,
+                actorId: owner,
+                action: 'reject',
+              );
+            }
           }
         }),
       );

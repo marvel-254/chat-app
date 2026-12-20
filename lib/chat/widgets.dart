@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../models/avatar_config.dart';
 import '../models/profile.dart';
 import '../screens/chat/widgets/avatar.dart';
-import '../theme/app_colors.dart' as app_colors;
 
 /// Returns the id of the first inbound message that was unread when the chat
 /// was opened, or null when every inbound message had already been read.
@@ -27,9 +26,10 @@ class UnreadDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     final line = Expanded(
       child: Divider(
-        color: app_colors.P.primary.withValues(alpha: 0.35),
+        color: accent.withValues(alpha: 0.35),
         height: 1,
         thickness: 1,
       ),
@@ -43,8 +43,8 @@ class UnreadDivider extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Text(
               label.toUpperCase(),
-              style: const TextStyle(
-                color: app_colors.P.primary,
+              style: TextStyle(
+                color: accent,
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.1,

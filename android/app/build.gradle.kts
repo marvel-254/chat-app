@@ -26,12 +26,16 @@ val keystoreProperties: Map<String, String> = if (keystorePropertiesFile.exists(
 
 android {
     namespace = "com.omixsystems.pulsechat"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23.2.0 is built against API 37 (it also
+    // needs core library desugaring), so compileSdk must be 37. AGP
+    // auto-downloads the missing platform on CI when licenses are accepted.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -99,4 +103,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Enables the core library desugaring that flutter_local_notifications
+    // (and androidx.core 1.19) requires on release builds.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -115,6 +115,10 @@ export function payload(job: Delivery, hints: DeliveryHints = {
           notification: {
             tag: eventTag,
             visibility: "PRIVATE",
+            // Category-based channels (notifications v3): calls get the
+            // high-priority bro_calls channel, mentions their own controllable
+            // bro_mentions channel, DMs fall back to bro_messages. Deterministic
+            // per deliveryPolicy — routing metadata only, never content.
             channel_id: policy.channelId,
             // Collapse messages per conversation while keeping calls distinct.
             ...(call
@@ -132,6 +136,11 @@ export function payload(job: Delivery, hints: DeliveryHints = {
               Math.floor(Date.parse(job.expires_at) / 1000),
             ),
             "apns-collapse-id": eventTag,
+          },
+          payload: {
+            aps: {
+              "thread-id": job.conversation_id,
+            },
           },
         },
       }),

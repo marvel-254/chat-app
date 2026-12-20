@@ -11,6 +11,7 @@ import '../models/profile.dart';
 import '../models/profile_details_update.dart';
 import '../models/profile_theme.dart';
 import 'avatar_upload.dart';
+import 'status_media_meta.dart';
 import '../models/avatar_config.dart';
 import 'search_safety.dart';
 import 'conversation_realtime.dart';
@@ -891,6 +892,9 @@ class Supa {
     String? backgroundStyle,
     String? backgroundColor,
     String? textAlign,
+    double mediaScale = 1.0,
+    double mediaOffsetX = 0.0,
+    double mediaOffsetY = 0.0,
   }) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
@@ -907,6 +911,13 @@ class Supa {
         'background_color': backgroundColor.trim(),
       if (textAlign != null && textAlign.trim().isNotEmpty)
         'text_align': textAlign.trim(),
+      // Framing (#243): persisted for photo media so the viewer matches the
+      // composer preview. Defaults are the identity transform.
+      if (mediaPath != null && mediaType == 'image') ...{
+        'media_scale': mediaScale,
+        'media_offset_x': mediaOffsetX,
+        'media_offset_y': mediaOffsetY,
+      },
       'privacy': privacy,
     };
     final description = imageDescription?.trim();
@@ -1067,47 +1078,34 @@ class Supa {
 
   static Future<String> uploadStatusMedia(
       Uint8List bytes, String filename) async {
-    // Photos: 5 MB; Video: 20 MB; Audio: 5 MB.
-    final extension = path.extension(filename).toLowerCase();
-    final isVideo = extension == '.mp4' || extension == '.webm';
-    final maxBytes = isVideo ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
-    if (bytes.length > maxBytes) {
-      throw ArgumentError(isVideo
-          ? 'Status videos must be 20 MB or smaller.'
-          : 'Status audio must be 5 MB or smaller.');
+    final plan = StatusMediaPlan.forFilename(filename);
+    if (bytes.length > plan.maxBytes) {
+      throw ArgumentError(_tooLargeMessage(plan));
     }
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
     final uid = me.id;
-    final safeExt = switch (extension) {
-      '.png' => '.png',
-      '.webp' => '.webp',
-      '.gif' => '.gif',
-      '.mp4' => '.mp4',
-      '.webm' => '.webm',
-      _ => '.jpg',
-    };
-    final contentType = switch (safeExt) {
-      '.png' => 'image/png',
-      '.webp' => 'image/webp',
-      '.gif' => 'image/gif',
-      '.mp4' => 'video/mp4',
-      '.webm' => 'audio/webm',
-      _ => 'image/jpeg',
-    };
     // Status media lives in a private bucket (#169); access goes through
     // signed URLs so only the owner and authorized viewers can read it.
-    final objectPath = '$uid/${const Uuid().v4()}$safeExt';
+    final objectPath = '$uid/${const Uuid().v4()}${plan.extension}';
     await client.storage.from('status-media').uploadBinary(
           objectPath,
           bytes,
           fileOptions: FileOptions(
             upsert: false,
             cacheControl: '3600',
-            contentType: contentType,
+            contentType: plan.contentType,
           ),
         );
     return objectPath;
+  }
+
+  static String _tooLargeMessage(StatusMediaPlan plan) {
+    return switch (plan.kind) {
+      'video' => 'Status videos must be 20 MB or smaller.',
+      'audio' => 'Status voice notes must be 5 MB or smaller.',
+      _ => 'Status photos must be 5 MB or smaller.',
+    };
   }
 
   /// Signed URL for status media stored in the private `status-media` bucket.

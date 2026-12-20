@@ -904,10 +904,39 @@ class _BackdropState extends State<_Backdrop> {
       case 'audio':
         return _AudioPlayerWidget(url: media, fallback: _wash(post, colors));
       default:
-        return CachedImage(
-          url: media,
-          fit: BoxFit.cover,
-          errorWidget: _wash(post, colors),
+        // Apply the persisted framing so the viewer matches the composer
+        // preview (#243). Defaults (scale 1.0, centered) reproduce the old
+        // full-bleed cover look for legacy rows. The image fills the screen
+        // (cover) and is zoomed/panned by the framing transform.
+        final scale = (post.mediaScale <= 0) ? 1.0 : post.mediaScale;
+        final offsetX = post.mediaOffsetX.clamp(-1.0, 1.0);
+        final offsetY = post.mediaOffsetY.clamp(-1.0, 1.0);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.center,
+                    child: Align(
+                      alignment: Alignment(offsetX, offsetY),
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                        child: CachedImage(
+                          url: media,
+                          fit: BoxFit.cover,
+                          errorWidget: _wash(post, colors),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         );
     }
   }
@@ -981,12 +1010,21 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   @override
   void initState() {
     super.initState();
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
-      ..initialize().then((_) {
-        if (mounted) setState(() => _ready = true);
-      }).catchError((_) {
-        if (mounted) setState(() => _ready = false);
-      });
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _controller!
+      ..setLooping(true)
+      ..setVolume(0)
+      ..initialize()
+        .then((_) {
+          if (!mounted) return;
+          setState(() => _ready = true);
+          // Autoplay muted and looping; the replay affordance below covers
+          // browsers that block programmatic playback.
+          unawaited(_controller!.play().catchError((_) {}));
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _ready = false);
+        });
   }
 
   @override
@@ -1034,12 +1072,17 @@ class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
   void initState() {
     super.initState();
     _player = AudioPlayer();
-    _player!.setSourceUrl(widget.url).then((_) {
-      _player!.setReleaseMode(ReleaseMode.loop);
-      if (mounted) setState(() => _ready = true);
-    }).catchError((_) {
-      if (mounted) setState(() => _ready = false);
-    });
+    _player!
+      ..setReleaseMode(ReleaseMode.loop)
+      ..setSourceUrl(widget.url)
+        .then((_) {
+          if (!mounted) return;
+          setState(() => _ready = true);
+          unawaited(_player!.resume().catchError((_) {}));
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _ready = false);
+        });
   }
 
   @override

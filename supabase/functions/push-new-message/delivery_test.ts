@@ -79,7 +79,9 @@ Deno.test("message and call pushes route to the correct Android channel", () => 
   type AndroidEnvelope = { android?: { notification?: { channel_id?: string; sound?: string; group?: string; groupSummary?: string }; priority?: string } };
   const android = (message as unknown as AndroidEnvelope).android;
   const callAndroid = (call as unknown as AndroidEnvelope).android;
-  const mentionAndroid = (mention as unknown as AndroidEnvelope).android;
+const mentionAndroid = (mention as unknown as AndroidEnvelope).android;
+  // Category-based channels (notifications v3): DMs -> bro_messages,
+  // mentions -> bro_mentions, calls -> bro_calls.
   strictEqual(android?.notification?.channel_id, "bro_messages");
   strictEqual(android?.notification?.group, "dm");
   strictEqual(android?.notification?.groupSummary, "New messages");
