@@ -217,15 +217,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     // The viewer must apply the persisted zoom and pan to the image.
-    final transforms = find.byType(Transform);
-    expect(transforms, findsWidgets);
+    // The viewer must apply the persisted zoom (scale 2.0) to the image.
     final scales = tester
-        .widgetList<Transform>(transforms)
-        .where((t) => t.transform is Matrix4)
-        .map((t) {
-      final m = t.transform as Matrix4;
-      return m.getMaxScaleOnAxis();
-    }).toList();
+        .widgetList<Transform>(find.byType(Transform))
+        .map((t) => t.transform.getMaxScaleOnAxis())
+        .toList();
     expect(scales, contains(2.0));
   });
 }
