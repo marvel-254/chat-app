@@ -10,6 +10,9 @@ import '../models/profile.dart';
 import '../models/call_record.dart';
 import '../services/call_ice.dart';
 import '../services/call_state_machine.dart';
+import '../services/call_session_reconcile.dart';
+import '../services/call_lifecycle.dart';
+import '../services/call_lifecycle_observer.dart';
 import '../services/call_media_failure.dart';
 import '../services/call_feedback.dart';
 import '../services/call_audio.dart'
@@ -45,7 +48,8 @@ class CallScreen extends StatefulWidget {
   State<CallScreen> createState() => _CallScreenState();
 }
 
-class _CallScreenState extends State<CallScreen> {
+class _CallScreenState extends State<CallScreen>
+    with WidgetsBindingObserver, CallLifecycleObserver {
   final _localRenderer = RTCVideoRenderer();
   final _remoteRenderer = RTCVideoRenderer();
   final _pendingCandidates = <RTCIceCandidate>[];
@@ -100,6 +104,29 @@ class _CallScreenState extends State<CallScreen> {
   CallStatus? _serverStatus;
   String get _peerId => widget.peer.id;
 
+  /// Recovery arms consumed within the current disconnect episode. Separate
+  /// from `_machine.reconnectionAttempts` (which counts transitions into the
+  /// `reconnecting` phase) so the 8s re-arm loop in `_recover` has a hard
+  /// ceiling and cannot retry indefinitely within a single episode.
+  int _recoverArms = 0;
+
+  @override
+  String get callId => widget.callId;
+
+  @override
+  String get actorId => _myId;
+
+  @override
+  void onCallRowChanged(CallRecord record) {
+    if (!mounted || _finished) return;
+    if (record.status.terminal) {
+      unawaited(_finish(
+        error:
+            record.status == CallStatus.completed ? null : record.outcome(_myId),
+      ));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -108,6 +135,7 @@ class _CallScreenState extends State<CallScreen> {
     _machine = CallStateMachine(
       initial: widget.outgoing ? CallPhase.outgoing : CallPhase.incoming,
     );
+    WidgetsBinding.instance.addObserver(this);
     _auth = Supa.authStateChanges.listen((_) {
       if (Supa.currentUser?.id != _myId) unawaited(_finish());
     });
@@ -186,8 +214,16 @@ class _CallScreenState extends State<CallScreen> {
         }
         _applyRecord(record);
         if (_finished) return;
-        // Signal readiness; callee will respond with 'ready' when subscribed.
-        await _send('ready', {});
+        // Mark signaling ready so the caller can start negotiation as soon as
+        // its channel is subscribed and its row exists. Previously this was
+        // only set on the callee path, so `_offerInitial()` could never run
+        // for the caller. NOTE: the caller must NOT send `ready` here —
+        // `signal_bro_call` rejects a caller `ready` while the row is
+        // `ringing` (only the callee may send `ready` once accepted), and a
+        // throwing send would tear the call down in the catch below. The
+        // callee re-broadcasts `ready` from `_refresh` and the caller starts
+        // its offer from the accepted-status path / the incoming `ready`.
+        _signalingReady = true;
       } else {
         // Callee: validate incoming call, then accept.
         final record = await Calls.get(widget.callId);
@@ -211,7 +247,7 @@ class _CallScreenState extends State<CallScreen> {
         }
         _applyRecord(claimed);
         if (_finished) return;
-        setState(() => _signalingReady = true);
+        _signalingReady = true;
       }
 
       // Start periodic status polling.
@@ -352,6 +388,14 @@ class _CallScreenState extends State<CallScreen> {
     };
     pc.onIceConnectionState = (state) {
       _diagnostic('ice_${state.name}');
+      // A degenerate/disconnected candidate pair (e.g. WiFi->cellular handoff,
+      // tunneled NAT) is recoverable; renegotiate instead of waiting for the
+      // connection state to reach the (native-only) 'failed' arm.
+      if (_everConnected &&
+          (state == RTCIceConnectionState.RTCIceConnectionStateDisconnected ||
+              state == RTCIceConnectionState.RTCIceConnectionStateFailed)) {
+        _beginRecovery();
+      }
     };
     pc.onConnectionState = (state) {
       if (_finished) return;
@@ -849,6 +893,7 @@ class _CallScreenState extends State<CallScreen> {
     _transition(CallPhase.reconnecting);
     if (_finished) return;
     _setStatus('Reconnecting…');
+    _recoverArms = 0;
     _recovery = Timer(const Duration(seconds: 3), () => unawaited(_recover()));
   }
 
@@ -861,6 +906,16 @@ class _CallScreenState extends State<CallScreen> {
       );
       return;
     }
+    // Bound the 8s re-arm loop so a single disconnect episode cannot retry
+    // indefinitely (CodeRabbit). Reset on each new `_beginRecovery`.
+    if (_recoverArms >= _machine.maxReconnectAttempts) {
+      await _finish(
+        action: 'fail',
+        error: 'Connection lost. Please try again.',
+      );
+      return;
+    }
+    _recoverArms++;
     _diagnostic('reconnect_attempt_$_restarts');
     try {
       if (widget.outgoing) {
@@ -905,7 +960,25 @@ class _CallScreenState extends State<CallScreen> {
         } catch (_) {}
       }
       if (Supa.currentUser?.id == _myId) {
-        await Calls.advance(widget.callId, action);
+        final status = await CallSessionReconcile.applyTerminal(
+          callId: widget.callId,
+          actorId: _myId,
+          action: action,
+          onDiagnostic: _diagnostic,
+        );
+        // If the terminal write is deferred (offline/timeout/JWT), queue it so
+        // the lifecycle reconciler retries once the device is online. This
+        // prevents a lost `end` leaving a phantom active call and blocking the
+        // peer's next call for up to a minute.
+        if (status == CallReconcileStatus.deferred) {
+          CallLifecycleSync.scheduleTerminal(
+            callId: widget.callId,
+            actorId: _myId,
+            action: action,
+          );
+        } else if (status == CallReconcileStatus.alreadyTerminal) {
+          _diagnostic('already_terminal_$action');
+        }
       }
     } catch (_) {}
   }
@@ -1233,6 +1306,8 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    CallSessionLifecycle.instance.release(widget.callId);
     unawaited(_finish(action: 'end', navigate: false));
     // Let the hangup cue finish before tearing the player down.
     _feedbackDisposeTimer?.cancel();
