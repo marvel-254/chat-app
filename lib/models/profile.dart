@@ -510,6 +510,9 @@ class StatusPost {
   final String? backgroundStyle;
   final String? backgroundColor;
   final String? textAlign;
+  final double mediaScale;
+  final double mediaOffsetX;
+  final double mediaOffsetY;
 
   StatusPost({
     required this.id,
@@ -528,6 +531,9 @@ class StatusPost {
     this.backgroundStyle,
     this.backgroundColor,
     this.textAlign,
+    this.mediaScale = 1.0,
+    this.mediaOffsetX = 0.0,
+    this.mediaOffsetY = 0.0,
   });
 
   factory StatusPost.fromJson(Map<String, dynamic> json) {
@@ -549,6 +555,9 @@ class StatusPost {
       backgroundStyle: json['background_style'] as String?,
       backgroundColor: json['background_color'] as String?,
       textAlign: json['text_align'] as String?,
+      mediaScale: (json['media_scale'] as num?)?.toDouble() ?? 1.0,
+      mediaOffsetX: (json['media_offset_x'] as num?)?.toDouble() ?? 0.0,
+      mediaOffsetY: (json['media_offset_y'] as num?)?.toDouble() ?? 0.0,
     );
   }
 

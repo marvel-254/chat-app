@@ -11,11 +11,13 @@ import 'package:image_picker/image_picker.dart';
 import '../services/status_video_preview.dart';
 
 import '../services/status_feed.dart';
+import '../services/status_framing.dart';
 import '../services/supabase.dart';
 import '../services/voice_note.dart';
 import '../services/voice_note_codec.dart';
 import '../ui/errors.dart';
 import '../ui/states.dart';
+import '../widgets/status_framing_sheet.dart';
 import '../widgets/responsive_app_shell.dart';
 
 const _moods = ['🔥', '😊', '💭', '🎉', '😴', '💪', '❤️', '✨'];
@@ -68,6 +70,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
   String? _backgroundColor;
   String _textAlign = 'center';
   bool _editingPhoto = false;
+  StatusFraming _framing = StatusFraming.identity;
 
   /// Selectable text-status backgrounds (#251). The chosen value is stored as
   /// `background_color` and rendered by the viewer with the same rules.
@@ -184,11 +187,31 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
           _photoName = fileName;
           _video = null;
           _voiceBytes = null;
+          _framing = StatusFraming.identity;
         });
+        // After retouching, let the creator adjust framing/zoom before posting.
+        await _openFramingSheet();
       }
     } finally {
       if (mounted) setState(() => _editingPhoto = false);
     }
+  }
+
+  /// Opens the framing editor for the current photo. Returns the adjusted
+  /// framing (or null if the creator cancels/back out). The returned framing
+  /// is kept in [_framing] and applied to the preview and persisted on post.
+  Future<void> _openFramingSheet() async {
+    final photo = _photo;
+    if (photo == null || !mounted) return;
+    final framing = await StatusFramingSheet.show(
+      context,
+      imageBytes: photo,
+      initial: _framing,
+    );
+    if (!mounted) return;
+    setState(() {
+      _framing = framing ?? _framing;
+    });
   }
 
   Future<void> _pickVideo() async {
@@ -291,6 +314,9 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         backgroundStyle: style.backgroundStyle,
         backgroundColor: style.backgroundColor,
         textAlign: _textAlign == 'center' ? null : _textAlign,
+        mediaScale: _photo != null ? _framing.scale : 1.0,
+        mediaOffsetX: _photo != null ? _framing.offsetX : 0.0,
+        mediaOffsetY: _photo != null ? _framing.offsetY : 0.0,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -352,7 +378,21 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
           Stack(
             fit: StackFit.expand,
             children: [
-              Image.memory(_photo!, fit: BoxFit.cover),
+              Center(
+                child: Transform.scale(
+                  scale: _framing.scale,
+                  alignment: Alignment.center,
+                  child: Align(
+                    alignment: Alignment(_framing.offsetX, _framing.offsetY),
+                    child: Image.memory(
+                      _photo!,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    ),
+                  ),
+                ),
+              ),
               if (!_editingPhoto)
                 Positioned(
                   top: 12,

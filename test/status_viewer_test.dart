@@ -183,4 +183,49 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('viewer replays photo framing so preview matches (#243)',
+      (tester) async {
+    final now = DateTime.now();
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: StatusViewerScreen(
+          userId: 'peer',
+          currentUserId: () => 'me',
+          loadStatuses: () async => [
+            StatusPost(
+              id: 'img',
+              userId: 'peer',
+              mediaPath: 'peer/photo.jpg',
+              mediaType: 'image',
+              createdAt: now.subtract(const Duration(minutes: 1)),
+              expiresAt: now.add(const Duration(hours: 47)),
+              mediaScale: 2.0,
+              mediaOffsetX: 0.5,
+              mediaOffsetY: -0.25,
+            ),
+          ],
+          recordView: (id) async {},
+          statusMediaUrl: (path) async => 'https://example.invalid/$path',
+        ),
+      ),
+    ));
+    await tester.pump();
+    // Let the async media URL resolve and the image paint.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // The viewer must apply the persisted zoom and pan to the image.
+    final transforms = find.byType(Transform);
+    expect(transforms, findsWidgets);
+    final scales = tester
+        .widgetList<Transform>(transforms)
+        .where((t) => t.transform is Matrix4)
+        .map((t) {
+      final m = t.transform as Matrix4;
+      return m.getMaxScaleOnAxis();
+    }).toList();
+    expect(scales, contains(2.0));
+  });
 }

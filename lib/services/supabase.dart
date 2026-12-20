@@ -892,6 +892,9 @@ class Supa {
     String? backgroundStyle,
     String? backgroundColor,
     String? textAlign,
+    double mediaScale = 1.0,
+    double mediaOffsetX = 0.0,
+    double mediaOffsetY = 0.0,
   }) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
@@ -908,6 +911,13 @@ class Supa {
         'background_color': backgroundColor.trim(),
       if (textAlign != null && textAlign.trim().isNotEmpty)
         'text_align': textAlign.trim(),
+      // Framing (#243): persisted for photo media so the viewer matches the
+      // composer preview. Defaults are the identity transform.
+      if (mediaPath != null && mediaType == 'image') ...{
+        'media_scale': mediaScale,
+        'media_offset_x': mediaOffsetX,
+        'media_offset_y': mediaOffsetY,
+      },
       'privacy': privacy,
     };
     final description = imageDescription?.trim();
