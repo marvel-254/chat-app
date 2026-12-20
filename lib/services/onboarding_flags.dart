@@ -69,6 +69,22 @@ class OnboardingFlags {
   static Future<void> setSurveySelections(List<String> selections) async =>
       (await _prefs()).setStringList(_surveySelections, selections);
 
+  // Permission selections for setup flow
+  static const _permissionSelections = 'bro_onboarding_permission_selections';
+  static const _selectedNeighborhood = 'bro_onboarding_selected_neighborhood';
+
+  static Future<List<String>> getPermissionSelections() async =>
+      (await _prefs()).getStringList(_permissionSelections) ?? const [];
+
+  static Future<void> setPermissionSelections(List<String> selections) async =>
+      (await _prefs()).setStringList(_permissionSelections, selections);
+
+  static Future<String?> getSelectedNeighborhood() async =>
+      (await _prefs()).getString(_selectedNeighborhood);
+
+  static Future<void> setSelectedNeighborhood(String neighborhood) async =>
+      (await _prefs()).setString(_selectedNeighborhood, neighborhood);
+
   // Starter group suggestions from survey
   static const Map<String, StarterGroupSuggestion> _starterGroupMap = {
     'family': StarterGroupSuggestion(

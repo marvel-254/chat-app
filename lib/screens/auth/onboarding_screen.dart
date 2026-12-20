@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -31,7 +32,6 @@ void goToSignIn(BuildContext context) => context.go('/login');
 
 void goToSignUp(BuildContext context) => context.go('/login');
 
-/// Multi-page onboarding with smooth page transitions and staggered entrance animations.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -39,8 +39,9 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const int _pageCount = 3;
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
+  static const int _pageCount = 4;
   bool _continuing = false;
   String? _persistenceError;
   PageController? _pageController;
@@ -48,6 +49,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _currentPage = 0;
   late final ValueNotifier<double> _pagePosition = ValueNotifier(0.0);
   final Set<String> _surveySelections = <String>{};
+  final Set<String> _permissionSelections = <String>{};
 
   @override
   void initState() {
@@ -87,7 +89,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (deepLinkPage != null &&
         deepLinkPage >= 0 &&
         deepLinkPage < _pageCount) {
-      // Small delay to let PageView settle, then jump
       await Future.delayed(const Duration(milliseconds: 100));
       final controller = _pageController;
       if (controller == null || !controller.hasClients) return;
@@ -117,13 +118,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _persistenceError = null;
     });
     try {
-      if (_surveySelections.isNotEmpty) {
+      if (_surveySelections.isNotEmpty || _permissionSelections.isNotEmpty) {
         await OnboardingFlags.setSurveySelections(_surveySelections.toList());
+        await OnboardingFlags.setPermissionSelections(
+            _permissionSelections.toList());
       }
       await markOnboardingComplete();
     } catch (e) {
-      // Persistence failed - surface error and DON'T navigate to avoid redirect loops.
-      // User can retry after seeing the error.
       if (mounted) {
         setState(() {
           _persistenceError =
@@ -137,7 +138,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       OnboardingAnalytics.eventComplete,
       params: {'final_page': _currentPage},
     );
-    // Confetti burst on completion (respects reduce-motion)
     if (mounted && !reduceMotionOf(context)) {
       _showConfetti();
       await Future.delayed(const Duration(milliseconds: 600));
@@ -176,6 +176,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  void _previousPage() {
+    final controller = _pageController;
+    if (_currentPage > 0 && controller != null) {
+      if (reduceMotionOf(context)) {
+        controller.jumpToPage(_currentPage - 1);
+        return;
+      }
+      controller.previousPage(
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   void _jumpOrAnimateTo(int page, bool reduceMotion) {
     final controller = _pageController;
     if (controller == null || !controller.hasClients) return;
@@ -190,26 +204,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  void _openDemo() {
-    if (_currentPage == 0) {
-      OnboardingAnalytics.logEvent(
-        OnboardingAnalytics.eventTryDemo,
-        params: {'page': 0, 'demo': 'groups'},
-      );
-      _showGroupBuilderDemo();
-    }
-  }
-
-  void _showGroupBuilderDemo() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _GroupBuilderDemo(),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final reduce = reduceMotionOf(context);
@@ -219,72 +213,91 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: SafeArea(
           child: Stack(
             children: [
-              Center(
-                child: PageView(
-                  controller: _pageController,
-                  physics: const ClampingScrollPhysics(),
-                  onPageChanged: (page) {
-                    setState(() => _currentPage = page);
-                    OnboardingAnalytics.logEvent(
-                      OnboardingAnalytics.eventPageView,
-                      params: {'page': page},
-                    );
-                  },
-                  children: [
-                    _Carousel3DCard(
-                      pageIndex: 0,
-                      pagePosition: _pagePosition,
-                      onTap: () => _jumpOrAnimateTo(0, reduce),
-                      child: _OnboardingPage(
-                        title: 'Private chat for your\nclosest people.',
-                        subtitle:
-                            'No ads. No algorithms. Just the people who feel like home.',
-                        artwork: _PropArtwork(
-                          asset: AuthArt.chat,
-                          aspectRatio: AuthArt.chatAspect,
-                          height: 214,
-                          pageIndex: 0,
-                          pagePosition: _pagePosition,
+              // Top bar with wordmark and skip button
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const BroWordmark(),
+                        TextButton.icon(
+                          onPressed: () => goToSignIn(context),
+                          icon: const Icon(Icons.skip_next_rounded, size: 18),
+                          label: const Text('Skip to sign in'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18, vertical: 12),
+                            foregroundColor:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    _Carousel3DCard(
-                      pageIndex: 1,
-                      pagePosition: _pagePosition,
-                      onTap: () => _jumpOrAnimateTo(1, reduce),
-                      child: _OnboardingPage(
-                        title:
-                            'Create private groups for\nfamily, squad, work.',
-                        subtitle:
-                            'Each with its own vibe. Drag to reorder. Long-press for options.',
-                        artwork: _PropArtwork(
-                          asset: AuthArt.circle,
-                          aspectRatio: AuthArt.circleAspect,
-                          height: 232,
-                          pageIndex: 1,
-                          pagePosition: _pagePosition,
-                        ),
-                      ),
-                    ),
-                    _Carousel3DCard(
-                      pageIndex: 2,
-                      pagePosition: _pagePosition,
-                      onTap: () => _jumpOrAnimateTo(2, reduce),
-                      child: _OnboardingSurveyPage(
-                        selections: _surveySelections,
-                        onToggle: (option) {
-                          setState(() {
-                            if (!_surveySelections.add(option)) {
-                              _surveySelections.remove(option);
-                            }
-                          });
-                        },
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              // Bottom controls overlay
+              // Clip prevents PageView's off-screen pages from intercepting taps
+              // on siblings (e.g. the Skip button). With viewportFraction < 1, the
+              // PageView positions children far off-screen, blocking taps on top bar.
+              // Wrap PageView in LayoutBuilder + ConstrainedBox to keep the Stack
+              // width bounded at the visible page area. Without this, the
+              // PageView positions all 4 pages side-by-side (each ~640–900px
+              // wide with viewportFraction 0.84), pushing the Stack boundary to
+              // ~2250px. Off-screen PageView children then intercept tap hits
+              // meant for siblings like the Skip button at x≈650.
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: AspectRatio(
+                    aspectRatio: 1 / 1.18,
+                    child: PageView(
+                      controller: _pageController,
+                      physics: const ClampingScrollPhysics(),
+                      onPageChanged: (page) {
+                        setState(() => _currentPage = page);
+                        OnboardingAnalytics.logEvent(
+                          OnboardingAnalytics.eventPageView,
+                          params: {'page': page},
+                        );
+                      },
+                      children: [
+                        _SpeedPage(
+                          pagePosition: _pagePosition,
+                          onNext: () => _jumpOrAnimateTo(1, reduce),
+                        ),
+                        _SecurityPage(
+                          pagePosition: _pagePosition,
+                          onNext: () => _jumpOrAnimateTo(2, reduce),
+                          onBack: () => _jumpOrAnimateTo(0, reduce),
+                        ),
+                        _CirclePage(
+                          pagePosition: _pagePosition,
+                          onSelect: () => _jumpOrAnimateTo(3, reduce),
+                          onBack: () => _jumpOrAnimateTo(1, reduce),
+                        ),
+                        _SetupPage(
+                          selections: _permissionSelections,
+                          onToggle: (option) {
+                            setState(() {
+                              if (!_permissionSelections.add(option)) {
+                                _permissionSelections.remove(option);
+                              }
+                            });
+                          },
+                          pagePosition: _pagePosition,
+                          onJoin: _continue,
+                          onBack: () => _jumpOrAnimateTo(2, reduce),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -295,7 +308,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Page indicators (accessible buttons, 44px targets)
                         Semantics(
                           container: true,
                           label: 'Page ${_currentPage + 1} of $_pageCount',
@@ -386,68 +398,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                     MainAxisAlignment.center,
                                                 children: [
                                                   Text(
-                                                    switch (_currentPage) {
-                                                      0 => 'Show me groups',
-                                                      1 => 'Personalize',
-                                                      _ => "Let's go",
-                                                    },
+                                                    _getButtonText(),
                                                     style: AppText.button,
                                                   ),
                                                   SizedBox(width: 9),
                                                   Icon(
-                                                    switch (_currentPage) {
-                                                      0 =>
-                                                        Icons.group_add_rounded,
-                                                      1 => Icons.tune_rounded,
-                                                      _ => Icons
-                                                          .rocket_launch_rounded,
-                                                    },
+                                                    _getButtonIcon(),
                                                     size: 20,
                                                   ),
                                                 ],
                                               ),
                                       ),
                                     ),
-                                    if (_currentPage == 0) ...[
+                                    if (_currentPage > 0) ...[
                                       SizedBox(height: 10),
                                       SizedBox(
                                         width: double.infinity,
                                         height: 48,
                                         child: OutlinedButton.icon(
-                                          onPressed: () => goToSignUp(context),
-                                          icon: const Icon(
-                                              Icons.person_add_rounded,
+                                          onPressed: _previousPage,
+                                          icon: const Icon(Icons.arrow_back_rounded,
                                               size: 18),
                                           label: Text(
-                                            'Create account',
-                                            style: AppText.button.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                            side: BorderSide(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                              width: 1.5,
-                                            ),
-                                            shape: const StadiumBorder(),
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(height: 8),
-                                      SizedBox(
-                                        width: double.infinity,
-                                        height: 48,
-                                        child: OutlinedButton.icon(
-                                          onPressed: () => goToSignIn(context),
-                                          icon: const Icon(Icons.login_rounded,
-                                              size: 18),
-                                          label: Text(
-                                            'Sign in',
+                                            'Back',
                                             style: AppText.button.copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -473,13 +446,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         width: double.infinity,
                                         height: 48,
                                         child: OutlinedButton.icon(
-                                          onPressed: _openDemo,
+                                          onPressed: () => goToSignUp(context),
                                           icon: const Icon(
-                                            Icons.group_add_rounded,
-                                            size: 18,
-                                          ),
+                                              Icons.person_add_rounded,
+                                              size: 18),
                                           label: Text(
-                                            'Try groups demo',
+                                            'Create account',
                                             style: AppText.button.copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -544,7 +516,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                           ],
                                         ),
                                       ),
-                                    SizedBox(height: 10),
                                     Center(
                                       child: Text(
                                         'Create an account or sign in · free, no ads',
@@ -565,118 +536,114 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
               ),
-              // Top wordmark overlay
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const BroWordmark(),
-                        PressScale(
-                          onTap: _continue,
-                          child: TextButton.icon(
-                            onPressed: _continue,
-                            icon: const Icon(Icons.skip_next_rounded, size: 18),
-                            label: const Text('Skip to sign in'),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 18, vertical: 12),
-                              foregroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  String _getButtonText() {
+    switch (_currentPage) {
+      case 0:
+        return 'Get started';
+      case 1:
+        return 'Next';
+      case 2:
+        return 'Choose your block';
+      case 3:
+        return 'Join your block';
+      default:
+        return 'Next';
+    }
+  }
+
+  IconData _getButtonIcon() {
+    switch (_currentPage) {
+      case 0:
+        return Icons.arrow_forward_rounded;
+      case 1:
+        return Icons.arrow_forward_rounded;
+      case 2:
+        return Icons.location_city_rounded;
+      case 3:
+        return Icons.rocket_launch_rounded;
+      default:
+        return Icons.arrow_forward_rounded;
+    }
+  }
 }
 
-/// A single onboarding page with staggered entrance animations.
-class _OnboardingPage extends StatefulWidget {
-  const _OnboardingPage({
-    required this.title,
-    required this.subtitle,
-    required this.artwork,
+class _SpeedPage extends StatefulWidget {
+  const _SpeedPage({
+    required this.pagePosition,
+    required this.onNext,
   });
 
-  final String title;
-  final String subtitle;
-  final Widget artwork;
+  final ValueNotifier<double> pagePosition;
+  final VoidCallback onNext;
 
   @override
-  State<_OnboardingPage> createState() => _OnboardingPageState();
+  State<_SpeedPage> createState() => _SpeedPageState();
 }
 
-class _OnboardingPageState extends State<_OnboardingPage>
+class _SpeedPageState extends State<_SpeedPage>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fadeTitle;
-  late final Animation<double> _fadeSubtitle;
-  late final Animation<double> _fadeArtwork;
-  late final Animation<double> _slideTitle;
-  late final Animation<double> _slideSubtitle;
-  late final Animation<double> _slideArtwork;
+  late final AnimationController _fadeController;
+  late final ValueNotifier<String> _typewriterText = ValueNotifier('');
+  static const _fullText = "tsup bro are you ready?";
+  static const _charDuration = Duration(milliseconds: 42);
+
+  late final Animation<double> _fadeHeadline;
+  late final Animation<double> _slideHeadline;
+  late final Animation<double> _fadeSubhead;
+  late final Animation<double> _slideSubhead;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: Duration(milliseconds: _fullText.length * 42),
     );
 
-    // Staggered entrance: title → subtitle → artwork
-    _fadeTitle = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.3)),
+    // Typewriter: reveal one character at a time
+    int charIndex = 0;
+    _timer = Timer.periodic(_charDuration, (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (charIndex < _fullText.length) {
+        _typewriterText.value = _fullText.substring(0, charIndex + 1);
+        charIndex++;
+      } else {
+        timer.cancel();
+      }
+    });
+
+    _fadeHeadline = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.0, 0.5)),
     );
-    _slideTitle = Tween<double>(begin: 30, end: 0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.3)),
+    _slideHeadline = Tween<double>(begin: 30, end: 0).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.0, 0.5)),
+    );
+    _fadeSubhead = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.3, 0.7)),
+    );
+    _slideSubhead = Tween<double>(begin: 25, end: 0).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.3, 0.7)),
     );
 
-    _fadeSubtitle = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.15, 0.45)),
-    );
-    _slideSubtitle = Tween<double>(begin: 25, end: 0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.15, 0.45)),
-    );
-
-    _fadeArtwork = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.3, 0.65)),
-    );
-    _slideArtwork = Tween<double>(begin: 40, end: 0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.3, 0.65)),
-    );
-
-    // resolved in didChangeDependencies where MediaQuery is available
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (reduceMotionOf(context)) {
-      _controller.value = 1;
-    } else if (!_controller.isAnimating && _controller.value == 0) {
-      _controller.forward();
-    }
+    _fadeController.forward();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _timer?.cancel();
+    _fadeController.dispose();
+    _typewriterText.dispose();
     super.dispose();
   }
 
@@ -698,48 +665,59 @@ class _OnboardingPageState extends State<_OnboardingPage>
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title with fade + slide
                   AnimatedBuilder(
-                    animation: _slideTitle,
+                    animation: _slideHeadline,
                     builder: (context, child) => Transform.translate(
-                      offset: Offset(0, _slideTitle.value),
+                      offset: Offset(0, _slideHeadline.value),
                       child: child,
                     ),
                     child: FadeTransition(
-                      opacity: _fadeTitle,
-                      child: Text(
-                        widget.title,
-                        style: compact ? AppText.displayLG : AppText.displayXL,
+                      opacity: _fadeHeadline,
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: _typewriterText,
+                        builder: (context, text, _) => Text(
+                          text,
+                          style: compact
+                              ? AppText.displayLG.copyWith(fontWeight: FontWeight.w600)
+                              : AppText.displayXL.copyWith(fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ),
                   ),
-                  SizedBox(height: 13),
-                  // Subtitle with fade + slide
+                  SizedBox(height: 10),
                   AnimatedBuilder(
-                    animation: _slideSubtitle,
+                    animation: _slideSubhead,
                     builder: (context, child) => Transform.translate(
-                      offset: Offset(0, _slideSubtitle.value),
+                      offset: Offset(0, _slideSubhead.value),
                       child: child,
                     ),
                     child: FadeTransition(
-                      opacity: _fadeSubtitle,
+                      opacity: _fadeSubhead,
                       child: Text(
-                        widget.subtitle,
-                        style: AppText.body,
+                        'Private chat for your crew. No ads. No algorithms.',
+                        style: AppText.body.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
                   SizedBox(height: compact ? 16 : 28),
-                  // Artwork with fade + slide
-                  AnimatedBuilder(
-                    animation: _slideArtwork,
-                    builder: (context, child) => Transform.translate(
-                      offset: Offset(0, _slideArtwork.value),
-                      child: child,
-                    ),
-                    child: FadeTransition(
-                      opacity: _fadeArtwork,
-                      child: widget.artwork,
+                  SizedBox(
+                    height: 278,
+                    width: double.infinity,
+                    child: Center(
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: widget.pagePosition,
+                        builder: (context, position, _) {
+                          return _PropArtwork(
+                            asset: AuthArt.chatNew,
+                            aspectRatio: AuthArt.chatNewAspect,
+                            height: 214,
+                            pageIndex: 0,
+                            pagePosition: widget.pagePosition,
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ],
@@ -752,7 +730,562 @@ class _OnboardingPageState extends State<_OnboardingPage>
   }
 }
 
-/// The artwork slot for one onboarding page: a single 3D prop, centred.
+class _SecurityPage extends StatefulWidget {
+  const _SecurityPage({
+    required this.pagePosition,
+    required this.onNext,
+    required this.onBack,
+  });
+
+  final ValueNotifier<double> pagePosition;
+  final VoidCallback onNext;
+  final VoidCallback onBack;
+
+  @override
+  State<_SecurityPage> createState() => _SecurityPageState();
+}
+
+class _SecurityPageState extends State<_SecurityPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fadeController;
+  late final Animation<double> _fadeHeadline;
+  late final Animation<double> _slideHeadline;
+  late final Animation<double> _fadeSubhead;
+  late final Animation<double> _slideSubhead;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+
+    _fadeHeadline = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.0, 0.4)),
+    );
+    _slideHeadline = Tween<double>(begin: 30, end: 0).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.0, 0.4)),
+    );
+    _fadeSubhead = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.25, 0.65)),
+    );
+    _slideSubhead = Tween<double>(begin: 20, end: 0).animate(
+      CurvedAnimation(parent: _fadeController, curve: const Interval(0.25, 0.65)),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotionOf(context)) {
+      _fadeController.value = 1;
+    } else if (!_fadeController.isAnimating) {
+      _fadeController.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 680;
+
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 96, 20, 148),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 440,
+                minHeight: math.max(0, constraints.maxHeight - 96 - 148),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AnimatedBuilder(
+                    animation: _slideHeadline,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(0, _slideHeadline.value),
+                      child: child,
+                    ),
+                    child: FadeTransition(
+                      opacity: _fadeHeadline,
+                      child: Text(
+                        'Private & Encrypted',
+                        style: compact
+                            ? AppText.displayLG.copyWith(fontWeight: FontWeight.w600)
+                            : AppText.displayXL.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 10),
+                  AnimatedBuilder(
+                    animation: _slideSubhead,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(0, _slideSubhead.value),
+                      child: child,
+                    ),
+                    child: FadeTransition(
+                      opacity: _fadeSubhead,
+                      child: Text(
+                        'Locked down for your crew. Every message and voice note is encrypted end-to-end, and never leaves your device without your permission.',
+                        style: AppText.body.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: compact ? 16 : 28),
+                  SizedBox(
+                    height: 278,
+                    width: double.infinity,
+                    child: Center(
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: widget.pagePosition,
+                        builder: (context, position, _) {
+                          return _PropArtwork(
+                            asset: AuthArt.boltNew,
+                            aspectRatio: AuthArt.boltNewAspect,
+                            height: 232,
+                            pageIndex: 1,
+                            pagePosition: widget.pagePosition,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CirclePage extends StatefulWidget {
+  const _CirclePage({
+    required this.pagePosition,
+    required this.onSelect,
+    required this.onBack,
+  });
+
+  final ValueNotifier<double> pagePosition;
+  final VoidCallback onSelect;
+  final VoidCallback onBack;
+
+  @override
+  State<_CirclePage> createState() => _CirclePageState();
+}
+
+class _CirclePageState extends State<_CirclePage> {
+  static const _headline = "Local Block & Circle";
+  static const _subhead = "Join neighborhood rooms, catch local drops, and connect with your closest crew.";
+  static const _charDuration = Duration(milliseconds: 42);
+
+  Timer? _headlineTimer;
+  Timer? _subheadTimer;
+
+  late final ValueNotifier<String> _headlineValue = ValueNotifier('');
+  late final ValueNotifier<String> _subheadValue = ValueNotifier('');
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Typewriter for headline (staggered: starts at t=0)
+    int headIdx = 0;
+    _headlineTimer = Timer.periodic(_charDuration, (hTimer) {
+      if (!mounted) { hTimer.cancel(); return; }
+      if (headIdx < _headline.length) {
+        _headlineValue.value = _headline.substring(0, headIdx + 1);
+        headIdx++;
+      } else {
+        hTimer.cancel();
+      }
+    });
+
+    // Typewriter for subhead (starts after headline completes, + pause)
+    Future.delayed(Duration(milliseconds: _headline.length * 42 + 120), () {
+      if (!mounted) return;
+      int subIdx = 0;
+      _subheadTimer = Timer.periodic(_charDuration, (sTimer) {
+        if (!mounted) { sTimer.cancel(); return; }
+        if (subIdx < _subhead.length) {
+          _subheadValue.value = _subhead.substring(0, subIdx + 1);
+          subIdx++;
+        } else {
+          sTimer.cancel();
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _headlineTimer?.cancel();
+    _subheadTimer?.cancel();
+    _headlineValue.dispose();
+    _subheadValue.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 680;
+
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 96, 20, 148),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 440,
+                minHeight: math.max(0, constraints.maxHeight - 96 - 148),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ValueListenableBuilder<String>(
+                    valueListenable: _headlineValue,
+                    builder: (context, text, _) => Text(
+                      text,
+                      style: compact
+                          ? AppText.displayLG.copyWith(fontWeight: FontWeight.w600)
+                          : AppText.displayXL.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  SizedBox(height: 10),
+                  ValueListenableBuilder<String>(
+                    valueListenable: _subheadValue,
+                    builder: (context, text, _) => Text(
+                      text,
+                      style: AppText.body.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: compact ? 16 : 28),
+                  SizedBox(
+                    height: 278,
+                    width: double.infinity,
+                    child: Center(
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: widget.pagePosition,
+                        builder: (context, position, _) {
+                          return _PropArtwork(
+                            asset: AuthArt.circleNew,
+                            aspectRatio: AuthArt.circleNewAspect,
+                            height: 232,
+                            pageIndex: 2,
+                            pagePosition: widget.pagePosition,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SetupPage extends StatefulWidget {
+  const _SetupPage({
+    required this.selections,
+    required this.onToggle,
+    required this.pagePosition,
+    required this.onJoin,
+    required this.onBack,
+  });
+
+  final Set<String> selections;
+  final ValueChanged<String> onToggle;
+  final ValueNotifier<double> pagePosition;
+  final VoidCallback onJoin;
+  final VoidCallback onBack;
+
+  @override
+  State<_SetupPage> createState() => _SetupPageState();
+}
+
+class _SetupPageState extends State<_SetupPage> {
+  late String _selectedNeighborhood;
+
+  static const _neighborhoods = [
+    'Williamsburg',
+    'Bushwick',
+    'Lower East Side',
+    'Greenpoint',
+    'Bed-Stuy',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedNeighborhood = 'Williamsburg';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.selections.add('williamsburg');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 720;
+
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 40, 20, 148),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'SETUP YOUR SPACE',
+                      style: AppText.caption.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 24),
+                  Text(
+                    'Choose your block',
+                    style: compact
+                        ? AppText.displayLG.copyWith(fontWeight: FontWeight.w600)
+                        : AppText.displayXL.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Pick what matters most so we can set up your first groups.',
+                    style: AppText.body.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: 24),
+                  // Street Pass card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: AuthProp(
+                            asset: AuthArt.logo,
+                            aspectRatio: AuthArt.logoAspect,
+                            height: 48,
+                            glow: 0.8,
+                          ),
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'STREET PASS',
+                                style: AppText.body.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              Text(
+                                'Connect with your local crew',
+                                style: AppText.caption.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 16),
+                  // Location permission toggle
+                  _PermissionToggle(
+                    title: 'Precise Location',
+                    description:
+                        'Share your exact location with trusted friends in groups.',
+                    initialValue: true,
+                    onChanged: (value) => widget.onToggle('precise_location'),
+                  ),
+                  SizedBox(height: 12),
+                  // Nearby devices toggle
+                  _PermissionToggle(
+                    title: 'Nearby Devices',
+                    description:
+                        'Discover and connect with other BRO users nearby.',
+                    initialValue: false,
+                    onChanged: (value) => widget.onToggle('nearby_devices'),
+                  ),
+                  SizedBox(height: 20),
+                  // Neighborhood chips
+                  Text(
+                    'Your neighborhood',
+                    style: AppText.body.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                  SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _neighborhoods.map((neighborhood) {
+                      final selected = _selectedNeighborhood == neighborhood;
+                      return FilterChip(
+                        selected: selected,
+                        label: Text(neighborhood),
+                        onSelected: (isSelected) {
+                          setState(() {
+                            if (isSelected) {
+                              _selectedNeighborhood = neighborhood;
+                              widget.selections.add(neighborhood.toLowerCase().replaceAll(' ', '_'));
+                            }
+                          });
+                        },
+                       selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                        labelStyle: TextStyle(
+                          color: selected
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.onSurface,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                        backgroundColor:
+                            Theme.of(context).colorScheme.surface,
+                        side: BorderSide(
+                          color: selected
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  SizedBox(height: 24),
+                  // Join button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: FilledButton(
+                      onPressed: widget.onJoin,
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            Theme.of(context).colorScheme.primary,
+                        foregroundColor:
+                            Theme.of(context).colorScheme.onPrimary,
+                        shape: const StadiumBorder(),
+                        elevation: 0,
+                      ),
+                      child: const Text(
+                        'Join your block',
+                        style: AppText.button,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PermissionToggle extends StatelessWidget {
+  const _PermissionToggle({
+    required this.title,
+    required this.description,
+    required this.initialValue,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String description;
+  final bool initialValue;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$title toggle, currently ${initialValue ? "on" : "off"}',
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppText.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  description,
+                  style: AppText.caption.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: initialValue,
+            onChanged: onChanged,
+            activeThumbColor: Theme.of(context).colorScheme.primary,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PropArtwork extends StatelessWidget {
   const _PropArtwork({
     required this.asset,
@@ -770,7 +1303,6 @@ class _PropArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = reduceMotionOf(context);
     return SizedBox(
       height: 278,
       width: double.infinity,
@@ -778,16 +1310,13 @@ class _PropArtwork extends StatelessWidget {
         child: ValueListenableBuilder<double>(
           valueListenable: pagePosition ?? ValueNotifier(0.0),
           builder: (context, position, _) {
-            if (reduce) return _buildProp(context);
-            // Scroll parallax: prop lags behind page by a fraction
             final delta = (position - pageIndex).clamp(-1.0, 1.0);
-            final parallaxX = delta * 30; // pixels of horizontal lag
+            final parallaxX = delta * 30;
             return Transform.translate(
               offset: Offset(parallaxX, 0),
               child: _buildProp(context),
             );
           },
-          child: _buildProp(context), // placeholder for type
         ),
       ),
     );
@@ -799,12 +1328,12 @@ class _PropArtwork extends StatelessWidget {
       height: height,
       aspectRatio: aspectRatio,
       floatAmplitude: 5,
+      yawAmplitude: 0.05,
       parallax: 12,
     );
   }
 }
 
-/// Animated page indicator dot — pulses when active.
 class _PageIndicatorDot extends StatefulWidget {
   const _PageIndicatorDot({
     required this.isActive,
@@ -825,8 +1354,7 @@ class _PageIndicatorDotState extends State<_PageIndicatorDot>
     duration: const Duration(milliseconds: 1400),
   );
   late final Animation<double> _pulse = Tween<double>(begin: 1.0, end: 1.15)
-      .animate(
-          CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine));
+      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine));
 
   @override
   void didUpdateWidget(covariant _PageIndicatorDot oldWidget) {
@@ -849,8 +1377,7 @@ class _PageIndicatorDotState extends State<_PageIndicatorDot>
 
   @override
   Widget build(BuildContext context) {
-    final reduce = reduceMotionOf(context);
-    final isActive = widget.isActive && !reduce;
+    final isActive = widget.isActive && !reduceMotionOf(context);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       width: widget.isActive ? 20 : 8,
@@ -872,7 +1399,6 @@ class _PageIndicatorDotState extends State<_PageIndicatorDot>
   }
 }
 
-/// Lightweight confetti burst for onboarding completion.
 class _ConfettiBurst extends StatefulWidget {
   const _ConfettiBurst();
 
@@ -891,8 +1417,8 @@ class _ConfettiBurstState extends State<_ConfettiBurst>
   late final List<_ConfettiPiece> _pieces = List.generate(40, (i) {
     return _ConfettiPiece(
       color: [
-        Theme.of(context).colorScheme.primary,
-        Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
+        Color(0xFFD4FF00), // volt
+        Color(0xFFD4FF00).withValues(alpha: 0.8),
         const Color(0xFF00E676),
         const Color(0xFF64B5F6),
       ][_random.nextInt(4)],
@@ -944,7 +1470,7 @@ class _ConfettiPiece {
   });
 
   final Color color;
-  final double startX; // 0..1
+  final double startX;
   final double rotationSpeed;
   final double fallSpeed;
   final double drift;
@@ -984,635 +1510,4 @@ class _ConfettiPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
-}
-
-/// Interactive group builder demo for onboarding page 2.
-class _GroupBuilderDemo extends StatefulWidget {
-  const _GroupBuilderDemo();
-
-  @override
-  State<_GroupBuilderDemo> createState() => _GroupBuilderDemoState();
-}
-
-class _GroupBuilderDemoState extends State<_GroupBuilderDemo> {
-  final List<_DemoMember> _members = [
-    _DemoMember(
-      name: 'You',
-      isCurrentUser: true,
-      avatarColor: const Color(
-          0xFFD4FF00), // volt - default, will be overridden in initState
-    ),
-  ];
-  final TextEditingController _nameController = TextEditingController();
-  static const _maxMembers = 6;
-  late final List<Color> _avatarColors;
-
-  @override
-  void initState() {
-    super.initState();
-    _avatarColors = [
-      Theme.of(context).colorScheme.primary,
-      const Color(0xFF00E676),
-      const Color(0xFF64B5F6),
-      const Color(0xFFFFB74D),
-      const Color(0xFFE57373),
-      const Color(0xFFBA68C8),
-    ];
-    _members[0] = _DemoMember(
-      name: 'You',
-      isCurrentUser: true,
-      avatarColor: Theme.of(context).colorScheme.primary,
-    );
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  void _addMember() {
-    final name = _nameController.text.trim();
-    if (name.isEmpty || _members.length >= _maxMembers) return;
-    setState(() {
-      _members.add(_DemoMember(
-        name: name,
-        isCurrentUser: false,
-        avatarColor: _avatarColors[_members.length % _avatarColors.length],
-      ));
-      _nameController.clear();
-    });
-  }
-
-  void _removeMember(int index) {
-    if (index == 0) return; // Can't remove "You"
-    setState(() => _members.removeAt(index));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 16,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Try Groups',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.close_rounded,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Add people to your group. Drag to reorder (in the app).',
-              style: AppText.body.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-            SizedBox(height: 20),
-            // Member avatars
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: List.generate(_members.length, (i) {
-                final member = _members[i];
-                return _DemoAvatar(
-                  member: member,
-                  onRemove: i > 0 ? () => _removeMember(i) : null,
-                );
-              }),
-            ),
-            SizedBox(height: 20),
-            // Add member input
-            if (_members.length < _maxMembers)
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _nameController,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface),
-                      decoration: InputDecoration(
-                        hintText: 'Add a name...',
-                        hintStyle: TextStyle(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant),
-                        filled: true,
-                        fillColor: Theme.of(context).colorScheme.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                              color: Theme.of(context).colorScheme.primary,
-                              width: 2),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 14),
-                      ),
-                      onSubmitted: (_) => _addMember(),
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  FilledButton.icon(
-                    onPressed: _addMember,
-                    icon: const Icon(Icons.add_rounded, size: 20),
-                    label: const Text('Add'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 14),
-                      shape: const StadiumBorder(),
-                    ),
-                  ),
-                ],
-              ),
-            SizedBox(height: 16),
-            // Preview of the group card
-            if (_members.length > 1) ...[
-              Divider(color: Theme.of(context).colorScheme.outline),
-              SizedBox(height: 12),
-              Text(
-                'Group Preview',
-                style: AppText.body.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
-              SizedBox(height: 12),
-              _GroupCardPreview(members: _members),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DemoMember {
-  const _DemoMember({
-    required this.name,
-    required this.isCurrentUser,
-    required this.avatarColor,
-  });
-  final String name;
-  final bool isCurrentUser;
-  final Color avatarColor;
-}
-
-class _DemoAvatar extends StatelessWidget {
-  const _DemoAvatar({
-    required this.member,
-    this.onRemove,
-  });
-
-  final _DemoMember member;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          width: 72,
-          height: 72,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: member.isCurrentUser
-                  ? Theme.of(context).colorScheme.primary
-                  : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: CircleAvatar(
-            radius: 36,
-            backgroundColor: member.avatarColor.withValues(alpha: 0.2),
-            child: Text(
-              member.name.isNotEmpty ? member.name[0].toUpperCase() : '?',
-              style: TextStyle(
-                color: member.avatarColor,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        if (onRemove != null)
-          Positioned(
-            right: -4,
-            top: -4,
-            child: GestureDetector(
-              onTap: onRemove,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: const BoxDecoration(
-                  color: Colors.redAccent,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.close_rounded,
-                    size: 12, color: Colors.white),
-              ),
-            ),
-          ),
-        if (member.isCurrentUser)
-          Positioned(
-            bottom: -4,
-            right: -4,
-            child: Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                shape: BoxShape.circle,
-                border: Border.all(
-                    color: Theme.of(context).colorScheme.surface, width: 2),
-              ),
-              child: const Icon(Icons.check_rounded,
-                  size: 12, color: Colors.white),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _GroupCardPreview extends StatelessWidget {
-  const _GroupCardPreview({required this.members});
-
-  final List<_DemoMember> members;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
-      ),
-      child: Row(
-        children: [
-          // Stacked avatars
-          Stack(
-            children: List.generate(
-              members.length.clamp(0, 4),
-              (i) => Positioned(
-                left: i * 24.0,
-                child: CircleAvatar(
-                  radius: 20,
-                  backgroundColor:
-                      members[i].avatarColor.withValues(alpha: 0.2),
-                  child: Text(
-                    members[i].name[0].toUpperCase(),
-                    style: TextStyle(
-                      color: members[i].avatarColor,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'My Group',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  '${members.length} member${members.length == 1 ? '' : 's'}',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            Icons.chevron_right_rounded,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Carousel3DCard extends StatelessWidget {
-  const _Carousel3DCard({
-    required this.pageIndex,
-    required this.pagePosition,
-    required this.onTap,
-    required this.child,
-  });
-
-  final int pageIndex;
-  final ValueNotifier<double> pagePosition;
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = reduceMotionOf(context);
-    return ValueListenableBuilder<double>(
-      valueListenable: pagePosition,
-      builder: (context, position, _) {
-        final delta = (position - pageIndex).clamp(-1.5, 1.5);
-        final absDelta = delta.abs();
-        final isActive = absDelta < 0.35;
-
-        final matrix = Matrix4.identity();
-        if (!reduce) {
-          matrix
-            ..setEntry(3, 2, 0.0012)
-            ..rotateY(delta * 0.42);
-        }
-
-        final scale = reduce ? 1.0 : (1.0 - absDelta * 0.14).clamp(0.82, 1.0);
-        final opacity = reduce ? 1.0 : (1.0 - absDelta * 0.35).clamp(0.45, 1.0);
-        final translateY = reduce ? 0.0 : absDelta * 14.0;
-
-        return GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: isActive ? null : onTap,
-          child: Transform.translate(
-            offset: Offset(0, translateY),
-            child: Transform(
-              alignment: Alignment.center,
-              transform: matrix,
-              child: Transform.scale(
-                scale: scale,
-                child: Opacity(
-                  opacity: opacity,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surface
-                          .withValues(alpha: 0.78),
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.primary.withValues(
-                              alpha: isActive ? 0.28 : 0.08,
-                            ),
-                        width: isActive ? 1.5 : 1.0,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: isActive ? 0.35 : 0.15,
-                          ),
-                          blurRadius: isActive ? 32 : 14,
-                          offset: Offset(0, isActive ? 16 : 8),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(28),
-                      child: child,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _OnboardingSurveyPage extends StatelessWidget {
-  const _OnboardingSurveyPage({
-    required this.selections,
-    required this.onToggle,
-  });
-
-  final Set<String> selections;
-  final ValueChanged<String> onToggle;
-
-  static const _options = [
-    (
-      id: 'family',
-      label: 'Family & Close Friends',
-      subtitle: 'Private group chats & daily check-ins',
-      icon: Icons.favorite_rounded,
-    ),
-    (
-      id: 'squad',
-      label: 'Squad & Gaming',
-      subtitle: 'Voice drops, clips, and late-night hangs',
-      icon: Icons.sports_esports_rounded,
-    ),
-    (
-      id: 'work',
-      label: 'Work & Projects',
-      subtitle: 'Focused groups without the noise',
-      icon: Icons.work_rounded,
-    ),
-    (
-      id: 'hangouts',
-      label: 'Hobbies & Hangouts',
-      subtitle: 'Share photos, plans, and everyday moments',
-      icon: Icons.photo_camera_back_rounded,
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxHeight < 620;
-        return SingleChildScrollView(
-          physics: const ClampingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            20,
-            compact ? 24 : 40,
-            20,
-            compact ? 120 : 148,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'QUICK SETUP',
-                      style: AppText.caption.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 14),
-                  Text(
-                    'Tailor your space.',
-                    textAlign: TextAlign.center,
-                    style: compact ? AppText.displayLG : AppText.displayXL,
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    'Pick what matters most so we can set up your first groups.',
-                    textAlign: TextAlign.center,
-                    style: AppText.body.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  SizedBox(height: 22),
-                  ..._options.map((opt) {
-                    final selected = selections.contains(opt.id);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: InkWell(
-                        onTap: () => onToggle(opt.id),
-                        borderRadius: BorderRadius.circular(16),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.14)
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .surface
-                                    .withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: selected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .onSurface
-                                      .withValues(alpha: 0.16),
-                              width: selected ? 1.5 : 1.0,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(context).colorScheme.surface,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  opt.icon,
-                                  size: 20,
-                                  color: selected
-                                      ? Theme.of(context).colorScheme.onPrimary
-                                      : Theme.of(context).colorScheme.onSurface,
-                                ),
-                              ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      opt.label,
-                                      style: AppText.body.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface,
-                                      ),
-                                    ),
-                                    Text(
-                                      opt.subtitle,
-                                      style: AppText.caption.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                selected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                color: selected
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant
-                                        .withValues(alpha: 0.5),
-                                size: 22,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }

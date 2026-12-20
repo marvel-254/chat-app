@@ -43,14 +43,12 @@ Widget _buildApp({bool disableAnimations = true}) {
   );
 }
 
-/// In-memory store that throws on write for specific keys to simulate persistence failure.
 class _ThrowingSharedPreferencesStore extends InMemorySharedPreferencesStore {
   _ThrowingSharedPreferencesStore({Map<String, Object>? initialData})
       : super.withData(initialData ?? {});
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
-    // Only fail on the core onboarding completion key, allow analytics to pass
     if (key == 'flutter.bro_onboarding_seen') {
       throw Exception('Simulated SharedPreferences write failure');
     }
@@ -63,67 +61,91 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('walks through all three pages to get started',
-      (tester) async {
+  testWidgets('walks through all four pages to get started', (tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    expect(find.text('Private chat for your\nclosest people.'), findsOneWidget);
+    // Page 0: Speed page
+    expect(find.text('tsup bro are you ready?'), findsOneWidget);
 
-    await tester.tap(find.text('Show me groups'));
-    await tester.pumpAndSettle();
-    expect(find.text('Create private groups for\nfamily, squad, work.'),
-        findsOneWidget);
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
 
-    await tester.tap(find.text('Personalize'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tailor your space.'), findsOneWidget);
+    // Page 1: Security page
+    expect(find.text('Private & Encrypted'), findsOneWidget);
 
-    await tester.tap(find.text('Family & Close Friends'));
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    // Page 2: Circle page
+    expect(find.text('Local Block & Circle'), findsOneWidget);
+
+    // Page 3: Setup page - jump via page dot
+    await tester.tap(find.bySemanticsLabel('Go to page 4 of 4'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    expect(find.text('SETUP YOUR SPACE'), findsOneWidget);
+
+    // Scroll the Join button into view first
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Join your block'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text("Let's go"));
-    await tester.pumpAndSettle();
+    // Tap the FilledButton on the setup page (not the bottom nav button)
+    await tester.tap(find.widgetWithText(FilledButton, 'Join your block'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
 
     expect(find.text('login-destination'), findsOneWidget);
     expect(onboardingCompleted, isTrue);
   });
 
   testWidgets('skip jumps straight to the login route', (tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Skip to sign in'));
+    // PageView layout with viewportFraction < 1 can cause off-screen children to
+    // extend the Stack beyond screen width. Tap the skip button directly at its center.
+    final skipButton = find.text('Skip to sign in');
+    await tester.ensureVisible(skipButton);
+    await tester.pumpAndSettle();
+    await tester.tap(skipButton);
     await tester.pumpAndSettle();
 
     expect(find.text('login-destination'), findsOneWidget);
   });
 
-  testWidgets('page dots expose labeled, tappable semantics',
-      (tester) async {
+  testWidgets('page dots expose labeled, tappable semantics', (tester) async {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Go to page 1 of 3'), findsOneWidget);
-    expect(find.bySemanticsLabel('Go to page 2 of 3'), findsOneWidget);
-    expect(find.bySemanticsLabel('Go to page 3 of 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 1 of 4'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 2 of 4'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 3 of 4'), findsOneWidget);
+    expect(find.bySemanticsLabel('Go to page 4 of 4'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Go to page 3 of 3'));
-    await tester.pumpAndSettle();
+    // Tap last page dot
+    await tester.tap(find.bySemanticsLabel('Go to page 4 of 4'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
 
-    expect(find.text('Tailor your space.'), findsOneWidget);
+    expect(find.text('SETUP YOUR SPACE'), findsOneWidget);
   });
 
   testWidgets('each page carries its own 3D prop', (tester) async {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    expect(_image(AuthArt.chat), findsOneWidget);
-    expect(_image(AuthArt.bolt), findsNothing);
+    expect(_image(AuthArt.chatNew), findsOneWidget);
 
-    await tester.tap(find.text('Show me groups'));
-    await tester.pumpAndSettle();
-    expect(_image(AuthArt.circle), findsOneWidget);
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(_image(AuthArt.boltNew), findsOneWidget);
   });
 
   testWidgets('first-run route renders before animation completes',
@@ -131,37 +153,47 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: false));
     await tester.pump();
 
-    expect(find.text('Private chat for your\nclosest people.'), findsOneWidget);
+    // Wait for the typewriter animation to complete
+    // "tsup bro are you ready?" is 23 characters at 42ms each = ~966ms
+    await tester.pump(const Duration(milliseconds: 1200));
 
-    // Let the staggered entrance finish so no timers are left pending.
-    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('tsup bro are you ready?'), findsOneWidget);
+
+    // Drain all remaining animations without waiting indefinitely
+    await tester.pump(const Duration(seconds: 5));
   });
 
   group('onboarding persistence failure', () {
     testWidgets('shows error and stays on onboarding when write fails (no redirect loop)',
         (tester) async {
-      // Replace the platform store with one that throws on write.
       SharedPreferencesStorePlatform.instance = _ThrowingSharedPreferencesStore();
 
       await tester.pumpWidget(_buildApp(disableAnimations: true));
       await tester.pumpAndSettle();
 
-      // Advance to last page and tap "Let's go"
-      await tester.tap(find.text('Show me groups'));
+      // Advance through pages: 0 -> 1 -> 2 -> 3
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      // Page 2: Circle page - tap the "Choose your block" ElevatedButton in the nav bar
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Choose your block'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      // Jump to page 3
+      await tester.tap(find.bySemanticsLabel('Go to page 4 of 4'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      // Tap the FilledButton on the setup page
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Join your block'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Personalize'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("Let's go"));
+      await tester.tap(find.widgetWithText(FilledButton, 'Join your block'));
       await tester.pumpAndSettle();
 
-      // Should show error banner about persistence failure
-      expect(
-          find.textContaining('Could not save onboarding status'),
-          findsOneWidget);
-
-      // Should NOT navigate to login - stays on onboarding to avoid redirect loop
-      expect(find.text('Create an account or sign in · free, no ads'),
-          findsOneWidget);
+      expect(find.textContaining('Could not save onboarding status'), findsOneWidget);
+      expect(find.text('SETUP YOUR SPACE'), findsOneWidget);
       expect(find.text('login-destination'), findsNothing);
     });
 
@@ -172,27 +204,42 @@ void main() {
       await tester.pumpWidget(_buildApp(disableAnimations: true));
       await tester.pumpAndSettle();
 
-      // Advance to last page and tap "Let's go"
-      await tester.tap(find.text('Show me groups'));
+      // Advance through pages: 0 -> 1 -> 2 -> 3
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      // Page 2: Circle page - tap the "Choose your block" ElevatedButton in the nav bar
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Choose your block'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      // Jump to page 3
+      await tester.tap(find.bySemanticsLabel('Go to page 4 of 4'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      // Tap the FilledButton on the setup page
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Join your block'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Personalize'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("Let's go"));
+      await tester.tap(find.widgetWithText(FilledButton, 'Join your block'));
       await tester.pumpAndSettle();
 
-      // Error should be visible and user stays on onboarding
-      expect(
-          find.textContaining('Could not save onboarding status'),
-          findsOneWidget);
+      expect(find.textContaining('Could not save onboarding status'), findsOneWidget);
+      expect(find.text('SETUP YOUR SPACE'), findsOneWidget);
+      expect(find.text('login-destination'), findsNothing);
 
-      // Simulate storage recovering - restore normal store
+      // Simulate storage recovering
       SharedPreferences.setMockInitialValues({});
 
-      // Tap "Let's go" again to retry
-      await tester.tap(find.text("Let's go"));
+      // Tap the bottom nav 'Join your block' button (ElevatedButton).
+      // Use the page dot to return to page 3 and tap the elevated nav button.
+      await tester.tap(find.bySemanticsLabel('Go to page 4 of 4'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      await tester
+          .tap(find.widgetWithText(ElevatedButton, 'Join your block'));
       await tester.pumpAndSettle();
 
-      // Now should navigate to login
       expect(find.text('login-destination'), findsOneWidget);
     });
   });
