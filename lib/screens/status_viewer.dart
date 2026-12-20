@@ -981,12 +981,21 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   @override
   void initState() {
     super.initState();
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
-      ..initialize().then((_) {
-        if (mounted) setState(() => _ready = true);
-      }).catchError((_) {
-        if (mounted) setState(() => _ready = false);
-      });
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _controller!
+      ..setLooping(true)
+      ..setVolume(0)
+      ..initialize()
+        .then((_) {
+          if (!mounted) return;
+          setState(() => _ready = true);
+          // Autoplay muted and looping; the replay affordance below covers
+          // browsers that block programmatic playback.
+          unawaited(_controller!.play().catchError((_) {}));
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _ready = false);
+        });
   }
 
   @override
@@ -1034,12 +1043,17 @@ class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
   void initState() {
     super.initState();
     _player = AudioPlayer();
-    _player!.setSourceUrl(widget.url).then((_) {
-      _player!.setReleaseMode(ReleaseMode.loop);
-      if (mounted) setState(() => _ready = true);
-    }).catchError((_) {
-      if (mounted) setState(() => _ready = false);
-    });
+    _player!
+      ..setReleaseMode(ReleaseMode.loop)
+      ..setSourceUrl(widget.url)
+        .then((_) {
+          if (!mounted) return;
+          setState(() => _ready = true);
+          unawaited(_player!.resume().catchError((_) {}));
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _ready = false);
+        });
   }
 
   @override

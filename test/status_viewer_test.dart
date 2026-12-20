@@ -151,4 +151,36 @@ void main() {
     expect(find.text('👍'), findsOneWidget);
     expect(find.text('❤️'), findsOneWidget);
   });
+
+  testWidgets('a media status renders a player or fallback without crashing',
+      (tester) async {
+    final now = DateTime.now();
+    // A video status whose signed URL cannot be fetched in the test environment
+    // must degrade to the replay fallback instead of throwing during init.
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: StatusViewerScreen(
+          userId: 'peer',
+          currentUserId: () => 'me',
+          loadStatuses: () async => [
+            StatusPost(
+              id: 'vid',
+              userId: 'peer',
+              content: 'video status',
+              mediaPath: 'peer/video.mp4',
+              mediaType: 'video/mp4',
+              createdAt: now.subtract(const Duration(minutes: 1)),
+              expiresAt: now.add(const Duration(hours: 47)),
+            ),
+          ],
+          recordView: (id) async {},
+          statusMediaUrl: (path) async => 'https://example.invalid/$path',
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
 }
