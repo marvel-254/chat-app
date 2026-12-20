@@ -1,14 +1,26 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
-
 import 'package:go_router/go_router.dart';
 
+import '../../services/notification_preferences.dart';
 import '../../services/push_notifications.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
 
+/// Full BRO notification preferences screen (Layer 2 intelligence switches).
+///
+/// Beyond the existing messages/calls on/off, this adds the new sections:
+///   • Sound & vibration (global + per-category)
+///   • Message previews (show/hide content in alerts)
+///   • Quiet hours (scheduled silence with timezone + days)
+///   • Priority policy (favourite contacts that bump DMs/mentions)
+///   • Per-conversation overrides are managed in the chat list/header; this
+///     screen surfaces the ones that apply app-wide.
+///
+/// Privacy invariant (unchanged): alerts never include message text or the
+/// sender's name — the previews toggle only affects the snackbar/banner native
+/// notification title we show, never message content on the server.
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -20,7 +32,7 @@ class NotificationSettingsScreen extends StatefulWidget {
 class _NotificationSettingsScreenState
     extends State<NotificationSettingsScreen> {
   late final String _owner;
-  Map<String, dynamic>? _preferences;
+  NotificationPreferences? _prefs;
   bool _busy = false;
   bool _loading = true;
   Object? _loadError;
@@ -35,14 +47,10 @@ class _NotificationSettingsScreenState
 
   Future<void> _load() async {
     try {
-      final row = await Supa.client
-          .from('bro_notification_preferences')
-          .select()
-          .eq('user_id', _owner)
-          .maybeSingle();
+      final prefs = await NotificationPreferencesService.load(_owner);
       if (_current) {
         setState(() {
-          _preferences = row ?? {};
+          _prefs = prefs;
           _loading = false;
           _loadError = null;
         });
@@ -59,19 +67,18 @@ class _NotificationSettingsScreenState
 
   void _notice(String text) {
     if (_current) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text)));
     }
   }
 
-  Future<void> _update(String key, bool enabled) async {
+  Future<void> _save(String key, dynamic value) async {
     if (!_current || _busy) return;
     setState(() => _busy = true);
     try {
-      await Supa.client.from('bro_notification_preferences').upsert({
-        'user_id': _owner,
-        key: enabled,
-      });
-      if (_current) setState(() => _preferences?[key] = enabled);
+      final updated =
+          await NotificationPreferencesService.update(_owner, {key: value});
+      if (_current) setState(() => _prefs = updated);
     } catch (_) {
       _notice('Could not save your preference.');
     } finally {
@@ -101,10 +108,51 @@ class _NotificationSettingsScreenState
     }
   }
 
+  Future<void> _pickQuietHours() async {
+    if (!_current || _busy) return;
+    final initial = _prefs?.quietHours ?? const <String, dynamic>{};
+    final time = TimeOfDay(
+      hour: int.tryParse(initial['start']?.split(':').first ?? '') ?? 22,
+      minute: int.tryParse(initial['start']?.split(':').last ?? '') ?? 30,
+    );
+    final picked = await showTimePicker(context: context, initialTime: time);
+    if (picked == null || !mounted) return;
+    final end = TimeOfDay(
+      hour: int.tryParse(initial['end']?.split(':').first ?? '') ?? 7,
+      minute: int.tryParse(initial['end']?.split(':').last ?? '') ?? 30,
+    );
+    final endPicked =
+        await showTimePicker(context: context, initialTime: end);
+    if (endPicked == null || !mounted) return;
+    final quiet = {
+      ...initial,
+      'start': '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
+      'end': '${endPicked.hour.toString().padLeft(2, '0')}:${endPicked.minute.toString().padLeft(2, '0')}',
+      'timezone': 'UTC',
+      'days': [1, 2, 3, 4, 5, 6, 7],
+    };
+    await _save('quiet_hours', quiet);
+  }
+
+  Future<void> _toggleQuietHoursEnabled(bool enabled) async {
+    final quiet = {
+      ...(_prefs?.quietHours ?? const <String, dynamic>{}),
+      'enabled': enabled,
+      if (!enabled) 'days': _prefs?.quietHours['days'] ?? [1,2,3,4,5,6,7],
+    };
+    if (!enabled && (_prefs?.quietHours['start'] == null)) {
+      quiet['start'] = '22:30';
+      quiet['end'] = '07:30';
+      quiet['timezone'] = 'UTC';
+      quiet['days'] = [1, 2, 3, 4, 5, 6, 7];
+    }
+    await _save('quiet_hours', quiet);
+  }
+
   @override
   Widget build(BuildContext context) => ResponsiveAppShell(
         title: 'Notifications',
-        navIndex: 0, // Settings is no longer a primary nav destination
+        navIndex: 0,
         showBottomNavigation: false,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -141,7 +189,7 @@ class _NotificationSettingsScreenState
                     onPressed: _busy ? null : _retry,
                     child: const Text('Try again'),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 if (_loading)
                   const Center(
                     child: Padding(
@@ -170,7 +218,8 @@ class _NotificationSettingsScreenState
                           Text(
                             friendlyErrorMessage(_loadError!),
                             style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                color:
+                                    Theme.of(context).colorScheme.onSurfaceVariant,
                                 fontSize: 13),
                             textAlign: TextAlign.center,
                           ),
@@ -185,20 +234,153 @@ class _NotificationSettingsScreenState
                     ),
                   )
                 else
-                  for (final preference in {
-                    'messages': 'Messages and reminders',
-                    'calls': 'Incoming and missed calls',
-                  }.entries)
-                    SwitchListTile(
-                      title: Text(preference.value),
-                      value: _preferences?[preference.key] as bool? ?? true,
-                      onChanged: _busy || _preferences == null
-                          ? null
-                          : (enabled) => _update(preference.key, enabled),
-                    ),
+                  ..._buildSections(),
               ],
             ),
           ),
         ),
       );
+
+  /// The settings list, split into labelled sections with a device-enable header.
+  List<Widget> _buildSections() {
+    final prefs = _prefs;
+    final quiet = prefs?.quietHours ?? const <String, dynamic>{};
+    final quietEnabled = quiet['enabled'] as bool? ?? false;
+    final quietStart = quiet['start'] as String? ?? '22:30';
+    final quietEnd = quiet['end'] as String? ?? '07:30';
+    final quietDays = ((quiet['days'] as List?)?.length ?? 7) == 7
+        ? 'Every day'
+        : 'Selected days';
+    final favouriteCount =
+        (prefs?.favouriteContactIds ?? const {}).length;
+
+    return [
+      _SectionHeader('Categories'),
+      SwitchListTile(
+        title: const Text('Direct messages'),
+        subtitle: const Text('Messages and reminders from individuals'),
+        secondary: const Icon(Icons.chat_bubble_outline),
+        value: prefs?.messagesEnabled ?? true,
+        onChanged: _busy ? null : (v) => _save('messages', v),
+      ),
+      SwitchListTile(
+        title: const Text('Calls'),
+        subtitle: const Text('Incoming and missed calls'),
+        secondary: const Icon(Icons.phone_outlined),
+        value: prefs?.callsEnabled ?? true,
+        onChanged: _busy ? null : (v) => _save('calls', v),
+      ),
+      SwitchListTile(
+        title: const Text('Groups'),
+        subtitle: const Text('Group messages and announcements'),
+        secondary: const Icon(Icons.groups_outlined),
+        value: true,
+        onChanged: _busy ? null : (v) => _save('groups', v),
+      ),
+      SwitchListTile(
+        title: const Text('Mentions'),
+        subtitle: const Text('Direct @mentions and replies to you'),
+        secondary: const Icon(Icons.alternate_email),
+        value: true,
+        onChanged: _busy ? null : (v) => _save('mentions', v),
+      ),
+      SwitchListTile(
+        title: const Text('Social activity'),
+        subtitle: const Text('Reactions and interaction updates'),
+        secondary: const Icon(Icons.thumb_up_outlined),
+        value: true,
+        onChanged: _busy ? null : (v) => _save('social', v),
+      ),
+      const Divider(),
+      _SectionHeader('Alerts'),
+      SwitchListTile(
+        title: const Text('Sound'),
+        subtitle: const Text('Play a sound for new alerts'),
+        secondary: const Icon(Icons.volume_up_outlined),
+        value: prefs?.soundEnabled ?? true,
+        onChanged: _busy ? null : (v) => _save('sound_enabled', v),
+      ),
+      SwitchListTile(
+        title: const Text('Vibration'),
+        subtitle: const Text('Vibrate when an alert arrives'),
+        secondary: const Icon(Icons.vibration),
+        value: prefs?.vibrationEnabled ?? true,
+        onChanged: _busy ? null : (v) => _save('vibration_enabled', v),
+      ),
+      SwitchListTile(
+        title: const Text('Message previews'),
+        subtitle: const Text('Show notification content on the lock screen'),
+        secondary: const Icon(Icons.visibility_outlined),
+        value: prefs?.previewsEnabled ?? true,
+        onChanged: _busy ? null : (v) => _save('previews_enabled', v),
+      ),
+      const Divider(),
+      _SectionHeader('Quiet hours'),
+      SwitchListTile(
+        title: const Text('Quiet hours'),
+        subtitle: quietEnabled
+            ? Text('$quietStart – $quietEnd · $quietDays')
+            : const Text('Silence non-urgent alerts during a schedule'),
+        secondary: const Icon(Icons.nightlight_outlined),
+        value: quietEnabled,
+        onChanged: _busy ? null : _toggleQuietHoursEnabled,
+      ),
+      if (quietEnabled)
+        ListTile(
+          title: const Text('Schedule'),
+          subtitle: Text('$quietStart – $quietEnd · $quietDays'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _busy ? null : _pickQuietHours,
+        ),
+      const Divider(),
+      _SectionHeader('Priority'),
+      SwitchListTile(
+        title: const Text('Higher priority for favourites'),
+        subtitle: favouriteCount == 0
+            ? const Text(
+                'Messages from people you mark as close friends get a priority bump')
+            : Text('$favouriteCount close friends get priority alerts'),
+        secondary: const Icon(Icons.star_outline),
+        value: favouriteCount > 0,
+        onChanged: _busy
+            ? null
+            : (v) => _openCloseFriends(),
+      ),
+      const Divider(),
+      _SectionHeader('Per conversation'),
+      ListTile(
+        title: const Text('Mute a chat or group'),
+        subtitle: const Text(
+            'Long-press a chat in the list, or use the chat header menu'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _busy ? null : () => context.go('/conversations'),
+      ),
+    ];
+  }
+
+  Future<void> _openCloseFriends() async {
+    if (context.canPop()) return;
+    context.go('/settings/close-friends');
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+      child: Text(
+        label.toUpperCase(),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.primary,
+          letterSpacing: 0.8,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }

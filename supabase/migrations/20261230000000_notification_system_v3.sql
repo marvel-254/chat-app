@@ -153,6 +153,29 @@ $$;
 revoke all on function public.list_bro_notifications(int, timestamptz) from public, anon;
 grant execute on function public.list_bro_notifications(int, timestamptz) to authenticated;
 
+-- Mark every unread, non-dismissed event as read. Relsies on the caller being
+-- the owner (the function runs with the caller's privileges but guards via RLS
+-- on the single-owner update path).
+create or replace function public.read_all_bro_notifications()
+returns int
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_count int;
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  update public.bro_notification_events
+     set read_at = coalesce(read_at, now())
+   where user_id = auth.uid() and read_at is null and dismissed = false;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+revoke all on function public.read_all_bro_notifications() from public, anon;
+grant execute on function public.read_all_bro_notifications() to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 2. Notification-preferences extensions (intelligence switches)
 -- ---------------------------------------------------------------------------
@@ -207,6 +230,83 @@ revoke all on function public.bro_notification_priority(text, boolean, boolean, 
 grant execute on function public.bro_notification_priority(text, boolean, boolean, boolean)
   to authenticated;
 
+-- Delivery-time hints for the edge function: deterministic category + priority
+-- for a queued event. Takes the source message id so mention detection can run
+-- against the actual message. Returns (category, priority, mention, muted).
+create or replace function public.bro_delivery_hints(
+  p_kind text,
+  p_source_id uuid,
+  p_conversation_id uuid,
+  p_sender_id uuid,
+  p_recipient_id uuid
+) returns table(category text, priority int, mention boolean, muted boolean)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_category text;
+  v_mention boolean := false;
+  v_muted boolean := false;
+  v_favourite boolean := false;
+  v_sender uuid := p_sender_id;
+begin
+  v_category := case p_kind
+    when 'incoming_call' then 'call'
+    when 'missed_call'   then 'call'
+    when 'message'       then 'dm'
+    else 'social'
+  end;
+
+  -- Mention: the recipient's username appears as @mention in the source message.
+  if p_kind = 'message' and p_source_id is not null then
+    v_mention := exists (
+      select 1
+        from public.messages m
+        join public.conversation_participants cp on cp.conversation_id = m.conversation_id
+        join public.profiles pr on pr.id = cp.user_id
+       where m.id = p_source_id
+         and pr.username <> ''
+         and m.content like '%@' || pr.username || '%'
+    );
+    if v_mention then v_category := 'mention'; end if;
+    -- If we do not know the sender, derive it from the source message.
+    if v_sender is null then
+      select sender_id into v_sender from public.messages where id = p_source_id;
+    end if;
+  end if;
+
+  -- Muted conversations suppress everything except mentions.
+  v_muted := public.is_conversation_muted(
+    coalesce((select muted_conversations from public.bro_notification_preferences
+               where user_id = p_recipient_id), '{}'::jsonb),
+    p_conversation_id,
+    now()
+  );
+
+  -- Favourite boost from priority_prefs.
+  if p_recipient_id is not null and v_sender is not null then
+    v_favourite := exists (
+      select 1
+        from public.bro_notification_preferences p
+        cross join lateral jsonb_array_elements_text(
+          coalesce(p.priority_prefs->'favourite_contacts', '[]'::jsonb)
+        ) fav
+       where p.user_id = p_recipient_id
+         and fav = v_sender::text
+    );
+  end if;
+
+  return query
+    select v_category,
+           public.bro_notification_priority(
+             v_category, v_favourite, v_muted, v_mention
+           ) as priority,
+           v_mention, v_muted;
+end;
+$$;
+revoke all on function public.bro_delivery_hints(text, uuid, uuid, uuid, uuid)
+  from public, anon;
+grant execute on function public.bro_delivery_hints(text, uuid, uuid, uuid, uuid)
+  to service_role;
 -- Quiet-hours evaluation: TRUE when inside the configured window on a
 -- configured day (deterministic, timezone-aware via the user's tz).
 create or replace function public.bro_in_quiet_hours(

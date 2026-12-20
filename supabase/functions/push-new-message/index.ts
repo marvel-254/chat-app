@@ -1,6 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 
-import { classify, type Delivery, payload, retryDelay } from "./delivery.ts";
+import {
+  classify,
+  type Delivery,
+  type DeliveryHints,
+  payload,
+  retryDelay,
+} from "./delivery.ts";
 
 type FirebaseServiceAccount = {
   project_id: string;
@@ -112,8 +118,23 @@ Deno.serve(async (request) => {
         deliveries.slice(i, i + 8).map(async (job) => {
           let outcome: ReturnType<typeof classify> = "retry";
           let retryAfter: string | null = null;
+          // Deterministic hints for this delivery (category, priority, mention,
+          // muted) — routing metadata only, never message content.
+          const hints = await db.rpc("bro_delivery_hints", {
+            p_kind: job.kind,
+            p_source_id: job.source_id,
+            p_conversation_id: job.conversation_id,
+            p_sender_id: job.sender_id ?? null,
+            p_recipient_id: job.recipient_id,
+          }).then(
+            (r) => (r.data?.[0] ?? null) as DeliveryHints | null,
+            () => null,
+          );
           if (Date.parse(job.expires_at) <= Date.now()) outcome = "discarded";
-          else {
+          else if (hints && hints.muted && !hints.mention) {
+            // Deterministic suppression: muted conversation, not a mention.
+            outcome = "discarded";
+          } else {
             try {
               const response = await fetch(
                 `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
@@ -124,7 +145,7 @@ Deno.serve(async (request) => {
                     Authorization: `Bearer ${access}`,
                     "Content-Type": "application/json",
                   },
-                  body: JSON.stringify({ message: payload(job) }),
+                  body: JSON.stringify({ message: payload(job, hints ?? undefined) }),
                 },
               );
               retryAfter = response.headers.get("Retry-After");
@@ -154,6 +175,19 @@ Deno.serve(async (request) => {
             available_at: next,
           }).eq("id", job.id).eq("attempts", job.attempts);
           if (ack.error) counts.ackFailed++;
+          // Layer 3 capture: record a persistent history event when the push
+          // actually went out, so the in-app center reflects delivered pushes
+          // even after the transient queue expiry/dismissal. References only.
+          if (outcome === "sent" && hints && hints.priority > 0) {
+            await db.rpc("mark_bro_notification_delivered", {
+              p_user_id: job.recipient_id,
+              p_category: hints.category,
+              p_kind: job.kind,
+              p_conversation_id: job.conversation_id,
+              p_source_id: job.source_id,
+              p_actor_id: job.sender_id ?? null,
+            }).then((r) => { if (r.error) counts.ackFailed++; });
+          }
         }),
       );
     }

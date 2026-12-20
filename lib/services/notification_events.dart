@@ -80,14 +80,9 @@ class NotificationEventsService {
 
   static Future<void> markAllRead() async {
     try {
-      final rows = await Supa.client
-          .from('bro_notification_events')
-          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
-          .eq('read_at', 'null')
-          .eq('dismissed', false);
-      return rows;
+      await Supa.client.rpc('read_all_bro_notifications');
     } catch (_) {
-      // no-op
+      // Best-effort; per-event read state still works.
     }
   }
 
