@@ -172,6 +172,20 @@ jobs:
         run: |
           set -euo pipefail
           : "${EXPECTED_CERT_FINGERPRINT:?missing RELEASE_CERT_FINGERPRINT secret}"
+          # apksigner ships in the Android SDK build-tools but is not on PATH
+          # by default. Locate the newest build-tools and use its apksigner.
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=""
+          for candidate in \
+            "$SDK/build-tools/"*/apksigner \
+            "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools/"*/apksigner \
+            "$(command -v apksigner 2>/dev/null || true)"; do
+            if [[ -n "$candidate" && -x "$candidate" ]]; then
+              APKSIGNER="$candidate"; break
+            fi
+          done
+          : "${APKSIGNER:?could not locate apksigner in the Android SDK}"
+          echo "Using apksigner: $APKSIGNER"
           shopt -s nullglob
           apks=(build/app/outputs/flutter-apk/*-release.apk)
           if (( ${#apks[@]} == 0 )); then
@@ -180,7 +194,7 @@ jobs:
           for apk in "${apks[@]}"; do
             echo "== Verifying $apk =="
             # apksigner must report a valid signature...
-            apksigner verify --verbose --print-certs "$apk" > apksigner.out 2>&1 || {
+            "$APKSIGNER" verify --verbose --print-certs "$apk" > apksigner.out 2>&1 || {
               echo "::error::$apk failed signature verification"; cat apksigner.out; exit 1;
             }
             # ...and the signer must be our release key (fingerprint match).
