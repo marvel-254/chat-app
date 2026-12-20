@@ -1,7 +1,7 @@
 # Verification Report — `feat/call-reliability-ux`
 
 Branch: `feat/call-reliability-ux` (based on `origin/main` @ `39109c6`)
-Base commit: `39109c6` · This branch head: see `git log`.
+Base commit: `39109c6` · Branch head: `e90dd4f` (fix(calls) + docs).
 Toolchain: Flutter 3.47.9 stable (`/home/marvel/flutter_sdk/bin/flutter`).
 
 ## What was run
