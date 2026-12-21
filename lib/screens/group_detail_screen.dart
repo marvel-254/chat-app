@@ -11,6 +11,7 @@ import '../models/profile.dart';
 import '../services/groups.dart';
 import '../services/supabase.dart';
 import '../theme/app_colors.dart' as app_colors;
+import '../ui/bro_components.dart';
 import '../ui/errors.dart';
 import '../ui/motion.dart';
 import '../ui/states.dart';
@@ -491,9 +492,9 @@ class _GroupHeader extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
         border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.outlineVariant,
         ),
       ),
       child: Column(
@@ -504,7 +505,7 @@ class _GroupHeader extends StatelessWidget {
                 onTap: onChangeAvatar,
                 child: CircleAvatar(
                   radius: 44,
-                  backgroundColor: app_colors.P.surfaceHigh,
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                   backgroundImage:
                       avatarUrl == null ? null : cachedImageProvider(avatarUrl),
                   child: avatarUrl == null
@@ -565,18 +566,14 @@ class _GroupHeader extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               group.description!,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+              style: BroComponents.secondary(Theme.of(context)),
               textAlign: TextAlign.center,
             ),
           ],
           const SizedBox(height: 8),
           Text(
             '${group.memberCount} ${group.memberCount == 1 ? 'member' : 'members'} · Private group',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+            style: BroComponents.secondary(Theme.of(context), fontSize: 12),
           ),
           if (onOpenChat != null) ...[
             const SizedBox(height: 16),
@@ -641,9 +638,18 @@ class _MemberTile extends StatelessWidget {
       key: ValueKey(member.userId),
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
         backgroundImage:
             avatarUrl == null ? null : cachedImageProvider(avatarUrl),
-        child: avatarUrl == null ? Text(_initials(member.displayName)) : null,
+        child: avatarUrl == null
+            ? Text(
+                _initials(member.displayName),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : null,
       ),
       title: Row(
         children: [
@@ -676,14 +682,13 @@ class _MemberTile extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Theme.of(context)
                               .colorScheme
-                              .primary
-                              .withValues(alpha: 0.12),
+                              .primaryContainer,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           member.isOwner ? 'Owner' : 'Admin',
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
                           ),
@@ -695,7 +700,12 @@ class _MemberTile extends StatelessWidget {
           ),
         ],
       ),
-      subtitle: member.username.isEmpty ? null : Text('@${member.username}'),
+      subtitle: member.username.isEmpty
+            ? null
+            : Text(
+                '@${member.username}',
+                style: BroComponents.secondary(Theme.of(context), fontSize: 12),
+              ),
       trailing: items.isEmpty
           ? null
           : PopupMenuButton<String>(
@@ -796,8 +806,17 @@ class _UserPickerDialogState extends State<_UserPickerDialog> {
                     return ListTile(
                       key: ValueKey(profile.id),
                       leading: CircleAvatar(
-                        backgroundColor: app_colors.P.surfaceHigh,
-                        child: Text(_initials(profile.label)),
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer,
+                        child: Text(
+                          _initials(profile.label),
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
+                          ),
+                        ),
                       ),
                       title: Text(profile.label),
                       onTap: () => Navigator.pop(context, profile),
