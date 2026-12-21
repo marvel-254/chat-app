@@ -300,6 +300,7 @@ class _FeedList extends StatelessWidget {
               mediaFailed: failedPosts.contains(post.id),
               onOpenComments: () => onOpenComments(post),
               onReactionSettled: onReactionSettled,
+              onOpenPost: () => onOpenPost(post),
               onMore: () {},
             );
           },

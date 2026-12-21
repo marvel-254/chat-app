@@ -191,11 +191,16 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           children: [
             Expanded(
               flex: 3,
-              child: PostCard(
-                post: post,
-                displayUrls: _urls,
-                allowComments: true,
-                onOpenComments: () => _showComments(post),
+              // Scrollable so on short desktop windows (or long captions) the
+              // image and lower engagement controls stay reachable.
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: PostCard(
+                  post: post,
+                  displayUrls: _urls,
+                  allowComments: true,
+                  onOpenComments: () => _showComments(post),
+                ),
               ),
             ),
             const SizedBox(width: 16),

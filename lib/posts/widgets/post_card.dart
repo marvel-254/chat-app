@@ -18,6 +18,7 @@ class PostCard extends StatefulWidget {
     this.onOpenComments,
     this.onReactionSettled,
     this.onMore,
+    this.onOpenPost,
   });
 
   final BroPost post;
@@ -35,6 +36,10 @@ class PostCard extends StatefulWidget {
   final VoidCallback? onOpenComments;
   final void Function(BroPost post)? onReactionSettled;
   final VoidCallback? onMore;
+
+  /// Opens the post detail (e.g. when the image is tapped). The feed supplies
+  /// its navigator; the card itself stays presentation-only otherwise.
+  final VoidCallback? onOpenPost;
 
   @override
   State<PostCard> createState() => _PostCardState();
@@ -101,7 +106,10 @@ class _PostCardState extends State<PostCard> {
               displayUrls: widget.displayUrls,
               failed: widget.mediaFailed,
               onDoubleTapLove: () => _reactLove(),
-              onTap: () => _openPost(),
+              onTap: () =>
+                  widget.onOpenPost != null
+                      ? widget.onOpenPost!()
+                      : _openPost(),
             ),
             if (_post.caption != null && _post.caption!.trim().isNotEmpty)
               _Caption(text: _post.caption!),
@@ -126,7 +134,9 @@ class _PostCardState extends State<PostCard> {
   }
 
   void _openPost() {
-    // Feed owns navigation; card stays presentation-only.
+    // Prefer the caller-provided navigation (feed passes its router); otherwise
+    // the card stays presentation-only.
+    widget.onOpenPost?.call();
   }
 
   void _goProfile(String userId) {
