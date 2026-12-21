@@ -22,6 +22,10 @@ abstract final class BroNavIcons {
   static const callsFilled = _CallsPaint.filled;
   static const updatesFilled = _UpdatesPaint.filled;
 
+  /// Posts destination glyph (3x3 app-grid).
+  static const posts = _GridPaint.outlined;
+  static const postsFilled = _GridPaint.filled;
+
   /// Utility glyph for the Settings destination (tuned-slider glyph).
   static const settings = _SettingsPaint.outlined;
   static const settingsFilled = _SettingsPaint.filled;
@@ -369,5 +373,51 @@ class _SettingsPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_SettingsPaint old) =>
+      old.color != color || old.isFilled != isFilled;
+}
+
+
+// --- Posts: 3x3 app-grid -------------------------------------------------
+
+class _GridPaint extends CustomPainter {
+  const _GridPaint(this.color, this.isFilled, this.s);
+  final Color color;
+  final bool isFilled;
+  final double s;
+
+  static const outlined = BroNavIconData(_GridPaint._outlinedFactory);
+  static const filled = BroNavIconData(_GridPaint._filledFactory);
+  static CustomPainter _outlinedFactory(Color c, double s) =>
+      _GridPaint(c, false, s);
+  static CustomPainter _filledFactory(Color c, double s) =>
+      _GridPaint(c, true, s);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(s);
+    final cells = <Offset>[
+      const Offset(6, 6),
+      const Offset(12, 6),
+      const Offset(18, 6),
+      const Offset(6, 12),
+      const Offset(12, 12),
+      const Offset(18, 12),
+      const Offset(6, 18),
+      const Offset(12, 18),
+      const Offset(18, 18),
+    ];
+    if (isFilled) {
+      for (final c in cells) {
+        canvas.drawCircle(c, 2.4, _fillPaint(color));
+      }
+    } else {
+      for (final c in cells) {
+        canvas.drawCircle(c, 1.7, _strokePaint(color, s));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPaint old) =>
       old.color != color || old.isFilled != isFilled;
 }

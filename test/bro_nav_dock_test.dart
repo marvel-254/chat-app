@@ -69,7 +69,8 @@ void main() {
       expect(find.text('Calls'), findsOneWidget);
       expect(find.text('Updates'), findsOneWidget);
       // Custom icon language in use.
-      expect(find.byType(BroNavIcon), findsNWidgets(4));
+      // Five primary destinations: Chats, Groups, Posts, Calls, Updates.
+      expect(find.byType(BroNavIcon), findsNWidgets(5));
     });
 
     testWidgets('dock respects reduced motion (no spring, instant state)',

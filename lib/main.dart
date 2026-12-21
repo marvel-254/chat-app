@@ -49,6 +49,7 @@ import 'screens/profile/user_profile_screen.dart';
 import 'screens/settings/friendship_timeline_screen.dart';
 import 'routes/settings_routes.dart';
 import 'routes/notification_routes.dart';
+import 'routes/posts_routes.dart';
 import 'services/app_boot_bridge.dart';
 
 // Set the restart callback so auth_gate.dart can restart the app without importing BroApp
@@ -330,6 +331,7 @@ final _router = GoRouter(
     ),
     ...buildSettingsRoutes(),
     ...buildNotificationRoutes(),
+    ...buildPostsRoutes(),
     GoRoute(
       path: '/recent-calls',
       builder: (_, state) => RecentCallsScreen(

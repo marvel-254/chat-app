@@ -77,6 +77,13 @@ class _NavSidebarState extends State<NavSidebar> {
         route: '/groups',
       ),
       (
+        icon: BroNavIcons.posts,
+        selectedIcon: BroNavIcons.postsFilled,
+        label: 'Posts',
+        selected: location.startsWith('/posts'),
+        route: '/posts',
+      ),
+      (
         icon: BroNavIcons.calls,
         selectedIcon: BroNavIcons.callsFilled,
         label: 'Calls',

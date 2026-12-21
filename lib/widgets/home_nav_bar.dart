@@ -60,6 +60,13 @@ class _HomeNavBarState extends State<HomeNavBar> {
                 badgeCount: badges.pendingGroupInvites,
               ),
               BroDockDestination(
+                label: 'Posts',
+                icon: BroNavIcons.posts,
+                selectedIcon: BroNavIcons.postsFilled,
+                route: AppNav.postsRoute,
+                badgeCount: 0,
+              ),
+              BroDockDestination(
                 label: 'Calls',
                 icon: BroNavIcons.calls,
                 selectedIcon: BroNavIcons.callsFilled,
@@ -73,7 +80,7 @@ class _HomeNavBarState extends State<HomeNavBar> {
                 route: AppNav.statusRoute,
               ),
             ],
-            currentIndex: widget.index.clamp(0, 3),
+            currentIndex: widget.index.clamp(0, AppNav.count - 1),
             reduceMotion: reduceMotionOf(context),
             onDestinationSelected: (i) =>
                 context.go(AppNav.routeFor(i)),
