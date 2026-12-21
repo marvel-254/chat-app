@@ -1777,6 +1777,14 @@ class Supa {
   static final _messageStreams = <String, StreamController<List<Message>>>{};
   static final _messageRefreshHandlers = <String, Future<void> Function()>{};
 
+  /// Last raw rows (id + updated_at) and last emitted list per conversation,
+  /// used to skip redundant enrichment/re-emission. Realtime can deliver the
+  /// same logical state more than once (e.g. a read-receipt refetch that does
+  /// not change any message); re-emitting an identical list forces the whole
+  /// chat screen to rebuild for no visible change.
+  static final _messageLastRows =
+      <String, List<Map<String, dynamic>>>{};
+
   /// Force an immediate refetch of an active conversation stream. Used when
   /// connectivity returns so missed messages arrive even if Realtime dropped.
   static Future<void> refreshMessages(String conversationId) async {
@@ -1808,9 +1816,18 @@ class Supa {
     Future<void> enrichAndEmit(
       List<Map<String, dynamic>> rows, {
       String? cacheUserId,
+      bool allowDedupe = true,
     }) async {
       if (controller.isClosed) return;
       try {
+        if (allowDedupe) {
+          final lastRows = _messageLastRows[conversationId];
+          if (lastRows != null && messagesRowsEqual(lastRows, rows)) {
+            // Same rows as last time: nothing to re-enrich or re-emit. This is
+            // the common case when a subscription re-delivers a stable window.
+            return;
+          }
+        }
         final messageIds = rows.map((r) => r['id'] as String).toList();
         final readByPeerSet = <String>{};
         final reactionsMap = <String, List<Map<String, dynamic>>>{};
@@ -1874,12 +1891,15 @@ class Supa {
               LocalCache.saveMessages(cacheUserId, conversationId, enriched));
         }
         if (!controller.isClosed) controller.add(enriched);
+        if (allowDedupe) {
+          _messageLastRows[conversationId] = rows;
+        }
       } catch (e) {
         if (!controller.isClosed) controller.addError(e);
       }
     }
 
-    Future<void> fetchAndEmit() async {
+    Future<void> fetchAndEmit({bool force = true}) async {
       final cacheUserId = client.auth.currentUser?.id;
       try {
         final rows = await client
@@ -1887,7 +1907,8 @@ class Supa {
             .select()
             .eq('conversation_id', conversationId)
             .order('created_at', ascending: true);
-        await enrichAndEmit(rows, cacheUserId: cacheUserId);
+        await enrichAndEmit(rows,
+            cacheUserId: cacheUserId, allowDedupe: !force);
       } catch (e) {
         if (!controller.isClosed) controller.addError(e);
       }
@@ -1918,6 +1939,9 @@ class Supa {
     StreamSubscription? messagesSub;
     StreamSubscription? readsSub;
     var listeners = 0;
+    /// Collapses bursts of read receipts (e.g. a scroll that marks many
+    /// messages read at once) into a single refetch instead of one per row.
+    Timer? _readDebounce;
 
     controller.onListen = () {
       listeners++;
@@ -1943,8 +1967,15 @@ class Supa {
         );
         // Re-enrich when any read receipt changes (triggers re-fetch of messages)
         readsSub = readsStream.listen((_) {
-          // Reads are low-volume; refetch the conversation rows on change.
-          unawaited(fetchAndEmit());
+          // Reads can arrive in bursts (bulk read on open/scroll). Debounce so a
+          // burst produces one refetch, not one per receipt. The refetch forces
+          // a fresh read-state rebuild (allowDedupe:false) so read ticks stay
+          // correct.
+          _readDebounce?.cancel();
+          _readDebounce = Timer(const Duration(milliseconds: 250), () {
+            _readDebounce = null;
+            unawaited(fetchAndEmit());
+          });
         });
         // Also do an initial enrich in case stream hasn't emitted yet
         unawaited(fetchAndEmit());
@@ -1956,6 +1987,8 @@ class Supa {
       if (listeners == 0) {
         messagesSub?.cancel();
         readsSub?.cancel();
+        _readDebounce?.cancel();
+        _readDebounce = null;
       }
     };
   }
@@ -1984,6 +2017,31 @@ class Supa {
       replyToId: msg.replyToId,
       reactions: reactionsMap[id] ?? [],
     );
+  }
+
+  /// Compares two raw row sets by id + updated_at, ignoring ordering/whitespace
+  /// noise that does not affect rendering. Used to suppress redundant
+  /// re-enrichment when a realtime stream re-delivers an unchanged window.
+  /// Compares two raw row sets by id + updated_at/expires_at, ignoring
+  /// ordering/whitespace noise that does not affect rendering. Used to suppress
+  /// redundant re-enrichment when a realtime stream re-delivers an unchanged
+  /// window. Public (rather than private) so it can be regression-tested.
+  static bool messagesRowsEqual(
+    List<Map<String, dynamic>> a,
+    List<Map<String, dynamic>> b,
+  ) {
+    if (a.length != b.length) return false;
+    final mapB = <String, String?>{};
+    for (final r in b) {
+      mapB[r['id'] as String] = '${r['updated_at'] ?? ''}|${r['expires_at'] ?? ''}';
+    }
+    for (final r in a) {
+      if (mapB[r['id'] as String] !=
+          '${r['updated_at'] ?? ''}|${r['expires_at'] ?? ''}') {
+        return false;
+      }
+    }
+    return true;
   }
 
   static Future<Message> sendMessage(String conversationId, String content,

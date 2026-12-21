@@ -142,3 +142,21 @@ Each stage is independently testable and reversible.
   singletons, per-peer caching, ValueNotifier change-only semantics).
 - `flutter analyze`: clean. `conversation_realtime_test`,
   `group_realtime_test`, `widget_test` pass.
+
+### Stage 2 — Message stream efficiency (DONE)
+- `lib/services/supabase.dart`:
+  - Added `Supa.messagesRowsEqual` (id + updated_at + expires_at) and a
+    per-conversation `_messageLastRows` guard. The live `messages` stream now
+    skips re-enrichment/re-emission when it re-delivers an unchanged window
+    (`enrichAndEmit(..., allowDedupe: true)`), which is the common case when a
+    subscription redelivers a stable window.
+  - The read-receipt / explicit-refresh paths use `fetchAndEmit(force: true)`
+    so read ticks, edits and deletes always rebuild correctly (dedupe never
+    suppresses a state change).
+  - Read-receipt refetches are debounced (250 ms) so a burst of receipts
+    (bulk read on open/scroll) produces one refetch instead of one per row.
+- Tests: `test/presence_listenable_test.dart` now includes 5
+  `messagesRowsEqual` cases (equal windows, new message, edit, expiry change,
+  length mismatch).
+- `flutter analyze`: clean. 24 tests pass (presence listenables, realtime
+  debounce, widget/model parsing).
