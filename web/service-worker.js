@@ -149,6 +149,7 @@ function broPushData(value) {
     kind: value.kind,
     recipient_user_id: value.recipient_user_id,
     conversation_id: value.conversation_id,
+    expires_at: value.expires_at,
     source_id: id,
     ...(call ? { call_id: id } : {}), // Dart reads call_id for incoming/missed calls
     event_id: `${value.kind}-${id}`,
