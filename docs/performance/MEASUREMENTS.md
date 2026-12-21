@@ -98,8 +98,12 @@ Expected direction (not asserted as measured): fewer rebuilds per presence tick,
 fewer full-list rebuilds per realtime event, half the conversation-channel
 poll/refetch work when list + nav are both live.
 
-## 6. Web build
+## 6. Web build (measured)
 
-Tracked separately (see FINAL_REPORT.md) — `flutter build web --release` is
-slow (~8 min) and needs `.env.local` for Supabase dart-defines; result recorded
-there.
+- `flutter build web --release` → **✓ Built build/web**, `EXIT: 0`,
+  `build/web/main.dart.js` (~2.3 MB) — verified both before and after the
+  `KeyedStreamCache` refactor (`webbuild.log` and `webbuild2.log`).
+- The dry-run `dart:html`/`dart:js` warnings are pre-existing web-only files
+  (`push_actions_web.dart`, `app_boot_bridge_web.dart`) and are not failures.
+- `flutter build web` needs `.env.local` (Supabase dart-defines) in the build
+  tree; the web artifact is produced by the release build.
