@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -249,6 +251,7 @@ class _FadeSlideInState extends State<FadeSlideIn>
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  Timer? _staggerTimer;
 
   @override
   void initState() {
@@ -266,7 +269,7 @@ class _FadeSlideInState extends State<FadeSlideIn>
     if (delay == Duration.zero) {
       _controller.forward();
     } else {
-      Future.delayed(delay, () {
+      _staggerTimer = Timer(delay, () {
         if (mounted) _controller.forward();
       });
     }
@@ -274,6 +277,8 @@ class _FadeSlideInState extends State<FadeSlideIn>
 
   @override
   void dispose() {
+    _staggerTimer?.cancel();
+    _staggerTimer = null;
     _controller.dispose();
     super.dispose();
   }
