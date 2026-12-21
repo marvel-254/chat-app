@@ -76,6 +76,13 @@ class _NavSidebarState extends State<NavSidebar> {
         route: '/groups',
       ),
       (
+        icon: Icons.grid_view_outlined,
+        selectedIcon: Icons.grid_view_rounded,
+        label: 'Posts',
+        selected: location.startsWith('/posts'),
+        route: '/posts',
+      ),
+      (
         icon: Icons.call_outlined,
         selectedIcon: Icons.call_rounded,
         label: 'Calls',

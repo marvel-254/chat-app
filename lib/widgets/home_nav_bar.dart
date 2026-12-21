@@ -65,6 +65,11 @@ class HomeNavBar extends StatelessWidget {
               label: 'Groups',
             ),
             NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view_rounded),
+              label: 'Posts',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.call_outlined),
               selectedIcon: Icon(Icons.call),
               label: 'Calls',
