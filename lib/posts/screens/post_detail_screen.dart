@@ -99,6 +99,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         postId: post.id,
         initialCount: post.commentCount,
         currentUserId: _meId(),
+        // Reconcile the loaded post's count after a successful submission.
+        onCommentCountChanged: (count) {
+          final current = _post;
+          if (current == null || !mounted) return;
+          setState(() => _post = current.copyWith(commentCount: count));
+        },
       ),
     );
   }

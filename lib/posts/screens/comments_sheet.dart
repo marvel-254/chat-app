@@ -24,6 +24,7 @@ class CommentsSheet extends StatefulWidget {
     required this.postId,
     required this.initialCount,
     this.currentUserId,
+    this.onCommentCountChanged,
     this.loadComments = PostsApi.fetchComments,
     this.submitComment = PostsApi.addComment,
   });
@@ -31,6 +32,11 @@ class CommentsSheet extends StatefulWidget {
   final String postId;
   final int initialCount;
   final String? currentUserId;
+
+  /// Called with the new total comment count after a comment is posted
+  /// successfully, so the owning screen can reconcile its post model (the
+  /// sheet only tracks its own list). Not called on failure.
+  final ValueChanged<int>? onCommentCountChanged;
   final Future<List<PostComment>> Function(String postId, {int limit})
       loadComments;
   final Future<PostComment> Function({
@@ -98,6 +104,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
         });
         _composer.text = '';
       }
+      widget.onCommentCountChanged?.call(widget.initialCount + 1);
       _scrollToBottom();
     } catch (e) {
       if (!_disposed && mounted) {

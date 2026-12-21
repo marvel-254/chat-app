@@ -132,7 +132,13 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 
   void _openComposer() {
-    context.push(PostsRoutePaths.newPost);
+    // Await the composer: on successful publication it returns the new post
+    // id, and we reload the first page so the new post appears (a returned
+    // null / dismissal leaves the current feed intact).
+    context.push<String>(PostsRoutePaths.newPost).then((newId) {
+      if (newId == null || !mounted) return;
+      _loadFirst();
+    });
   }
 
   void _snack(String msg) {
@@ -209,6 +215,15 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         postId: post.id,
         initialCount: post.commentCount,
         currentUserId: _meId(),
+        // Reconcile the feed's copy of the post so the count reflects a
+        // successful submission without waiting for a reload.
+        onCommentCountChanged: (count) {
+          final i = _posts.indexWhere((p) => p.id == post.id);
+          if (i < 0 || !mounted) return;
+          setState(() {
+            _posts[i] = _posts[i].copyWith(commentCount: count);
+          });
+        },
       ),
     );
   }
