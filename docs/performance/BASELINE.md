@@ -160,3 +160,19 @@ Each stage is independently testable and reversible.
   length mismatch).
 - `flutter analyze`: clean. 24 tests pass (presence listenables, realtime
   debounce, widget/model parsing).
+
+### Stage 3 — Message list O(n^2) rebuild cleanup (DONE)
+- `lib/screens/chat/chat_screen.dart`:
+  - Reply targets are now resolved **once per list rebuild** through a
+    `id -> Message` map passed into `_messageRowFor`. Previously each
+    `_MessageRow` re-scanned the whole list
+    (`messages.where((m) => m.id == replyToId).firstOrNull`) per row, making a
+    rebuild O(rows x messages). `_MessageRow` no longer receives the full list.
+  - The unread-divider index is computed **once** per rebuild and shared by the
+    `itemBuilder`, instead of a `display.indexWhere(...)` scan per item (O(n)
+    per row => O(n^2) per rebuild).
+  - Both the small-screen and large-screen message lists got the same treatment
+    (they were duplicating the O(n^2) pattern).
+- No visual change: entrance animations and grouping logic are untouched.
+- Tests: message bubble avatar, legacy messaging, message outbox, and chat
+  archive/delete suites pass. `flutter analyze`: clean.

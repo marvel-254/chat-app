@@ -548,9 +548,19 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {}
   }
 
-  _MessageRow _messageRowFor(List<Message> display, int index) {
+  _MessageRow _messageRowFor(
+    List<Message> display,
+    int index,
+    Map<String, Message> replyTargetById,
+  ) {
     final msg = display[index];
     final member = _groupMembers[msg.senderId];
+    // Resolve the reply target once per row with a map lookup instead of a
+    // linear scan over the whole list inside the row builder (was O(rows x
+    // messages) per rebuild). The map is built once per list rebuild.
+    final replyTarget = msg.replyToId != null
+        ? replyTargetById[msg.replyToId]
+        : null;
     return _MessageRow(
       msg: msg,
       prev: index > 0 ? display[index - 1] : null,
@@ -569,7 +579,7 @@ class _ChatScreenState extends State<ChatScreen> {
       me: Supa.currentUser!.id,
       onLongPress: _showMessageActions,
       onReactionTap: _toggleReaction,
-      messages: display,
+      replyTarget: replyTarget,
       pendingStatus: _pendingMessages[msg.id]?.status,
       highlightId: _searchHighlightId,
     );
@@ -2626,6 +2636,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     );
                   }
                   _markUnreadAsReadIfNeeded(messages);
+                  // Precompute the reply-target index map and the unread-divider
+                  // position once per rebuild. The list builder previously did a
+                  // linear scan per item (O(n) per row => O(n^2) per rebuild) and
+                  // each row re-scanned the list for its reply target.
+                  final replyTargetById = <String, Message>{
+                    for (final m in display) m.id: m,
+                  };
+                  final dividerIndex = _unreadDividerId == null
+                      ? -1
+                      : display.indexWhere((m) => m.id == _unreadDividerId);
                   return Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 600),
@@ -2644,10 +2664,6 @@ class _ChatScreenState extends State<ChatScreen> {
                               itemCount: display.length +
                                   (_unreadDividerId == null ? 0 : 1),
                               itemBuilder: (_, index) {
-                                final dividerIndex = _unreadDividerId == null
-                                    ? -1
-                                    : display.indexWhere(
-                                        (m) => m.id == _unreadDividerId);
                                 if (dividerIndex >= 0 &&
                                     index == dividerIndex) {
                                   return const UnreadDivider();
@@ -2658,7 +2674,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                         : index;
                                 return FadeSlideIn(
                                   index: i,
-                                  child: _messageRowFor(display, i),
+                                  child: _messageRowFor(
+                                      display, i, replyTargetById),
                                 );
                               },
                             ),
@@ -2839,6 +2856,15 @@ class _ChatScreenState extends State<ChatScreen> {
                     );
                   }
                   _markUnreadAsReadIfNeeded(messages);
+                  // Precompute per-rebuild lookups (see the small-screen path):
+                  // reply targets via map and the unread-divider index once,
+                  // instead of a linear scan per list item.
+                  final replyTargetById = <String, Message>{
+                    for (final m in display) m.id: m,
+                  };
+                  final dividerIndex = _unreadDividerId == null
+                      ? -1
+                      : display.indexWhere((m) => m.id == _unreadDividerId);
                   return Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -2859,10 +2885,6 @@ class _ChatScreenState extends State<ChatScreen> {
                               itemCount: display.length +
                                   (_unreadDividerId == null ? 0 : 1),
                               itemBuilder: (_, index) {
-                                final dividerIndex = _unreadDividerId == null
-                                    ? -1
-                                    : display.indexWhere(
-                                        (m) => m.id == _unreadDividerId);
                                 if (dividerIndex >= 0 &&
                                     index == dividerIndex) {
                                   return const UnreadDivider();
@@ -2873,7 +2895,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                         : index;
                                 return FadeSlideIn(
                                   index: i,
-                                  child: _messageRowFor(display, i),
+                                  child: _messageRowFor(
+                                      display, i, replyTargetById),
                                 );
                               },
                             ),
@@ -3380,7 +3403,7 @@ class _MessageRow extends StatelessWidget {
       required this.me,
       required this.onLongPress,
       this.onReactionTap,
-      this.messages,
+      this.replyTarget,
       this.pendingStatus,
       this.highlightId});
   final Message msg;
@@ -3397,7 +3420,9 @@ class _MessageRow extends StatelessWidget {
   final ValueChanged<Message> onLongPress;
   final void Function(String messageId, String emoji)? onReactionTap;
   final String? highlightId;
-  final List<Message>? messages;
+  /// Pre-resolved reply-to message (built once per list rebuild). Replaces a
+  /// per-row linear scan over the full list.
+  final Message? replyTarget;
   final String? pendingStatus;
 
   bool get _nowDateLine =>
@@ -3433,9 +3458,7 @@ class _MessageRow extends StatelessWidget {
       onLongPress: () => onLongPress(msg),
       onReactionTap: onReactionTap,
       pendingStatus: pendingStatus,
-      replyTarget: msg.replyToId != null && messages != null
-          ? messages!.where((m) => m.id == msg.replyToId).firstOrNull
-          : null,
+      replyTarget: replyTarget,
       highlightId: highlightId,
     );
     final bubbleChild = showAvatar
