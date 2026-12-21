@@ -293,7 +293,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
             profile.label,
             style: TextStyle(
@@ -367,7 +367,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ),
           ],
           _GamePresenceCard(profile: profile),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
 
           // ── Follower / following counts ─────────────────────────────────
           Row(
