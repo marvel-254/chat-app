@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:bro_chat/services/keyed_stream_cache.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -209,7 +210,7 @@ class Supa {
     // Drop the shared realtime caches so a subsequent sign-in doesn't inherit
     // the previous session's channels/controllers. Keeps the per-user keys
     // honest even if the app process outlives the session.
-    _conversationStreams.clear();
+    _conversationStreamCache.clear();
     return client.auth.signOut();
   }
 
@@ -1692,7 +1693,7 @@ class Supa {
   /// change, on manual triggers, and on a slow 60s fallback poll.
   ///
   /// Shares one upstream subscription per signed-in user across all listeners
-  /// (see [_conversationStreams]) so the chat list and nav badges don't each
+  /// (see [_conversationStreamCache]) so the chat list and nav badges don't each
   /// open a duplicate channel/poll.
   static Stream<List<Conversation>> watchConversations() {
     final uid = client.auth.currentUser?.id;
@@ -1701,8 +1702,8 @@ class Supa {
       // attaching a user-less channel.
       return const Stream<List<Conversation>>.empty();
     }
-    return _conversationStreams
-        .putIfAbsent(uid, () => _buildConversationsStream(uid))
+    return _conversationStreamCache
+        .getOrCreate(uid, _buildConversationsStream)
         .stream;
   }
 
@@ -1781,7 +1782,7 @@ class Supa {
       listeners = 0;
       // Last listener gone: drop the cached controller so the next subscriber
       // gets a fresh upstream (and the channel is fully released).
-      _conversationStreams.remove(uid);
+      _conversationStreamCache.remove(uid);
       debouncer.cancel();
       triggers?.cancel();
       poll?.cancel();
@@ -1810,7 +1811,10 @@ class Supa {
   /// listen/cancel) makes all subscribers share a single upstream
   /// subscription. Teardown mirrors [watchMessages] (see
   /// [_messageStreams]) and the cache is cleared on sign-out.
-  static final _conversationStreams = <String, StreamController<List<Conversation>>>{};
+  static final _conversationStreamCache =
+      KeyedStreamCache<String, StreamController<List<Conversation>>>(
+    build: _buildConversationsStream,
+  );
 
   /// Last raw rows (id + updated_at) and last emitted list per conversation,
   /// used to skip redundant enrichment/re-emission. Realtime can deliver the
