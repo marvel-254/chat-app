@@ -322,7 +322,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           if (!isMe) ...[
             const SizedBox(height: 6),
             ValueListenableBuilder<int>(
-              valueListenable: Presence.epoch,
+              valueListenable: Presence.watchPeerVersion(profile.id),
               builder: (_, __, ___) {
                 final presence = Presence.label(profile.id);
                 if (presence == null) return const SizedBox.shrink();

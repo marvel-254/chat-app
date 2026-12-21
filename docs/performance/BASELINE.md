@@ -119,3 +119,80 @@ Each stage is independently testable and reversible.
 - Any change to `watchMessages`/enrichment must preserve delivery guarantees,
   read receipts, reactions, hides, and expiry — covered by existing tests
   (`conversation_realtime_test.dart`, `message_outbox_test.dart`, etc.).
+
+## 7. Completed stages
+
+### Stage 1 — Presence fan-out (DONE)
+- Added per-peer listenables in `lib/services/presence.dart`:
+  `watchOnline(id)` -> `ValueListenable<bool>`,
+  `watchGamePlaying(id)` -> `ValueListenable<bool>`,
+  `watchPeerVersion(id)` -> `ValueListenable<int>`.
+- `refresh()` mirrors online state into per-peer notifiers and bumps a
+  per-peer version **only for peers whose last-seen/visibility actually
+  changed** (tracked in a local `changed` set), instead of blindly bumping the
+  global `epoch` for all watched peers.
+- `_reloadWatchedGames()` mirrors game-play state per peer and bumps versions.
+- Switched the 4 subscription sites to per-peer listenables:
+  `conversation_list_screen.dart` (avatar online dot, game label),
+  `chat_screen.dart` (header avatar, status line),
+  `user_profile_screen.dart` (presence line).
+- `Presence.epoch` remains for legacy/global callers and still increments, but
+  is no longer subscribed by the hot list/header paths.
+- Test: `test/presence_listenable_test.dart` (5 tests: immutable false/zero
+  singletons, per-peer caching, ValueNotifier change-only semantics).
+- `flutter analyze`: clean. `conversation_realtime_test`,
+  `group_realtime_test`, `widget_test` pass.
+
+### Stage 2 — Message stream efficiency (DONE)
+- `lib/services/supabase.dart`:
+  - Added `Supa.messagesRowsEqual` (id + updated_at + expires_at) and a
+    per-conversation `_messageLastRows` guard. The live `messages` stream now
+    skips re-enrichment/re-emission when it re-delivers an unchanged window
+    (`enrichAndEmit(..., allowDedupe: true)`), which is the common case when a
+    subscription redelivers a stable window.
+  - The read-receipt / explicit-refresh paths use `fetchAndEmit(force: true)`
+    so read ticks, edits and deletes always rebuild correctly (dedupe never
+    suppresses a state change).
+  - Read-receipt refetches are debounced (250 ms) so a burst of receipts
+    (bulk read on open/scroll) produces one refetch instead of one per row.
+- Tests: `test/presence_listenable_test.dart` now includes 5
+  `messagesRowsEqual` cases (equal windows, new message, edit, expiry change,
+  length mismatch).
+- `flutter analyze`: clean. 24 tests pass (presence listenables, realtime
+  debounce, widget/model parsing).
+
+### Stage 3 — Message list O(n^2) rebuild cleanup (DONE)
+- `lib/screens/chat/chat_screen.dart`:
+  - Reply targets are now resolved **once per list rebuild** through a
+    `id -> Message` map passed into `_messageRowFor`. Previously each
+    `_MessageRow` re-scanned the whole list
+    (`messages.where((m) => m.id == replyToId).firstOrNull`) per row, making a
+    rebuild O(rows x messages). `_MessageRow` no longer receives the full list.
+  - The unread-divider index is computed **once** per rebuild and shared by the
+    `itemBuilder`, instead of a `display.indexWhere(...)` scan per item (O(n)
+    per row => O(n^2) per rebuild).
+  - Both the small-screen and large-screen message lists got the same treatment
+    (they were duplicating the O(n^2) pattern).
+- No visual change: entrance animations and grouping logic are untouched.
+- Tests: message bubble avatar, legacy messaging, message outbox, and chat
+  archive/delete suites pass. `flutter analyze`: clean.
+
+### Stage 4 — Shared conversation stream (DONE)
+- `lib/services/supabase.dart`:
+  - Added `_conversationStreams`: one broadcast controller per signed-in user,
+    ref-counted via `onListen`/`onCancel`. `watchConversations()` now reuses the
+    cached upstream instead of opening a new Realtime channel + 60s poll +
+    refetch stream per caller.
+  - Before: the chat list (`conversation_list_screen`) and the nav badges
+    (`NavBadges`) each mounted their own full pipeline — when both were live,
+    the app ran two `messages`/`conversations`/`conversation_participants`
+    channels, two 60s polls and two full-list refetches per realtime burst.
+  - After: all subscribers share a single upstream; the cache is removed when
+    the last listener cancels (channel released), and cleared on sign-out so a
+    later session can't inherit stale channels.
+  - The dedupe/teardown logic is a dependency-free `KeyedStreamCache`
+    (`lib/services/keyed_stream_cache.dart`) extracted so it is unit-testable;
+    signed-out users get an inert empty stream instead of a user-less channel.
+  - Tests: existing realtime/nav/chat suites pass (372 total green) plus
+    `test/keyed_stream_cache_test.dart` (4 new: same-key dedupe, rebuild after
+    remove, clear-all, 50 subscribers -> 1 build).

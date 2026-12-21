@@ -17,6 +17,68 @@ class Presence {
 
   static final epoch = ValueNotifier<int>(0);
 
+  /// Per-user online-state listenables.
+  ///
+  /// [epoch] is a single global counter: subscribing to it rebuilds *every*
+  /// presence widget in the app on any refresh. To avoid that fan-out, callers
+  /// that care about one peer should use [watchOnline] instead, which returns a
+  /// per-user listenable that only fires when that peer's online state actually
+  /// changes. [epoch] is kept (and still updated) for any legacy/global caller.
+  static final Map<String, ValueNotifier<bool>> _online = {};
+  static final Map<String, ValueNotifier<bool>> _gamePlaying = {};
+  /// Per-peer "presence changed" counters (online state, last-seen, hidden).
+  /// Used by widgets that render a text label derived from last-seen.
+  static final Map<String, ValueNotifier<int>> _peerVersion = {};
+
+  /// A tiny immutable false listenable so "no user" never allocates.
+  static final _immutableFalse = _ImmutableFalseListenables();
+
+  /// Returns a listenable that emits [bool] for [userId]'s online state.
+  ///
+  /// The returned notifier is cached per user and is owned by [Presence]; it
+  /// must not be disposed by the caller. When [userId] is null/absent the
+  /// immutable false listenable is returned.
+  static ValueListenable<bool> watchOnline(String? userId) {
+    if (userId == null || userId.isEmpty) return _immutableFalse;
+    return _online.putIfAbsent(
+      userId,
+      () => ValueNotifier<bool>(isOnline(userId)),
+    );
+  }
+
+  /// Returns a listenable for whether [userId] is currently playing a game.
+  static ValueListenable<bool> watchGamePlaying(String? userId) {
+    if (userId == null || userId.isEmpty) return _immutableFalse;
+    return _gamePlaying.putIfAbsent(
+      userId,
+      () => ValueNotifier<bool>(game(userId)?.isVisible ?? false),
+    );
+  }
+
+  /// Pushes the computed online state for [id] into its per-user listenable.
+  /// No-op (and no rebuild) when the value is unchanged.
+  static void _setOnline(String id, bool value) {
+    if (_hidden.contains(id)) value = false;
+    final notifier = _online.putIfAbsent(id, () => ValueNotifier<bool>(false));
+    if (notifier.value != value) notifier.value = value;
+  }
+
+  /// Returns a listenable that fires whenever [userId]'s own presence data
+  /// (online state or last-seen) changes. Widgets that render derived text
+  /// should use this instead of the global [epoch].
+  static ValueListenable<int> watchPeerVersion(String? userId) {
+    if (userId == null || userId.isEmpty) {
+      return _constZeroVersion;
+    }
+    return _peerVersion.putIfAbsent(
+      userId,
+      () => ValueNotifier<int>(0),
+    );
+  }
+
+  static final _constZeroVersion =
+      _ImmutableIntListenables();
+
   static Timer? _heartbeat;
   static Timer? _poll;
   static RealtimeChannel? _realtime;
@@ -166,6 +228,7 @@ class Presence {
           .filter('id', 'in', ids);
       final fetchedIds = <String>{};
       _hidden.removeWhere((id) => ids.contains(id));
+      final changed = <String>{};
       for (final row in rows as List) {
         final id = row['id'] as String;
         fetchedIds.add(id);
@@ -173,20 +236,34 @@ class Presence {
         if (vis == 'nobody') {
           _hidden.add(id);
           _lastSeen[id] = null;
+          changed.add(id);
           continue;
         }
         final raw = row['last_seen_at'] as String?;
-        _lastSeen[id] = raw == null ? null : DateTime.parse(raw).toLocal();
+        final next = raw == null ? null : DateTime.parse(raw).toLocal();
+        if (_lastSeen[id] != next) {
+          _lastSeen[id] = next;
+          changed.add(id);
+        }
       }
       // Clear stale entries for peers no longer in the result set.
       for (final id in ids) {
         if (!fetchedIds.contains(id)) {
           _lastSeen.remove(id);
           _hidden.remove(id);
+          changed.add(id);
         }
       }
       await _refreshGames(ids);
       epoch.value++;
+      // Mirror state into per-user listenables. Only peers whose data actually
+      // changed emit, so unrelated rows stay untouched.
+      for (final id in ids) {
+        _setOnline(id, isOnline(id));
+        if (changed.contains(id)) {
+          _peerVersion.putIfAbsent(id, () => ValueNotifier<int>(0)).value++;
+        }
+      }
     } catch (e) {
       debugPrint('Presence.refresh failed: $e');
     }
@@ -242,7 +319,51 @@ class Presence {
     if (ids.isEmpty) return;
     await _refreshGames(ids);
     epoch.value++;
+    final changed = <String>{};
+    for (final id in ids) {
+      _setOnline(id, isOnline(id));
+      final playing = game(id)?.isVisible ?? false;
+      final notifier = _gamePlaying.putIfAbsent(
+        id,
+        () => ValueNotifier<bool>(playing),
+      );
+      if (notifier.value != playing) notifier.value = playing;
+      // A realtime game update is also a presence change for the status line.
+      changed.add(id);
+    }
+    for (final id in changed) {
+      _peerVersion.putIfAbsent(id, () => ValueNotifier<int>(0)).value++;
+    }
   }
+}
+
+/// A listenable that is always `0` and never notifies, shared for null users.
+class _ImmutableIntListenables implements ValueListenable<int> {
+  const _ImmutableIntListenables();
+
+  @override
+  int get value => 0;
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
+}
+
+/// A listenable that is always `false` and never notifies, shared so that
+/// "no user" / "no game" paths allocate nothing per build.
+class _ImmutableFalseListenables implements ValueListenable<bool> {
+  const _ImmutableFalseListenables();
+
+  @override
+  bool get value => false;
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }
 
 /// Human-readable last-seen line. 'online' if [lastSeen] is within [onlineFor].

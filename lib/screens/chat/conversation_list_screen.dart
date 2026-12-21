@@ -402,13 +402,15 @@ class ConversationListPaneState extends State<ConversationListPane> {
     }
     final hasStatus =
         conv.peerId != null && _statusUserIds.contains(conv.peerId);
-    final avatar = ValueListenableBuilder<int>(
-      valueListenable: Presence.epoch,
-      builder: (_, __, ___) => Avatar(
+    // Subscribe to this peer's online state only, not the global presence
+    // epoch: a refresh for any other peer must not rebuild this row.
+    final avatar = ValueListenableBuilder<bool>(
+      valueListenable: Presence.watchOnline(conv.peerId),
+      builder: (_, online, ___) => Avatar(
         name: conv.peerInitial,
         url: conv.peerAvatarUrl,
         size: 46,
-        showOnlineDot: Presence.isOnline(conv.peerId),
+        showOnlineDot: online,
       ),
     );
     if (hasStatus) {
@@ -1538,8 +1540,8 @@ class ConversationListPaneState extends State<ConversationListPane> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              ValueListenableBuilder<int>(
-                valueListenable: Presence.epoch,
+              ValueListenableBuilder<bool>(
+                valueListenable: Presence.watchGamePlaying(conv.peerId),
                 builder: (_, __, ___) {
                   final game = Presence.game(conv.peerId);
                   final label = game?.playingLabel;
