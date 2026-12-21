@@ -1606,6 +1606,7 @@ class Supa {
               groupId: r['group_id'] as String?,
               groupName: r['group_name'] as String?,
               groupAvatarPath: r['group_avatar_path'] as String?,
+              isArchived: r['is_archived'] as bool? ?? false,
             ))
         .toList());
   }
@@ -1648,10 +1649,38 @@ class Supa {
                 groupId: r['group_id'] as String?,
                 groupName: r['group_name'] as String?,
                 groupAvatarPath: r['group_avatar_path'] as String?,
+                isArchived: r['is_archived'] as bool? ?? false,
               ))
           .toList());
     }
     return [];
+  }
+
+  // ===== Conversation list actions (archive / delete for me) =====
+  //
+  // These are SECURITY DEFINER RPCs that touch only the caller's own
+  // `conversation_participants` row, so state never leaks to the other person.
+  // "Mark as unread" is intentionally local to the device (ChatListState).
+
+  /// Move a chat into (or out of) the current user's Archived section.
+  static Future<void> setConversationArchived(
+    String conversationId, {
+    required bool archived,
+  }) async {
+    await client.rpc('set_conversation_archived', params: {
+      'p_conversation_id': conversationId,
+      'p_archived': archived,
+    });
+    triggerConversationRefresh();
+  }
+
+  /// Soft-delete a chat for the current user only (WhatsApp "delete for me").
+  /// The other participant keeps the chat; messages are not destroyed.
+  static Future<void> deleteConversationForMe(String conversationId) async {
+    await client.rpc('delete_conversation_for_me', params: {
+      'p_conversation_id': conversationId,
+    });
+    triggerConversationRefresh();
   }
 
   /// Watch conversations with Realtime updates.
