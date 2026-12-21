@@ -9,7 +9,9 @@ a static code finding.
 ## 1. Regression gate (measured)
 
 - `flutter analyze` -> **No issues found** (all changed files + full package).
-- `flutter test` full suite -> **+372: All tests passed!** (after all stages).
+- `flutter test` full suite -> **+372: All tests passed!** (after all stages;
+  the enlarged targeted suite for the shared-stream cache adds 4 more, all
+  green).
 - New tests added and green:
   - `test/presence_listenable_test.dart` — per-peer listenables, immutable
     null-peer singletons, per-peer caching, `ValueNotifier` change-only
@@ -17,6 +19,10 @@ a static code finding.
     expiry change / length mismatch).
   - `test/chat_list_complexity_test.dart` — reply-target map == linear scan on a
     500-row list; large-list (100/1000/5000) map resolution; row equality.
+  - `test/keyed_stream_cache_test.dart` — same-key dedupe returns the identical
+    controller, remove-then-rebuild, clear-all, and 50 subscribers triggering a
+    single build (the shared-conversation-stream invariant, without needing a
+    live Supabase client).
 
 ## 2. Complexity evidence (measured on test VM; the point is asymptotics)
 
@@ -54,7 +60,9 @@ frame times.
    badges each did so → double subscriptions/polls/refetches when both live.
    Now one per-user, ref-counted controller shared by all listeners, released
    when the last cancels and cleared on sign-out. (Static: `_conversationStreams`
-   cache + onCancel removal + sign-out clear.)
+   cache + onCancel removal + sign-out clear.) The cache is a dependency-free
+   `KeyedStreamCache` (single build per key until removed) so the dedupe and
+   teardown are unit-tested directly (`test/keyed_stream_cache_test.dart`).
 4. **`FadeSlideIn` stagger timer leak.** Used an untracked `Future.delayed`
    holding the State/timer up to `staggerDelay × index` (~1.7 s deep). Now a
    tracked `Timer`, cancelled in `dispose` (normal path unchanged).

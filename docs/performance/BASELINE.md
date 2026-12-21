@@ -190,5 +190,9 @@ Each stage is independently testable and reversible.
   - After: all subscribers share a single upstream; the cache is removed when
     the last listener cancels (channel released), and cleared on sign-out so a
     later session can't inherit stale channels.
-  - Signed-out users get an inert empty stream instead of a user-less channel.
-- Tests: existing realtime/nav/chat suites pass (372 total green).
+  - The dedupe/teardown logic is a dependency-free `KeyedStreamCache`
+    (`lib/services/keyed_stream_cache.dart`) extracted so it is unit-testable;
+    signed-out users get an inert empty stream instead of a user-less channel.
+  - Tests: existing realtime/nav/chat suites pass (372 total green) plus
+    `test/keyed_stream_cache_test.dart` (4 new: same-key dedupe, rebuild after
+    remove, clear-all, 50 subscribers -> 1 build).
