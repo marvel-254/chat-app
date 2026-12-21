@@ -52,9 +52,9 @@ jobs:
           # Install Supabase CLI
           npm install --prefix "/tmp/supabase-cli" --no-save --ignore-scripts supabase@3.2.0 2>/dev/null
           export PATH="/tmp/supabase-cli/node_modules/.bin:$PATH"
-          # Get migration diff
-          MIGRATION_DIFF=$(supabase migration list --project-ref "$SUPABASE_PROJECT_REF" --format json 2>/dev/null | \
-            jq -r '.migrations[] | select(.remote == "") | .local' | head -20)
+          # Get migration diff (CLI 3.2.0: --output-format json, --remote=<ref>)
+          MIGRATION_DIFF=$(supabase migration list --remote="$SUPABASE_PROJECT_REF" --output-format json 2>/dev/null | \
+            jq -r '.migrations[]? | select(.remote == "" or .remote == null) | .local' | head -20)
           if [[ -n "$MIGRATION_DIFF" ]]; then
             PENDING_COUNT=$(echo "$MIGRATION_DIFF" | wc -l)
             echo "::notice::Found $PENDING_COUNT pending migration(s) not deployed to production:"
@@ -108,7 +108,7 @@ jobs:
           else
             echo '::notice::Skipping a superseded production run; deploy from the current tip of main.'
           fi
-      - name: Apply pending migrations (skip when already up to date)
+      - name: Apply pending database migrations (idempotent)
         if: steps.main.outputs.current == 'true'
         shell: bash
         env:
@@ -116,19 +116,11 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set -euo pipefail
-          # nyx already has a newer additive migration; include older pending versions too.
-          # Determine pending migrations the same way the gate does; if none, skip cleanly.
-          MIGRATION_DIFF=$(supabase migration list --project-ref "$SUPABASE_PROJECT_REF" --format json 2>/dev/null | \
-            jq -r '.migrations[] | select(.remote == "") | .local' | head -20)
-          if [[ -z "$MIGRATION_DIFF" ]]; then
-            echo "::notice::No pending migrations. Production schema is in sync; skipping apply."
-            exit 0
-          fi
-          echo "Pending local migrations:"
-          echo "$MIGRATION_DIFF" | sed 's/^/  - /'
-          # Pending migrations present -> require repo credentials and apply.
+          # Requires repo secrets (no environment scope on this job).
           : "${SUPABASE_ACCESS_TOKEN:?Set SUPABASE_ACCESS_TOKEN repo secret}"
           : "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD repo secret}"
+          # nyx already has a newer additive migration; include older pending versions too.
+          # db push is idempotent: applies pending migrations or no-ops when up to date.
           supabase db push --remote="$SUPABASE_PROJECT_REF" --include-all --skip-vault --dry-run --agent=no
           supabase db push --remote="$SUPABASE_PROJECT_REF" --include-all --skip-vault --yes --agent=no
       - name: Deploy repository Edge Functions
