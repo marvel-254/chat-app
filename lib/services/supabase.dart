@@ -1418,26 +1418,30 @@ class Supa {
       return [];
     } on PostgrestException catch (e) {
       // Fallback: the group-aware RPC may not exist on production yet.
-      // PGRST202 = function not found.
+      // PGRST202 = function not found - expected until migrations deployed to production.
+      // Do NOT send PGRST202 to Sentry as it creates noise; only capture unexpected errors.
       final msg = e.message.toLowerCase();
       if (msg.contains('not found') || msg.contains('pgrst202')) {
         debugPrint(
-            'get_all_conversations_for_user RPC not found, falling back to get_conversations_for_user');
-        Sentry.captureException(
-          Exception(
-              'RPC get_all_conversations_for_user not found: ${e.message}'),
-        );
+            'RPC gap (expected until migration deployed): get_all_conversations_for_user - ${e.message}');
+        // Do NOT call Sentry.captureException for known migration gaps
+        // Instead, fall back gracefully
         try {
           final fallback = await client.rpc('get_conversations_for_user');
           if (fallback is List) return formatConversationPreviews(fallback);
           return [];
         } catch (fb) {
-          debugPrint('Fallback RPC also failed: $fb');
-          Sentry.captureException(Exception(
-              'Fallback RPC get_conversations_for_user also failed: $fb'));
+          // Only capture truly unexpected fallback failures to Sentry
+          fallback_msg = fb.toString().lowercase();
+          if (!fallback_msg.contains('not found') && !fallback_msg.contains('pgrst202')) {
+            Sentry.captureException(Exception(
+                'Fallback RPC also failed unexpectedly: $fb'));
+          }
           return [];
         }
       }
+      // Unexpected error - capture to Sentry for debugging, then rethrow
+      Sentry.captureException(Exception('fetchConversationPreviews failed: $e'));
       rethrow;
     } catch (e) {
       debugPrint('fetchConversationPreviews failed: $e');

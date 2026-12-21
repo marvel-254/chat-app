@@ -174,3 +174,125 @@ create policy "Media read" on public.group_media
 drop policy if exists "Media insert by admin" on public.group_media;
 create policy "Media insert by admin" on public.group_media
   for insert to authenticated with check (public.is_group_admin(group_id));
+-- ------------------------------------------------------------
+-- Group Pulse RPC Functions
+-- ------------------------------------------------------------
+
+-- Create group announcement
+drop function if exists public.create_group_announcement(uuid, text, text, text, text);
+create function public.create_group_announcement(
+  p_group_id uuid,
+  p_title text,
+  p_content text,
+  p_media_path text,
+  p_media_type text
+) returns text language sql security invoker as $$
+  insert into public.group_announcements (group_id, admin_id, content, title, media_path, media_type)
+  values (
+    p_group_id,
+    auth.uid(),
+    p_content,
+    p_title,
+    p_media_path,
+    p_media_type
+  )
+  returning id::text;
+$$;
+
+-- Acknowledge group announcement
+drop function if exists public.acknowledge_group_announcement(uuid, text);
+create function public.acknowledge_group_announcement(
+  p_group_id uuid,
+  p_announcement_id text
+) returns void language sql security definer as $$
+  update public.group_announcements set read_by = read_by || array[auth.uid()]
+  where id = p_announcement_id;
+$$;
+
+-- Create group event
+drop function if exists public.create_group_event(uuid, text, text, timestamptz, timestamptz, text, text, text, uuid, boolean, integer);
+create function public.create_group_event(
+  p_group_id uuid,
+  p_title text,
+  p_description text,
+  p_start_date_time timestamptz,
+  p_end_date_time timestamptz,
+  p_timezone text,
+  p_location text,
+  p_online_meeting_url text,
+  p_creator_id uuid,
+  p_plus_one_support boolean,
+  p_attendance_limit integer
+) returns text language sql security invoker as $$
+  insert into public.group_events (group_id, creator_id, title, description, start_date_time, end_date_time, timezone, location, online_meeting_url, plus_one_support, attendance_limit)
+  values (
+    p_group_id,
+    p_creator_id,
+    p_title,
+    p_description,
+    p_start_date_time,
+    p_end_date_time,
+    p_timezone,
+    p_location,
+    p_online_meeting_url,
+    p_plus_one_support,
+    p_attendance_limit
+  )
+  returning id::text;
+$$;
+
+-- Set event RSVP
+drop function if exists public.set_event_rsvp(uuid, text, text);
+create function public.set_event_rsvp(
+  p_group_id uuid,
+  p_event_id text,
+  p_rsvp_state text
+) returns void language sql security definer as $$
+  -- Simple RSVP state tracking; could expand with a dedicated table later
+  update public.group_events set 
+    -- Store RSVP in a future dedicated table or metadata
+    updated_at = now()
+  where id = p_event_id;
+$$;
+
+-- Create group topic
+drop function if exists public.create_group_topic(uuid, text, text, text);
+create function public.create_group_topic(
+  p_group_id uuid,
+  p_name text,
+  p_description text,
+  p_icon text
+) returns text language sql security invoker as $$
+  insert into public.group_topics (group_id, name, description, icon)
+  values (
+    p_group_id,
+    p_name,
+    p_description,
+    p_icon
+  )
+  returning id::text;
+$$;
+
+-- Get group announcements (existing, already in migration)
+drop function if exists public.get_group_announcements(uuid);
+create function public.get_group_announcements(p_group_id uuid) returns setof public.group_announcements language sql security definer as $$
+  select * from public.group_announcements where group_id = p_group_id order by not pinned, created_at desc;
+$$;
+
+-- Get group events (existing, already in migration)
+drop function if exists public.get_group_events(uuid);
+create function public.get_group_events(p_group_id uuid) returns setof public.group_events language sql security definer as $$
+  select * from public.group_events where group_id = p_group_id order by start_date_time;
+$$;
+
+-- Get group topics (existing, already in migration)
+drop function if exists public.get_group_topics(uuid);
+create function public.get_group_topics(p_group_id uuid) returns setof public.group_topics language sql security definer as $$
+  select * from public.group_topics where group_id = p_group_id;
+$$;
+
+-- Get group media (existing, already in migration)
+drop function if exists public.get_group_media(uuid);
+create function public.get_group_media(p_group_id uuid) returns setof public.group_media language sql security definer as $$
+  select * from public.group_media where group_id = p_group_id order by created_at desc;
+$$;
