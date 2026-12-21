@@ -19,6 +19,7 @@ class PostMediaCarousel extends StatefulWidget {
     required this.postId,
     required this.media,
     required this.displayUrls,
+    this.failed = false,
     this.aspectTarget,
     this.height,
     this.onDoubleTapLove,
@@ -29,6 +30,11 @@ class PostMediaCarousel extends StatefulWidget {
   final String postId;
   final List<PostMedia> media;
   final List<String?> displayUrls;
+
+  /// True when media resolution definitively failed (vs still loading). When
+  /// set, the placeholder is a distinct "image unavailable" tile instead of a
+  /// transient skeleton, so a broken post is never mistaken for a slow one.
+  final bool failed;
 
   /// Preferred aspect ratio (width/height) for the carousel box when no
   /// intrinsic size is known. Defaults to the posts portrait target.
@@ -120,7 +126,9 @@ class _PostMediaCarouselState extends State<PostMediaCarousel>
                         semanticLabel:
                             '${widget.semanticBase ?? 'Post'} image ${i + 1} of $n',
                       )
-                    : const _MediaSkeleton(),
+                    : widget.failed
+                        ? const _MediaUnavailable()
+                        : const _MediaSkeleton(),
               );
             },
           ),
@@ -184,6 +192,23 @@ class _MediaSkeleton extends StatelessWidget {
           height: 24,
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
+      ),
+    );
+  }
+}
+
+/// Distinct placeholder for media that definitively failed to resolve, so a
+/// broken post is not visually confused with one that is still loading.
+class _MediaUnavailable extends StatelessWidget {
+  const _MediaUnavailable();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: const Center(
+        child: Icon(Icons.broken_image_outlined,
+            size: 32, semanticLabel: 'Image unavailable'),
       ),
     );
   }

@@ -22,6 +22,10 @@ abstract final class PostsApi {
   /// is keyed per user and cleared whenever the identity changes — otherwise
   /// one account's private-photo authorization could leak into another
   /// account's session. Also cleared by [clearMediaUrlCache].
+  /// Signed URLs are authorization-bound to the requesting user, and a signing
+  /// request that starts under one user must never land in the cache for a
+  /// later, different user (the auth can change while the request is in flight).
+  /// We therefore key entries by user and re-validate the owner on write.
   static final Map<String, String?> _mediaUrlCache = <String, String?>{};
   static String? _cacheUserId;
 
@@ -41,17 +45,21 @@ abstract final class PostsApi {
 
   /// Resolves one or more media paths to signed display URLs, in order.
   static Future<List<String?>> postMediaUrls(List<PostMedia> media) async {
-    _ensureCacheUser(_currentUserId());
+    final user = _currentUserId();
+    _ensureCacheUser(user);
     final out = <String?>[];
     for (final m in media) {
       final cached = _mediaUrlCache[m.path];
       if (cached != null) {
         out.add(cached);
-      } else {
-        final url = await postMediaUrl(m.path);
-        _mediaUrlCache[m.path] = url;
-        out.add(url);
+        continue;
       }
+      final url = await postMediaUrl(m.path);
+      // If the signed-in user changed while this request was in flight, drop
+      // the result instead of caching it under the new identity.
+      if (_currentUserId() != user) continue;
+      _mediaUrlCache[m.path] = url;
+      out.add(url);
     }
     return out;
   }

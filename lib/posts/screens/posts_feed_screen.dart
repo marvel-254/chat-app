@@ -30,6 +30,8 @@ class PostsFeedScreen extends StatefulWidget {
 class _PostsFeedScreenState extends State<PostsFeedScreen> {
   final List<BroPost> _posts = [];
   final Map<String, List<String?>> _urls = {};
+  /// Posts whose media resolution definitively failed (vs still loading).
+  final Set<String> _failedPosts = <String>{};
   DateTime? _cursor;
   bool _loading = false;
   bool _hasMore = true;
@@ -58,6 +60,9 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
           ..clear()
           ..addEntries(
               page.posts.map((p) => MapEntry(p.id, const <String?>[])));
+        _failedPosts
+          ..clear()
+          ..removeWhere((id) => !page.posts.any((p) => p.id == id));
         _cursor = page.posts.isNotEmpty ? page.posts.last.createdAt : null;
         _hasMore = page.hasMore;
         _loading = false;
@@ -114,7 +119,10 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         // this post's urls empty so it renders its placeholder and the other
         // posts on the page still display.
         if (!mounted) return;
-        setState(() => _urls[p.id] = const <String?>[]);
+        setState(() {
+          _urls[p.id] = const <String?>[];
+          _failedPosts.add(p.id);
+        });
       }
     }
   }
@@ -175,6 +183,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
                 return _FeedList(
                   posts: _posts,
                   urls: _urls,
+                  failedPosts: _failedPosts,
                   loading: _loading,
                   hasMore: _hasMore,
                   onLoadMore: _loadMore,
@@ -227,6 +236,7 @@ class _FeedList extends StatelessWidget {
   const _FeedList({
     required this.posts,
     required this.urls,
+    required this.failedPosts,
     required this.loading,
     required this.hasMore,
     required this.onLoadMore,
@@ -237,6 +247,7 @@ class _FeedList extends StatelessWidget {
 
   final List<BroPost> posts;
   final Map<String, List<String?>> urls;
+  final Set<String> failedPosts;
   final bool loading;
   final bool hasMore;
   final VoidCallback onLoadMore;
@@ -271,6 +282,7 @@ class _FeedList extends StatelessWidget {
               key: ValueKey(post.id),
               post: post,
               displayUrls: displayUrls,
+              mediaFailed: failedPosts.contains(post.id),
               onOpenComments: () => onOpenComments(post),
               onReactionSettled: onReactionSettled,
               onMore: () {},

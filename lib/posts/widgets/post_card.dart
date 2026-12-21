@@ -13,6 +13,7 @@ class PostCard extends StatefulWidget {
     super.key,
     required this.post,
     required this.displayUrls,
+    this.mediaFailed = false,
     this.allowComments = true,
     this.onOpenComments,
     this.onReactionSettled,
@@ -24,6 +25,11 @@ class PostCard extends StatefulWidget {
   /// Signed display URLs aligned 1:1 with [post.media]. The feed resolves these
   /// once per page (memoised) so cards don't re-mint URLs on rebuild.
   final List<String?> displayUrls;
+
+  /// True when this post's media resolution definitively failed; forwarded to
+  /// the carousel so it shows a distinct "image unavailable" tile rather than
+  /// a transient skeleton.
+  final bool mediaFailed;
 
   final bool allowComments;
   final VoidCallback? onOpenComments;
@@ -93,6 +99,7 @@ class _PostCardState extends State<PostCard> {
               postId: _post.id,
               media: _post.media,
               displayUrls: widget.displayUrls,
+              failed: widget.mediaFailed,
               onDoubleTapLove: () => _reactLove(),
               onTap: () => _openPost(),
             ),
