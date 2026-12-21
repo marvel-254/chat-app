@@ -1,9 +1,11 @@
 import 'dart:async';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../models/group.dart';
 import '../navigation/app_destinations.dart';
@@ -16,6 +18,7 @@ import '../ui/motion.dart';
 import '../ui/states.dart';
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/cached_image.dart';
+import '../widgets/feature_nudge.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   final String groupId;
@@ -41,6 +44,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   bool _busy = false;
   String? _error;
   StreamSubscription<void>? _changesSub;
+  StreamSubscription<List<GroupAnnouncement>>? _announcementsSub;
+  StreamSubscription<List<GroupEvent>>? _eventsSub;
+  StreamSubscription<List<GroupTopic>>? _topicsSub;
+  StreamSubscription<List<GroupMedia>>? _mediaSub;
 
   @override
   void initState() {
@@ -49,11 +56,28 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     _changesSub = Groups.watchGroupChanges(widget.groupId).listen((_) {
       if (mounted) unawaited(_load(showSpinner: false));
     });
+    _announcementsSub =
+        Groups.watchGroupAnnouncements(widget.groupId).listen((_) {
+      if (mounted) unawaited(_loadAnnouncements(showSpinner: false));
+    });
+    _eventsSub = Groups.watchGroupEvents(widget.groupId).listen((_) {
+      if (mounted) unawaited(_loadEvents(showSpinner: false));
+    });
+    _topicsSub = Groups.watchGroupTopics(widget.groupId).listen((_) {
+      if (mounted) unawaited(_loadTopics(showSpinner: false));
+    });
+    _mediaSub = Groups.watchGroupMedia(widget.groupId).listen((_) {
+      if (mounted) unawaited(_loadMedia(showSpinner: false));
+    });
   }
 
   @override
   void dispose() {
     _changesSub?.cancel();
+    _announcementsSub?.cancel();
+    _eventsSub?.cancel();
+    _topicsSub?.cancel();
+    _mediaSub?.cancel();
     super.dispose();
   }
 
@@ -67,12 +91,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       ]);
       if (!mounted) return;
       final group = results[0] as ChatGroup?;
-      final invites = await Groups.invitesForGroup(widget.groupId);
+      final members = (results[1] as List).cast<ChatGroupMember>();
       if (!mounted) return;
       setState(() {
         _group = group;
-        _members = (results[1] as List).cast<ChatGroupMember>();
-        _invites = invites;
+        _members = members;
         _isLoading = false;
         _error = null;
       });
@@ -80,6 +103,75 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       if (!mounted) return;
       setState(() {
         _error = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadAnnouncements({bool showSpinner = true}) async {
+    if (!mounted) return;
+    if (showSpinner) setState(() => _isLoading = true);
+    try {
+      final announcements = await Groups._fetchGroupAnnouncements(widget.groupId);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      // Handle announcements updates silently
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadEvents({bool showSpinner = true}) async {
+    if (!mounted) return;
+    if (showSpinner) setState(() => _isLoading = true);
+    try {
+      final events = await Groups._fetchGroupEvents(widget.groupId);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadTopics({bool showSpinner = true}) async {
+    if (!mounted) return;
+    if (showSpinner) setState(() => _isLoading = true);
+    try {
+      final topics = await Groups._fetchGroupTopics(widget.groupId);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadMedia({bool showSpinner = true}) async {
+    if (!mounted) return;
+    if (showSpinner) setState(() => _isLoading = true);
+    try {
+      final media = await Groups._fetchGroupMedia(widget.groupId);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
         _isLoading = false;
       });
     }
@@ -155,6 +247,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   labelText: 'Group Name *',
                   border: OutlineInputBorder(),
                 ),
+                maxLines: 1,
+                textCapitalization: TextCapitalization.sentences,
               ),
               const SizedBox(height: 8),
               TextField(
@@ -165,6 +259,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   labelText: 'Description',
                   border: OutlineInputBorder(),
                 ),
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.done,
               ),
             ],
           ),
@@ -357,136 +453,238 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (widget.embedded) return _buildBody(context, embedded: true);
-    return ResponsiveAppShell(
-      title: _group?.name ?? 'Group',
-      navIndex: AppNav.groups,
-      showBottomNavigation: false,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        onPressed: () =>
-            context.canPop() ? context.pop() : context.go('/groups'),
-      ),
-      body: _buildBody(context, embedded: false),
-    );
-  }
+  /// Publish a new announcement
+  Future<void> _publishAnnouncement() async {
+    final contentController = TextEditingController();
+    final titleController = TextEditingController();
+    String? mediaPath;
+    String? mediaType;
 
-  Widget _buildBody(BuildContext context, {required bool embedded}) {
-    if (_isLoading) return const AppLoader();
-    if (_error != null) {
-      return AppErrorState(
-        title: "We couldn't load this group",
-        detail: _error!,
-        onRetry: _load,
-      );
-    }
-    final group = _group;
-    if (group == null) {
-      return AppEmptyState(
-        icon: Icons.group_off_outlined,
-        title: 'Group not found',
-        subtitle: 'It may have been deleted or you may no longer be a member.',
-        action: FilledButton(
-          onPressed: () => context.go('/groups'),
-          child: const Text('Back to Groups'),
-        ),
-      );
-    }
-    final me = Supa.currentUser?.id;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _GroupHeader(
-          group: group,
-          onEdit: group.isAdmin ? _editGroup : null,
-          onChangeAvatar: group.isAdmin ? _changeAvatar : null,
-          onOpenChat: group.conversationId == null
-              ? null
-              : () => context.push('/chat/${group.conversationId}'),
-        ),
-        if (group.isAdmin) ...[
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: _busy ? null : _inviteMember,
-            icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('Invite member'),
-          ),
-        ],
-        if (group.isAdmin && _invites.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text('Pending invitations',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (final invite in _invites)
-            ListTile(
-              key: ValueKey(invite.inviteId),
-              contentPadding: EdgeInsets.zero,
-              leading: const CircleAvatar(child: Icon(Icons.mail_outline)),
-              title: Text(invite.inviteeName),
-              subtitle: const Text('Invited'),
-              trailing: TextButton(
-                onPressed: _busy ? null : () => _revokeInvite(invite),
-                child: const Text('Cancel invite'),
+    // Show media picker
+    final mediaSelected = await showDialog<bool>(
+      context: context,
+      builder: (context) => _AnnouncementMediaPicker(),
+    );
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Publish Announcement'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Title (optional)',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 1,
               ),
-            ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: contentController,
+                decoration: const InputDecoration(
+                  labelText: 'Announcement content *',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 5,
+              ),
+              if (mediaSelected == true) ...[
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: const Icon(Icons.image),
+                  title: const Text('Add media'),
+                  onTap: () async {
+                    // Handle media selection
+                    Navigator.pop(context, true);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (contentController.text.trim().isEmpty) return;
+              Navigator.pop(context, true);
+            },
+            child: const Text('Publish'),
+          ),
         ],
-        const SizedBox(height: 20),
-        Text('Members (${_members.length})',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        for (final entry in _members.asMap().entries)
-          FadeSlideIn(
-            key: ValueKey('member-${entry.value.userId}'),
-            index: entry.key.clamp(0, 6),
-            child: _MemberTile(
-              member: entry.value,
-              isMe: entry.value.userId == me,
-              group: group,
-              busy: _busy,
-              onRemove: () => _removeMember(entry.value),
-              onSetRole: (role) => _setRole(entry.value, role),
-              onTransfer: () => _transferOwnership(entry.value),
-            ),
-          ),
-        if (!embedded) const SizedBox(height: 24),
-        if (embedded) const SizedBox(height: 24),
-        if (group.isOwner)
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _deleteGroup,
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Delete group'),
-          )
-        else
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _leaveGroup,
-            icon: const Icon(Icons.logout),
-            label: const Text('Leave group'),
-          ),
-        const SizedBox(height: 24),
-      ],
+      ),
+    );
+    if (saved == true) {
+      await _runAction(
+        () => Groups.createAnnouncement(
+          widget.groupId,
+          title: titleController.text.trim(),
+          content: contentController.text.trim(),
+          mediaPath: mediaPath,
+          mediaType: mediaType,
+        ),
+        success: 'Announcement published',
+      );
+    }
+    titleController.dispose();
+    contentController.dispose();
+  }
+
+  /// Acknowledge an announcement
+  Future<void> _acknowledgeAnnouncement(String announcementId) async {
+    await _runAction(
+      () => Groups.acknowledgeAnnouncement(widget.groupId, announcementId),
+      success: 'You have acknowledged this announcement',
     );
   }
-}
 
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({
-    required this.group,
-    this.onEdit,
-    this.onChangeAvatar,
-    this.onOpenChat,
-  });
+  /// Create a new group event
+  Future<void> _createGroupEvent() async {
+    final titleController = TextEditingController();
+    final descriptionController = TextEditingController();
+    DateTime? startDateTime;
+    DateTime? endDateTime;
+    String? timezone;
+    String? location;
+    String? onlineMeetingUrl;
+    bool plusOneSupport = false;
+    int? attendanceLimit;
 
-  final ChatGroup group;
-  final VoidCallback? onEdit;
-  final VoidCallback? onChangeAvatar;
-  final VoidCallback? onOpenChat;
+    // Show date/time pickers
+    final selected = await showDialog<bool>(
+      context: context,
+      builder: (context) => _GroupEventForm(
+        onStartSelected: (date) {
+          startDateTime = date;
+        },
+        onEndSelected: (date) {
+          endDateTime = date;
+        },
+        onTimezoneSelected: (tz) {
+          timezone = tz;
+        },
+        onLocationEntered: (loc) {
+          location = loc;
+        },
+        onOnlineMeetingEntered: (url) {
+          onlineMeetingUrl = url;
+        },
+        onPlusOneToggled: (value) {
+          plusOneSupport = value;
+        },
+        onAttendanceLimitEntered: (limit) {
+          attendanceLimit = limit;
+        },
+      ),
+    );
 
-  @override
-  Widget build(BuildContext context) {
-    final avatarUrl = Groups.avatarUrl(group.avatarPath);
+    if (selected == true && startDateTime != null) {
+      await _runAction(
+        () => Groups.createGroupEvent(
+          widget.groupId,
+          title: titleController.text,
+          description: descriptionController.text,
+          startDateTime: startDateTime!,
+          endDateTime: endDateTime ?? startDateTime!.add(const Duration(hours: 2)),
+          timezone: timezone,
+          location: location,
+          onlineMeetingUrl: onlineMeetingUrl,
+          creatorId: Supa.currentUser?.id ?? '',
+          plusOneSupport: plusOneSupport,
+          attendanceLimit: attendanceLimit,
+        ),
+        success: 'Event created',
+      );
+    }
+  }
+
+  /// RSVP to an event
+  Future<void> _rsvpEvent(String eventId, RSVPState rsvpState) async {
+    await _runAction(
+      () => Groups.setEventRsvp(widget.groupId, eventId, rsvpState),
+      success: 'RSVP updated',
+    );
+  }
+
+  /// Create a new discussion topic
+  Future<void> _createTopic() async {
+    final nameController = TextEditingController();
+    final descriptionController = TextEditingController();
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Create Topic'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Topic name *',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 1,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Description (optional)',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (nameController.text.trim().isEmpty) return;
+              Navigator.pop(context, true);
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      await _runAction(
+        () => Groups.createGroupTopic(
+          widget.groupId,
+          name: nameController.text.trim(),
+          description: descriptionController.text.trim(),
+        ),
+        success: 'Topic created',
+      );
+    }
+    nameController.dispose();
+    descriptionController.dispose();
+  }
+
+  /// Switch to a topic
+  void _switchTopic(GroupTopic topic) {
+    // Navigate to topic-specific chat
+    context.push('/groups/${_group!.id}/topic/${topic.id}');
+  }
+
+  /// Build the group header with pulse overview
+  Widget _buildGroupPulseHeader(BuildContext context) {
+    final group = _group;
+    if (group == null) return const SizedBox.shrink();
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -497,19 +695,22 @@ class _GroupHeader extends StatelessWidget {
         ),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // Group avatar
           Stack(
             children: [
               GestureDetector(
-                onTap: onChangeAvatar,
+                onTap: () => _changeAvatar(),
                 child: CircleAvatar(
                   radius: 44,
                   backgroundColor: app_colors.P.surfaceHigh,
-                  backgroundImage:
-                      avatarUrl == null ? null : cachedImageProvider(avatarUrl),
-                  child: avatarUrl == null
+                  backgroundImage: _group.avatarUrl == null
+                      ? null
+                      : cachedImageProvider(_group.avatarUrl),
+                  child: _group.avatarUrl == null
                       ? Text(
-                          _initials(group.name),
+                          _initials(_group.name),
                           style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w700,
@@ -541,6 +742,7 @@ class _GroupHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          // Group name
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -551,18 +753,19 @@ class _GroupHeader extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
               ),
-              if (onEdit != null) ...[
+              if (group.isAdmin) ...[
                 const SizedBox(width: 4),
                 IconButton(
                   tooltip: 'Edit group',
-                  onPressed: onEdit,
+                  onPressed: _editGroup,
                   icon: const Icon(Icons.edit_outlined, size: 20),
                 ),
               ],
             ],
           ),
+          const SizedBox(height: 4),
+          // Description
           if (group.description?.isNotEmpty == true) ...[
-            const SizedBox(height: 4),
             Text(
               group.description!,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -572,259 +775,233 @@ class _GroupHeader extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
+          // Member count and status
           Text(
             '${group.memberCount} ${group.memberCount == 1 ? 'member' : 'members'} · Private group',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
-          if (onOpenChat != null) ...[
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onOpenChat,
-              icon: const Icon(Icons.chat_bubble_outline),
-              label: const Text('Open group chat'),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MemberTile extends StatelessWidget {
-  const _MemberTile({
-    required this.member,
-    required this.isMe,
-    required this.group,
-    required this.busy,
-    required this.onRemove,
-    required this.onSetRole,
-    required this.onTransfer,
-  });
-
-  final ChatGroupMember member;
-  final bool isMe;
-  final ChatGroup group;
-  final bool busy;
-  final VoidCallback onRemove;
-  final ValueChanged<String> onSetRole;
-  final VoidCallback onTransfer;
-
-  bool get _canRemove {
-    if (isMe || member.isOwner) return false;
-    if (group.isOwner) return true;
-    return group.isAdmin && member.role == 'member';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final avatarUrl = member.avatarUrl;
-    final canManage = !isMe && !busy && group.isOwner && !member.isOwner;
-    final items = <PopupMenuEntry<String>>[
-      if (canManage && member.role == 'member')
-        const PopupMenuItem(value: 'promote', child: Text('Make admin')),
-      if (canManage && member.role == 'admin')
-        const PopupMenuItem(value: 'demote', child: Text('Make member')),
-      if (canManage)
-        const PopupMenuItem(
-          value: 'transfer',
-          child: Text('Transfer ownership'),
-        ),
-      if (_canRemove)
-        const PopupMenuItem(
-          value: 'remove',
-          child: Text('Remove from group'),
-        ),
-    ];
-    return ListTile(
-      key: ValueKey(member.userId),
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundImage:
-            avatarUrl == null ? null : cachedImageProvider(avatarUrl),
-        child: avatarUrl == null ? Text(_initials(member.displayName)) : null,
-      ),
-      title: Row(
-        children: [
-          Flexible(
-            child: Text(
-              isMe ? '${member.displayName} (you)' : member.displayName,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          AnimatedSwitcher(
-            duration: reduceMotionOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 150),
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: animation.drive(Tween<double>(begin: 0.9, end: 1)),
-                child: child,
-              ),
-            ),
-            child: member.isOwner || member.role == 'admin'
-                ? Row(
-                    key: ValueKey(member.isOwner ? 'owner' : 'admin'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          member.isOwner ? 'Owner' : 'Admin',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : const SizedBox.shrink(key: ValueKey('member')),
-          ),
-        ],
-      ),
-      subtitle: member.username.isEmpty ? null : Text('@${member.username}'),
-      trailing: items.isEmpty
-          ? null
-          : PopupMenuButton<String>(
-              enabled: !busy,
-              onSelected: (value) {
-                switch (value) {
-                  case 'promote':
-                    onSetRole('admin');
-                  case 'demote':
-                    onSetRole('member');
-                  case 'transfer':
-                    onTransfer();
-                  case 'remove':
-                    onRemove();
-                }
-              },
-              itemBuilder: (_) => items,
-            ),
-    );
-  }
-}
-
-class _UserPickerDialog extends StatefulWidget {
-  const _UserPickerDialog();
-
-  @override
-  State<_UserPickerDialog> createState() => _UserPickerDialogState();
-}
-
-class _UserPickerDialogState extends State<_UserPickerDialog> {
-  final _controller = TextEditingController();
-  List<Profile> _results = [];
-  bool _searching = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search() async {
-    final term = _controller.text.trim();
-    if (term.isEmpty) return;
-    setState(() => _searching = true);
-    try {
-      final rows = await Supa.searchUsers(term, limit: 6);
-      if (mounted) setState(() => _results = rows);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Search failed: ${friendlyErrorMessage(e)}')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _searching = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Invite member'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Username or name',
-                hintText: 'Search for a person',
-              ),
-              onSubmitted: (_) => _search(),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: _searching ? null : _search,
-                icon: const Icon(Icons.search, size: 18),
-                label: const Text('Search'),
-              ),
-            ),
-            if (_searching)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: LinearProgressIndicator(),
-              )
-            else
-              SizedBox(
-                height: 220,
-                child: ListView.builder(
-                  itemCount: _results.length,
-                  itemBuilder: (_, i) {
-                    final profile = _results[i];
-                    return ListTile(
-                      key: ValueKey(profile.id),
-                      leading: CircleAvatar(
-                        backgroundColor: app_colors.P.surfaceHigh,
-                        child: Text(_initials(profile.label)),
-                      ),
-                      title: Text(profile.label),
-                      onTap: () => Navigator.pop(context, profile),
-                    );
-                  },
+          const SizedBox(height: 16),
+          // Pulse overview chips
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              // Events chip
+              Chip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.calendar_today, size: 12),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${group.eventCount} events',
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  ],
                 ),
+                side: BorderSide.none,
+                backgroundColor: app_colors.P.primary.withValues(alpha: 0.1),
               ),
-          ],
-        ),
+              // Polls chip
+              Chip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.poll, size: 12),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${group.activePollCount} polls',
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  ],
+                ),
+                side: BorderSide.none,
+                backgroundColor: app_colors.P.primary.withValues(alpha: 0.1),
+              ),
+              // Topics chip
+              Chip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.topic, size: 12),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${group.topicCount} topics',
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  ],
+                ),
+                side: BorderSide.none,
+                backgroundColor: app_colors.P.primary.withValues(alpha: 0.1),
+              ),
+            ],
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-      ],
     );
   }
-}
 
-String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+'));
-  if (parts.isEmpty || parts.first.isEmpty) return '?';
-  if (parts.length == 1) {
-    return parts.first
-        .substring(0, parts.first.length.clamp(0, 2))
-        .toUpperCase();
+  Widget _buildPulseOverview() {
+    final group = _group;
+    if (group == null) return const SizedBox.shrink();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Upcoming events
+          if (group.eventCount > 0) ...[
+            const Text(
+              'Upcoming Events',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _getUpcomingEvents().length,
+                itemBuilder: (context, index) {
+                  final event = _getUpcomingEvents()[index];
+                  return _EventCard(event: event);
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Active polls
+          if (group.activePollCount > 0) ...[
+            const Text(
+              'Active Polls',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _getActivePolls().length,
+                itemBuilder: (context, index) {
+                  final poll = _getActivePolls()[index];
+                  return _PollSummaryCard(poll: poll);
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Announcements
+          if (group.isAnnouncementEnabled) ...[
+            const Text(
+              'Recent Announcements',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _AnnouncementsList(
+              groupId: widget.groupId,
+              onAcknowledge: _acknowledgeAnnouncement,
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Topics
+          if (group.topicCount > 0) ...[
+            const Text(
+              'Discussion Topics',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _TopicsList(
+              groupId: widget.groupId,
+              onTopicSelected: _switchTopic,
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Recent media
+          const Text(
+            'Recent Media',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+          ),
+            const SizedBox(height: 8),
+            _RecentMediaGrid(groupId: widget.groupId),
+            const SizedBox(height: 16),
+          ],
+        ],
+      ),
+    );
   }
-  return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+
+  List<GroupEvent> _getUpcomingEvents() {
+    // This would fetch from the stream; for now return empty
+    return [];
+  }
+
+  List<GroupEvent> _getActivePolls() {
+    // This would fetch active polls; for now return empty
+    return [];
+  }
+
+  /// Build members section
+  Widget _buildMembersSection() {
+    final me = Supa.currentUser?.id;
+    final group = _group;
+
+    if (group == null) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Members (${_members.length})',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final entry in _members.asMap().entries)
+            _MemberPulseTile(
+              member: entry.value,
+              isMe: entry.value.userId == me,
+              group: group,
+              busy: _busy,
+              onRemove: () => _removeMember(entry.value),
+              onSetRole: (role) => _setRole(entry.value, role),
+              onTransfer: () => _transferOwnership(entry.value),
+              onAcknowledge: (annId) => _acknowledgeAnnouncement(annId),
+            ),
+        ],
+      ),
+    );
+  }
 }
