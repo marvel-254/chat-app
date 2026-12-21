@@ -44,7 +44,12 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
     _loadFirst();
   }
 
+  /// Bumped on every full feed replacement so in-flight media-resolution
+  /// completions from an older snapshot can't overwrite a newer one.
+  int _feedGeneration = 0;
+
   Future<void> _loadFirst() async {
+    final generation = ++_feedGeneration;
     setState(() {
       _error = null;
       _loading = true;
@@ -67,7 +72,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         _hasMore = page.hasMore;
         _loading = false;
       });
-      await _resolveUrls(page.posts);
+      await _resolveUrls(page.posts, generation);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -98,7 +103,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         _hasMore = page.hasMore;
         _loading = false;
       });
-      await _resolveUrls(page.posts);
+      await _resolveUrls(page.posts, _feedGeneration);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -106,13 +111,15 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
     }
   }
 
-  /// Resolves signed URLs for a page and stores them per post id.
-  Future<void> _resolveUrls(List<BroPost> posts) async {
+  /// Resolves signed URLs for a page and stores them per post id. Writes are
+  /// skipped when the feed has since been replaced (generation mismatch) so a
+  /// slow completion from an older snapshot can't overwrite a newer one.
+  Future<void> _resolveUrls(List<BroPost> posts, int generation) async {
     for (final p in posts) {
       if (_urls[p.id]?.isNotEmpty ?? false) continue;
       try {
         final urls = await PostsApi.postMediaUrls(p.media);
-        if (!mounted) return;
+        if (!mounted || generation != _feedGeneration) return;
         setState(() => _urls[p.id] = urls);
       } catch (e) {
         // One unresolvable image must not blank the rest of the feed: leave
@@ -237,13 +244,19 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 
   void _onReactionSettled(BroPost post) {
-    // Merge the authoritative reaction into the feed item by id, preserving
-    // the rest of the list without a full rebuild of sibling cards.
+    // Merge only the reaction fields the server just confirmed into the current
+    // row, so a settled reaction can't clobber newer fields (caption/media/
+    // counts) that a concurrent reload may have replaced.
     final i = _posts.indexWhere((p) => p.id == post.id);
     if (i == -1) return;
-    final updated = List<BroPost>.from(_posts);
-    updated[i] = post;
-    setState(() => _posts..clear()..addAll(updated));
+    final current = _posts[i];
+    final updated = current.copyWith(
+      reactionCount: post.reactionCount,
+      myReaction: post.myReaction,
+    );
+    setState(() {
+      _posts[i] = updated;
+    });
   }
 }
 

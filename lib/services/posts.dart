@@ -207,15 +207,22 @@ abstract final class PostsApi {
   /// Delete a post and, best-effort, its storage objects. RLS restricts to
   /// the owner.
   static Future<void> deletePost(BroPost post) async {
-    // Before removing this post's media objects, check they are not still
+    // Before removing this post's media objects, verify they are not still
     // referenced by another live post (the DB doesn't enforce exclusive media
     // references, and createPost can reuse keys). Deleting a shared object
-    // would break the other post's images. Post media normally uses unique
-    // keys, but this guards the contract.
+    // would break the other post's images.
+    //
+    // FAIL CLOSED: only delete media when the reference check completes
+    // successfully. If the lookup errors or is inconclusive, we skip storage
+    // cleanup entirely and leave the objects for a safe orphan sweep — better
+    // an orphan than a broken image on another post.
     final stillReferenced = await _mediaStillReferencedByOtherPosts(post);
+    if (stillReferenced == null) {
+      // Couldn't verify references; do not risk deleting shared media.
+      await _client.from('posts').delete().eq('id', post.id);
+      return;
+    }
     await _client.from('posts').delete().eq('id', post.id);
-    // Remove only objects not referenced elsewhere; leave shared ones for the
-    // owner of the remaining post (or a separate orphan cleanup).
     final removable = <PostMedia>[
       for (final m in post.media)
         if (!stillReferenced.contains(m.path)) m,
@@ -224,29 +231,38 @@ abstract final class PostsApi {
   }
 
   /// Paths among [post.media] still referenced by a different post of the same
-  /// author (i.e. must not be deleted with this post).
-  static Future<Set<String>> _mediaStillReferencedByOtherPosts(
+  /// author (i.e. must not be deleted with this post). Returns null when the
+  /// lookup failed or was truncated, so callers can fail closed.
+  static Future<Set<String>?> _mediaStillReferencedByOtherPosts(
     BroPost post,
   ) async {
     try {
-      final rows = await _client
-          .from('posts')
-          .select('media')
-          .eq('user_id', post.userId)
-          .neq('id', post.id);
       final referenced = <String>{};
-      for (final row in rows) {
-        final media = (row['media'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-        for (final m in media) {
-          final p = m['path']?.toString();
-          if (p != null && p.isNotEmpty) referenced.add(p);
+      // Paginate to avoid the API row cap silently missing references.
+      const pageSize = 1000;
+      var from = 0;
+      while (true) {
+        final rows = await _client
+            .from('posts')
+            .select('media')
+            .eq('user_id', post.userId)
+            .neq('id', post.id)
+            .range(from, from + pageSize - 1);
+        if (rows.isEmpty) break;
+        for (final row in rows) {
+          final media =
+              (row['media'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+          for (final m in media) {
+            final p = m['path']?.toString();
+            if (p != null && p.isNotEmpty) referenced.add(p);
+          }
         }
+        if (rows.length < pageSize) break;
+        from += pageSize;
       }
       return referenced;
     } catch (_) {
-      // If we can't verify references, be conservative and keep this post's
-      // objects (they'll be orphaned rather than break another post).
-      return <String>{};
+      return null; // inconclusive -> caller fails closed
     }
   }
 
