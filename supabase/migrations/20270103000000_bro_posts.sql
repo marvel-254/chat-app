@@ -62,19 +62,41 @@ create table if not exists public.posts (
   -- Media must be private-bucket object keys (relative paths), never remote
   -- URLs: the private bucket + owner-bound read policy is the whole trust
   -- model, so a remote URL would bypass it and leak the viewer's connection.
-  constraint posts_media_private_keys check (
-    media = '[]'::jsonb or not exists (
-      select 1
-      from jsonb_array_elements(media) m
-      where (m->>'path') ~ '^(https?:)?//'
-         or (m->>'path') ~ '^[a-zA-Z][a-zA-Z0-9+.-]*:'
-    )
-  )
+  -- Remote-URL rejection for posts.media is enforced by the
+  -- posts_media_no_remote_urls trigger below: PostgreSQL disallows subqueries
+  -- in CHECK constraints, so the guard is a row trigger, not a table check.
 );
 
 create index if not exists posts_created_at_idx on public.posts (created_at desc);
 create index if not exists posts_user_created_idx
   on public.posts (user_id, created_at desc);
+
+-- Reject remote URLs in posts.media: post media must be private-bucket object
+-- keys (relative paths), never absolute URLs. PostgreSQL forbids subqueries in
+-- CHECK constraints, so this is enforced by a row trigger.
+create or replace function public.posts_media_no_remote_urls()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.media is not null
+     and jsonb_typeof(new.media) = 'array'
+     and exists (
+       select 1 from jsonb_array_elements(new.media) m
+       where (m->>'path') ~ '^(https?:)?//'
+          or (m->>'path') ~ '^[a-zA-Z][a-zA-Z0-9+.-]*:'
+     )
+  then
+    raise exception 'post media must be private-bucket object keys (no remote URLs)'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger posts_media_no_remote_urls_trg
+  before insert or update of media on public.posts
+  for each row execute function public.posts_media_no_remote_urls();
 
 -- Audience predicate shared by all post tables and storage RLS.
 create or replace function public.posts_visible_to(p public.posts, viewer uuid)
@@ -114,117 +136,6 @@ create policy "Viewers read post media"
 
 -- Feed fetch: returns posts the viewer may see with author + aggregates in
 -- one round trip (no N+1 profile or reaction-count queries).
-create or replace function public.get_posts_feed(
-  p_viewer uuid,
-  p_limit int default 20,
-  p_before timestamptz default null,
-  p_for_user uuid default null
-)
-returns table (
-  id uuid,
-  user_id uuid,
-  caption text,
-  image_description text,
-  media jsonb,
-  visibility text,
-  created_at timestamptz,
-  updated_at timestamptz,
-  author_username text,
-  author_display_name text,
-  author_avatar_url text,
-  reaction_count bigint,
-  my_reaction text,
-  comment_count bigint,
-  viewer_has_saved boolean
-)
-language sql
-stable
-as $$
-  select
-    p.id,
-    p.user_id,
-    p.caption,
-    p.image_description,
-    p.media,
-    p.visibility,
-    p.created_at,
-    p.updated_at,
-    pr.username,
-    pr.display_name,
-    pr.avatar_url,
-    count(distinct r.id) as reaction_count,
-    (select r2.emoji from public.post_reactions r2
-      where r2.post_id = p.id and r2.user_id = p_viewer limit 1) as my_reaction,
-    count(distinct c.id) as comment_count,
-    (exists (
-      select 1 from public.post_saves s
-      where s.post_id = p.id and s.user_id = p_viewer
-    )) as viewer_has_saved
-  from public.posts p
-  left join public.post_reactions r on r.post_id = p.id
-  left join public.post_comments c on c.post_id = p.id
-  left join public.visible_profiles pr on pr.id = p.user_id
-  where public.posts_visible_to(p, p_viewer)
-    and (p_for_user is null or p.user_id = p_for_user)
-    and (p_before is null or p.created_at < p_before)
-  group by p.id, pr.username, pr.display_name, pr.avatar_url
-  order by p.created_at desc
-  limit least(greatest(p_limit, 1), 100)
-$$;
-
--- Single post fetch with the same aggregates (detail view, deep link).
-create or replace function public.get_post(p_post_id uuid, p_viewer uuid)
-returns table (
-  id uuid,
-  user_id uuid,
-  caption text,
-  image_description text,
-  media jsonb,
-  visibility text,
-  created_at timestamptz,
-  updated_at timestamptz,
-  author_username text,
-  author_display_name text,
-  author_avatar_url text,
-  reaction_count bigint,
-  my_reaction text,
-  comment_count bigint,
-  viewer_has_saved boolean
-)
-language sql
-stable
-as $$
-  -- Resolve the EXACT requested post under the audience policy. We do NOT go
-  -- through get_posts_feed's limit-1 "author newest" shortcut, which could
-  -- return an empty result when p_post_id isn't the author's newest visible
-  -- post (a false 'Post not found').
-  select p.id,
-         p.user_id,
-         p.caption,
-         p.image_description,
-         p.media,
-         p.visibility,
-         p.created_at,
-         p.updated_at,
-         pr.username,
-         pr.display_name,
-         pr.avatar_url,
-         (select count(*) from public.post_reactions r
-           where r.post_id = p.id)::bigint as reaction_count,
-         (select r2.emoji from public.post_reactions r2
-           where r2.post_id = p.id and r2.user_id = p_viewer limit 1) as my_reaction,
-         (select count(*) from public.post_comments c
-           where c.post_id = p.id)::bigint as comment_count,
-         exists (
-           select 1 from public.post_saves s
-           where s.post_id = p.id and s.user_id = p_viewer
-         ) as viewer_has_saved
-  from public.posts p
-  left join public.visible_profiles pr on pr.id = p.user_id
-  where p.id = p_post_id
-    and public.posts_visible_to(p, p_viewer)
-$$;
-
 alter table public.posts enable row level security;
 
 create policy "Posts visible"
@@ -425,6 +336,118 @@ create policy "Users remove own saves"
   using (user_id = auth.uid());
 
 -- Saved posts feed (own bookmarks) with author + counts.
+create or replace function public.get_posts_feed(
+  p_viewer uuid,
+  p_limit int default 20,
+  p_before timestamptz default null,
+  p_for_user uuid default null
+)
+returns table (
+  id uuid,
+  user_id uuid,
+  caption text,
+  image_description text,
+  media jsonb,
+  visibility text,
+  created_at timestamptz,
+  updated_at timestamptz,
+  author_username text,
+  author_display_name text,
+  author_avatar_url text,
+  reaction_count bigint,
+  my_reaction text,
+  comment_count bigint,
+  viewer_has_saved boolean
+)
+language sql
+stable
+as $$
+  select
+    p.id,
+    p.user_id,
+    p.caption,
+    p.image_description,
+    p.media,
+    p.visibility,
+    p.created_at,
+    p.updated_at,
+    pr.username,
+    pr.display_name,
+    pr.avatar_url,
+    count(distinct r.id) as reaction_count,
+    (select r2.emoji from public.post_reactions r2
+      where r2.post_id = p.id and r2.user_id = p_viewer limit 1) as my_reaction,
+    count(distinct c.id) as comment_count,
+    (exists (
+      select 1 from public.post_saves s
+      where s.post_id = p.id and s.user_id = p_viewer
+    )) as viewer_has_saved
+  from public.posts p
+  left join public.post_reactions r on r.post_id = p.id
+  left join public.post_comments c on c.post_id = p.id
+  left join public.visible_profiles pr on pr.id = p.user_id
+  where public.posts_visible_to(p, p_viewer)
+    and (p_for_user is null or p.user_id = p_for_user)
+    and (p_before is null or p.created_at < p_before)
+  group by p.id, pr.username, pr.display_name, pr.avatar_url
+  order by p.created_at desc
+  limit least(greatest(p_limit, 1), 100)
+$$;
+
+-- Single post fetch with the same aggregates (detail view, deep link).
+create or replace function public.get_post(p_post_id uuid, p_viewer uuid)
+returns table (
+  id uuid,
+  user_id uuid,
+  caption text,
+  image_description text,
+  media jsonb,
+  visibility text,
+  created_at timestamptz,
+  updated_at timestamptz,
+  author_username text,
+  author_display_name text,
+  author_avatar_url text,
+  reaction_count bigint,
+  my_reaction text,
+  comment_count bigint,
+  viewer_has_saved boolean
+)
+language sql
+stable
+as $$
+  -- Resolve the EXACT requested post under the audience policy. We do NOT go
+  -- through get_posts_feed's limit-1 "author newest" shortcut, which could
+  -- return an empty result when p_post_id isn't the author's newest visible
+  -- post (a false 'Post not found').
+  select p.id,
+         p.user_id,
+         p.caption,
+         p.image_description,
+         p.media,
+         p.visibility,
+         p.created_at,
+         p.updated_at,
+         pr.username,
+         pr.display_name,
+         pr.avatar_url,
+         (select count(*) from public.post_reactions r
+           where r.post_id = p.id)::bigint as reaction_count,
+         (select r2.emoji from public.post_reactions r2
+           where r2.post_id = p.id and r2.user_id = p_viewer limit 1) as my_reaction,
+         (select count(*) from public.post_comments c
+           where c.post_id = p.id)::bigint as comment_count,
+         exists (
+           select 1 from public.post_saves s
+           where s.post_id = p.id and s.user_id = p_viewer
+         ) as viewer_has_saved
+  from public.posts p
+  left join public.visible_profiles pr on pr.id = p.user_id
+  where p.id = p_post_id
+    and public.posts_visible_to(p, p_viewer)
+$$;
+
+
 create or replace function public.get_saved_posts(
   p_viewer uuid,
   p_limit int default 20,
