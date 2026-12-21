@@ -25,9 +25,14 @@ abstract final class PostsApi {
   /// Signed URLs are authorization-bound to the requesting user, and a signing
   /// request that starts under one user must never land in the cache for a
   /// later, different user (the auth can change while the request is in flight).
-  /// We therefore key entries by user and re-validate the owner on write.
-  static final Map<String, String?> _mediaUrlCache = <String, String?>{};
+  /// We therefore key entries by user, re-validate the owner on write, and store
+  /// the URL alongside its expiry so a long-lived session re-signs before the
+  /// 1-hour signature lapses instead of serving a dead URL.
+  static final Map<String, _CachedUrl> _mediaUrlCache = <String, _CachedUrl>{};
   static String? _cacheUserId;
+
+  /// Signed URL + the absolute time it stops being valid (mint time + TTL).
+  static const int _mediaUrlTtlSeconds = 3600;
 
   static void clearMediaUrlCache() {
     _mediaUrlCache.clear();
@@ -50,15 +55,25 @@ abstract final class PostsApi {
     final out = <String?>[];
     for (final m in media) {
       final cached = _mediaUrlCache[m.path];
-      if (cached != null) {
-        out.add(cached);
+      final expired = cached == null ||
+          DateTime.now().isAfter(cached.expiresAt) ||
+          _cacheUserId != user;
+      if (!expired) {
+        out.add(cached.url);
         continue;
       }
       final url = await postMediaUrl(m.path);
+      if (url == null) {
+        out.add(null);
+        continue;
+      }
       // If the signed-in user changed while this request was in flight, drop
       // the result instead of caching it under the new identity.
       if (_currentUserId() != user) continue;
-      _mediaUrlCache[m.path] = url;
+      _mediaUrlCache[m.path] = _CachedUrl(
+        url,
+        DateTime.now().add(const Duration(seconds: _mediaUrlTtlSeconds)),
+      );
       out.add(url);
     }
     return out;
@@ -490,4 +505,13 @@ abstract final class PostsApi {
         .eq('user_id', me);
     return false;
   }
+}
+
+/// A cached signed media URL together with the absolute time it expires, so the
+/// feed can refresh before the signature lapses.
+class _CachedUrl {
+  const _CachedUrl(this.url, this.expiresAt);
+
+  final String url;
+  final DateTime expiresAt;
 }

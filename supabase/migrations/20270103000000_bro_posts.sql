@@ -58,7 +58,7 @@ create table if not exists public.posts (
   constraint posts_caption_length check (caption is null or char_length(caption) <= 2200),
   constraint posts_image_description_length check (
     image_description is null or char_length(image_description) <= 2000
-  ),
+  )
   -- Media must be private-bucket object keys (relative paths), never remote
   -- URLs: the private bucket + owner-bound read policy is the whole trust
   -- model, so a remote URL would bypass it and leak the viewer's connection.
