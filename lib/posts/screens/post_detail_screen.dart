@@ -84,8 +84,22 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Future<void> _refresh() async {
     final post = await PostsApi.fetchPost(widget.postId);
     if (!mounted) return;
+    // Re-resolve media for the freshly fetched post so a refresh never shows
+    // new text/caption paired with the previous version's cached photos.
+    List<String?> urls;
+    if (post == null) {
+      urls = const <String?>[];
+    } else {
+      try {
+        urls = await PostsApi.postMediaUrls(post.media);
+      } catch (_) {
+        urls = _urls; // keep the last known-good URLs on a signing failure
+      }
+    }
+    if (!mounted) return;
     setState(() {
       _post = post;
+      _urls = urls;
       _error = post == null ? 'Post not found' : null;
     });
   }

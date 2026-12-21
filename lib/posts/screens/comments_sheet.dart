@@ -110,8 +110,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
       if (!_disposed && mounted) {
         setState(() => _error = friendlyErrorMessage(e,
             fallback: "Couldn't post your comment. Try again."));
-        // Restore the composer text so the user can retry without retyping.
+        // Restore the composer text AND the reply target so a retry re-sends
+        // to the same parent instead of silently publishing a top-level reply.
         _composer.text = text;
+        _replyingTo = parent;
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
