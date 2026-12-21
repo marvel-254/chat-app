@@ -60,24 +60,30 @@
        The CanvasKit WASM variant is chosen at runtime, so it is not preloaded. -->
   <link rel="preload" href="main.dart.js" as="script">
 
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body, #app-root { height: 100%; width: 100%; overflow: hidden; }
-    body { background: #08090D; color: #F5F4F8; font-family: 'Geist', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-    .app-loading { display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; gap: 24px; }
-    .app-loading svg { width: 48px; height: 48px; animation: spin 1s linear infinite; color: #D4FF00; }
-    .app-loading p { color: #A8A5B8; font-size: 14px; }
-    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  </style>
+  <!-- Branded application entry experience (dark-first, logo reveal, minimal
+       atmospheric motion). Loaded before Flutter so there is never a blank
+       or spinner-only first paint. -->
+  <link rel="stylesheet" href="css/app-splash.css">
 </head>
 <body>
   <div id="app-root">
-    <div class="app-loading" role="status" aria-label="Loading BRO">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
-        <path d="M12 2a10 10 0 0 1 10 10" stroke-opacity="1" stroke-dasharray="31.4 31.4" stroke-dashoffset="0"/>
-      </svg>
-      <p>Loading BRO…</p>
+    <div class="splash-backdrop" aria-hidden="true">
+      <div class="splash-halo"></div>
+      <div class="splash-motes"></div>
+    </div>
+
+    <div class="splash" role="status" aria-live="polite" aria-label="Loading BRO">
+      <div class="splash-logo-sweep is-sweep">
+        <img class="splash-logo" src="assets/branding/bro/logo.svg" alt="BRO" width="128" height="128">
+      </div>
+      <p class="splash-tagline">A calmer place for your <strong>conversations</strong></p>
+      <div class="splash-progress" aria-hidden="true"></div>
+
+      <div class="splash-status">
+        <span class="splash-dot" aria-hidden="true"></span>
+        <span class="splash-status-text"></span>
+      </div>
+      <button type="button" class="splash-retry">Try again</button>
     </div>
   </div>
 
@@ -90,17 +96,7 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
-  <script>
-    // Remove the static loader once Flutter has painted its first frame.
-    function hideFlutterLoader() {
-      var root = document.getElementById('app-root');
-      if (root) root.remove();
-    }
-    window.addEventListener('flutter-first-frame', hideFlutterLoader);
-    new MutationObserver(function () {
-      if (document.querySelector('flutter-view')) hideFlutterLoader();
-    }).observe(document.body, { childList: true, subtree: true });
-  </script>
+  <script src="js/app-splash.js" defer></script>
   <script>
     // Register PWA service worker for offline caching.
     if ('serviceWorker' in navigator) {

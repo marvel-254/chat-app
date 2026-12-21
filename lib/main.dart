@@ -49,6 +49,7 @@ import 'screens/profile/user_profile_screen.dart';
 import 'screens/settings/friendship_timeline_screen.dart';
 import 'routes/settings_routes.dart';
 import 'routes/notification_routes.dart';
+import 'services/app_boot_bridge.dart';
 
 // Set the restart callback so auth_gate.dart can restart the app without importing BroApp
 void _restartApp() {
@@ -68,6 +69,7 @@ void main() async {
 
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  reportBootStage('network');
   final uri = Uri.tryParse(supabaseUrl);
   if (uri == null ||
       !uri.hasAuthority ||
@@ -80,6 +82,7 @@ void main() async {
   }
 
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+  reportBootStage('init');
   await onboarding.loadOnboardingStatus();
   await ThemeModeService.init();
   await AppearanceSettingsService.init();
