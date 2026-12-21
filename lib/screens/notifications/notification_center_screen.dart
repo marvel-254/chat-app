@@ -7,6 +7,7 @@ import '../../services/notification_events.dart';
 import '../../services/notification_policy.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
+import '../../ui/states.dart';
 import '../../widgets/responsive_app_shell.dart';
 
 /// Layer 3 — the persistent in-app notification center.
@@ -225,62 +226,30 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
   Widget _buildBody(ThemeData theme) {
     if (_loading) {
-      return const Center(child: Padding(
-        padding: EdgeInsets.all(40),
-        child: CircularProgressIndicator(),
-      ));
-    }
-    if (_error != null && _events.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline,
-                  size: 44, color: theme.colorScheme.error),
-              const SizedBox(height: 12),
-              Text('Could not load your notifications'),
-              const SizedBox(height: 8),
-              Text(
-                friendlyErrorMessage(_error!),
-                style: TextStyle(
-                    color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => _load(initial: true),
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Retry'),
-              ),
-            ],
-          ),
+          padding: EdgeInsets.all(40),
+          child: BroSpinner(),
         ),
       );
     }
+    if (_error != null && _events.isEmpty) {
+      return AppErrorState(
+        title: 'Could not load your notifications',
+        detail: friendlyErrorMessage(_error!),
+        onRetry: () => _load(initial: true),
+      );
+    }
     if (_events.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.notifications_none,
-                  size: 56,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
-              const SizedBox(height: 16),
-              Text(
-                'No notifications yet',
-                style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 8),
-              const Text(
+          padding: EdgeInsets.all(32),
+          child: AppEmptyState(
+            icon: Icons.notifications_none,
+            title: 'No notifications yet',
+            subtitle:
                 'Messages, calls, mentions and activity will appear here.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13),
-              ),
-            ],
+            showMascot: false,
           ),
         ),
       );
@@ -315,7 +284,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
         if (_loadingMore)
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            child: Center(child: BroSpinner()),
           ),
       ],
     );
