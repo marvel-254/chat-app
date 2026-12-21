@@ -5,57 +5,74 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
 import '../../services/linked_devices.dart';
+import '../../services/app_boot_bridge.dart';
 import '../../ui/errors.dart';
-import '../../ui/states.dart';
 import 'login_screen.dart';
-import 'widgets/bro_wordmark.dart';
+import 'widgets/bro_boot_surface.dart';
 
 /// Callback type for restarting the app (set by main.dart to avoid circular imports).
 RestartAppCallback? restartAppCallback;
 
 typedef RestartAppCallback = void Function();
 
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  /// One-shot guard so the splash handoff fires exactly once, when auth
+  /// settles, revealing the real screen (not the in-app boot surface).
+  bool _readySent = false;
+
+  void _markReady() {
+    if (_readySent) return;
+    _readySent = true;
+    appBootReady();
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<AuthState>(
       stream: Supa.authStateChanges,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  BroWordmark(fontSize: 22),
-                  SizedBox(height: 18),
-                  BroSpinner(size: 22),
-                ],
-              ),
-            ),
-          );
+          reportBootStage('restore');
+          return const BroBootSurface();
         }
         if (snapshot.hasError) {
+          _markReady();
           return _AuthErrorState(error: friendlyErrorMessage(snapshot.error));
         }
         final event = snapshot.data?.event;
         if (event == AuthChangeEvent.passwordRecovery ||
             Supa.passwordRecoveryPending.value) {
           Supa.passwordRecoveryPending.value = true;
-          return const _RedirectPlaceholder(route: '/reset-password');
+          return _RedirectPlaceholder(
+            route: '/reset-password',
+            onReady: _markReady,
+          );
         }
         final session = snapshot.data?.session;
         if (session != null) {
+          reportBootStage('auth');
           if (Supa.needsMfaChallenge()) {
-            return const _RedirectPlaceholder(route: '/mfa-challenge');
+            return _RedirectPlaceholder(
+              route: '/mfa-challenge',
+              onReady: _markReady,
+            );
           }
           // Ensure last_seen is recorded on cold start
           unawaited(Supa.recordLastSeen());
           unawaited(LinkedDevices.registerCurrentDeviceSilently());
           // Navigate to conversations; the router will handle the redirect.
-          return const _RedirectPlaceholder(route: '/conversations');
+          return _RedirectPlaceholder(
+            route: '/conversations',
+            onReady: _markReady,
+          );
         }
+        _markReady();
         return const LoginScreen();
       },
     );
@@ -64,15 +81,25 @@ class AuthGate extends StatelessWidget {
 
 /// Placeholder that navigates to [route] when auth state settles.
 class _RedirectPlaceholder extends StatelessWidget {
-  const _RedirectPlaceholder({required this.route});
+  const _RedirectPlaceholder({required this.route, this.onReady});
   final String route;
+  final VoidCallback? onReady;
 
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) context.go(route);
+      if (!context.mounted) return;
+      context.go(route);
+      // Fire the splash handoff on the next frame, after the redirect has
+      // been requested, so the fade reveals the destination (not a blank
+      // transitional Scaffold).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        onReady?.call();
+      });
     });
-    return const Scaffold();
+    return const Scaffold(
+      body: SizedBox.expand(),
+    );
   }
 }
 
