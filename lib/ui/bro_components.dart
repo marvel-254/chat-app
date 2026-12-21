@@ -52,11 +52,16 @@ class BroComponents {
   }
 
   /// Text style for primary labels.
-  static TextStyle primary(ThemeData theme, {FontWeight? weight}) {
+  static TextStyle primary(
+    ThemeData theme, {
+    FontWeight? weight,
+    double? fontSize,
+  }) {
     final base = theme.textTheme.bodyMedium ?? const TextStyle();
     return base.copyWith(
       color: theme.colorScheme.onSurface,
       fontWeight: weight ?? FontWeight.w600,
+      fontSize: fontSize ?? base.fontSize ?? 14,
     );
   }
 

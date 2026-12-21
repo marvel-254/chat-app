@@ -9,6 +9,7 @@ import '../navigation/app_destinations.dart';
 import '../services/groups.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/errors.dart';
+import '../ui/bro_components.dart';
 import '../ui/motion.dart';
 import '../ui/states.dart';
 import '../widgets/desktop_workspace_shell.dart';
@@ -214,10 +215,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
             children: [
               TextField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Group Name *',
-                  hintText: 'e.g., Family, Weekend Crew',
-                  border: OutlineInputBorder(),
+                decoration: _groupField(
+                  context,
+                  label: 'Group Name *',
+                  hint: 'e.g., Family, Weekend Crew',
                 ),
                 autofocus: true,
                 maxLength: 100,
@@ -226,10 +227,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
               const SizedBox(height: 8),
               TextField(
                 controller: _descriptionController,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  hintText: 'What is this group for?',
-                  border: OutlineInputBorder(),
+                decoration: _groupField(
+                  context,
+                  label: 'Description',
+                  hint: 'What is this group for?',
                 ),
                 maxLines: 3,
                 maxLength: 500,
@@ -270,20 +271,14 @@ class _GroupsScreenState extends State<GroupsScreen> {
             children: [
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Group Name *',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: _groupField(context, label: 'Group Name *'),
                 maxLength: 100,
                 textCapitalization: TextCapitalization.sentences,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: descriptionController,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: _groupField(context, label: 'Description'),
                 maxLines: 3,
                 maxLength: 500,
                 textCapitalization: TextCapitalization.sentences,
@@ -447,12 +442,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius:
+                      BorderRadius.circular(app_colors.componentRadius(context)),
                   border: Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .outline
-                        .withValues(alpha: 0.4),
+                    color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
                 child: Column(
@@ -595,6 +588,35 @@ class _GroupsScreenState extends State<GroupsScreen> {
   }
 }
 
+/// Outlined text field with consistent padding and the app's corner radius.
+InputDecoration _groupField(
+  BuildContext context, {
+  required String label,
+  String? hint,
+}) {
+  final radius = app_colors.componentRadius(context);
+  final scheme = Theme.of(context).colorScheme;
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    filled: true,
+    fillColor: scheme.surfaceContainerHighest,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radius),
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radius),
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radius),
+      borderSide: BorderSide(color: scheme.primary, width: 1.5),
+    ),
+  );
+}
+
 class _GroupCard extends StatelessWidget {
   const _GroupCard({
     required this.group,
@@ -629,11 +651,12 @@ class _GroupCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius:
+              BorderRadius.circular(app_colors.componentRadius(context)),
           border: Border.all(
             color: selected || highlighted
                 ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.7)
-                : Theme.of(context).colorScheme.outline.withValues(alpha: 0.4),
+                : Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
         child: Row(
@@ -683,21 +706,16 @@ class _GroupCard extends StatelessWidget {
                 children: [
                   Text(
                     group.name,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: BroComponents.primary(Theme.of(context),
+                        fontSize: 16),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (group.description?.isNotEmpty == true)
                     Text(
                       group.description!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 13,
-                      ),
+                      style: BroComponents.secondary(Theme.of(context),
+                          fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -711,10 +729,8 @@ class _GroupCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         '${group.memberCount} ${group.memberCount == 1 ? 'member' : 'members'}',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
+                        style: BroComponents.secondary(Theme.of(context),
+                            fontSize: 12),
                       ),
                       const SizedBox(width: 8),
                       Container(
