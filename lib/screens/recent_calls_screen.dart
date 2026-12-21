@@ -14,7 +14,7 @@ import '../services/connection_monitor.dart';
 import '../ui/errors.dart';
 import '../services/supabase.dart';
 import '../widgets/responsive_app_shell.dart';
-import '../widgets/feature_nudge.dart';
+import '../ui/feature_nudge.dart';
 import 'chat/widgets/avatar.dart';
 
 class RecentCallsScreen extends StatefulWidget {

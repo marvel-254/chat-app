@@ -22,7 +22,7 @@ import '../../widgets/recent_people_searches.dart';
 import '../../services/push_notifications.dart';
 import '../../ui/motion.dart';
 import '../../widgets/search_highlight.dart';
-import '../../widgets/feature_nudge.dart';
+import '../../ui/feature_nudge.dart';
 import '../../services/notification_channels.dart';
 import '../../services/chat_list_state.dart';
 

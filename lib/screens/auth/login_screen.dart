@@ -361,7 +361,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     end: Alignment.bottomRight,
                     colors: [
                       Theme.of(context).colorScheme.primary,
-                      const Color(0xFFC7EF00),
+                      Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.85),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(10),

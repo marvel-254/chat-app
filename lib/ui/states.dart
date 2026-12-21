@@ -82,14 +82,23 @@ class _AppEmptyStateState extends State<AppEmptyState>
           mainAxisSize: MainAxisSize.min,
           children: [
             if (widget.showMascot) ...[
-              Transform.translate(
-                offset: Offset(yaw * 30, bob),
-                child: Transform.rotate(
-                  angle: yaw,
-                  child: Image.asset(
-                    'assets/images/prop_mascot.webp',
-                    height: 120,
-                    fit: BoxFit.contain,
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.96, end: 1),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOutCubic,
+                builder: (_, scale, child) => Transform.scale(
+                  scale: scale,
+                  child: child,
+                ),
+                child: Transform.translate(
+                  offset: Offset(yaw * 30, bob),
+                  child: Transform.rotate(
+                    angle: yaw,
+                    child: Image.asset(
+                      'assets/images/prop_mascot.webp',
+                      height: 120,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
               ),

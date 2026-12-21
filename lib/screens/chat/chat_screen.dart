@@ -54,6 +54,12 @@ const _adaptiveBreakpoint = 600.0;
 BoxDecoration _chatCanvas(String name, {String? imageUrl}) =>
     app_colors.chatCanvas(name, imageUrl: imageUrl);
 
+/// Rounded bubble surface colours, derived from the active scheme so light
+/// mode, high contrast and the user's accent all apply without a second
+/// visual language. Lime is reserved for outgoing self messages.
+const Color _kBubbleLight = Color(0xFF292B32);
+const Color _kBubbleDark = Color(0xFF202127);
+
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final Profile? initialPeer;
@@ -3918,13 +3924,13 @@ class _VoiceMessageState extends State<_VoiceMessage> {
                 end: Alignment.bottomRight,
                 colors: [
                   Theme.of(context).colorScheme.primary,
-                  Color(0xFFC7EF00)
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
                 ],
               )
             : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF292B32), Color(0xFF202127)],
+                colors: [_kBubbleLight, _kBubbleDark],
               ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
@@ -4199,13 +4205,13 @@ class _PollContentState extends State<_PollContent> {
                 end: Alignment.bottomRight,
                 colors: [
                   Theme.of(context).colorScheme.primary,
-                  Color(0xFFC7EF00)
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
                 ],
               )
             : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF292B32), Color(0xFF202127)],
+                colors: [_kBubbleLight, _kBubbleDark],
               ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
@@ -4866,13 +4872,16 @@ class _Bubble extends StatelessWidget {
                       end: Alignment.bottomRight,
                       colors: [
                         Theme.of(context).colorScheme.primary,
-                        Color(0xFFC7EF00)
+                        Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.85),
                       ],
                     )
                   : const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFF292B32), Color(0xFF202127)],
+                      colors: [_kBubbleLight, _kBubbleDark],
                     ),
               borderRadius: adjusted,
               border: Border.all(

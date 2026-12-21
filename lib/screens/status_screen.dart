@@ -12,7 +12,7 @@ import '../ui/states.dart';
 import '../ui/motion.dart';
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/status_ring_avatar.dart';
-import '../widgets/feature_nudge.dart';
+import '../ui/feature_nudge.dart';
 import '../widgets/cached_image.dart';
 
 String? _statusCurrentUserId() => Supa.currentUser?.id;

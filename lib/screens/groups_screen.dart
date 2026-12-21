@@ -13,7 +13,7 @@ import '../ui/motion.dart';
 import '../ui/states.dart';
 import '../widgets/desktop_workspace_shell.dart';
 import '../widgets/group_invite_tile.dart';
-import '../widgets/feature_nudge.dart';
+import '../ui/feature_nudge.dart';
 import '../widgets/responsive_app_shell.dart';
 import 'group_detail_screen.dart';
 import '../widgets/cached_image.dart';
