@@ -2416,15 +2416,17 @@ class _ChatScreenState extends State<ChatScreen> {
                   size: 38,
                 )
               else
-                ValueListenableBuilder<int>(
-                  valueListenable: Presence.epoch,
-                  builder: (_, __, ___) => Avatar(
+                // Per-peer online state: a refresh of an unrelated peer no
+                // longer rebuilds the chat header.
+                ValueListenableBuilder<bool>(
+                  key: const ValueKey('presence-avatar'),
+                  valueListenable: Presence.watchOnline(_peer?.id),
+                  builder: (_, online, ___) => Avatar(
                     name: _peer?.peerInitial ?? '?',
                     url: _peer?.avatarUrl,
                     digitalConfig: _peer?.avatarConfig,
                     size: 38,
-                    showOnlineDot:
-                        _peerTyping == null && Presence.isOnline(_peer?.id),
+                    showOnlineDot: _peerTyping == null && online,
                   ),
                 ),
               const SizedBox(width: 10),
@@ -3109,7 +3111,9 @@ class _PeerStatusLine extends StatelessWidget {
             )
           : ValueListenableBuilder<int>(
               key: const ValueKey('presence'),
-              valueListenable: Presence.epoch,
+              // Per-peer version: only this conversation's peer changes rebuild
+              // the status line (online toggle / last-seen / game tag).
+              valueListenable: Presence.watchPeerVersion(peerId),
               builder: (_, __, ___) {
                 final game = Presence.game(peerId)?.playingLabel;
                 if (game != null) {
