@@ -1878,7 +1878,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   _AttachActionItem(
                     icon: Icons.photo_library_rounded,
                     label: 'Gallery',
-                    color: const Color(0xFF8B5CF6),
+                    color: Theme.of(context).colorScheme.tertiary,
                     onTap: () {
                       Navigator.pop(context);
                       _pickPhoto();
@@ -1887,7 +1887,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   _AttachActionItem(
                     icon: Icons.camera_alt_rounded,
                     label: 'Camera',
-                    color: const Color(0xFFEC4899),
+                    color: Theme.of(context).colorScheme.secondary,
                     onTap: () {
                       Navigator.pop(context);
                       _pickPhoto(camera: true);
@@ -1896,7 +1896,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   _AttachActionItem(
                     icon: Icons.insert_drive_file_rounded,
                     label: 'Document',
-                    color: const Color(0xFF3B82F6),
+                    color: Theme.of(context).colorScheme.primary,
                     onTap: () {
                       Navigator.pop(context);
                       _pickDocument();
@@ -1905,7 +1905,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   _AttachActionItem(
                     icon: Icons.gif_box_rounded,
                     label: 'GIF',
-                    color: const Color(0xFFF59E0B),
+                    color: Theme.of(context).colorScheme.tertiary,
                     onTap: () {
                       Navigator.pop(context);
                       _showGifPicker();
@@ -1924,7 +1924,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   _AttachActionItem(
                     icon: Icons.poll_rounded,
                     label: 'Poll',
-                    color: const Color(0xFF10B981),
+                    color: Theme.of(context).colorScheme.primary,
                     onTap: () {
                       Navigator.pop(context);
                       _showPollComposer();
@@ -1933,7 +1933,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   _AttachActionItem(
                     icon: Icons.schedule_send_outlined,
                     label: 'Schedule',
-                    color: const Color(0xFF64748B),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     onTap: () {
                       Navigator.pop(context);
                       _showSchedulePicker();
@@ -3349,7 +3349,7 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
         widget.readByPeer ? Icons.done_all_rounded : Icons.done_rounded,
         size: 13,
         color: widget.readByPeer
-            ? const Color(0xFF0D5E2F)
+            ? Theme.of(context).colorScheme.onPrimary
             : Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7),
       );
     }
@@ -4594,15 +4594,15 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: _recording
-                      ? const Color(0xFF450A0A)
+                      ? Theme.of(context).colorScheme.errorContainer
                       : _sending
-                          ? const Color(0xFF2A2A2A)
-                          : const Color(0xFF3A3A3A),
+                          ? Theme.of(context).colorScheme.surfaceContainerHigh
+                          : Theme.of(context).colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: _recording
-                        ? const Color(0xFF8A0000)
-                        : const Color(0xFF444444),
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.outlineVariant,
                     width: 2,
                   ),
                 ),
