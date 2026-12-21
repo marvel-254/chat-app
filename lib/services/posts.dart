@@ -18,13 +18,30 @@ abstract final class PostsApi {
 
   /// Memoizes signed URLs for post media paths so re-renders (and a feed
   /// rebuilding only the reacted card) don't mint a new signed URL each time.
-  /// Cleared after each page refresh via [clearMediaUrlCache].
+  /// Signed URLs are authorization-bound to the requesting user, so the cache
+  /// is keyed per user and cleared whenever the identity changes — otherwise
+  /// one account's private-photo authorization could leak into another
+  /// account's session. Also cleared by [clearMediaUrlCache].
   static final Map<String, String?> _mediaUrlCache = <String, String?>{};
+  static String? _cacheUserId;
 
-  static void clearMediaUrlCache() => _mediaUrlCache.clear();
+  static void clearMediaUrlCache() {
+    _mediaUrlCache.clear();
+    _cacheUserId = null;
+  }
+
+  /// Invalidates the media-URL cache when the signed-in user changes, so a
+  /// cached signed URL can never be served to a different account.
+  static void _ensureCacheUser(String? userId) {
+    if (_cacheUserId != userId) {
+      _mediaUrlCache.clear();
+      _cacheUserId = userId;
+    }
+  }
 
   /// Resolves one or more media paths to signed display URLs, in order.
   static Future<List<String?>> postMediaUrls(List<PostMedia> media) async {
+    _ensureCacheUser(_currentUserId());
     final out = <String?>[];
     for (final m in media) {
       final cached = _mediaUrlCache[m.path];

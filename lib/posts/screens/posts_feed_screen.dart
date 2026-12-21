@@ -105,9 +105,17 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   Future<void> _resolveUrls(List<BroPost> posts) async {
     for (final p in posts) {
       if (_urls[p.id]?.isNotEmpty ?? false) continue;
-      final urls = await PostsApi.postMediaUrls(p.media);
-      if (!mounted) return;
-      setState(() => _urls[p.id] = urls);
+      try {
+        final urls = await PostsApi.postMediaUrls(p.media);
+        if (!mounted) return;
+        setState(() => _urls[p.id] = urls);
+      } catch (e) {
+        // One unresolvable image must not blank the rest of the feed: leave
+        // this post's urls empty so it renders its placeholder and the other
+        // posts on the page still display.
+        if (!mounted) return;
+        setState(() => _urls[p.id] = const <String?>[]);
+      }
     }
   }
 

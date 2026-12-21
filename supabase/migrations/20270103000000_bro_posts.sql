@@ -41,23 +41,6 @@ create policy "Posts delete own media"
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
--- Viewers may read media only while it backs a post they can see AND the
--- object is owned by the post author (path folder == post user_id). Binding
--- the read grant to the authorized owner prevents a visible post from keeping
--- a foreign author's object eligible for signed URLs after that object's
--- original audience is narrowed.
-create policy "Viewers read post media"
-  on storage.objects for select to authenticated
-  using (
-    bucket_id = 'post-media'
-    and exists (
-      select 1 from public.posts p, jsonb_array_elements(p.media) m
-      where m->>'path' = storage.objects.name
-        and public.posts_visible_to(p, auth.uid())
-        and (storage.foldername(storage.objects.name))[1] = p.user_id::text
-    )
-  );
-
 -- -----------------------------------------------------------------
 -- posts
 -- -----------------------------------------------------------------
@@ -111,6 +94,23 @@ as $$
       where c.owner_id = p.user_id and c.friend_id = viewer
     ))
 $$;
+
+-- Viewers may read media only while it backs a post they can see AND the
+-- object is owned by the post author (path folder == post user_id). Kept
+-- AFTER public.posts + posts_visible_to are created: policies on storage.objects
+-- that reference a table/function must be defined once those objects exist, or
+-- migration apply fails with "relation does not exist".
+create policy "Viewers read post media"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'post-media'
+    and exists (
+      select 1 from public.posts p, jsonb_array_elements(p.media) m
+      where m->>'path' = storage.objects.name
+        and public.posts_visible_to(p, auth.uid())
+        and (storage.foldername(storage.objects.name))[1] = p.user_id::text
+    )
+  );
 
 -- Feed fetch: returns posts the viewer may see with author + aggregates in
 -- one round trip (no N+1 profile or reaction-count queries).

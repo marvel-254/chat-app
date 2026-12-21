@@ -31,7 +31,7 @@ create-post, profile grid — plus Android & desktop/web responsive adaptation.
 - Connectivity: `ConnectionMonitor.isOnline` (offline interaction states).
 
 ## Backend contracts (Supabase)
-New tables (migration `supabase/migrations/20270102000000_bro_posts.sql`):
+New tables (migration `supabase/migrations/20270103000000_bro_posts.sql`):
 
 ### `posts` (user-generated image posts)
 | column | type | notes |
