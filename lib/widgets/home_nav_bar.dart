@@ -2,81 +2,84 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../navigation/app_destinations.dart';
+import '../services/nav_badges.dart';
+import '../ui/motion.dart';
+import 'bro_glass_dock.dart';
+import 'bro_nav_icons.dart';
 
-/// Chats / Groups / Calls / Updates bar shared by the app.
-class HomeNavBar extends StatelessWidget {
+/// The compact-width primary navigation bar.
+///
+/// Hosts the floating BRO glass dock: a translucent, hairline-bordered pill
+/// with a spring-loaded active indicator, custom vector icons and live
+/// unread badges. The bar keeps its historical widget name and [index]
+/// contract so the responsive shell and its tests stay untouched; the
+/// visuals live in [BroGlassDock].
+class HomeNavBar extends StatefulWidget {
   const HomeNavBar({super.key, required this.index});
 
   /// Indices come from [AppNav].
   final int index;
 
-  static const _surface = Color(0xFF1E1F25);
-  static const _surfaceBorder = Color(0xFF292A2F);
-  static const _primary = Color(0xFFD4FF00);
-  static const _muted = Color(0xFFC5C9AC);
+  @override
+  State<HomeNavBar> createState() => _HomeNavBarState();
+}
+
+class _HomeNavBarState extends State<HomeNavBar> {
+  @override
+  void initState() {
+    super.initState();
+    // Start the shared badge stream (idempotent); the dock re-renders via
+    // the ListenableBuilder below when unread counts change.
+    NavBadges.instance.start();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: _surface,
-        border: Border(top: BorderSide(color: _surfaceBorder, width: 1)),
-      ),
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          height: 68,
-          indicatorColor: _primary.withValues(alpha: 0.16),
-          indicatorShape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: _primary.withValues(alpha: 0.3), width: 1),
+    return ListenableBuilder(
+      listenable: NavBadges.instance,
+      builder: (context, _) {
+        final badges = NavBadges.instance.data;
+        return Padding(
+          // Horizontal + bottom margins float the dock; the dock itself
+          // reserves the system nav-bar inset via SafeArea.
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: BroGlassDock(
+            destinations: [
+              BroDockDestination(
+                label: 'Chats',
+                icon: BroNavIcons.chats,
+                selectedIcon: BroNavIcons.chatsFilled,
+                route: AppNav.chatsRoute,
+                badgeCount: badges.unreadChats,
+              ),
+              BroDockDestination(
+                label: 'Groups',
+                icon: BroNavIcons.groups,
+                selectedIcon: BroNavIcons.groupsFilled,
+                route: AppNav.groupsRoute,
+                badgeCount: badges.pendingGroupInvites,
+              ),
+              BroDockDestination(
+                label: 'Calls',
+                icon: BroNavIcons.calls,
+                selectedIcon: BroNavIcons.callsFilled,
+                route: AppNav.callsRoute,
+                badgeCount: badges.missedCalls,
+              ),
+              BroDockDestination(
+                label: 'Updates',
+                icon: BroNavIcons.updates,
+                selectedIcon: BroNavIcons.updatesFilled,
+                route: AppNav.statusRoute,
+              ),
+            ],
+            currentIndex: widget.index.clamp(0, 3),
+            reduceMotion: reduceMotionOf(context),
+            onDestinationSelected: (i) =>
+                context.go(AppNav.routeFor(i)),
           ),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return TextStyle(
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? _primary : _muted,
-              letterSpacing: 0.1,
-            );
-          }),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return IconThemeData(color: selected ? _primary : _muted, size: 22);
-          }),
-        ),
-        child: NavigationBar(
-          selectedIndex: index.clamp(0, AppNav.count - 1),
-          animationDuration: const Duration(milliseconds: 300),
-          onDestinationSelected: (i) {
-            if (i == index) return;
-            context.go(AppNav.routeFor(i));
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline_rounded),
-              selectedIcon: Icon(Icons.chat_bubble_rounded),
-              label: 'Chats',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.groups_outlined),
-              selectedIcon: Icon(Icons.groups_rounded),
-              label: 'Groups',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.call_outlined),
-              selectedIcon: Icon(Icons.call),
-              label: 'Calls',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.slow_motion_video_outlined),
-              selectedIcon: Icon(Icons.slow_motion_video_rounded),
-              label: 'Updates',
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
