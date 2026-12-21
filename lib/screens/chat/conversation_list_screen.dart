@@ -24,6 +24,7 @@ import '../../ui/motion.dart';
 import '../../widgets/search_highlight.dart';
 import '../../widgets/feature_nudge.dart';
 import '../../services/notification_channels.dart';
+import '../../services/chat_list_state.dart';
 
 class _ErrorState extends StatelessWidget {
   const _ErrorState(
@@ -246,6 +247,12 @@ class ConversationListPaneState extends State<ConversationListPane> {
   StreamSubscription<List<StatusPost>>? _statusSub;
   Set<String> _statusUserIds = {};
 
+  // Multi-select mode (WhatsApp-style long-press actions).
+  final Set<String> _selectedConversationIds = <String>{};
+  final Set<String> _markedUnreadIds = <String>{};
+  bool _showArchived = false;
+  bool get _selectionMode => _selectedConversationIds.isNotEmpty;
+
   Future<List<FriendSuggestion>>? _suggestions;
   List<Profile> _searchResults = [];
   List<Map<String, dynamic>> _messageSearchResults = [];
@@ -273,6 +280,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
       if (!mounted) return;
       setState(() => _statusUserIds = {for (final p in posts) p.userId});
     }, onError: (_) {});
+    unawaited(ChatListState.loadMarkedUnread(Supa.currentUser?.id).then((ids) {
+      if (mounted) setState(() => _markedUnreadIds.addAll(ids));
+    }));
   }
 
   void _reloadSuggestions() {
@@ -404,12 +414,14 @@ class ConversationListPaneState extends State<ConversationListPane> {
     if (hasStatus) {
       return StatusRingAvatar(
         size: 46,
-        onTap: () => context.push('/status/view/${conv.peerId}'),
+        onTap: _selectionMode
+            ? null
+            : () => context.push('/status/view/${conv.peerId}'),
         child: avatar,
       );
     }
     return GestureDetector(
-      onTap: conv.peerId != null
+      onTap: !_selectionMode && conv.peerId != null
           ? () => context.push('/profile/${conv.peerId}')
           : null,
       child: avatar,
@@ -496,11 +508,18 @@ class ConversationListPaneState extends State<ConversationListPane> {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_selectionMode) {
+        _exitSelection();
+        return KeyEventResult.handled;
+      }
       if (_searchFocusNode.hasFocus) _searchFocusNode.unfocus();
       _listFocusNode.unfocus();
       return KeyEventResult.handled;
     }
-    if (_searchFocusNode.hasFocus || _visibleConversations.isEmpty) {
+    if (!_selectionMode && _searchFocusNode.hasFocus) {
+      return KeyEventResult.ignored;
+    }
+    if (_visibleConversations.isEmpty) {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
@@ -521,19 +540,294 @@ class ConversationListPaneState extends State<ConversationListPane> {
     }
     if (event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-      _openConversation(_visibleConversations[_keyboardIndex]);
+      if (_selectionMode) {
+        _toggleSelection(_visibleConversations[_keyboardIndex].id);
+      } else {
+        _openConversation(_visibleConversations[_keyboardIndex]);
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
 
   void _openConversation(Conversation conversation) {
+    if (_markedUnreadIds.remove(conversation.id)) {
+      unawaited(ChatListState.setMarkedUnread(
+        Supa.currentUser?.id,
+        conversation.id,
+        false,
+      ));
+    }
     final callback = widget.onConversationSelected;
     if (callback != null) {
       callback(conversation);
       return;
     }
     context.go('/chat/${conversation.id}', extra: conversation.toPeerProfile());
+  }
+
+  // ===== WhatsApp-style long-press selection & chat actions =====
+
+  List<String> get _visibleConversationIds =>
+      _visibleConversations.map((c) => c.id).toList();
+
+  bool get _allSelectedArchived {
+    if (_selectedConversationIds.isEmpty) return false;
+    return _selectedConversationIds.every(
+      (id) => _conversationFor(id)?.isArchived ?? false,
+    );
+  }
+
+  void _enterSelection(String id) {
+    setState(() => _selectedConversationIds.add(id));
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedConversationIds.contains(id)) {
+        _selectedConversationIds.remove(id);
+      } else {
+        _selectedConversationIds.add(id);
+      }
+    });
+  }
+
+  void _exitSelection() {
+    setState(() => _selectedConversationIds.clear());
+  }
+
+  void _toggleSelectAll() {
+    final ids = _visibleConversationIds;
+    setState(() {
+      if (ids.isNotEmpty && ids.every(_selectedConversationIds.contains)) {
+        _selectedConversationIds.clear();
+      } else {
+        _selectedConversationIds.addAll(ids);
+      }
+    });
+  }
+
+  /// Runs one action for every selected chat, then reports the outcome.
+  Future<void> _runSelectedAction(
+    Future<void> Function(String id) action,
+    String successMessage,
+  ) async {
+    final ids = _selectedConversationIds.toList();
+    _exitSelection();
+    var failures = 0;
+    for (final id in ids) {
+      try {
+        await action(id);
+      } catch (e) {
+        failures++;
+        debugPrint('Conversation action failed for $id: $e');
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failures == 0 ? successMessage : '$successMessage · $failures failed',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _archiveSelected() async {
+    final shouldArchive = !_allSelectedArchived;
+    await _runSelectedAction(
+      (id) => Supa.setConversationArchived(id, archived: shouldArchive),
+      shouldArchive ? 'Chats archived' : 'Chats unarchived',
+    );
+  }
+
+  Future<void> _markSelectedUnread() async {
+    final ids = _selectedConversationIds.toList();
+    _exitSelection();
+    final accountId = Supa.currentUser?.id;
+    for (final id in ids) {
+      _markedUnreadIds.add(id);
+      await ChatListState.setMarkedUnread(accountId, id, true);
+    }
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Marked as unread')),
+    );
+  }
+
+  Future<void> _confirmDeleteSelected() async {
+    final count = _selectedConversationIds.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete chats?'),
+        content: Text(
+          count == 1
+              ? 'This chat will be removed from your list only. The other '
+                  'person keeps it.'
+              : 'These $count chats will be removed from your list only. '
+                  'The other people keep them.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('DELETE'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runSelectedAction(
+      Supa.deleteConversationForMe,
+      count == 1 ? 'Chat deleted' : 'Chats deleted',
+    );
+  }
+
+  Widget _selectionAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+    Color? color,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon, color: color, size: 21),
+      onPressed: onPressed,
+      constraints: const BoxConstraints.tightFor(width: 38, height: 42),
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
+  /// Contextual action bar shown in place of the search field while selecting.
+  Widget _buildSelectionBar() {
+    final scheme = Theme.of(context).colorScheme;
+    final count = _selectedConversationIds.length;
+    final allSelected = _visibleConversationIds.isNotEmpty &&
+        _visibleConversationIds.every(_selectedConversationIds.contains);
+    final unarchive = _allSelectedArchived;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 8, 10, 4),
+      child: Row(
+        children: [
+          _selectionAction(
+            icon: Icons.close_rounded,
+            tooltip: 'Cancel selection',
+            onPressed: _exitSelection,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '$count selected',
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const Spacer(),
+          _selectionAction(
+            icon: allSelected
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded,
+            tooltip: allSelected ? 'Deselect all' : 'Select all',
+            onPressed: _toggleSelectAll,
+          ),
+          _selectionAction(
+            icon: unarchive ? Icons.unarchive_outlined : Icons.archive_outlined,
+            tooltip: unarchive ? 'Unarchive' : 'Archive',
+            onPressed: _archiveSelected,
+          ),
+          _selectionAction(
+            icon: Icons.markunread_outlined,
+            tooltip: 'Mark as unread',
+            onPressed: _markSelectedUnread,
+          ),
+          _selectionAction(
+            icon: Icons.delete_outline,
+            tooltip: 'Delete for me',
+            color: scheme.error,
+            onPressed: _confirmDeleteSelected,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArchivedCollapsedRow(int count) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        onTap: () => setState(() => _showArchived = true),
+        leading: CircleAvatar(
+          radius: 23,
+          backgroundColor: scheme.surfaceContainerHighest,
+          child: Icon(Icons.archive_outlined, color: scheme.primary, size: 21),
+        ),
+        title: Text(
+          'Archived',
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          '$count ${count == 1 ? 'chat' : 'chats'}',
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        ),
+        trailing: Icon(
+          Icons.keyboard_arrow_down_rounded,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildArchivedExpandedHeader(int count) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        onTap: () => setState(() => _showArchived = false),
+        leading: CircleAvatar(
+          radius: 23,
+          backgroundColor: scheme.surfaceContainerHighest,
+          child: Icon(Icons.archive_outlined, color: scheme.primary, size: 21),
+        ),
+        title: Text(
+          'Archived',
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          '$count ${count == 1 ? 'chat' : 'chats'}',
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        ),
+        trailing: IconButton(
+          tooltip: 'Back to chats',
+          icon: Icon(
+            Icons.keyboard_arrow_up_rounded,
+            color: scheme.onSurfaceVariant,
+          ),
+          onPressed: () => setState(() => _showArchived = false),
+        ),
+      ),
+    );
   }
 
   Widget _buildPeopleSearchResults() {
@@ -732,81 +1026,88 @@ class ConversationListPaneState extends State<ConversationListPane> {
         constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
-                  border: Border.all(
-                    color: _searchFocusNode.hasFocus
-                        ? Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.6)
-                        : Theme.of(context)
-                            .colorScheme
-                            .outline
-                            .withValues(alpha: 0.35),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+            if (_selectionMode)
+              _buildSelectionBar()
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(
+                        app_colors.componentRadius(context)),
+                    border: Border.all(
+                      color: _searchFocusNode.hasFocus
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.6)
+                          : Theme.of(context)
+                              .colorScheme
+                              .outline
+                              .withValues(alpha: 0.35),
+                      width: 1.2,
                     ),
-                  ],
-                ),
-                child: TextField(
-                  controller: _search,
-                  focusNode: _searchFocusNode,
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 14),
-                  decoration: InputDecoration(
-                    hintText: 'Search people, chats, or messages...',
-                    hintStyle: TextStyle(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant
-                            .withValues(alpha: 0.7),
-                        fontSize: 14),
-                    prefixIcon: Icon(Icons.search_rounded,
-                        color: Theme.of(context).colorScheme.primary, size: 22),
-                    filled: false,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 13),
-                    suffixIcon: _search.text.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(Icons.clear_rounded,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                size: 20),
-                            onPressed: _clearSearch,
-                            tooltip: 'Clear search',
-                          )
-                        : null,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _rememberSearch,
-                  onChanged: _onSearchChanged,
-                  onTapOutside: (_) => _searchFocusNode.unfocus(),
+                  child: TextField(
+                    controller: _search,
+                    focusNode: _searchFocusNode,
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: 'Search people, chats, or messages...',
+                      hintStyle: TextStyle(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.7),
+                          fontSize: 14),
+                      prefixIcon: Icon(Icons.search_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 22),
+                      filled: false,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 13),
+                      suffixIcon: _search.text.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(Icons.clear_rounded,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  size: 20),
+                              onPressed: _clearSearch,
+                              tooltip: 'Clear search',
+                            )
+                          : null,
+                    ),
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: _rememberSearch,
+                    onChanged: _onSearchChanged,
+                    onTapOutside: (_) => _searchFocusNode.unfocus(),
+                  ),
                 ),
               ),
-            ),
             RecentPeopleSearches(
               controller: _search,
               focusNode: _searchFocusNode,
               accountId: _searchAccountId,
               onSelected: _selectRecentSearch,
             ),
-            if (_search.text.trim().isNotEmpty)
+            if (_search.text.trim().isNotEmpty && !_selectionMode)
               Flexible(flex: 2, child: _buildPeopleSearchResults()),
-            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+            if (_search.text.trim().isEmpty &&
+                !_searchFocusNode.hasFocus &&
+                !_selectionMode)
               FutureBuilder<List<FriendSuggestion>>(
                 future: _suggestions,
                 builder: (context, snapshot) {
@@ -893,9 +1194,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   );
                 },
               ),
-            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+            if (_search.text.trim().isEmpty &&
+                !_searchFocusNode.hasFocus &&
+                !_selectionMode)
               _messageRequestsSection(context),
-            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+            if (_search.text.trim().isEmpty &&
+                !_searchFocusNode.hasFocus &&
+                !_selectionMode)
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: FeatureNudge(
@@ -1063,326 +1368,78 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         ),
                       );
                     }
+                    // Per-user archive state comes from the list RPC. Split the
+                    // list into active chats and the collapsible Archived section.
+                    final active =
+                        conversations.where((c) => !c.isArchived).toList();
+                    final archived =
+                        conversations.where((c) => c.isArchived).toList();
+                    _visibleConversations = [
+                      if (_showArchived) ...archived,
+                      ...active,
+                    ];
+                    if (_keyboardIndex >= _visibleConversations.length) {
+                      _keyboardIndex = _visibleConversations.isEmpty
+                          ? 0
+                          : _visibleConversations.length - 1;
+                    }
+
+                    final rows = <Widget>[];
+                    if (archived.isNotEmpty) {
+                      if (_showArchived) {
+                        rows.add(FadeSlideIn(
+                          index: 0,
+                          child: _buildArchivedExpandedHeader(archived.length),
+                        ));
+                        for (var i = 0; i < archived.length; i++) {
+                          rows.add(FadeSlideIn(
+                            key: ValueKey('archived-${archived[i].id}'),
+                            index: (i + 1).clamp(0, 8),
+                            child: _buildConversationTile(
+                              archived[i],
+                              query: normalizedQuery,
+                              archived: true,
+                            ),
+                          ));
+                        }
+                        if (active.isNotEmpty) {
+                          rows.add(const Divider(
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                          ));
+                        }
+                      } else {
+                        rows.add(FadeSlideIn(
+                          index: 0,
+                          child: _buildArchivedCollapsedRow(archived.length),
+                        ));
+                      }
+                    }
+                    if (active.isEmpty && _showArchived) {
+                      rows.add(const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: Text('No active chats')),
+                      ));
+                    }
+                    for (var i = 0; i < active.length; i++) {
+                      rows.add(FadeSlideIn(
+                        key: ValueKey(active[i].id),
+                        index: (i + (archived.isNotEmpty ? 1 : 0)).clamp(0, 8),
+                        child: _buildConversationTile(
+                          active[i],
+                          query: normalizedQuery,
+                        ),
+                      ));
+                    }
                     return Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 720),
                         child: ListView.builder(
                           controller: _listScrollController,
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: conversations.length,
-                          itemBuilder: (_, i) {
-                            final conv = conversations[i];
-                            final lastMessage = conv.lastMessage;
-                            final lastMessageAt = conv.lastMessageAt;
-                            final unread = conv.unreadCount > 0;
-                            final unreadLabel = conv.unreadCount > 99
-                                ? '99+'
-                                : '${conv.unreadCount}';
-                            return FadeSlideIn(
-                              key: ValueKey(conv.id),
-                              index: i.clamp(0, 8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 3),
-                                child: PressScale(
-                                  scaleFactor: 0.98,
-                                  child: ListTile(
-                                    leading: _conversationAvatar(context, conv),
-                                    title: Row(
-                                      children: [
-                                        Expanded(
-                                          child: SearchHighlightText(
-                                            text: conv.peerLabel,
-                                            query: normalizedQuery,
-                                            style: TextStyle(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurface,
-                                              fontWeight: unread
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w600,
-                                              fontSize: 15,
-                                            ),
-                                            highlightStyle: TextStyle(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 15,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        if (lastMessageAt != null)
-                                          Text(
-                                            _formatConversationTimestamp(
-                                                lastMessageAt),
-                                            style: TextStyle(
-                                              color: unread
-                                                  ? Theme.of(context)
-                                                      .colorScheme
-                                                      .primary
-                                                  : Theme.of(context)
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                              fontWeight: unread
-                                                  ? FontWeight.w600
-                                                  : FontWeight.normal,
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    subtitle: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        ValueListenableBuilder<int>(
-                                          valueListenable: Presence.epoch,
-                                          builder: (_, __, ___) {
-                                            final game =
-                                                Presence.game(conv.peerId);
-                                            final label = game?.playingLabel;
-                                            if (label == null) {
-                                              return const SizedBox.shrink();
-                                            }
-                                            return Text(
-                                              label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary
-                                                    .withValues(alpha: 0.9),
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                        if (conv.peerUsername != null &&
-                                            lastMessage == null)
-                                          Text(
-                                            '@${conv.peerUsername}',
-                                            style: TextStyle(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurfaceVariant
-                                                  .withValues(alpha: 0.8),
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                        if (lastMessage != null)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 2),
-                                            child: AnimatedSwitcher(
-                                              duration: reduceMotionOf(context)
-                                                  ? Duration.zero
-                                                  : const Duration(
-                                                      milliseconds: 180),
-                                              transitionBuilder:
-                                                  (child, animation) =>
-                                                      FadeTransition(
-                                                opacity: animation,
-                                                child: SlideTransition(
-                                                  position: animation.drive(
-                                                    Tween<Offset>(
-                                                      begin:
-                                                          const Offset(0, 0.08),
-                                                      end: Offset.zero,
-                                                    ),
-                                                  ),
-                                                  child: child,
-                                                ),
-                                              ),
-                                              child: Text(
-                                                lastMessage.startsWith(
-                                                        'attachment:')
-                                                    ? '📎 Attachment'
-                                                    : (lastMessage.startsWith(
-                                                            'voice:')
-                                                        ? '🎤 Voice note'
-                                                        : lastMessage),
-                                                key: ValueKey(lastMessage),
-                                                style: TextStyle(
-                                                  color: unread
-                                                      ? Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurface
-                                                      : Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                  fontWeight: unread
-                                                      ? FontWeight.w500
-                                                      : FontWeight.normal,
-                                                  fontSize: 13,
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    trailing: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        if (conv.isLocked)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                                bottom: 4),
-                                            child: Icon(
-                                                Icons.lock_outline_rounded,
-                                                size: 15,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant),
-                                          ),
-                                        if (conv.missedCallCount > 0)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                                bottom: 4),
-                                            child: Icon(Icons.call_missed,
-                                                size: 16,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .error),
-                                          ),
-                                        AnimatedSwitcher(
-                                          duration: reduceMotionOf(context)
-                                              ? Duration.zero
-                                              : const Duration(
-                                                  milliseconds: 180),
-                                          transitionBuilder:
-                                              (child, animation) =>
-                                                  ScaleTransition(
-                                            scale: animation.drive(
-                                              Tween<double>(
-                                                begin: 0.88,
-                                                end: 1,
-                                              ),
-                                            ),
-                                            child: FadeTransition(
-                                              opacity: animation,
-                                              child: child,
-                                            ),
-                                          ),
-                                          child: unread
-                                              ? Container(
-                                                  key: const ValueKey('unread'),
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 7,
-                                                      vertical: 3),
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                          minWidth: 20,
-                                                          minHeight: 20),
-                                                  decoration: BoxDecoration(
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .primary,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            10),
-                                                    boxShadow: [
-                                                      BoxShadow(
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .primary
-                                                            .withValues(
-                                                                alpha: 0.4),
-                                                        blurRadius: 8,
-                                                        offset:
-                                                            const Offset(0, 1),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  child: AnimatedSwitcher(
-                                                    duration:
-                                                        reduceMotionOf(context)
-                                                            ? Duration.zero
-                                                            : const Duration(
-                                                                milliseconds:
-                                                                    160),
-                                                    transitionBuilder:
-                                                        (child, animation) =>
-                                                            ScaleTransition(
-                                                      scale: animation.drive(
-                                                        Tween<double>(
-                                                          begin: 0.8,
-                                                          end: 1,
-                                                        ),
-                                                      ),
-                                                      child: FadeTransition(
-                                                        opacity: animation,
-                                                        child: child,
-                                                      ),
-                                                    ),
-                                                    child: Text(
-                                                      unreadLabel,
-                                                      key:
-                                                          ValueKey(unreadLabel),
-                                                      style: TextStyle(
-                                                          color:
-                                                              Theme.of(context)
-                                                                  .colorScheme
-                                                                  .onPrimary,
-                                                          fontSize: 11,
-                                                          fontWeight:
-                                                              FontWeight.w800),
-                                                      textAlign:
-                                                          TextAlign.center,
-                                                    ),
-                                                  ),
-                                                )
-                                              : const SizedBox.shrink(
-                                                  key: ValueKey('read'),
-                                                ),
-                                        ),
-                                      ],
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    tileColor: unread
-                                        ? Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withValues(alpha: 0.04)
-                                        : Colors.transparent,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 4),
-                                    onTap: () => _openConversation(conv),
-                                    hoverColor: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest
-                                        .withValues(alpha: 0.7),
-                                    focusColor: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest
-                                        .withValues(alpha: 0.7),
-                                    selected: widget.selectedId == conv.id,
-                                    selectedTileColor: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.08),
-                                    onLongPress: conv.peerId != null
-                                        ? () => context
-                                            .push('/profile/${conv.peerId}')
-                                        : null,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
+                          itemCount: rows.length,
+                          itemBuilder: (_, i) => rows[i],
                         ),
                       ),
                     );
@@ -1391,6 +1448,253 @@ class ConversationListPaneState extends State<ConversationListPane> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConversationTile(
+    Conversation conv, {
+    required String query,
+    bool archived = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final lastMessage = conv.lastMessage;
+    final lastMessageAt = conv.lastMessageAt;
+    final selected = _selectedConversationIds.contains(conv.id);
+    final locallyUnread = _markedUnreadIds.contains(conv.id);
+    final unread = (locallyUnread || conv.unreadCount > 0) && !_selectionMode;
+    final unreadLabel = locallyUnread && conv.unreadCount == 0
+        ? '1'
+        : (conv.unreadCount > 99 ? '99+' : '${conv.unreadCount}');
+    final avatar = _conversationAvatar(context, conv);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      child: PressScale(
+        scaleFactor: 0.98,
+        child: ListTile(
+          leading: _selectionMode
+              ? Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    avatar,
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: selected ? scheme.primary : scheme.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected ? scheme.primary : scheme.outline,
+                          width: 2,
+                        ),
+                      ),
+                      child: selected
+                          ? Icon(Icons.check, size: 13, color: scheme.onPrimary)
+                          : null,
+                    ),
+                  ],
+                )
+              : avatar,
+          title: Row(
+            children: [
+              Expanded(
+                child: SearchHighlightText(
+                  text: conv.peerLabel,
+                  query: query,
+                  style: TextStyle(
+                    color: scheme.onSurface,
+                    fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                  highlightStyle: TextStyle(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (archived)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Icon(Icons.archive_outlined,
+                      size: 14, color: scheme.onSurfaceVariant),
+                ),
+              if (lastMessageAt != null)
+                Text(
+                  _formatConversationTimestamp(lastMessageAt),
+                  style: TextStyle(
+                    color: unread ? scheme.primary : scheme.onSurfaceVariant,
+                    fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
+                    fontSize: 11,
+                  ),
+                ),
+            ],
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ValueListenableBuilder<int>(
+                valueListenable: Presence.epoch,
+                builder: (_, __, ___) {
+                  final game = Presence.game(conv.peerId);
+                  final label = game?.playingLabel;
+                  if (label == null) return const SizedBox.shrink();
+                  return Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: scheme.primary.withValues(alpha: 0.9),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  );
+                },
+              ),
+              if (conv.peerUsername != null && lastMessage == null)
+                Text(
+                  '@${conv.peerUsername}',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                    fontSize: 11,
+                  ),
+                ),
+              if (lastMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: AnimatedSwitcher(
+                    duration: reduceMotionOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: animation.drive(
+                          Tween<Offset>(
+                            begin: const Offset(0, 0.08),
+                            end: Offset.zero,
+                          ),
+                        ),
+                        child: child,
+                      ),
+                    ),
+                    child: Text(
+                      lastMessage.startsWith('attachment:')
+                          ? '📎 Attachment'
+                          : (lastMessage.startsWith('voice:')
+                              ? '🎤 Voice note'
+                              : lastMessage),
+                      key: ValueKey(lastMessage),
+                      style: TextStyle(
+                        color:
+                            unread ? scheme.onSurface : scheme.onSurfaceVariant,
+                        fontWeight:
+                            unread ? FontWeight.w500 : FontWeight.normal,
+                        fontSize: 13,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (conv.isLocked)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Icon(Icons.lock_outline_rounded,
+                      size: 15, color: scheme.onSurfaceVariant),
+                ),
+              if (conv.missedCallCount > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Icon(Icons.call_missed, size: 16, color: scheme.error),
+                ),
+              AnimatedSwitcher(
+                duration: reduceMotionOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: animation.drive(Tween<double>(begin: 0.88, end: 1)),
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: unread
+                    ? Container(
+                        key: const ValueKey('unread'),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 3),
+                        constraints:
+                            const BoxConstraints(minWidth: 20, minHeight: 20),
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                              color: scheme.primary.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: AnimatedSwitcher(
+                          duration: reduceMotionOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 160),
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(
+                            scale: animation.drive(
+                              Tween<double>(begin: 0.8, end: 1),
+                            ),
+                            child: FadeTransition(
+                                opacity: animation, child: child),
+                          ),
+                          child: Text(
+                            unreadLabel,
+                            key: ValueKey(unreadLabel),
+                            style: TextStyle(
+                              color: scheme.onPrimary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('read')),
+              ),
+            ],
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          tileColor: selected
+              ? scheme.primary.withValues(alpha: 0.12)
+              : (unread
+                  ? scheme.primary.withValues(alpha: 0.04)
+                  : Colors.transparent),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          onTap: () {
+            if (_selectionMode) {
+              _toggleSelection(conv.id);
+            } else {
+              _openConversation(conv);
+            }
+          },
+          hoverColor: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+          focusColor: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+          selected: selected || widget.selectedId == conv.id,
+          selectedTileColor: scheme.primary.withValues(alpha: 0.08),
+          onLongPress: () => _enterSelection(conv.id),
         ),
       ),
     );

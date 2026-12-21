@@ -41,7 +41,11 @@ create policy "Posts delete own media"
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
--- Viewers may read media only while it backs a post they can see.
+-- Viewers may read media only while it backs a post they can see AND the
+-- object is owned by the post author (path folder == post user_id). Binding
+-- the read grant to the authorized owner prevents a visible post from keeping
+-- a foreign author's object eligible for signed URLs after that object's
+-- original audience is narrowed.
 create policy "Viewers read post media"
   on storage.objects for select to authenticated
   using (
@@ -50,6 +54,7 @@ create policy "Viewers read post media"
       select 1 from public.posts p, jsonb_array_elements(p.media) m
       where m->>'path' = storage.objects.name
         and public.posts_visible_to(p, auth.uid())
+        and (storage.foldername(storage.objects.name))[1] = p.user_id::text
     )
   );
 
@@ -70,6 +75,17 @@ create table if not exists public.posts (
   constraint posts_caption_length check (caption is null or char_length(caption) <= 2200),
   constraint posts_image_description_length check (
     image_description is null or char_length(image_description) <= 2000
+  ),
+  -- Media must be private-bucket object keys (relative paths), never remote
+  -- URLs: the private bucket + owner-bound read policy is the whole trust
+  -- model, so a remote URL would bypass it and leak the viewer's connection.
+  constraint posts_media_private_keys check (
+    media = '[]'::jsonb or not exists (
+      select 1
+      from jsonb_array_elements(media) m
+      where (m->>'path') ~ '^(https?:)?//'
+         or (m->>'path') ~ '^[a-zA-Z][a-zA-Z0-9+.-]*:'
+    )
   )
 );
 
@@ -178,10 +194,35 @@ returns table (
 language sql
 stable
 as $$
-  select *
-  from public.get_posts_feed(p_viewer, 1, null,
-    (select user_id from public.posts where id = p_post_id))
-  where id = p_post_id
+  -- Resolve the EXACT requested post under the audience policy. We do NOT go
+  -- through get_posts_feed's limit-1 "author newest" shortcut, which could
+  -- return an empty result when p_post_id isn't the author's newest visible
+  -- post (a false 'Post not found').
+  select p.id,
+         p.user_id,
+         p.caption,
+         p.image_description,
+         p.media,
+         p.visibility,
+         p.created_at,
+         p.updated_at,
+         pr.username,
+         pr.display_name,
+         pr.avatar_url,
+         (select count(*) from public.post_reactions r
+           where r.post_id = p.id)::bigint as reaction_count,
+         (select r2.emoji from public.post_reactions r2
+           where r2.post_id = p.id and r2.user_id = p_viewer limit 1) as my_reaction,
+         (select count(*) from public.post_comments c
+           where c.post_id = p.id)::bigint as comment_count,
+         exists (
+           select 1 from public.post_saves s
+           where s.post_id = p.id and s.user_id = p_viewer
+         ) as viewer_has_saved
+  from public.posts p
+  left join public.visible_profiles pr on pr.id = p.user_id
+  where p.id = p_post_id
+    and public.posts_visible_to(p, p_viewer)
 $$;
 
 alter table public.posts enable row level security;
@@ -297,9 +338,15 @@ create table if not exists public.post_comments (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
-  parent_id uuid references public.post_comments(id) on delete cascade,
+  -- Parent must live in the SAME post: composite FK to (id, post_id) below
+  -- guarantees deleting one post's comment can never cascade a reply from
+  -- another post.
+  parent_id uuid,
   content text not null check (char_length(content) between 1 and 1000),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (id, post_id),
+  foreign key (parent_id, post_id)
+    references public.post_comments (id, post_id) on delete cascade
 );
 
 create index if not exists post_comments_post_created_idx
@@ -327,9 +374,20 @@ create policy "Users create comments on visible posts"
     )
   );
 
+-- A user may delete their own comment, OR moderate (delete any comment on)
+-- a post they authored. The same-post composite FK above keeps deletion
+-- scoped to the post, so a post owner cannot cascade into another post's
+-- threads.
 create policy "Comment author deletes own comment"
   on public.post_comments for delete to authenticated
-  using (user_id = auth.uid());
+  using (
+    user_id = auth.uid()
+    or exists (
+      select 1 from public.posts p
+      where p.id = post_comments.post_id
+        and p.user_id = auth.uid()
+    )
+  );
 
 -- -----------------------------------------------------------------
 -- post_saves (bookmarks)

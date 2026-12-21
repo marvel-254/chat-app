@@ -86,8 +86,15 @@ abstract final class PostsApi {
   /// checked by storage RLS at fetch time).
   static Future<String?> postMediaUrl(String? mediaPath) async {
     if (mediaPath == null || mediaPath.trim().isEmpty) return null;
-    if (mediaPath.startsWith('http://') || mediaPath.startsWith('https://')) {
-      return mediaPath;
+    // Media must be a private-bucket object key. We never echo remote URLs:
+    // the private bucket + owner-bound read policy is the trust model, and
+    // echoing an absolute URL would let a post reference a foreign host and
+    // leak the viewer's connection to it (see posts_media_private_keys).
+    if (mediaPath.startsWith('http://') ||
+        mediaPath.startsWith('https://') ||
+        RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:').hasMatch(mediaPath)) {
+      throw ArgumentError.value(
+          mediaPath, 'mediaPath', 'Media must be a private-bucket path.');
     }
     return _client.storage.from('post-media').createSignedUrl(mediaPath, 3600);
   }
@@ -123,6 +130,15 @@ abstract final class PostsApi {
     }
     if (media.length > maxImagesPerPost) {
       throw ArgumentError('You can attach up to $maxImagesPerPost photos.');
+    }
+    // Media paths must be private-bucket keys, not remote URLs — the DB also
+    // enforces this (posts_media_private_keys), but fail fast with a clear
+    // message so the composer can show it inline.
+    for (final m in media) {
+      if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:').hasMatch(m.path)) {
+        throw ArgumentError.value(
+            m.path, 'media.path', 'Photos must be uploaded locally first.');
+      }
     }
     final captionTrimmed = caption?.trim();
     if (captionTrimmed != null && captionTrimmed.length > 2200) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/supabase.dart';
 import '../../ui/motion.dart';
+import '../../widgets/bro_nav_icons.dart';
 
 class NavSidebar extends StatefulWidget {
   const NavSidebar({
@@ -54,51 +55,51 @@ class _NavSidebarState extends State<NavSidebar> {
     void go(String route) => GoRouter.maybeOf(context)?.go(route);
 
     final items = <({
-      IconData icon,
-      IconData selectedIcon,
+      BroNavIconData icon,
+      BroNavIconData selectedIcon,
       String label,
       bool selected,
       String route
     })>[
       (
-        icon: Icons.chat_bubble_outline_rounded,
-        selectedIcon: Icons.chat_bubble_rounded,
+        icon: BroNavIcons.chats,
+        selectedIcon: BroNavIcons.chatsFilled,
         label: 'Chats',
         selected: location.startsWith('/conversations') ||
             location.startsWith('/chat'),
         route: '/conversations',
       ),
       (
-        icon: Icons.groups_outlined,
-        selectedIcon: Icons.groups_rounded,
+        icon: BroNavIcons.groups,
+        selectedIcon: BroNavIcons.groupsFilled,
         label: 'Groups',
         selected: location.startsWith('/groups'),
         route: '/groups',
       ),
       (
-        icon: Icons.grid_view_outlined,
-        selectedIcon: Icons.grid_view_rounded,
+        icon: BroNavIcons.posts,
+        selectedIcon: BroNavIcons.postsFilled,
         label: 'Posts',
         selected: location.startsWith('/posts'),
         route: '/posts',
       ),
       (
-        icon: Icons.call_outlined,
-        selectedIcon: Icons.call_rounded,
+        icon: BroNavIcons.calls,
+        selectedIcon: BroNavIcons.callsFilled,
         label: 'Calls',
         selected: location.startsWith('/recent-calls'),
         route: '/recent-calls',
       ),
       (
-        icon: Icons.slow_motion_video_outlined,
-        selectedIcon: Icons.slow_motion_video_rounded,
+        icon: BroNavIcons.updates,
+        selectedIcon: BroNavIcons.updatesFilled,
         label: 'Updates',
         selected: location.startsWith('/status'),
         route: '/status',
       ),
       (
-        icon: Icons.settings_outlined,
-        selectedIcon: Icons.settings_rounded,
+        icon: BroNavIcons.settings,
+        selectedIcon: BroNavIcons.settingsFilled,
         label: 'Settings',
         selected: location.startsWith('/settings'),
         route: '/settings',
@@ -312,8 +313,8 @@ class NavItem extends StatelessWidget {
     this.compact = false,
   });
 
-  final IconData icon;
-  final IconData selectedIcon;
+  final BroNavIconData icon;
+  final BroNavIconData selectedIcon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -363,7 +364,7 @@ class NavItem extends StatelessWidget {
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        BroNavIcon(
                           selected ? selectedIcon : icon,
                           size: 20,
                           color: color,
@@ -384,7 +385,7 @@ class NavItem extends StatelessWidget {
                     )
                   : Row(
                       children: [
-                        Icon(
+                        BroNavIcon(
                           selected ? selectedIcon : icon,
                           size: 18,
                           color: color,
