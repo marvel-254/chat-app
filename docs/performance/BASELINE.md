@@ -176,3 +176,19 @@ Each stage is independently testable and reversible.
 - No visual change: entrance animations and grouping logic are untouched.
 - Tests: message bubble avatar, legacy messaging, message outbox, and chat
   archive/delete suites pass. `flutter analyze`: clean.
+
+### Stage 4 — Shared conversation stream (DONE)
+- `lib/services/supabase.dart`:
+  - Added `_conversationStreams`: one broadcast controller per signed-in user,
+    ref-counted via `onListen`/`onCancel`. `watchConversations()` now reuses the
+    cached upstream instead of opening a new Realtime channel + 60s poll +
+    refetch stream per caller.
+  - Before: the chat list (`conversation_list_screen`) and the nav badges
+    (`NavBadges`) each mounted their own full pipeline — when both were live,
+    the app ran two `messages`/`conversations`/`conversation_participants`
+    channels, two 60s polls and two full-list refetches per realtime burst.
+  - After: all subscribers share a single upstream; the cache is removed when
+    the last listener cancels (channel released), and cleared on sign-out so a
+    later session can't inherit stale channels.
+  - Signed-out users get an inert empty stream instead of a user-less channel.
+- Tests: existing realtime/nav/chat suites pass (372 total green).

@@ -206,6 +206,10 @@ class Supa {
 
   static Future<void> signOut() {
     passwordRecoveryPending.value = false;
+    // Drop the shared realtime caches so a subsequent sign-in doesn't inherit
+    // the previous session's channels/controllers. Keeps the per-user keys
+    // honest even if the app process outlives the session.
+    _conversationStreams.clear();
     return client.auth.signOut();
   }
 
@@ -1686,7 +1690,26 @@ class Supa {
   /// Watch conversations with Realtime updates.
   /// Refetches when messages, conversations or conversation_participants
   /// change, on manual triggers, and on a slow 60s fallback poll.
+  ///
+  /// Shares one upstream subscription per signed-in user across all listeners
+  /// (see [_conversationStreams]) so the chat list and nav badges don't each
+  /// open a duplicate channel/poll.
   static Stream<List<Conversation>> watchConversations() {
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) {
+      // Signed out: nothing to stream. Return an inert stream rather than
+      // attaching a user-less channel.
+      return const Stream<List<Conversation>>.empty();
+    }
+    return _conversationStreams
+        .putIfAbsent(uid, () => _buildConversationsStream(uid))
+        .stream;
+  }
+
+  /// Builds (but does not cache) the live conversation stream for [uid].
+  /// Used as the first listener's upstream; subsequent listeners reuse it.
+  static StreamController<List<Conversation>> _buildConversationsStream(
+      String uid) {
     final controller = StreamController<List<Conversation>>.broadcast();
     final debouncer = ConversationRealtime();
     StreamSubscription<void>? triggers;
@@ -1714,40 +1737,37 @@ class Supa {
       listeners++;
       if (listeners == 1) {
         triggers = _convRefreshController.stream.listen((_) => schedule());
-        final uid = client.auth.currentUser?.id;
-        if (uid != null) {
-          unawaited(LocalCache.loadConversations(uid).then((cached) {
-            if (!controller.isClosed && cached != null && cached.isNotEmpty) {
-              controller.add(cached);
-            }
-          }));
-          try {
-            RealtimeChannel built = client.channel('bro-conversations-$uid');
-            for (final table in const <String>[
-              'conversations',
-              'conversation_participants',
-              'messages',
-            ]) {
-              built = built.onPostgresChanges(
-                event: PostgresChangeEvent.all,
-                schema: 'public',
-                table: table,
-                callback: (_) => schedule(),
-              );
-            }
-            channel = built.subscribe((status, _) {
-              if (status != RealtimeSubscribeStatus.subscribed) {
-                // Schedule a reconnect so the stream stays alive instead of
-                // silently stopping when the channel drops.
-                _scheduleConvReconnect();
-              } else {
-                _convReconnectAttempts = 0;
-              }
-            });
-          } catch (e) {
-            dev.log('Conversation Realtime setup failed: $e', error: e);
-            _scheduleConvReconnect();
+        unawaited(LocalCache.loadConversations(uid).then((cached) {
+          if (!controller.isClosed && cached != null && cached.isNotEmpty) {
+            controller.add(cached);
           }
+        }));
+        try {
+          RealtimeChannel built = client.channel('bro-conversations-$uid');
+          for (final table in const <String>[
+            'conversations',
+            'conversation_participants',
+            'messages',
+          ]) {
+            built = built.onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: table,
+              callback: (_) => schedule(),
+            );
+          }
+          channel = built.subscribe((status, _) {
+            if (status != RealtimeSubscribeStatus.subscribed) {
+              // Schedule a reconnect so the stream stays alive instead of
+              // silently stopping when the channel drops.
+              _scheduleConvReconnect();
+            } else {
+              _convReconnectAttempts = 0;
+            }
+          });
+        } catch (e) {
+          dev.log('Conversation Realtime setup failed: $e', error: e);
+          _scheduleConvReconnect();
         }
         poll = Stream<void>.periodic(const Duration(seconds: 60))
             .listen((_) => unawaited(refresh()));
@@ -1759,6 +1779,9 @@ class Supa {
       listeners--;
       if (listeners > 0) return;
       listeners = 0;
+      // Last listener gone: drop the cached controller so the next subscriber
+      // gets a fresh upstream (and the channel is fully released).
+      _conversationStreams.remove(uid);
       debouncer.cancel();
       triggers?.cancel();
       poll?.cancel();
@@ -1767,7 +1790,7 @@ class Supa {
       if (active != null) unawaited(client.removeChannel(active));
     };
 
-    return controller.stream;
+    return controller;
   }
 
   // Messages
@@ -1776,6 +1799,18 @@ class Supa {
   /// Supabase stream subscription and do not hit "already listened to".
   static final _messageStreams = <String, StreamController<List<Message>>>{};
   static final _messageRefreshHandlers = <String, Future<void> Function()>{};
+
+  /// Shared per-user conversation streams.
+  ///
+  /// The conversation list and the navigation badges each subscribe to the
+  /// conversations. Previously each call opened its *own* Realtime channel,
+  /// 60s poll and full refetch stream, so a chat list + home nav mounted
+  /// together ran the entire realtime/polling pipeline twice for the same
+  /// data. Caching one broadcast controller per user (ref-counted on
+  /// listen/cancel) makes all subscribers share a single upstream
+  /// subscription. Teardown mirrors [watchMessages] (see
+  /// [_messageStreams]) and the cache is cleared on sign-out.
+  static final _conversationStreams = <String, StreamController<List<Conversation>>>{};
 
   /// Last raw rows (id + updated_at) and last emitted list per conversation,
   /// used to skip redundant enrichment/re-emission. Realtime can deliver the
@@ -1941,7 +1976,7 @@ class Supa {
     var listeners = 0;
     /// Collapses bursts of read receipts (e.g. a scroll that marks many
     /// messages read at once) into a single refetch instead of one per row.
-    Timer? _readDebounce;
+    Timer? readDebounce;
 
     controller.onListen = () {
       listeners++;
@@ -1971,9 +2006,9 @@ class Supa {
           // burst produces one refetch, not one per receipt. The refetch forces
           // a fresh read-state rebuild (allowDedupe:false) so read ticks stay
           // correct.
-          _readDebounce?.cancel();
-          _readDebounce = Timer(const Duration(milliseconds: 250), () {
-            _readDebounce = null;
+          readDebounce?.cancel();
+          readDebounce = Timer(const Duration(milliseconds: 250), () {
+            readDebounce = null;
             unawaited(fetchAndEmit());
           });
         });
@@ -1987,8 +2022,8 @@ class Supa {
       if (listeners == 0) {
         messagesSub?.cancel();
         readsSub?.cancel();
-        _readDebounce?.cancel();
-        _readDebounce = null;
+        readDebounce?.cancel();
+        readDebounce = null;
       }
     };
   }
