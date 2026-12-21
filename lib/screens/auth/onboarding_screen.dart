@@ -391,7 +391,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                                       1 => 'Personalize',
                                                       _ => "Let's go",
                                                     },
-                                                    style: AppText.button,
+                                                    style: AppText.button(Theme.of(context)),
                                                   ),
                                                   SizedBox(width: 9),
                                                   Icon(
@@ -420,7 +420,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                               size: 18),
                                           label: Text(
                                             'Create account',
-                                            style: AppText.button.copyWith(
+                                            style: AppText.button(Theme.of(context)).copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
@@ -448,7 +448,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                               size: 18),
                                           label: Text(
                                             'Sign in',
-                                            style: AppText.button.copyWith(
+                                            style: AppText.button(Theme.of(context)).copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
@@ -480,7 +480,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                           ),
                                           label: Text(
                                             'Try groups demo',
-                                            style: AppText.button.copyWith(
+                                            style: AppText.button(Theme.of(context)).copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
@@ -548,7 +548,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     Center(
                                       child: Text(
                                         'Create an account or sign in · free, no ads',
-                                        style: AppText.caption.copyWith(
+                                        style: AppText.caption(Theme.of(context)).copyWith(
                                           fontWeight: FontWeight.w600,
                                           letterSpacing: 0.2,
                                         ),
@@ -709,7 +709,7 @@ class _OnboardingPageState extends State<_OnboardingPage>
                       opacity: _fadeTitle,
                       child: Text(
                         widget.title,
-                        style: compact ? AppText.displayLG : AppText.displayXL,
+                        style: compact ? AppText.displayLG(Theme.of(context)) : AppText.displayXL(Theme.of(context)),
                       ),
                     ),
                   ),
@@ -725,7 +725,7 @@ class _OnboardingPageState extends State<_OnboardingPage>
                       opacity: _fadeSubtitle,
                       child: Text(
                         widget.subtitle,
-                        style: AppText.body,
+                        style: AppText.body(Theme.of(context)),
                       ),
                     ),
                   ),
@@ -1085,7 +1085,7 @@ class _GroupBuilderDemoState extends State<_GroupBuilderDemo> {
             SizedBox(height: 8),
             Text(
               'Add people to your group. Drag to reorder (in the app).',
-              style: AppText.body.copyWith(
+              style: AppText.body(Theme.of(context)).copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             SizedBox(height: 20),
@@ -1156,7 +1156,7 @@ class _GroupBuilderDemoState extends State<_GroupBuilderDemo> {
               SizedBox(height: 12),
               Text(
                 'Group Preview',
-                style: AppText.body.copyWith(
+                style: AppText.body(Theme.of(context)).copyWith(
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
@@ -1489,7 +1489,7 @@ class _OnboardingSurveyPage extends StatelessWidget {
                     ),
                     child: Text(
                       'QUICK SETUP',
-                      style: AppText.caption.copyWith(
+                      style: AppText.caption(Theme.of(context)).copyWith(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.1,
@@ -1500,13 +1500,13 @@ class _OnboardingSurveyPage extends StatelessWidget {
                   Text(
                     'Tailor your space.',
                     textAlign: TextAlign.center,
-                    style: compact ? AppText.displayLG : AppText.displayXL,
+                    style: compact ? AppText.displayLG(Theme.of(context)) : AppText.displayXL(Theme.of(context)),
                   ),
                   SizedBox(height: 10),
                   Text(
                     'Pick what matters most so we can set up your first groups.',
                     textAlign: TextAlign.center,
-                    style: AppText.body.copyWith(
+                    style: AppText.body(Theme.of(context)).copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1571,7 +1571,7 @@ class _OnboardingSurveyPage extends StatelessWidget {
                                   children: [
                                     Text(
                                       opt.label,
-                                      style: AppText.body.copyWith(
+                                      style: AppText.body(Theme.of(context)).copyWith(
                                         fontWeight: FontWeight.w600,
                                         color: Theme.of(context)
                                             .colorScheme
@@ -1580,7 +1580,7 @@ class _OnboardingSurveyPage extends StatelessWidget {
                                     ),
                                     Text(
                                       opt.subtitle,
-                                      style: AppText.caption.copyWith(
+                                      style: AppText.caption(Theme.of(context)).copyWith(
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onSurfaceVariant,

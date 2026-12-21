@@ -130,16 +130,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   children: [
                     const BroWordmark(fontSize: 22),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Set a new password',
                       textAlign: TextAlign.center,
-                      style: AppText.heroTitleCompact,
+                      style: AppText.heroTitleCompact(Theme.of(context)),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Choose a strong password you have not used elsewhere.',
                       textAlign: TextAlign.center,
-                      style: AppText.subtitle,
+                      style: AppText.subtitle(Theme.of(context)),
                     ),
                     const SizedBox(height: 24),
                     if (_error != null) SoftErrorBanner(message: _error!),

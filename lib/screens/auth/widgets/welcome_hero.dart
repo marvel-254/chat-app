@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart' as app_colors;
 import '../../../theme/app_text.dart';
 import '../../../ui/hero_motion.dart';
 import '../../../ui/motion.dart';
@@ -114,22 +113,28 @@ class _WelcomeHeroState extends State<WelcomeHero>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 11, vertical: 6),
                         decoration: BoxDecoration(
-                          color:
-                              app_colors.P.surfaceHigh.withValues(alpha: 0.8),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHigh
+                              .withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: app_colors.P.border.withValues(alpha: 0.8),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .outlineVariant
+                                .withValues(alpha: 0.8),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.circle,
-                                size: 7, color: app_colors.P.primary),
+                                size: 7,
+                                color: Theme.of(context).colorScheme.primary),
                             SizedBox(width: 7),
                             Text(
                               'BRO  ·  YOUR PEOPLE, CLOSER',
-                              style: AppText.eyebrow,
+                              style: AppText.eyebrow(Theme.of(context)),
                             ),
                           ],
                         ),
@@ -145,7 +150,7 @@ class _WelcomeHeroState extends State<WelcomeHero>
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       style:
-                          AppText.heroTitle.copyWith(fontSize: compact ? 25 : 28),
+                          AppText.heroTitle(Theme.of(context)).copyWith(fontSize: compact ? 25 : 28),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -156,7 +161,7 @@ class _WelcomeHeroState extends State<WelcomeHero>
                     child: Text(
                       _subheading,
                       textAlign: TextAlign.center,
-                      style: AppText.subtitle,
+                      style: AppText.subtitle(Theme.of(context)),
                     ),
                   ),
                 ],

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../theme/app_colors.dart' as app_colors;
 import '../models/profile.dart';
 import '../services/supabase.dart';
 import '../services/status_reactions.dart';
@@ -115,12 +114,15 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (!_isOwner)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
                           'Only the status owner can see who viewed it.',
                           style: TextStyle(
-                              color: app_colors.P.muted, fontSize: 14),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              fontSize: 14),
                         ),
                       )
                     else ...[
@@ -128,18 +130,21 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                       if (_reactions.isNotEmpty) _buildReactionsSection(),
                       if (_viewers.isNotEmpty) _buildViewersList(),
                       if (_viewers.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.all(24),
                           child: Center(
                             child: Column(
                               children: [
                                 Icon(Icons.visibility_outlined,
-                                    size: 48, color: app_colors.P.muted),
+                                    size: 48,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant),
                                 SizedBox(height: 12),
                                 Text(
                                   'No views yet',
                                   style: TextStyle(
-                                    color: app_colors.P.text,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -148,7 +153,7 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                                 Text(
                                   'Views will appear here when people watch your status.',
                                   style: TextStyle(
-                                      color: app_colors.P.muted, fontSize: 13),
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                                 ),
                               ],
                             ),
@@ -173,7 +178,7 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: app_colors.P.surfaceHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -181,12 +186,12 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.visibility, color: app_colors.P.primary),
+                Icon(Icons.visibility, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   'Total views',
                   style: TextStyle(
-                    color: app_colors.P.muted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -196,8 +201,8 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
             const SizedBox(height: 8),
             Text(
               '$_viewCount',
-              style: const TextStyle(
-                color: app_colors.P.text,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 32,
                 fontWeight: FontWeight.w800,
               ),
@@ -215,7 +220,7 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: app_colors.P.surfaceHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -223,12 +228,12 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.emoji_events, color: app_colors.P.primary),
+                Icon(Icons.emoji_events, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   'Reactions',
                   style: TextStyle(
-                    color: app_colors.P.muted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -237,7 +242,7 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                 Text(
                   '$total total',
                   style: TextStyle(
-                    color: app_colors.P.muted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 12,
                   ),
                 ),
@@ -253,19 +258,19 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: app_colors.P.bg,
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: app_colors.P.muted, width: 0.5),
+                      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant, width: 0.5),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(entry.key, style: const TextStyle(fontSize: 16)),
+                        Text(entry.key, style: TextStyle(fontSize: 16)),
                         const SizedBox(width: 6),
                         Text(
                           '${entry.value.length}',
-                          style: const TextStyle(
-                            color: app_colors.P.text,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
@@ -290,7 +295,7 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
           Text(
             'Viewers',
             style: TextStyle(
-              color: app_colors.P.text,
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -306,24 +311,24 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
                   backgroundImage: (viewer.avatarUrl ?? '').isEmpty
                       ? null
                       : cachedImageProvider(viewer.avatarUrl!),
-                  backgroundColor: app_colors.surfaceHigh,
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                   child: (viewer.avatarUrl ?? '').isEmpty
                       ? Text(viewer.peerInitial,
-                          style: const TextStyle(
-                              color: app_colors.P.text,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onPrimaryContainer,
                               fontWeight: FontWeight.w700,
                               fontSize: 14))
                       : null,
                 ),
                 title: Text(viewer.label,
-                    style: const TextStyle(
-                        color: app_colors.P.text,
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w600,
                         fontSize: 14)),
                 subtitle: viewer.username.isNotEmpty
                     ? Text('@${viewer.username}',
-                        style: const TextStyle(
-                            color: app_colors.P.muted, fontSize: 12))
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12))
                     : null,
               ),
             ),

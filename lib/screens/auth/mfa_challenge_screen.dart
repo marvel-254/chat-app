@@ -110,16 +110,16 @@ class _MfaChallengeScreenState extends State<MfaChallengeScreen> {
                   children: [
                     const BroWordmark(fontSize: 22),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Two-factor verification',
                       textAlign: TextAlign.center,
-                      style: AppText.heroTitleCompact,
+                      style: AppText.heroTitleCompact(Theme.of(context)),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Enter the 6-digit code from your authenticator app to continue.',
                       textAlign: TextAlign.center,
-                      style: AppText.subtitle,
+                      style: AppText.subtitle(Theme.of(context)),
                     ),
                     const SizedBox(height: 24),
                     if (_error != null) SoftErrorBanner(message: _error!),

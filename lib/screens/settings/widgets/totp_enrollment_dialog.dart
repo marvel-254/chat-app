@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../services/supabase.dart';
-import '../../../theme/app_colors.dart' as app_colors;
 import '../../../ui/errors.dart';
 
 /// Walks the user through enrolling a TOTP authenticator app and verifying
@@ -123,9 +122,14 @@ class _TotpEnrollmentDialogState extends State<_TotpEnrollmentDialog> {
                   children: [
                     if (_error != null) SoftErrorBanner(message: _error!),
                     if (totp != null) ...[
-                      const Text(
+                      Text(
                         'Scan this QR code or copy the setup key into your authenticator app (Google Authenticator, 1Password, Authy, etc.), then enter the 6-digit code below.',
-                        style: TextStyle(color: app_colors.P.muted, fontSize: 13),
+                        style: TextStyle(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                          fontSize: 13,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       if (kIsWeb)
@@ -159,9 +163,11 @@ class _TotpEnrollmentDialogState extends State<_TotpEnrollmentDialog> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: app_colors.P.surfaceLow,
+                          color: Theme.of(context).colorScheme.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: app_colors.P.border),
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
                         ),
                         child: Row(
                           children: [

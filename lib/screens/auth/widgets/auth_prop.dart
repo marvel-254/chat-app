@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart' as app_colors;
 import '../../../ui/hero_motion.dart';
 import '../../../ui/motion.dart';
 
@@ -154,7 +153,9 @@ class _AuthPropState extends State<AuthProp> with SingleTickerProviderStateMixin
                           shape: BoxShape.circle,
                           gradient: RadialGradient(
                             colors: [
-                              app_colors.P.primary
+                              Theme.of(context)
+                                  .colorScheme
+                                  .primary
                                   .withValues(alpha: 0.09 * widget.glow),
                               const Color(0xFF292A35)
                                   .withValues(alpha: 0.10 * widget.glow),

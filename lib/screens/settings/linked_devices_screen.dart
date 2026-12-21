@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../models/linked_device.dart';
 import '../../routes/settings_route_paths.dart';
 import '../../services/linked_devices.dart';
-import '../../theme/app_colors.dart' as app_colors;
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
 import '../../widgets/responsive_app_shell.dart';
@@ -176,11 +175,11 @@ class _LinkedDevicesScreenState extends State<LinkedDevicesScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(20),
                     children: [
-                      const Text(
+                      Text(
                         'See where your BRO account is registered. Last-seen times '
                         'come from the app that last connected.',
                         style: TextStyle(
-                          color: app_colors.P.muted,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           height: 1.4,
                         ),
                       ),
@@ -190,7 +189,7 @@ class _LinkedDevicesScreenState extends State<LinkedDevicesScreen> {
                       Text(
                         'This device',
                         style: TextStyle(
-                          color: app_colors.P.muted,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -208,14 +207,16 @@ class _LinkedDevicesScreenState extends State<LinkedDevicesScreen> {
                           Text(
                             'Other authorized devices',
                             style: TextStyle(
-                              color: app_colors.P.muted,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           if (others.isNotEmpty)
                             Text(
                               '${others.length}',
-                              style: const TextStyle(color: app_colors.P.muted),
+                              style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                             ),
                         ],
                       ),
@@ -242,12 +243,12 @@ class _LinkedDevicesScreenState extends State<LinkedDevicesScreen> {
                           label: const Text('Sign out all other sessions'),
                         ),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'This is the server-backed control. Removing one device '
                           'only removes its registry entry because Supabase does not '
                           'offer client-side revocation for one selected session.',
                           style: TextStyle(
-                            color: app_colors.P.muted,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 12,
                             height: 1.4,
                           ),
@@ -279,10 +280,10 @@ class _DeviceCard extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: CircleAvatar(
-          backgroundColor: app_colors.P.surfaceHigh,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
           child: Icon(
             current ? Icons.phone_android_outlined : Icons.devices_outlined,
-            color: app_colors.P.primary,
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
           ),
         ),
         title: Row(
@@ -298,13 +299,13 @@ class _DeviceCard extends StatelessWidget {
                 margin: const EdgeInsets.only(left: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: app_colors.P.primary,
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: const Text(
+                child: Text(
                   'CURRENT',
                   style: TextStyle(
-                    color: app_colors.P.darkOnAccent,
+                    color: Theme.of(context).colorScheme.onPrimary,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                   ),
@@ -314,7 +315,10 @@ class _DeviceCard extends StatelessWidget {
         ),
         subtitle: Text(
           '${device.platform} · Last seen ${formatLinkedDeviceTimestamp(device.lastSeenAt)}',
-          style: const TextStyle(color: app_colors.P.muted, fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
         trailing: current
             ? null
@@ -339,7 +343,9 @@ class _EmptyDeviceCard extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           child: Text(
             message,
-            style: const TextStyle(color: app_colors.P.muted),
+            style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
           ),
         ),
       );

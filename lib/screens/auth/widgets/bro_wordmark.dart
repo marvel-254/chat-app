@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart' as app_colors;
 import '../../../theme/app_text.dart';
 
 /// The BRO wordmark: a tilted volt tile + heavy BRO letterforms.
@@ -27,11 +26,14 @@ class BroWordmark extends StatelessWidget {
               width: tile,
               height: tile,
               decoration: BoxDecoration(
-                color: app_colors.P.primary,
+                color: Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(tile * 0.31),
                 boxShadow: [
                   BoxShadow(
-                    color: app_colors.P.primary.withValues(alpha: 0.22),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.22),
                     blurRadius: 12,
                   ),
                 ],
@@ -41,7 +43,7 @@ class BroWordmark extends StatelessWidget {
           SizedBox(width: fontSize * 0.66),
           Text(
             'BRO',
-            style: AppText.wordmark.copyWith(
+            style: AppText.wordmark(Theme.of(context)).copyWith(
               fontSize: fontSize,
               letterSpacing: fontSize * 0.21,
             ),
