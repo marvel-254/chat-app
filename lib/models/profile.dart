@@ -137,6 +137,10 @@ class Conversation {
   final String? groupName;
   final String? groupAvatarPath;
 
+  /// Per-user state: this chat is hidden in the Archived section for the
+  /// current account. Each participant has their own value.
+  final bool isArchived;
+
   Conversation({
     required this.id,
     required this.createdAt,
@@ -155,6 +159,7 @@ class Conversation {
     this.groupId,
     this.groupName,
     this.groupAvatarPath,
+    this.isArchived = false,
   });
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
@@ -179,6 +184,7 @@ class Conversation {
         groupId: json['group_id'] as String?,
         groupName: json['group_name'] as String?,
         groupAvatarPath: json['group_avatar_path'] as String?,
+        isArchived: json['is_archived'] as bool? ?? false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -200,6 +206,7 @@ class Conversation {
         'group_id': groupId,
         'group_name': groupName,
         'group_avatar_path': groupAvatarPath,
+        'is_archived': isArchived,
       };
 
   /// The display name for the other participant, or the group name.
