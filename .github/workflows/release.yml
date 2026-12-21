@@ -23,10 +23,6 @@ on:
         type: choice
         options: [none, patch, minor, major]
         default: none
-      dry_run:
-        description: "Dry run: build + verify APKs but do NOT publish a GitHub Release or upload artifacts"
-        type: boolean
-        default: false
 
 # Never run two releases at once: a concurrent build could publish a lower
 # build number or race on the GitHub Release.
@@ -98,15 +94,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "pubspec version: $(grep '^version:' pubspec.yaml)"
-
-      - name: Announce mode
-        run: |
-          set -euo pipefail
-          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
-            echo "::notice::DRY RUN — building and verifying APKs, but NOT publishing a GitHub Release or artifacts."
-          else
-            echo "Release mode — will publish GitHub Release ${{ steps.ver.outputs.new_version }}."
-          fi
 
       - name: Ensure target tag does not already exist
         run: |
@@ -182,9 +169,45 @@ jobs:
       - name: Verify APKs are release-signed with the expected key
         env:
           EXPECTED_CERT_FINGERPRINT: ${{ secrets.RELEASE_CERT_FINGERPRINT }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: bash scripts/verify_apk_signing.sh
+        run: |
+          set -euo pipefail
+          : "${EXPECTED_CERT_FINGERPRINT:?missing RELEASE_CERT_FINGERPRINT secret}"
+          # apksigner ships in the Android SDK build-tools but is not on PATH
+          # by default. Locate the newest build-tools and use its apksigner.
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=""
+          for candidate in \
+            "$SDK/build-tools/"*/apksigner \
+            "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools/"*/apksigner \
+            "$(command -v apksigner 2>/dev/null || true)"; do
+            if [[ -n "$candidate" && -x "$candidate" ]]; then
+              APKSIGNER="$candidate"; break
+            fi
+          done
+          : "${APKSIGNER:?could not locate apksigner in the Android SDK}"
+          echo "Using apksigner: $APKSIGNER"
+          shopt -s nullglob
+          apks=(build/app/outputs/flutter-apk/*-release.apk)
+          if (( ${#apks[@]} == 0 )); then
+            echo "::error::No release APKs produced"; exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            echo "== Verifying $apk =="
+            # apksigner must report a valid signature...
+            "$APKSIGNER" verify --verbose --print-certs "$apk" > apksigner.out 2>&1 || {
+              echo "::error::$apk failed signature verification"; cat apksigner.out; exit 1;
+            }
+            # ...and the signer must be our release key (fingerprint match).
+            actual="$(grep -oE 'SHA-256: [0-9A-F:]{64,}' apksigner.out | head -1 | sed 's/SHA-256: //' | tr -d ':' | tr 'a-f' 'A-F')"
+            expected="$(echo "$EXPECTED_CERT_FINGERPRINT" | tr -d ':' | tr 'a-f' 'A-F')"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::$apk signer fingerprint does not match the release key"
+              echo "expected: $expected"
+              echo "actual:   $actual"
+              exit 1
+            fi
+            echo "OK: $apk signed with release key ($actual)"
+          done
 
       - name: Generate checksums
         run: |
@@ -194,7 +217,6 @@ jobs:
           cat checksums.txt
 
       - name: Create/update GitHub Release
-        if: ${{ !inputs.dry_run }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.new_version }}
@@ -216,7 +238,6 @@ jobs:
             build/app/outputs/flutter-apk/checksums.txt
 
       - name: Upload APK artifacts
-        if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
           name: chat-app-apk-${{ steps.ver.outputs.new_version }}
