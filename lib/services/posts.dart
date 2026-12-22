@@ -11,36 +11,87 @@ import 'supabase.dart';
 /// BRO Posts data service.
 ///
 /// Kept in its own file (like the status/group services) so the rest of the
-/// app stays untouched. All reads go through the RPC layer in the migration;
-/// the database owns audience + one-reaction-per-user invariants.
+/// app stays untouched. All reads go through the RPC layer in the migrations;
+/// the database owns audience + one-reaction-per-user + rate-limit invariants.
 abstract final class PostsApi {
   static SupabaseClient get _client => Supa.client;
+
+  /// Canonical public web host used for shareable post links. Override at
+  /// build time with `--dart-define=POSTS_SHARE_BASE_URL=...` for other envs.
+  static const String shareBaseUrl = String.fromEnvironment(
+    'POSTS_SHARE_BASE_URL',
+    defaultValue: 'https://bro.omixsystems.store',
+  );
+
+  static const String deepLinkScheme = 'io.bro.chat';
+
+  /// Stable, private-post-safe post URL. The URL contains only the post id;
+  /// opening it still passes through Supabase RLS (`get_post`), so private
+  /// posts are never exposed to anyone outside their audience.
+  static String shareLink(String postId) => '$shareBaseUrl/app/posts/$postId';
+
+  /// Native-app deep link used as an Android/iOS fallback.
+  static String deepLink(String postId) => '$deepLinkScheme://post/$postId';
+
+  /// Extracts a post id from a BRO share link, deep link or app path.
+  /// Returns null for foreign URLs or malformed ids. Pure and unit-testable.
+  static String? parsePostLink(String input) {
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return null;
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final isBroHost =
+        uri.host == Uri.parse(shareBaseUrl).host ||
+        uri.host == deepLinkScheme ||
+        uri.host == 'bro.omixsystems.store' ||
+        uri.host.isEmpty;
+    if (!isBroHost) return null;
+    int index;
+    if (uri.scheme == deepLinkScheme && segments.first == 'post') {
+      index = 1;
+    } else if (segments.length >= 2 && segments[0] == 'app' &&
+        (segments[1] == 'posts' || segments[1] == 'post')) {
+      index = 2;
+    } else if (segments.isNotEmpty &&
+        (segments.first == 'posts' || segments.first == 'post')) {
+      index = 1;
+    } else {
+      return null;
+    }
+    if (index >= segments.length) return null;
+    return _uuid.hasMatch(segments[index]) ? segments[index] : null;
+  }
+
+  static final RegExp _uuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
 
   /// Memoizes signed URLs for post media paths so re-renders (and a feed
   /// rebuilding only the reacted card) don't mint a new signed URL each time.
   /// Signed URLs are authorization-bound to the requesting user, so the cache
   /// is keyed per user and cleared whenever the identity changes — otherwise
   /// one account's private-photo authorization could leak into another
-  /// account's session. Also cleared by [clearMediaUrlCache].
-  /// Signed URLs are authorization-bound to the requesting user, and a signing
-  /// request that starts under one user must never land in the cache for a
-  /// later, different user (the auth can change while the request is in flight).
-  /// We therefore key entries by user, re-validate the owner on write, and store
-  /// the URL alongside its expiry so a long-lived session re-signs before the
-  /// 1-hour signature lapses instead of serving a dead URL.
+  /// account's session. Entries store their expiry so long-lived sessions
+  /// re-sign before the 1-hour signature lapses.
   static final Map<String, _CachedUrl> _mediaUrlCache = <String, _CachedUrl>{};
   static String? _cacheUserId;
 
-  /// Signed URL + the absolute time it stops being valid (mint time + TTL).
   static const int _mediaUrlTtlSeconds = 3600;
+
+  /// Feed thumbnails use Supabase Storage image transformation (resized and
+  /// compressed server-side) to avoid shipping full-resolution originals.
+  /// Falls back to the untransformed signed URL if transformation is disabled.
+  static const TransformOptions _thumbnailTransform = TransformOptions(
+    width: 720,
+    quality: 80,
+  );
 
   static void clearMediaUrlCache() {
     _mediaUrlCache.clear();
     _cacheUserId = null;
   }
 
-  /// Invalidates the media-URL cache when the signed-in user changes, so a
-  /// cached signed URL can never be served to a different account.
   static void _ensureCacheUser(String? userId) {
     if (_cacheUserId != userId) {
       _mediaUrlCache.clear();
@@ -48,13 +99,18 @@ abstract final class PostsApi {
     }
   }
 
-  /// Resolves one or more media paths to signed display URLs, in order.
-  static Future<List<String?>> postMediaUrls(List<PostMedia> media) async {
+  /// Resolves media paths to signed display URLs in order.
+  /// Set [thumbnail] for feed/profile grids; detail views use full resolution.
+  static Future<List<String?>> postMediaUrls(
+    List<PostMedia> media, {
+    bool thumbnail = true,
+  }) async {
     final user = _currentUserId();
     _ensureCacheUser(user);
     final out = <String?>[];
     for (final m in media) {
-      final cached = _mediaUrlCache[m.path];
+      final key = '${thumbnail ? 'thumb' : 'full'}:${m.path}';
+      final cached = _mediaUrlCache[key];
       final expired = cached == null ||
           DateTime.now().isAfter(cached.expiresAt) ||
           _cacheUserId != user;
@@ -62,15 +118,18 @@ abstract final class PostsApi {
         out.add(cached.url);
         continue;
       }
-      final url = await postMediaUrl(m.path);
+      final url = await postMediaUrl(m.path, thumbnail: thumbnail);
       if (url == null) {
         out.add(null);
         continue;
       }
       // If the signed-in user changed while this request was in flight, drop
       // the result instead of caching it under the new identity.
-      if (_currentUserId() != user) continue;
-      _mediaUrlCache[m.path] = _CachedUrl(
+      if (_currentUserId() != user) {
+        out.add(url);
+        continue;
+      }
+      _mediaUrlCache[key] = _CachedUrl(
         url,
         DateTime.now().add(const Duration(seconds: _mediaUrlTtlSeconds)),
       );
@@ -95,8 +154,12 @@ abstract final class PostsApi {
   static const int maxImagesPerPost = 10;
 
   /// Upload one image to the private `post-media` bucket. Returns the object
-  /// path. Client enforces the 10 MB cap; the bucket also enforces it.
-  static Future<String> uploadPostImage(Uint8List bytes, String filename) async {
+  /// path. Pass [retryController] to support cancellation of in-flight uploads.
+  static Future<String> uploadPostImage(
+    Uint8List bytes,
+    String filename, {
+    StorageRetryController? retryController,
+  }) async {
     if (bytes.length > maxMediaBytes) {
       throw ArgumentError('Photos must be 10 MB or smaller.');
     }
@@ -118,25 +181,43 @@ abstract final class PostsApi {
             cacheControl: '3600',
             contentType: contentType,
           ),
+          retryController: retryController,
         );
     return objectPath;
   }
 
   /// Resolve a media object path to a time-limited signed URL (authorization
-  /// checked by storage RLS at fetch time).
-  static Future<String?> postMediaUrl(String? mediaPath) async {
+  /// checked by storage RLS at fetch time). Never accepts remote URLs.
+  static Future<String?> postMediaUrl(
+    String? mediaPath, {
+    bool thumbnail = false,
+  }) async {
     if (mediaPath == null || mediaPath.trim().isEmpty) return null;
     // Media must be a private-bucket object key. We never echo remote URLs:
     // the private bucket + owner-bound read policy is the trust model, and
     // echoing an absolute URL would let a post reference a foreign host and
-    // leak the viewer's connection to it (see posts_media_private_keys).
+    // leak the viewer's connection to it.
     if (mediaPath.startsWith('http://') ||
         mediaPath.startsWith('https://') ||
         RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:').hasMatch(mediaPath)) {
       throw ArgumentError.value(
           mediaPath, 'mediaPath', 'Media must be a private-bucket path.');
     }
-    return _client.storage.from('post-media').createSignedUrl(mediaPath, 3600);
+    try {
+      return await _client.storage.from('post-media').createSignedUrl(
+            mediaPath,
+            _mediaUrlTtlSeconds,
+            transform: thumbnail ? _thumbnailTransform : null,
+          );
+    } on StorageException catch (e) {
+      if (!thumbnail) rethrow;
+      // Image transformation may be disabled on a self-hosted/older Supabase
+      // project: fall back to the original signed URL instead of breaking feeds.
+      debugPrint('postMediaUrl transform unavailable, falling back: $e');
+      return _client.storage
+          .from('post-media')
+          .createSignedUrl(mediaPath, _mediaUrlTtlSeconds);
+    }
   }
 
   /// Best-effort cleanup of uploaded media; never throws. Callers delete the
@@ -171,9 +252,6 @@ abstract final class PostsApi {
     if (media.length > maxImagesPerPost) {
       throw ArgumentError('You can attach up to $maxImagesPerPost photos.');
     }
-    // Media paths must be private-bucket keys, not remote URLs — the DB also
-    // enforces this (posts_media_private_keys), but fail fast with a clear
-    // message so the composer can show it inline.
     for (final m in media) {
       if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:').hasMatch(m.path)) {
         throw ArgumentError.value(
@@ -204,18 +282,29 @@ abstract final class PostsApi {
     return row['id'] as String;
   }
 
+  /// Edit caption, alt text or visibility of an owned post. The database RLS
+  /// enforces ownership; a `null` caption clears it.
+  static Future<void> updatePost(
+    String postId, {
+    String? caption,
+    String? imageDescription,
+    String? visibility,
+    bool clearCaption = false,
+    bool clearImageDescription = false,
+  }) async {
+    final payload = <String, dynamic>{
+      if (clearCaption || caption != null) 'caption': caption?.trim(),
+      if (clearImageDescription || imageDescription != null)
+        'image_description': imageDescription?.trim(),
+      if (visibility != null) 'visibility': visibility,
+    };
+    if (payload.isEmpty) return;
+    await _client.from('posts').update(payload).eq('id', postId);
+  }
+
   /// Delete a post and, best-effort, its storage objects. RLS restricts to
-  /// the owner.
+  /// the owner. Fails closed on shared-media reference checks.
   static Future<void> deletePost(BroPost post) async {
-    // Before removing this post's media objects, verify they are not still
-    // referenced by another live post (the DB doesn't enforce exclusive media
-    // references, and createPost can reuse keys). Deleting a shared object
-    // would break the other post's images.
-    //
-    // FAIL CLOSED: only delete media when the reference check completes
-    // successfully. If the lookup errors or is inconclusive, we skip storage
-    // cleanup entirely and leave the objects for a safe orphan sweep — better
-    // an orphan than a broken image on another post.
     final stillReferenced = await _mediaStillReferencedByOtherPosts(post);
     if (stillReferenced == null) {
       // Couldn't verify references; do not risk deleting shared media.
@@ -230,15 +319,11 @@ abstract final class PostsApi {
     await deletePostMedia(removable);
   }
 
-  /// Paths among [post.media] still referenced by a different post of the same
-  /// author (i.e. must not be deleted with this post). Returns null when the
-  /// lookup failed or was truncated, so callers can fail closed.
   static Future<Set<String>?> _mediaStillReferencedByOtherPosts(
     BroPost post,
   ) async {
     try {
       final referenced = <String>{};
-      // Paginate to avoid the API row cap silently missing references.
       const pageSize = 1000;
       var from = 0;
       while (true) {
@@ -271,11 +356,12 @@ abstract final class PostsApi {
   // ------------------------------------------------------------------
 
   /// First page of the home feed (or a specific user's posts when [forUserId]
-  /// is set). Returns the page plus whether older posts exist.
+  /// is set). [mode] supports 'all', 'following', 'for_you'.
   static Future<PostsPage> fetchFeed({
     int limit = 20,
     DateTime? before,
     String? forUserId,
+    String mode = 'all',
   }) async {
     final viewer = _currentUserId();
     if (viewer == null) throw StateError('Not authenticated');
@@ -284,6 +370,7 @@ abstract final class PostsApi {
       'p_limit': limit.clamp(1, 100),
       'p_before': before?.toUtc().toIso8601String(),
       'p_for_user': forUserId,
+      'p_mode': mode,
     });
     final rows = (res as List? ?? []);
     final posts = rows
@@ -349,8 +436,6 @@ abstract final class PostsApi {
   // Reactions (one per user per post — optimistic with DB authority)
   // ------------------------------------------------------------------
 
-  /// Set (or change) the current user's reaction on [postId]. Passing null
-  /// removes it. Returns the resolved emoji (or null when removed).
   static Future<String?> setReaction(String postId, String? emoji) async {
     final me = _currentUserId();
     if (me == null) throw StateError('Not authenticated');
@@ -364,14 +449,12 @@ abstract final class PostsApi {
     return res as String?;
   }
 
-  /// Remove the current user's reaction (no-op server-side if none).
   static Future<void> removeReaction(String postId) async {
     final me = _currentUserId();
     if (me == null) return;
     await _client.rpc('delete_post_reaction', params: {'p_post_id': postId});
   }
 
-  /// Reaction rows (with author snapshots) for the summary sheet.
   static Future<List<PostReactionEntry>> reactionsFor(String postId) async {
     final me = _currentUserId();
     if (me == null) return const <PostReactionEntry>[];
@@ -394,42 +477,22 @@ abstract final class PostsApi {
     return entries;
   }
 
-  /// Live reaction stream for a post (detail view counts/state).
-  static Stream<List<PostReactionEntry>> watchReactions(String postId) {
-    return _client
-        .from('post_reactions')
-        .stream(primaryKey: ['id'])
-        .eq('post_id', postId)
-        .asyncMap((rows) async {
-      final userIds = rows
-          .map((r) => r['user_id'] as String)
-          .toSet()
-          .toList();
-      var profiles = <String, Map<String, dynamic>>{};
-      if (userIds.isNotEmpty) {
-        try {
-          final profs = await _client
-              .from('visible_profiles')
-              .select('id,username,display_name,avatar_url')
-              .filter('id', 'in', userIds);
-          for (final p in profs) {
-            profiles[p['id'] as String] = p;
-          }
-        } catch (_) {}
-      }
-      return rows.map((r) {
-        final row = Map<String, dynamic>.from(r);
-        final author = profiles[row['user_id']];
-        row['username'] = author?['username'];
-        row['display_name'] = author?['display_name'];
-        row['avatar_url'] = author?['avatar_url'];
-        return PostReactionEntry.fromJson(row);
-      }).toList();
-    });
+  /// Toggle/set a reaction on a single comment.
+  static Future<String?> setCommentReaction(String commentId, String? emoji) async {
+    final me = _currentUserId();
+    if (me == null) throw StateError('Not authenticated');
+    if (emoji != null && !kPostReactionEmojis.contains(emoji)) {
+      throw ArgumentError('Unsupported reaction.');
+    }
+    final res = await _client.rpc(
+      'set_post_comment_reaction',
+      params: {'p_comment_id': commentId, 'p_emoji': emoji},
+    );
+    return res as String?;
   }
 
   // ------------------------------------------------------------------
-  // Comments
+  // Comments (cursor-paginated RPC, threaded, editable)
   // ------------------------------------------------------------------
 
   static Future<PostComment> addComment({
@@ -457,11 +520,35 @@ abstract final class PostsApi {
     return PostComment.fromJson(_joinCommentProfile(row));
   }
 
+  /// Keyset-paginated comments for a post with reply context + reactions.
+  static Future<PostCommentsPage> fetchCommentsPage(
+    String postId, {
+    int limit = 30,
+    DateTime? before,
+    String? beforeId,
+  }) async {
+    final viewer = _currentUserId();
+    if (viewer == null) throw StateError('Not authenticated');
+    final res = await _client.rpc('get_post_comments', params: {
+      'p_post_id': postId,
+      'p_viewer': viewer,
+      'p_limit': limit.clamp(1, 100),
+      'p_before': before?.toUtc().toIso8601String(),
+      'p_before_id': beforeId,
+    });
+    final rows = (res as List? ?? []);
+    final comments =
+        rows.map((r) => PostComment.fromJson(Map<String, dynamic>.from(r as Map)))
+            .toList();
+    return PostCommentsPage(
+      comments: comments,
+      hasMore: comments.length == limit,
+    );
+  }
+
+  /// Legacy single-page fetch kept for injectable test hooks.
   static Future<List<PostComment>> fetchComments(String postId,
       {int limit = 50, DateTime? before}) async {
-    // Build the filter chain before the terminal transforms (order/limit),
-    // because `.order()` narrows the builder to a transform type that no
-    // longer exposes `.eq`/`.lt`.
     var q = _client
         .from('post_comments')
         .select(
@@ -476,44 +563,23 @@ abstract final class PostsApi {
         .toList();
   }
 
-  static Future<void> deleteComment(String commentId) async {
-    await _client.from('post_comments').delete().eq('id', commentId);
+  static Future<PostComment> editComment(String commentId, String content) async {
+    final trimmed = content.trim();
+    if (trimmed.isEmpty || trimmed.length > 1000) {
+      throw ArgumentError('Comments must be between 1 and 1000 characters.');
+    }
+    final row = await _client
+        .from('post_comments')
+        .update({'content': trimmed})
+        .eq('id', commentId)
+        .select(
+            '*,profiles:visible_profiles!inner(username,display_name,avatar_url)')
+        .single();
+    return PostComment.fromJson(_joinCommentProfile(row));
   }
 
-  /// Live stream of comments for a post (detail view).
-  static Stream<List<PostComment>> watchComments(String postId) {
-    return _client
-        .from('post_comments')
-        .stream(primaryKey: ['id'])
-        .eq('post_id', postId)
-        .asyncMap((rows) async {
-      final userIds =
-          rows.map((r) => r['user_id'] as String).toSet().toList();
-      var profiles = <String, Map<String, dynamic>>{};
-      if (userIds.isNotEmpty) {
-        try {
-          final profs = await _client
-              .from('visible_profiles')
-              .select('id,username,display_name,avatar_url')
-              .filter('id', 'in', userIds);
-          for (final p in profs) {
-            profiles[p['id'] as String] = p;
-          }
-        } catch (_) {}
-      }
-      final enriched = <Map<String, dynamic>>[];
-      for (final r in rows) {
-        final row = Map<String, dynamic>.from(r);
-        final author = profiles[row['user_id']];
-        row['username'] = author?['username'];
-        row['display_name'] = author?['display_name'];
-        row['avatar_url'] = author?['avatar_url'];
-        enriched.add(row);
-      }
-      return enriched
-          .map((row) => PostComment.fromJson(row))
-          .toList();
-    });
+  static Future<void> deleteComment(String commentId) async {
+    await _client.from('post_comments').delete().eq('id', commentId);
   }
 
   static Map<String, dynamic> _joinCommentProfile(dynamic raw) {
@@ -527,7 +593,7 @@ abstract final class PostsApi {
   }
 
   // ------------------------------------------------------------------
-  // Saves
+  // Saves, hides, reports
   // ------------------------------------------------------------------
 
   static Future<bool> isSaved(String postId) async {
@@ -559,10 +625,49 @@ abstract final class PostsApi {
         .eq('user_id', me);
     return false;
   }
+
+  static Future<void> hidePost(String postId) async {
+    final me = _currentUserId();
+    if (me == null) throw StateError('Not authenticated');
+    await _client.from('post_hides').upsert({
+      'post_id': postId,
+      'user_id': me,
+    }, onConflict: 'post_id,user_id', ignoreDuplicates: true);
+  }
+
+  static Future<void> unhidePost(String postId) async {
+    final me = _currentUserId();
+    if (me == null) return;
+    await _client
+        .from('post_hides')
+        .delete()
+        .eq('post_id', postId)
+        .eq('user_id', me);
+  }
+
+  /// Files a content report against the post's author using the existing
+  /// `user_reports` table. Never exposes service-role credentials.
+  static Future<void> reportPost({
+    required String postId,
+    required String reportedUserId,
+    required String reason,
+    String? details,
+  }) async {
+    final me = _currentUserId();
+    if (me == null) throw StateError('Not authenticated');
+    if (me == reportedUserId) {
+      throw ArgumentError('You cannot report your own post.');
+    }
+    await _client.from('user_reports').insert({
+      'reporter_id': me,
+      'reported_id': reportedUserId,
+      'reason': 'post: $reason (${shareLink(postId)})',
+      if (details != null && details.trim().isNotEmpty)
+        'details': details.trim(),
+    });
+  }
 }
 
-/// A cached signed media URL together with the absolute time it expires, so the
-/// feed can refresh before the signature lapses.
 class _CachedUrl {
   const _CachedUrl(this.url, this.expiresAt);
 

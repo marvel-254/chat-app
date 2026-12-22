@@ -82,6 +82,9 @@ class BroPost {
     this.myReaction,
     this.commentCount = 0,
     this.viewerHasSaved = false,
+    this.isFollowing = false,
+    this.isHidden = false,
+    this.reactionBreakdown = const {},
     this.savedAt,
   });
 
@@ -100,6 +103,11 @@ class BroPost {
   final String? myReaction;
   final int commentCount;
   final bool viewerHasSaved;
+  final bool isFollowing;
+  final bool isHidden;
+
+  /// Emoji -> count from the feed RPC (no extra network round trips).
+  final Map<String, int> reactionBreakdown;
   final DateTime? savedAt;
 
   bool get isMultiImage => media.length > 1;
@@ -133,33 +141,54 @@ class BroPost {
       myReaction: json['my_reaction'] as String?,
       commentCount: (json['comment_count'] as num?)?.toInt() ?? 0,
       viewerHasSaved: json['viewer_has_saved'] as bool? ?? false,
+      isFollowing: json['is_following'] as bool? ?? false,
+      isHidden: json['is_hidden'] as bool? ?? false,
+      reactionBreakdown: _parseBreakdown(json['reaction_breakdown']),
       savedAt: json['saved_at'] == null
           ? null
           : DateTime.parse(json['saved_at'] as String),
     );
   }
 
+  static Map<String, int> _parseBreakdown(Object? raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final e in raw.entries)
+        if (e.key is String && e.value != null)
+          e.key as String: (e.value as num).toInt(),
+    };
+  }
+
   BroPost copyWith({
+    String? caption,
+    String? imageDescription,
+    String? visibility,
     int? reactionCount,
     String? myReaction,
     bool clearMyReaction = false,
     int? commentCount,
     bool? viewerHasSaved,
+    bool? isFollowing,
+    bool? isHidden,
+    Map<String, int>? reactionBreakdown,
   }) {
     return BroPost(
       id: id,
       userId: userId,
       author: author,
       media: media,
-      caption: caption,
-      imageDescription: imageDescription,
-      visibility: visibility,
+      caption: caption ?? this.caption,
+      imageDescription: imageDescription ?? this.imageDescription,
+      visibility: visibility ?? this.visibility,
       createdAt: createdAt,
       updatedAt: updatedAt,
       reactionCount: reactionCount ?? this.reactionCount,
       myReaction: clearMyReaction ? null : (myReaction ?? this.myReaction),
       commentCount: commentCount ?? this.commentCount,
       viewerHasSaved: viewerHasSaved ?? this.viewerHasSaved,
+      isFollowing: isFollowing ?? this.isFollowing,
+      isHidden: isHidden ?? this.isHidden,
+      reactionBreakdown: reactionBreakdown ?? this.reactionBreakdown,
       savedAt: savedAt,
     );
   }
@@ -216,10 +245,16 @@ class PostComment {
     required this.userId,
     required this.content,
     required this.createdAt,
+    this.updatedAt,
     this.parentId,
     this.username,
     this.displayName,
     this.avatarUrl,
+    this.replyToUserId,
+    this.replyToUsername,
+    this.replyToContent,
+    this.reactionCount = 0,
+    this.myReaction,
   });
 
   final String id;
@@ -227,10 +262,19 @@ class PostComment {
   final String userId;
   final String content;
   final DateTime createdAt;
+  final DateTime? updatedAt;
   final String? parentId;
   final String? username;
   final String? displayName;
   final String? avatarUrl;
+  final String? replyToUserId;
+  final String? replyToUsername;
+  final String? replyToContent;
+  final int reactionCount;
+  final String? myReaction;
+
+  bool get isEdited =>
+      updatedAt != null && updatedAt!.difference(createdAt).inSeconds > 5;
 
   String get authorLabel {
     final name = displayName?.trim();
@@ -245,9 +289,53 @@ class PostComment {
         userId: json['user_id'] as String,
         content: json['content'] as String? ?? '',
         createdAt: DateTime.parse(json['created_at'] as String),
+        updatedAt: json['updated_at'] == null
+            ? null
+            : DateTime.parse(json['updated_at'] as String),
         parentId: json['parent_id'] as String?,
         username: json['username'] as String?,
         displayName: json['display_name'] as String?,
         avatarUrl: json['avatar_url'] as String?,
+        replyToUserId: json['reply_to_user_id'] as String?,
+        replyToUsername: json['reply_to_username'] as String?,
+        replyToContent: json['reply_to_content'] as String?,
+        reactionCount: (json['reaction_count'] as num?)?.toInt() ?? 0,
+        myReaction: json['my_reaction'] as String?,
       );
+
+  PostComment copyWith({
+    String? content,
+    int? reactionCount,
+    String? myReaction,
+    bool clearMyReaction = false,
+  }) =>
+      PostComment(
+        id: id,
+        postId: postId,
+        userId: userId,
+        content: content ?? this.content,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        parentId: parentId,
+        username: username,
+        displayName: displayName,
+        avatarUrl: avatarUrl,
+        replyToUserId: replyToUserId,
+        replyToUsername: replyToUsername,
+        replyToContent: replyToContent,
+        reactionCount: reactionCount ?? this.reactionCount,
+        myReaction: clearMyReaction ? null : (myReaction ?? this.myReaction),
+      );
+}
+
+/// One page of comments with a keyset cursor.
+@immutable
+class PostCommentsPage {
+  const PostCommentsPage({
+    required this.comments,
+    required this.hasMore,
+  });
+
+  final List<PostComment> comments;
+  final bool hasMore;
 }

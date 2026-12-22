@@ -16,6 +16,7 @@ class PostHeader extends StatefulWidget {
     required this.postId,
     this.createdAt,
     this.showFollow = true,
+    this.following,
     this.onTapProfile,
     this.onMore,
   });
@@ -24,6 +25,11 @@ class PostHeader extends StatefulWidget {
   final String postId;
   final DateTime? createdAt;
   final bool showFollow;
+
+  /// Server-authoritative initial follow state from the feed RPC. When null,
+  /// the header resolves it once via [Supa.isFollowing] instead of flashing
+  /// an incorrect "Follow" pill.
+  final bool? following;
   final VoidCallback? onTapProfile;
   final VoidCallback? onMore;
 
@@ -32,8 +38,42 @@ class PostHeader extends StatefulWidget {
 }
 
 class _PostHeaderState extends State<PostHeader> {
-  bool _following = false;
+  late bool _following;
+  late bool _resolved;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _following = widget.following ?? false;
+    _resolved = widget.following != null;
+    if (!_resolved && widget.showFollow) _resolveFollow();
+  }
+
+  @override
+  void didUpdateWidget(covariant PostHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.author.id != widget.author.id ||
+        oldWidget.following != widget.following) {
+      _following = widget.following ?? false;
+      _resolved = widget.following != null;
+      if (!_resolved && widget.showFollow) _resolveFollow();
+    }
+  }
+
+  Future<void> _resolveFollow() async {
+    try {
+      final value = await Supa.isFollowing(widget.author.id);
+      if (mounted && !_busy) {
+        setState(() {
+          _following = value;
+          _resolved = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _resolved = true);
+    }
+  }
 
   Future<void> _toggleFollow() async {
     if (_busy) return;
@@ -90,16 +130,19 @@ class _PostHeaderState extends State<PostHeader> {
                   ),
                 ),
                 const SizedBox(height: 1),
-                Text(
-                  widget.createdAt == null
+                Tooltip(
+                  message: widget.createdAt == null
                       ? ''
-                      : _relative(widget.createdAt!),
-                  style: TextStyle(color: muted, fontSize: 11),
+                      : widget.createdAt!.toLocal().toString(),
+                  child: Text(
+                    widget.createdAt == null ? '' : _relative(widget.createdAt!),
+                    style: TextStyle(color: muted, fontSize: 11),
+                  ),
                 ),
               ],
             ),
           ),
-          if (widget.showFollow)
+          if (widget.showFollow && (_resolved || _busy))
             _FollowPill(
               following: _following,
               busy: _busy,

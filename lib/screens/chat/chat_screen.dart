@@ -39,6 +39,7 @@ import '../../models/pending_message.dart';
 import '../../ui/states.dart';
 import '../../ui/errors.dart';
 import '../../ui/motion.dart';
+import '../../posts/widgets/post_link_text.dart';
 import '../../widgets/game_presence.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 import 'widgets/avatar.dart';
@@ -4929,13 +4930,12 @@ class _Bubble extends StatelessWidget {
                     msg.contentFormat == LegacyMessageCodec.watchParty)
                   const Text('This shared app is no longer available.')
                 else
-                  Text(msg.content,
-                      style: TextStyle(
-                          fontSize: 15,
-                          height: 1.3,
-                          color: mine
-                              ? Theme.of(context).colorScheme.onPrimary
-                              : Theme.of(context).colorScheme.onSurface)),
+                  PostLinkMessage(
+                    text: msg.content,
+                    color: mine
+                        ? Theme.of(context).colorScheme.onPrimary
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
                 if (msg.reactions.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   _ReactionsRow(

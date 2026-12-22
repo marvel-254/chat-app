@@ -12,6 +12,7 @@ import '../../widgets/digital_avatar.dart';
 import '../chat/widgets/avatar.dart';
 import '../../ui/states.dart';
 import '../../widgets/cached_image.dart';
+import '../../posts/screens/profile_post_grid.dart';
 
 Color _profileThemeColor(ProfileTheme theme) {
   final value = theme.colorHex;
@@ -481,6 +482,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             const SizedBox(height: 24),
           ],
 
+          const Divider(height: 1),
+          const SizedBox(height: 16),
+          ProfilePostsGrid(userId: profile.id, isMe: isMe),
           const SizedBox(height: 32),
         ],
       ),

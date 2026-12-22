@@ -1,24 +1,38 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/post.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
+import '../../services/posts_draft.dart';
 import '../../ui/errors.dart';
+import '../../widgets/cached_image.dart';
 import '../posts_theme.dart';
 
-/// Create-post composer: multi-image pick/preview/reorder/remove, caption,
-/// visibility, upload progress, error/retry, and a duplicate-publish guard.
+/// Create / edit post composer: multi-image pick/preview/reorder/remove,
+/// crop + aspect ratio, alt text, caption, visibility, encrypted draft
+/// save/restore, upload progress, cancellation, retry and duplicate guard.
 ///
 /// Validation lives in [ComposerValidation] so it can be unit-tested without
 /// widgets or platform channels.
 class PostComposerScreen extends StatefulWidget {
-  const PostComposerScreen({super.key, this.initialSource});
+  const PostComposerScreen({
+    super.key,
+    this.initialSource,
+    this.editPost,
+  });
 
-  /// Optional routing source hint (e.g. 'profile', 'status'); currently used
-  /// for analytics hooks only.
+  /// Optional routing source hint (e.g. 'profile', 'status').
   final String? initialSource;
+
+  /// When set, the composer edits an existing post's caption/alt/visibility
+  /// and displays its existing media (read-only).
+  final BroPost? editPost;
 
   @override
   State<PostComposerScreen> createState() => _PostComposerScreenState();
@@ -27,25 +41,108 @@ class PostComposerScreen extends StatefulWidget {
 class _PostComposerScreenState extends State<PostComposerScreen> {
   final _picker = ImagePicker();
   final _caption = TextEditingController();
+  final _altText = TextEditingController();
+  Timer? _draftDebounce;
 
-  /// Pending uploads as raw bytes + original names, in display order.
   final List<_DraftImage> _images = [];
+  /// Uploaded paths retained across a failed publish so retry resumes rather
+  /// than re-uploading (and duplicating) completed media objects.
+  final List<PostMedia> _uploaded = [];
+  List<String?> _editUrls = const [];
   String _visibility = 'everyone';
   bool _posting = false;
+  bool _cancelled = false;
   double _progress = 0; // 0..1 across uploads
   String? _error;
+  String? _restoredDraftAt;
   /// Fingerprint of the submitted media set for duplicate-guard.
   String? _submittedFingerprint;
   bool _disposed = false;
+  StorageRetryController? _cancelController;
 
-  bool get _canPost =>
-      !_posting && _images.isNotEmpty && _caption.text.trim().length <= 2200;
+  bool get _isEdit => widget.editPost != null;
+
+  bool get _canPost => !_posting &&
+      (_isEdit || _images.isNotEmpty) &&
+      _caption.text.trim().length <= 2200;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isEdit) {
+      final post = widget.editPost!;
+      _caption.text = post.caption ?? '';
+      _altText.text = post.imageDescription ?? '';
+      _visibility = post.visibility;
+      _resolveEditUrls();
+    } else {
+      _restoreDraft();
+    }
+  }
 
   @override
   void dispose() {
     _disposed = true;
+    _draftDebounce?.cancel();
+    _cancelController?.cancel();
     _caption.dispose();
+    _altText.dispose();
     super.dispose();
+  }
+
+  Future<void> _resolveEditUrls() async {
+    final post = widget.editPost;
+    if (post == null) return;
+    try {
+      final urls = await PostsApi.postMediaUrls(post.media);
+      if (!_disposed && mounted) setState(() => _editUrls = urls);
+    } catch (_) {}
+  }
+
+  Future<void> _restoreDraft() async {
+    final draft = await PostsDraftStore.load();
+    if (_disposed || !mounted || draft == null) return;
+    if (_images.isNotEmpty || _caption.text.isNotEmpty) return;
+    setState(() {
+      _caption.text = draft.caption;
+      _altText.text = draft.imageDescription;
+      _visibility = draft.visibility;
+      _images.clear();
+      for (var i = 0; i < draft.images.length; i++) {
+        _images.add(_DraftImage(draft.images[i],
+            i < draft.names.length ? draft.names[i] : 'photo.jpg'));
+      }
+      _restoredDraftAt = 'Draft restored';
+    });
+  }
+
+  void _scheduleDraftSave() {
+    if (_isEdit) return;
+    _draftDebounce?.cancel();
+    _draftDebounce = Timer(const Duration(milliseconds: 800), () {
+      unawaited(PostsDraftStore.save(
+        caption: _caption.text,
+        visibility: _visibility,
+        imageDescription: _altText.text,
+        images: [for (final i in _images) i.bytes],
+        names: [for (final i in _images) i.name],
+      ));
+    });
+  }
+
+  Future<void> _discardDraft() async {
+    _draftDebounce?.cancel();
+    await PostsDraftStore.clear();
+    if (!mounted || _disposed) return;
+    setState(() {
+      _images.clear();
+      _uploaded.clear();
+      _caption.clear();
+      _altText.clear();
+      _visibility = 'everyone';
+      _restoredDraftAt = null;
+      _error = null;
+    });
   }
 
   String get _fingerprint =>
@@ -57,7 +154,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
       final files = await _picker.pickMultiImage(
         maxWidth: 1600,
         imageQuality: 85,
-        limit: PostsApi.maxImagesPerPost - _images.length,
+        limit: (PostsApi.maxImagesPerPost - _images.length).clamp(0, 10),
       );
       if (files.isEmpty) return;
       for (final f in files) {
@@ -65,15 +162,21 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
         _images.add(_DraftImage(bytes, f.name));
       }
       setState(() {
+        _uploaded.clear();
         _error = null;
       });
+      _scheduleDraftSave();
     } catch (e) {
       _snack(friendlyErrorMessage(e, fallback: 'Could not open that photo.'));
     }
   }
 
   void _remove(int index) {
-    setState(() => _images.removeAt(index));
+    setState(() {
+      _images.removeAt(index);
+      _uploaded.clear();
+    });
+    _scheduleDraftSave();
   }
 
   void _move(int from, int to) {
@@ -84,6 +187,64 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     setState(() {
       final img = _images.removeAt(from);
       _images.insert(to, img);
+      _uploaded.clear();
+    });
+    _scheduleDraftSave();
+  }
+
+  /// Crop + aspect-ratio editing powered by the app's existing image editor.
+  Future<void> _crop(int index, {double? ratio}) async {
+    if (_posting || index < 0 || index >= _images.length) return;
+    final ratios = ratio == null
+        ? const <AspectRatioItem>[]
+        : [
+            const AspectRatioItem(text: 'Free', value: -1),
+            AspectRatioItem(text: 'Selected', value: ratio),
+          ];
+    final edited = await Navigator.push<Uint8List>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProImageEditor.memory(
+          _images[index].bytes,
+          configs: ProImageEditorConfigs(
+            cropRotateEditor: CropRotateEditorConfigs(
+              aspectRatios: ratios.isEmpty
+                  ? const [
+                      AspectRatioItem(text: 'Free', value: -1),
+                      AspectRatioItem(text: 'Original', value: 0.0),
+                      AspectRatioItem(text: '1:1', value: 1.0),
+                      AspectRatioItem(text: '4:5', value: 4.0 / 5.0),
+                      AspectRatioItem(text: '16:9', value: 16.0 / 9.0),
+                    ]
+                  : ratios,
+            ),
+          ),
+          callbacks: ProImageEditorCallbacks(
+            onImageEditingComplete: (bytes) async {
+              Navigator.pop(context, bytes);
+            },
+            onCloseEditor: (_) => Navigator.pop(context),
+          ),
+        ),
+      ),
+    );
+    if (_disposed || !mounted || edited == null) return;
+    setState(() {
+      _images[index] = _DraftImage(edited, 'photo_${index + 1}.jpg');
+      _uploaded.clear();
+      _submittedFingerprint = null; // media changed: allow a fresh publish
+    });
+    _scheduleDraftSave();
+  }
+
+  Future<void> _cancelUpload() async {
+    _cancelled = true;
+    _cancelController?.cancel();
+    if (!mounted || _disposed) return;
+    setState(() {
+      _posting = false;
+      _progress = 0;
+      _error = 'Upload cancelled. Your photos are still here — try again.';
     });
   }
 
@@ -95,6 +256,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     final validation = ComposerValidation.validate(
       imageCount: _images.length,
       caption: _caption.text,
+      requireImages: !_isEdit,
     );
     if (validation != null) {
       setState(() => _error = validation);
@@ -106,39 +268,67 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     }
     setState(() {
       _posting = true;
+      _cancelled = false;
       _error = null;
-      _progress = 0;
+      _progress = _uploaded.length / _images.length;
     });
+
+    final controller = StorageRetryController();
+    _cancelController = controller;
+
     try {
-      // Upload each image, reporting aggregate progress.
-      final uploaded = <PostMedia>[];
-      for (var i = 0; i < _images.length; i++) {
+      if (_isEdit) {
+        await PostsApi.updatePost(
+          widget.editPost!.id,
+          caption: _caption.text.trim().isEmpty ? null : _caption.text.trim(),
+          clearCaption: _caption.text.trim().isEmpty,
+          imageDescription: _altText.text.trim().isEmpty
+              ? null
+              : _altText.text.trim(),
+          clearImageDescription: _altText.text.trim().isEmpty,
+          visibility: _visibility,
+        );
+        if (!mounted || _disposed) return;
+        Navigator.of(context).pop(widget.editPost!.id);
+        return;
+      }
+
+      // Resume from already-uploaded images on retry so we never duplicate
+      // storage objects when one later upload or the DB insert fails.
+      for (var i = _uploaded.length; i < _images.length; i++) {
         final img = _images[i];
-        final path = await PostsApi.uploadPostImage(img.bytes, img.name);
-        uploaded.add(PostMedia(
-          path: path,
-          width: null,
-          height: null,
-        ));
+        final objectPath = await PostsApi.uploadPostImage(
+          img.bytes,
+          img.name,
+          retryController: controller,
+        );
+        _uploaded.add(PostMedia(path: objectPath, width: null, height: null));
         if (!_disposed && mounted) {
           setState(() => _progress = (i + 1) / _images.length);
         }
       }
       final newId = await PostsApi.createPost(
-        media: uploaded,
+        media: _uploaded,
         caption: _caption.text.trim().isEmpty ? null : _caption.text.trim(),
+        imageDescription:
+            _altText.text.trim().isEmpty ? null : _altText.text.trim(),
         visibility: _visibility,
       );
       if (!mounted || _disposed) return;
       _submittedFingerprint = _fingerprint;
+      _draftDebounce?.cancel();
+      await PostsDraftStore.clear();
+      if (!mounted || _disposed) return;
       Navigator.of(context).pop(newId);
     } catch (e) {
-      if (!mounted || _disposed) return;
+      if (!mounted || _disposed || _cancelled) return;
       setState(() {
         _error = friendlyErrorMessage(e,
             fallback: "Couldn't publish. Your photos are still here — try again.");
         _posting = false;
       });
+    } finally {
+      _cancelController = null;
     }
   }
 
@@ -150,26 +340,25 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final edit = widget.editPost;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New post'),
+        title: Text(edit == null ? 'New post' : 'Edit post'),
         actions: [
           if (_posting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
+            IconButton(
+              tooltip: 'Cancel upload',
+              onPressed: _cancelUpload,
+              icon: const Icon(Icons.close),
             ),
           TextButton(
             onPressed: _canPost ? _post : null,
             child: _posting
                 ? const Text('Publishing…')
-                : const Text('Share', style: TextStyle(fontWeight: FontWeight.w700)),
+                : Text(
+                    edit == null ? 'Share' : 'Save',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
           ),
         ],
       ),
@@ -181,17 +370,46 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                 message: _error!,
                 onRetry: _posting ? null : _post,
               ),
+            if (_restoredDraftAt != null && !_isEdit)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Row(
+                  children: [
+                    Icon(Icons.drafts_outlined,
+                        size: 16, color: PostsTokens.accent(context)),
+                    const SizedBox(width: 6),
+                    Text(_restoredDraftAt!,
+                        style: TextStyle(
+                            color: PostsTokens.muted(context), fontSize: 12)),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: _discardDraft,
+                      child: const Text('Discard draft'),
+                    ),
+                  ],
+                ),
+              ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  if (_images.isNotEmpty) ...[
+                  if (edit != null) ...[
+                    _ExistingMediaPreview(
+                        media: edit.media, displayUrls: _editUrls),
+                    const SizedBox(height: 12),
+                  ] else if (_images.isNotEmpty) ...[
                     _ImageGrid(
                       images: _images,
                       onAdd: _pick,
                       onRemove: _remove,
                       onMove: _move,
+                      onCrop: _crop,
                       posting: _posting,
+                    ),
+                    const SizedBox(height: 10),
+                    _AspectRatioBar(
+                      enabled: !_posting,
+                      onSelected: (ratio) => _crop(0, ratio: ratio),
                     ),
                     const SizedBox(height: 12),
                   ] else
@@ -200,16 +418,38 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                     controller: _caption,
                     maxLines: 5,
                     maxLength: 2200,
+                    enabled: !_posting,
+                    onChanged: (_) {
+                      setState(() {});
+                      _scheduleDraftSave();
+                    },
                     decoration: const InputDecoration(
                       hintText: 'Write a caption…',
                       border: InputBorder.none,
                     ),
-                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _altText,
+                    maxLines: 2,
+                    maxLength: 2000,
+                    enabled: !_posting,
+                    onChanged: (_) => _scheduleDraftSave(),
+                    decoration: InputDecoration(
+                      hintText: 'Describe your photo (alt text)…',
+                      prefixIcon: const Icon(Icons.accessibility_new_outlined,
+                          size: 18),
+                      border: InputBorder.none,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   _VisibilityPicker(
                     value: _visibility,
-                    onChanged: (v) => setState(() => _visibility = v),
+                    enabled: !_posting,
+                    onChanged: (v) {
+                      setState(() => _visibility = v);
+                      _scheduleDraftSave();
+                    },
                   ),
                   if (_posting) ...[
                     const SizedBox(height: 16),
@@ -244,15 +484,14 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
 // Pure validation (unit-tested)
 // ---------------------------------------------------------------------------
 
-/// Pure composer validation, kept out of widgets so it can be unit-tested.
 abstract final class ComposerValidation {
-  /// Returns an error message when the composer input is invalid, else null.
   @visibleForTesting
   static String? validate({
     required int imageCount,
     required String caption,
+    bool requireImages = true,
   }) {
-    if (imageCount <= 0) return 'Add at least one photo.';
+    if (requireImages && imageCount <= 0) return 'Add at least one photo.';
     if (imageCount > PostsApi.maxImagesPerPost) {
       return 'You can attach up to ${PostsApi.maxImagesPerPost} photos.';
     }
@@ -270,12 +509,91 @@ class _DraftImage {
   final String name;
 }
 
+class _ExistingMediaPreview extends StatelessWidget {
+  const _ExistingMediaPreview({
+    required this.media,
+    required this.displayUrls,
+  });
+
+  final List<PostMedia> media;
+  final List<String?> displayUrls;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 120,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: media.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final url = i < displayUrls.length ? displayUrls[i] : null;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 120,
+              height: 120,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: url == null
+                  ? const Center(child: Icon(Icons.photo_outlined))
+                  : CachedImage(
+                      url: url,
+                      width: 120,
+                      height: 120,
+                      fit: BoxFit.cover,
+                      maxWidthDiskCache: 360,
+                    ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AspectRatioBar extends StatelessWidget {
+  const _AspectRatioBar({required this.enabled, required this.onSelected});
+
+  final bool enabled;
+  final void Function(double) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(Icons.crop_outlined,
+            size: 16, color: PostsTokens.muted(context)),
+        const SizedBox(width: 8),
+        Text('Crop',
+            style: TextStyle(color: PostsTokens.muted(context), fontSize: 12)),
+        const SizedBox(width: 8),
+        for (final (label, ratio) in const [
+          ('1:1', 1.0),
+          ('4:5', 4.0 / 5.0),
+          ('16:9', 16.0 / 9.0),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              label: Text(label,
+                  style: TextStyle(
+                      color: PostsTokens.text(context), fontSize: 12)),
+              onPressed: enabled ? () => onSelected(ratio) : null,
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _ImageGrid extends StatelessWidget {
   const _ImageGrid({
     required this.images,
     required this.onAdd,
     required this.onRemove,
     required this.onMove,
+    required this.onCrop,
     required this.posting,
   });
 
@@ -283,6 +601,7 @@ class _ImageGrid extends StatelessWidget {
   final VoidCallback onAdd;
   final ValueChanged<int> onRemove;
   final void Function(int, int) onMove;
+  final void Function(int) onCrop;
   final bool posting;
 
   @override
@@ -313,7 +632,22 @@ class _ImageGrid extends StatelessWidget {
                     fit: BoxFit.cover,
                   ),
                 ),
-                if (!posting)
+                if (!posting) ...[
+                  Positioned(
+                    top: 4,
+                    left: 4,
+                    child: IconButton(
+                      tooltip: 'Crop photo',
+                      icon: const Icon(Icons.crop, size: 15),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black54,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.all(2),
+                        minimumSize: const Size(28, 28),
+                      ),
+                      onPressed: () => onCrop(i),
+                    ),
+                  ),
                   Positioned(
                     top: 4,
                     right: 4,
@@ -329,6 +663,7 @@ class _ImageGrid extends StatelessWidget {
                       onPressed: () => onRemove(i),
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -352,14 +687,14 @@ class _AddTile extends StatelessWidget {
         width: 96,
         height: 96,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest
+          color: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
               .withValues(alpha: 0.4),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: PostsTokens.hairline(context)),
         ),
-        child: const Center(
-          child: Icon(Icons.add_a_photo_outlined),
-        ),
+        child: const Center(child: Icon(Icons.add_a_photo_outlined)),
       ),
     );
   }
@@ -383,9 +718,14 @@ class _EmptyPhotos extends StatelessWidget {
 }
 
 class _VisibilityPicker extends StatelessWidget {
-  const _VisibilityPicker({required this.value, required this.onChanged});
+  const _VisibilityPicker({
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
 
   final String value;
+  final bool enabled;
   final ValueChanged<String> onChanged;
 
   @override
@@ -400,10 +740,11 @@ class _VisibilityPicker extends StatelessWidget {
         DropdownButton<String>(
           value: value,
           isDense: true,
-          onChanged: (v) => v != null ? onChanged(v) : null,
+          onChanged: enabled ? (v) => v != null ? onChanged(v) : null : null,
           items: const [
             DropdownMenuItem(value: 'everyone', child: Text('Everyone')),
             DropdownMenuItem(value: 'followers', child: Text('Followers')),
+            DropdownMenuItem(value: 'close_friends', child: Text('Close friends')),
             DropdownMenuItem(value: 'only_me', child: Text('Only me')),
           ],
         ),
@@ -435,10 +776,7 @@ class _ErrorBanner extends StatelessWidget {
             ),
           ),
           if (onRetry != null)
-            TextButton(
-              onPressed: onRetry,
-              child: const Text('Retry'),
-            ),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );

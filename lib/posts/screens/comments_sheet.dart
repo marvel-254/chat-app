@@ -9,71 +9,191 @@ import '../../ui/errors.dart';
 import '../../ui/states.dart';
 import '../../widgets/cached_image.dart';
 import '../posts_theme.dart';
+import '../widgets/reactions/reaction_selector.dart';
 
-/// Bottom-sheet comment thread for a post:
-///  - header with count + close
-///  - scrollable comments (newest last), replying via a parent id
-///  - composer with optimistic submit, rollback on failure, keyboard-aware
-///  - retry on load error; offline guard on send
+/// Comment thread for a post. Used as a bottom sheet on compact screens and
+/// as an embedded side panel on desktop / post detail.
 ///
-/// Presentational contract is injectable ([loadComments], [submitComment]) so
-/// tests can drive it without a network.
+/// Features: keyset pagination, one-level threaded replies with reply context,
+/// comment reactions, inline edit/delete with permissions, profile navigation,
+/// keyboard-aware composer, optimistic submit with rollback and retry.
+///
+/// Presentational contract is injectable ([loadPage]/[submitComment]/etc.) so
+/// tests can drive it without a network. [loadComments] is a legacy hook kept
+/// for the existing widget tests.
 class CommentsSheet extends StatefulWidget {
   const CommentsSheet({
     super.key,
     required this.postId,
     required this.initialCount,
     this.currentUserId,
+    this.postOwnerId,
     this.onCommentCountChanged,
-    this.loadComments = PostsApi.fetchComments,
+    this.onOpenProfile,
+    this.embedded = false,
+    this.loadComments,
+    this.loadPage = PostsApi.fetchCommentsPage,
     this.submitComment = PostsApi.addComment,
+    this.editComment = PostsApi.editComment,
+    this.deleteComment = PostsApi.deleteComment,
+    this.reactComment = PostsApi.setCommentReaction,
   });
 
   final String postId;
   final int initialCount;
   final String? currentUserId;
+  final String? postOwnerId;
 
-  /// Called with the new total comment count after a comment is posted
-  /// successfully, so the owning screen can reconcile its post model (the
-  /// sheet only tracks its own list). Not called on failure.
+  /// Called with the new total comment count after a successful add/delete.
   final ValueChanged<int>? onCommentCountChanged;
-  final Future<List<PostComment>> Function(String postId, {int limit})
+  final ValueChanged<String>? onOpenProfile;
+
+  /// When true, renders without a modal bottom-sheet drag handle / close bar
+  /// (for desktop and post-detail side panels).
+  final bool embedded;
+
+  /// Legacy injectable loader (returns the full list).
+  final Future<List<PostComment>> Function(String postId, {int limit})?
       loadComments;
+  final Future<PostCommentsPage> Function(String postId,
+      {int limit, DateTime? before, String? beforeId}) loadPage;
   final Future<PostComment> Function({
     required String postId,
     required String content,
     String? parentId,
   }) submitComment;
+  final Future<PostComment> Function(String commentId, String content)
+      editComment;
+  final Future<void> Function(String commentId) deleteComment;
+  final Future<String?> Function(String commentId, String? emoji) reactComment;
 
   @override
   State<CommentsSheet> createState() => _CommentsSheetState();
 }
 
 class _CommentsSheetState extends State<CommentsSheet> {
-  late Future<List<PostComment>> _future;
   final TextEditingController _composer = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final List<PostComment> _comments = [];
   String? _replyingTo;
+  String? _replyingToLabel;
+  String? _editingId;
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = true;
   bool _submitting = false;
-  String? _error;
+  Object? _error;
+  int _count = 0;
+  String? _cursorId;
+  DateTime? _cursorCreated;
   bool _disposed = false;
+
+  static const int _pageSize = 30;
 
   @override
   void initState() {
     super.initState();
-    _future = widget.loadComments(widget.postId);
+    _count = widget.initialCount;
+    _scroll.addListener(_onScroll);
+    _loadFirst();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _scroll.removeListener(_onScroll);
     _composer.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  void _load() {
-    setState(() => _future = widget.loadComments(widget.postId));
+  void _onScroll() {
+    if (!_scroll.hasClients || _loading || _loadingMore || !_hasMore) return;
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 220) {
+      unawaited(_loadMore());
+    }
+  }
+
+  Future<void> _loadFirst() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _hasMore = true;
+    });
+    try {
+      final page = await _fetchPage();
+      if (_disposed || !mounted) return;
+      setState(() {
+        _comments
+          ..clear()
+          ..addAll(page.comments);
+        _updateCursor(page.comments);
+        _hasMore = page.hasMore;
+        _loading = false;
+      });
+    } catch (e) {
+      if (_disposed || !mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<PostCommentsPage> _fetchPage({
+    DateTime? before,
+    String? beforeId,
+  }) async {
+    if (widget.loadComments != null) {
+      final list = await widget.loadComments!(
+        widget.postId,
+        limit: before == null ? _pageSize : _comments.length + _pageSize,
+      );
+      return PostCommentsPage(comments: list, hasMore: false);
+    }
+    return widget.loadPage(
+      widget.postId,
+      limit: _pageSize,
+      before: before,
+      beforeId: beforeId,
+    );
+  }
+
+  void _updateCursor(List<PostComment> comments) {
+    if (comments.isEmpty) return;
+    final last = comments.last;
+    _cursorCreated = last.createdAt;
+    _cursorId = last.id;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _cursorCreated == null) return;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await _fetchPage(
+        before: _cursorCreated,
+        beforeId: _cursorId,
+      );
+      if (_disposed || !mounted) return;
+      setState(() {
+        final seen = _comments.map((c) => c.id).toSet();
+        for (final c in page.comments) {
+          if (!seen.contains(c.id)) _comments.add(c);
+        }
+        _updateCursor(page.comments);
+        _hasMore = page.hasMore && page.comments.isNotEmpty;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (_disposed || !mounted) return;
+      setState(() => _loadingMore = false);
+      _snack(friendlyErrorMessage(e, fallback: "Couldn't load more comments."));
+    }
+  }
+
+  void _updateCount(int delta) {
+    _count = (_count + delta).clamp(0, 1000000);
+    widget.onCommentCountChanged?.call(_count);
   }
 
   Future<void> _send() async {
@@ -89,7 +209,29 @@ class _CommentsSheetState extends State<CommentsSheet> {
       _error = null;
     });
     final parent = _replyingTo;
-    // Optimistic: clear the composer and prepend a pending comment marker.
+    final editing = _editingId;
+    if (editing != null) {
+      try {
+        final updated = await widget.editComment(editing, text);
+        if (_disposed || !mounted) return;
+        setState(() {
+          final i = _comments.indexWhere((c) => c.id == editing);
+          if (i >= 0) _comments[i] = updated;
+          _editingId = null;
+          _composer.clear();
+        });
+      } catch (e) {
+        if (!_disposed && mounted) {
+          setState(() => _error = friendlyErrorMessage(e,
+              fallback: "Couldn't edit your comment. Try again."));
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
+      return;
+    }
+
+    // Optimistic: clear the composer and append the created comment on success.
     _composer.clear();
     setState(() => _replyingTo = null);
     try {
@@ -100,12 +242,11 @@ class _CommentsSheetState extends State<CommentsSheet> {
       );
       if (!_disposed && mounted) {
         setState(() {
-          _future = _withComment(created);
+          _comments.add(created);
         });
-        _composer.text = '';
+        _updateCount(1);
+        _scrollToBottom();
       }
-      widget.onCommentCountChanged?.call(widget.initialCount + 1);
-      _scrollToBottom();
     } catch (e) {
       if (!_disposed && mounted) {
         setState(() => _error = friendlyErrorMessage(e,
@@ -120,11 +261,132 @@ class _CommentsSheetState extends State<CommentsSheet> {
     }
   }
 
-  /// Re-fetch but inject the just-created comment optimistically so the list
-  /// updates instantly without waiting for a full reload.
-  Future<List<PostComment>> _withComment(PostComment created) async {
-    final existing = await _future.catchError((_) => <PostComment>[]);
-    return [...existing, created];
+  void _startReply(PostComment comment) {
+    setState(() {
+      _replyingTo = comment.id;
+      _replyingToLabel = comment.authorLabel;
+      _editingId = null;
+    });
+    Focus.of(context).requestFocus();
+  }
+
+  void _startEdit(PostComment comment) {
+    setState(() {
+      _editingId = comment.id;
+      _replyingTo = null;
+      _replyingToLabel = null;
+      _composer.text = comment.content;
+    });
+    Focus.of(context).requestFocus();
+  }
+
+  void _cancelComposeContext() {
+    setState(() {
+      _replyingTo = null;
+      _replyingToLabel = null;
+      _editingId = null;
+      _composer.clear();
+    });
+  }
+
+  Future<void> _delete(PostComment comment) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete comment?'),
+        content: const Text('This removes the comment and its replies.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || _disposed || !mounted) return;
+    try {
+      await widget.deleteComment(comment.id);
+      if (_disposed || !mounted) return;
+      setState(() {
+        _comments.removeWhere(
+            (c) => c.id == comment.id || c.parentId == comment.id);
+      });
+      _updateCount(-1);
+      _snack('Comment deleted');
+    } catch (e) {
+      _snack(friendlyErrorMessage(e, fallback: "Couldn't delete comment."));
+    }
+  }
+
+  Future<void> _react(PostComment comment, String? emoji) async {
+    if (!ConnectionMonitor.isOnline.value) {
+      _snack("You're offline — reactions will work when you're back.");
+      return;
+    }
+    final previous = comment.myReaction;
+    final previousCount = comment.reactionCount;
+    final nextCount = (previous == null ? 1 : 0) +
+        previousCount -
+        (emoji == null ? (previous != null ? 1 : 0) : 0);
+    _replaceComment(comment.copyWith(
+      myReaction: emoji,
+      clearMyReaction: emoji == null,
+      reactionCount: nextCount < 0 ? 0 : nextCount,
+    ));
+    try {
+      final resolved = await widget.reactComment(comment.id, emoji);
+      if (_disposed || !mounted) return;
+      _replaceComment(comment.copyWith(
+        myReaction: resolved,
+        clearMyReaction: resolved == null,
+        reactionCount: (emoji == null && resolved == null)
+            ? (previous == null ? previousCount : previousCount - 1)
+            : nextCount < 0 ? 0 : nextCount,
+      ));
+    } catch (e) {
+      if (_disposed || !mounted) return;
+      _replaceComment(comment.copyWith(
+        myReaction: previous,
+        clearMyReaction: previous == null,
+        reactionCount: previousCount,
+      ));
+      _snack(friendlyErrorMessage(e, fallback: "Couldn't add reaction."));
+    }
+  }
+
+  Future<void> _pickReaction(PostComment comment) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('React to comment'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: ReactionSelector(
+              selected: comment.myReaction,
+              compact: true,
+              onSelected: (emoji) => Navigator.of(ctx).pop(emoji),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked != null) await _react(comment, picked);
+  }
+
+  void _replaceComment(PostComment updated) {
+    setState(() {
+      final i = _comments.indexWhere((c) => c.id == updated.id);
+      if (i >= 0) _comments[i] = updated;
+    });
   }
 
   void _scrollToBottom() {
@@ -144,84 +406,98 @@ class _CommentsSheetState extends State<CommentsSheet> {
     );
   }
 
+  /// Groups top-level comments with their direct replies (one level deep).
+  List<_Thread> _threads() {
+    final byId = {for (final c in _comments) c.id: c};
+    final children = <String, List<PostComment>>{};
+    final roots = <PostComment>[];
+    for (final c in _comments) {
+      final parentId = c.parentId;
+      if (parentId != null && byId.containsKey(parentId)) {
+        children.putIfAbsent(parentId, () => []).add(c);
+      } else {
+        roots.add(c);
+      }
+    }
+    return [
+      for (final root in roots)
+        _Thread(root: root, replies: children[root.id] ?? const []),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return SafeArea(
-      top: false,
+      top: widget.embedded,
+      bottom: widget.embedded,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: widget.embedded ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Text(
-                  'Comments',
-                  style: TextStyle(
-                    color: PostsTokens.text(context),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                  color: PostsTokens.muted(context),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: MediaQuery.of(context).size.height * 0.6,
-            child: FutureBuilder<List<PostComment>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: BroSpinner());
-                }
-                if (snapshot.hasError) {
-                  return AppErrorState(
-                    title: "Comments didn't load",
-                    detail: friendlyErrorMessage(snapshot.error,
-                        fallback: 'Please try again.'),
-                    onRetry: _load,
-                  );
-                }
-                final comments = snapshot.data ?? const <PostComment>[];
-                if (comments.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'No comments yet. Start the conversation.',
-                        style: TextStyle(
-                            color: PostsTokens.muted(context), fontSize: 13),
-                        textAlign: TextAlign.center,
-                      ),
+          if (!widget.embedded)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Text(
+                    '$_count comments',
+                    style: TextStyle(
+                      color: PostsTokens.text(context),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
                     ),
-                  );
-                }
-                return ListView.builder(
-                  controller: _scroll,
-                  itemCount: comments.length,
-                  itemBuilder: (context, i) => _CommentTile(
-                    comment: comments[i],
-                    isMine: widget.currentUserId != null &&
-                        comments[i].userId == widget.currentUserId,
-                    onReply: () => setState(() => _replyingTo =
-                        comments[i].id == _replyingTo ? null : comments[i].id),
                   ),
-                );
-              },
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                    color: PostsTokens.muted(context),
+                  ),
+                ],
+              ),
             ),
+          Expanded(
+            child: _loading
+                ? const Center(child: BroSpinner())
+                : _error != null
+                    ? AppErrorState(
+                        title: "Comments didn't load",
+                        detail: friendlyErrorMessage(_error,
+                            fallback: 'Please try again.'),
+                        onRetry: _loadFirst,
+                      )
+                    : _comments.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                'No comments yet. Start the conversation.',
+                                style: TextStyle(
+                                    color: PostsTokens.muted(context),
+                                    fontSize: 13),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          )
+                        : _CommentList(
+                            threads: _threads(),
+                            controller: _scroll,
+                            hasMore: _hasMore,
+                            loadingMore: _loadingMore,
+                            onLoadMore: _loadMore,
+                            currentUserId: widget.currentUserId,
+                            postOwnerId: widget.postOwnerId,
+                            onOpenProfile: widget.onOpenProfile,
+                            onReply: _startReply,
+                            onEdit: _startEdit,
+                            onDelete: _delete,
+                            onReact: _react,
+                            onPickReaction: _pickReaction,
+                          ),
+                          ),
           ),
-          _buildComposer(
-            scheme,
-          ),
+          _buildComposer(scheme),
         ],
       ),
     );
@@ -229,28 +505,35 @@ class _CommentsSheetState extends State<CommentsSheet> {
 
   Widget _buildComposer(ColorScheme scheme) {
     final replying = _replyingTo != null;
+    final editing = _editingId != null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (replying)
+          if (replying || editing)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.reply, size: 14),
-                  const SizedBox(width: 4),
+                  Icon(editing ? Icons.edit_outlined : Icons.reply, size: 15),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Replying to a comment',
+                      editing
+                          ? 'Editing comment'
+                          : 'Replying to ${_replyingToLabel ?? 'a comment'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: PostsTokens.muted(context), fontSize: 12),
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => setState(() => _replyingTo = null),
-                    child: const Icon(Icons.close, size: 16),
+                  IconButton(
+                    tooltip: 'Cancel',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _cancelComposeContext,
+                    icon: const Icon(Icons.close, size: 16),
                   ),
                 ],
               ),
@@ -264,14 +547,20 @@ class _CommentsSheetState extends State<CommentsSheet> {
                   onSubmitted: (_) => _send(),
                   minLines: 1,
                   maxLines: 5,
+                  maxLength: 1000,
                   decoration: InputDecoration(
-                    hintText: 'Add a comment…',
+                    hintText: editing
+                        ? 'Edit your comment…'
+                        : replying
+                            ? 'Write a reply…'
+                            : 'Add a comment…',
                     isDense: true,
                     filled: true,
                     fillColor: scheme.surfaceContainerHighest
                         .withValues(alpha: 0.5),
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 12),
+                    counterText: '',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
                       borderSide: BorderSide.none,
@@ -281,7 +570,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
               ),
               const SizedBox(width: 8),
               IconButton.filled(
-                tooltip: 'Post comment',
+                tooltip: editing ? 'Save edit' : 'Post comment',
                 onPressed: _submitting ? null : _send,
                 icon: _submitting
                     ? const SizedBox(
@@ -289,7 +578,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.send),
+                    : Icon(editing ? Icons.check : Icons.send),
               ),
             ],
           ),
@@ -300,14 +589,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 Expanded(
                   child: Text(
                     _error!,
-                    style: TextStyle(
-                        color: scheme.error, fontSize: 12),
+                    style: TextStyle(color: scheme.error, fontSize: 12),
                   ),
                 ),
-                TextButton(
-                  onPressed: _send,
-                  child: const Text('Retry'),
-                ),
+                TextButton(onPressed: _send, child: const Text('Retry')),
               ],
             ),
           ],
@@ -317,45 +602,166 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 }
 
+class _CommentList extends StatelessWidget {
+  const _CommentList({
+    required this.threads,
+    required this.controller,
+    required this.hasMore,
+    required this.loadingMore,
+    required this.onLoadMore,
+    required this.currentUserId,
+    required this.postOwnerId,
+    required this.onOpenProfile,
+    required this.onReply,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onReact,
+    required this.onPickReaction,
+  });
+
+  final List<_Thread> threads;
+  final ScrollController controller;
+  final bool hasMore;
+  final bool loadingMore;
+  final VoidCallback onLoadMore;
+  final String? currentUserId;
+  final String? postOwnerId;
+  final ValueChanged<String>? onOpenProfile;
+  final void Function(PostComment) onReply;
+  final void Function(PostComment) onEdit;
+  final void Function(PostComment) onDelete;
+  final void Function(PostComment, String?) onReact;
+  final void Function(PostComment) onPickReaction;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      controller: controller,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      itemCount: threads.length + (hasMore ? 1 : 0),
+      itemBuilder: (context, i) {
+        if (i == threads.length) {
+          return loadingMore
+              ? const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: BroSpinner()),
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Center(
+                    child: TextButton(
+                      onPressed: onLoadMore,
+                      child: const Text('Load more comments'),
+                    ),
+                  ),
+                );
+        }
+        final thread = threads[i];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _CommentTile(
+              comment: thread.root,
+              isMine: currentUserId != null && thread.root.userId == currentUserId,
+              canDelete: currentUserId != null &&
+                  (thread.root.userId == currentUserId ||
+                      thread.root.userId == postOwnerId),
+              onReply: () => onReply(thread.root),
+              onEdit: () => onEdit(thread.root),
+              onDelete: () => onDelete(thread.root),
+              onReact: (e) => onReact(thread.root, e),
+              onPickReaction: () => onPickReaction(thread.root),
+              onOpenProfile: onOpenProfile,
+            ),
+            for (final reply in thread.replies)
+              Padding(
+                padding: const EdgeInsets.only(left: 42),
+                child: _CommentTile(
+                  comment: reply,
+                  isReply: true,
+                  isMine: currentUserId != null && reply.userId == currentUserId,
+                  canDelete: currentUserId != null &&
+                      (reply.userId == currentUserId ||
+                          reply.userId == postOwnerId),
+                  onReply: () => onReply(reply),
+                  onEdit: () => onEdit(reply),
+                  onDelete: () => onDelete(reply),
+                  onReact: (e) => onReact(reply, e),
+                  onPickReaction: () => onPickReaction(reply),
+                  onOpenProfile: onOpenProfile,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Thread {
+  const _Thread({required this.root, required this.replies});
+  final PostComment root;
+  final List<PostComment> replies;
+}
+
 class _CommentTile extends StatelessWidget {
   const _CommentTile({
     required this.comment,
     required this.isMine,
+    required this.canDelete,
     required this.onReply,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onReact,
+    required this.onPickReaction,
+    required this.onOpenProfile,
+    this.isReply = false,
   });
 
   final PostComment comment;
   final bool isMine;
+  final bool canDelete;
+  final bool isReply;
   final VoidCallback onReply;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final ValueChanged<String?> onReact;
+  final VoidCallback onPickReaction;
+  final ValueChanged<String>? onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
     final avatarUrl = comment.avatarUrl;
+    final muted = PostsTokens.muted(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (avatarUrl != null && avatarUrl.isNotEmpty)
-            CachedImage(
-              url: avatarUrl,
-              width: 36,
-              height: 36,
-              fit: BoxFit.cover,
-              semanticLabel: '${comment.authorLabel} profile photo',
-            )
-          else
-            CircleAvatar(
-              radius: 18,
-              backgroundColor:
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: Text(
-                comment.authorLabel.isEmpty
-                    ? '?'
-                    : comment.authorLabel[0].toUpperCase(),
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-            ),
+          GestureDetector(
+            onTap: () => onOpenProfile?.call(comment.userId),
+            child: avatarUrl != null && avatarUrl.isNotEmpty
+                ? CachedImage(
+                    url: avatarUrl,
+                    width: isReply ? 28 : 36,
+                    height: isReply ? 28 : 36,
+                    fit: BoxFit.cover,
+                    semanticLabel: '${comment.authorLabel} profile photo',
+                  )
+                : CircleAvatar(
+                    radius: isReply ? 14 : 18,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
+                    child: Text(
+                      comment.authorLabel.isEmpty
+                          ? '?'
+                          : comment.authorLabel[0].toUpperCase(),
+                      style: TextStyle(
+                          fontSize: isReply ? 11 : 14,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -363,7 +769,8 @@ class _CommentTile extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(
+                    GestureDetector(
+                      onTap: () => onOpenProfile?.call(comment.userId),
                       child: Text(
                         comment.authorLabel,
                         maxLines: 1,
@@ -375,37 +782,105 @@ class _CommentTile extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       _relative(comment.createdAt),
-                      style: TextStyle(
-                          color: PostsTokens.muted(context), fontSize: 11),
+                      style: TextStyle(color: muted, fontSize: 11),
                     ),
+                    if (comment.isEdited) ...[
+                      const SizedBox(width: 4),
+                      Text('· edited', style: TextStyle(color: muted, fontSize: 10)),
+                    ],
                   ],
                 ),
+                if (comment.replyToUsername != null ||
+                    comment.replyToContent != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '↳ ${comment.replyToUsername ?? 'comment'}: ${comment.replyToContent ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: muted, fontSize: 11),
+                    ),
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   comment.content,
                   style: TextStyle(
-                      color: isMine
-                          ? Theme.of(context).colorScheme.onSurface
-                          : PostsTokens.text(context),
-                      fontSize: 13.5,
-                      height: 1.35),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: onReply,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      'Reply',
-                      style: TextStyle(
-                          color: PostsTokens.muted(context), fontSize: 12),
-                    ),
+                    color: isMine
+                        ? Theme.of(context).colorScheme.onSurface
+                        : PostsTokens.text(context),
+                    fontSize: 13.5,
+                    height: 1.35,
                   ),
+                ),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: onReply,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text('Reply',
+                          style: TextStyle(color: muted, fontSize: 12)),
+                    ),
+                    InkWell(
+                      onLongPress: onPickReaction,
+                      onTap: () => onReact(
+                        comment.myReaction == '❤️' ? null : '❤️',
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (comment.myReaction != null)
+                              Text(comment.myReaction!, style: const TextStyle(fontSize: 13)),
+                            const SizedBox(width: 2),
+                            Text(
+                              comment.reactionCount > 0
+                                  ? '${comment.reactionCount}'
+                                  : 'React',
+                              style: TextStyle(
+                                  color: comment.myReaction != null
+                                      ? PostsTokens.accent(context)
+                                      : muted,
+                                  fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (isMine)
+                      TextButton(
+                        onPressed: onEdit,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text('Edit',
+                            style: TextStyle(color: muted, fontSize: 12)),
+                      ),
+                    if (canDelete)
+                      TextButton(
+                        onPressed: onDelete,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text('Delete',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 12)),
+                      ),
+                  ],
                 ),
               ],
             ),

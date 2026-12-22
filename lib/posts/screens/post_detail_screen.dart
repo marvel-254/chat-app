@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../models/post.dart';
 import '../../services/supabase.dart';
@@ -6,8 +7,10 @@ import '../../services/posts.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
 import '../posts_theme.dart';
+import '../widgets/post_action_menu.dart';
 import '../widgets/post_card.dart';
 import 'comments_sheet.dart';
+import 'post_share_sheet.dart';
 
 /// Single post detail. On narrow screens it is the post + a comments bottom
 /// sheet; on wide screens it becomes a two-column (post | comments side panel)
@@ -33,12 +36,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   void initState() {
     super.initState();
     _post = widget.initialPost;
-    // Loading only applies when there is no preloaded post; the LCD remains
-    // 'false' for the preloaded path so the content renders immediately.
     _loading = _post == null;
     if (_post != null) {
-      // Preloaded from the feed: resolve media URLs so the carousel renders
-      // immediately instead of showing skeletons.
       _resolveInitial();
     } else {
       _load();
@@ -49,13 +48,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     final post = _post;
     if (post == null) return;
     try {
-      final urls = await PostsApi.postMediaUrls(post.media);
+      final urls = await PostsApi.postMediaUrls(post.media, thumbnail: false);
       if (!mounted) return;
       setState(() => _urls = urls);
     } catch (_) {
-      // Media URL resolution is best-effort: if it fails the carousel still
-      // renders (it falls back to placeholder/skeleton per item), so we keep
-      // the already-visible content and never crash the detail screen.
+      // Media URL resolution is best-effort: the carousel falls back to a
+      // skeleton per item, so never crash the detail screen.
     }
   }
 
@@ -64,7 +62,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     try {
       final post = await PostsApi.fetchPost(widget.postId);
       if (!mounted) return;
-      final urls = post == null ? const <String?>[] : await PostsApi.postMediaUrls(post.media);
+      final urls = post == null
+          ? const <String?>[]
+          : await PostsApi.postMediaUrls(post.media, thumbnail: false);
       if (!mounted) return;
       setState(() {
         _post = post;
@@ -84,16 +84,14 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Future<void> _refresh() async {
     final post = await PostsApi.fetchPost(widget.postId);
     if (!mounted) return;
-    // Re-resolve media for the freshly fetched post so a refresh never shows
-    // new text/caption paired with the previous version's cached photos.
     List<String?> urls;
     if (post == null) {
       urls = const <String?>[];
     } else {
       try {
-        urls = await PostsApi.postMediaUrls(post.media);
+        urls = await PostsApi.postMediaUrls(post.media, thumbnail: false);
       } catch (_) {
-        urls = _urls; // keep the last known-good URLs on a signing failure
+        urls = _urls;
       }
     }
     if (!mounted) return;
@@ -104,16 +102,27 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     });
   }
 
+  String? _meId() {
+    try {
+      return Supa.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _openProfile(String uid) => context.push('/profile/$uid');
+
   void _showComments(BroPost post) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => CommentsSheet(
+      builder: (_) => CommentsSheet(
         postId: post.id,
         initialCount: post.commentCount,
         currentUserId: _meId(),
-        // Reconcile the loaded post's count after a successful submission.
+        postOwnerId: post.userId,
+        onOpenProfile: _openProfile,
         onCommentCountChanged: (count) {
           final current = _post;
           if (current == null || !mounted) return;
@@ -123,12 +132,25 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     );
   }
 
-  String? _meId() {
-    try {
-      return Supa.currentUser?.id;
-    } catch (_) {
-      return null;
-    }
+  void _showMenu(BroPost post) {
+    PostActionMenu.show(
+      context,
+      post: post,
+      currentUserId: _meId(),
+      isSaved: post.viewerHasSaved,
+      onSaveChanged: (saved) => setState(
+          () => _post = post.copyWith(viewerHasSaved: saved)),
+      onDeleted: () => Navigator.of(context).pop('deleted'),
+      onHidden: () => Navigator.of(context).pop('hidden'),
+      onChanged: () => setState(() {}),
+    );
+  }
+
+  void _share(BroPost post) => PostShareSheet.show(context, post);
+
+  void _onReactionSettled(BroPost post) {
+    if (!mounted) return;
+    setState(() => _post = post);
   }
 
   @override
@@ -139,6 +161,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       appBar: AppBar(
         title: const Text('Post'),
         actions: [
+          if (post != null)
+            IconButton(
+              tooltip: 'More options',
+              onPressed: () => _showMenu(post),
+              icon: const Icon(Icons.more_horiz),
+            ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: _refresh,
@@ -169,20 +197,27 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Widget _content(bool wide, BroPost post) {
+    final card = PostCard(
+      post: post,
+      displayUrls: _urls,
+      currentUserId: _meId(),
+      showFollow: true,
+      onReactionSettled: _onReactionSettled,
+      onOpenComments: () => _showComments(post),
+      onOpenProfile: _openProfile,
+      onMore: () => _showMenu(post),
+      onShare: () => _share(post),
+      onSaveChanged: (saved) =>
+          setState(() => _post = post.copyWith(viewerHasSaved: saved)),
+    );
     if (!wide) {
-      // Narrow: scrollable post + comments button opening a bottom sheet.
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: PostsTokens.feedMaxWidth),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              PostCard(
-                post: post,
-                displayUrls: _urls,
-                allowComments: true,
-                onOpenComments: () => _showComments(post),
-              ),
+              card,
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: OutlinedButton.icon(
@@ -196,77 +231,68 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         ),
       );
     }
-    // Wide: two-column detail (post | comments side panel).
+    // Wide: two-column detail with a real embedded comments side panel.
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: PostsTokens.detailMaxWidth),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               flex: 3,
-              // Scrollable so on short desktop windows (or long captions) the
-              // image and lower engagement controls stay reachable.
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                child: PostCard(
-                  post: post,
-                  displayUrls: _urls,
-                  allowComments: true,
-                  onOpenComments: () => _showComments(post),
-                ),
+                child: card,
               ),
             ),
             const SizedBox(width: 16),
-            const Expanded(
+            Expanded(
               flex: 2,
-              child: _CommentsPanelPlaceholder(),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: PostsTokens.surface(context),
+                  borderRadius:
+                      BorderRadius.circular(PostsTokens.cardRadius),
+                  border: Border.all(color: PostsTokens.hairline(context)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      child: Text(
+                        'Comments (${post.commentCount})',
+                        style: TextStyle(
+                          color: PostsTokens.text(context),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: CommentsSheet(
+                        postId: post.id,
+                        initialCount: post.commentCount,
+                        currentUserId: _meId(),
+                        postOwnerId: post.userId,
+                        embedded: true,
+                        onOpenProfile: _openProfile,
+                        onCommentCountChanged: (count) {
+                          final current = _post;
+                          if (current == null || !mounted) return;
+                          setState(
+                              () => _post = current.copyWith(commentCount: count));
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Placeholder for the desktop comments side panel; the full static panel is
-/// wired in the desktop screen where the discovery rail lives.
-class _CommentsPanelPlaceholder extends StatelessWidget {
-  const _CommentsPanelPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            'Comments',
-            style: TextStyle(
-              color: PostsTokens.text(context),
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: Container(
-            width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: PostsTokens.surface(context).withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(PostsTokens.cardRadius),
-              border: Border.all(color: PostsTokens.hairline(context)),
-            ),
-            child: Text(
-              'Comments open in a sheet.\n(Hook wired by desktop screen.)',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: PostsTokens.muted(context), fontSize: 13),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

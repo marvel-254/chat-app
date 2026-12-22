@@ -387,6 +387,15 @@ final _router = GoRouter(
     ),
   ],
   redirect: (context, state) {
+    // Web app is served under /app/ (vercel rewrite). Normalise /app/<path>
+    // back onto the app's route table so shared post URLs (and any other
+    // /app/ deep link) open the right screen directly.
+    final rawPath = state.uri.path;
+    if (rawPath == '/app' || rawPath.startsWith('/app/')) {
+      final stripped = rawPath.substring(4);
+      final normalized = '${stripped.isEmpty ? '/' : stripped}${state.uri.hasQuery ? '?${state.uri.query}' : ''}';
+      return normalized;
+    }
     final authed = Supa.currentUser != null;
     final location = state.matchedLocation;
     final isOnboarding = location == '/onboarding';

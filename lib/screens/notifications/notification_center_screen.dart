@@ -122,7 +122,10 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     // Record read state, then navigate.
     await NotificationEventsService.markRead(event.id);
     if (!mounted) return;
-    if (event.conversationId != null) {
+    if ((event.kind == 'post_comment' || event.kind == 'post_reaction') &&
+        event.sourceId != null) {
+      context.go('/posts/${event.sourceId}');
+    } else if (event.conversationId != null) {
       context.go('/chat/${event.conversationId}');
     } else {
       context.go('/recent-calls');
@@ -145,6 +148,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
   }
 
   String _fallbackLabel(NotificationEvent event) {
+    if (event.kind == 'post_comment') return 'New comment on your post';
+    if (event.kind == 'post_reaction') return 'New reaction on your post';
     return switch (event.category) {
       NotificationCategory.call => 'Call',
       NotificationCategory.mention => 'Mention',

@@ -1,17 +1,20 @@
-import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../models/post.dart';
 import '../../routes/posts_routes.dart';
-import '../../services/supabase.dart';
+import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
+import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
 import '../posts_theme.dart';
+import '../widgets/post_action_menu.dart';
 import '../widgets/post_card.dart';
 import 'comments_sheet.dart';
 
-/// Home feed of image posts with infinite cursor pagination.
+/// Home feed of image posts with infinite keyset pagination, feed modes
+/// (All / Following / For you / Saved), pull-to-refresh and reconnect reload.
 ///
 /// Responsive contract:
 ///  - compact (<600) + tablet (<1024): single column, centered ~640, bottom nav
@@ -20,8 +23,14 @@ import 'comments_sheet.dart';
 ///
 /// Reaction updates are local to each card; the feed does not rebuild the whole
 /// list on a reaction (cards are keyed and self-managing).
+enum PostsInitialTab { feed, saved }
+
+enum _FeedTab { all, following, forYou, saved }
+
 class PostsFeedScreen extends StatefulWidget {
-  const PostsFeedScreen({super.key});
+  const PostsFeedScreen({super.key, this.initialTab = PostsInitialTab.feed});
+
+  final PostsInitialTab initialTab;
 
   @override
   State<PostsFeedScreen> createState() => _PostsFeedScreenState();
@@ -32,21 +41,83 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   final Map<String, List<String?>> _urls = {};
   /// Posts whose media resolution definitively failed (vs still loading).
   final Set<String> _failedPosts = <String>{};
+  final ScrollController _scroll = ScrollController();
   DateTime? _cursor;
   bool _loading = false;
   bool _hasMore = true;
   Object? _error;
+  late _FeedTab _tab;
   static const int _pageSize = 10;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadFirst();
-  }
 
   /// Bumped on every full feed replacement so in-flight media-resolution
   /// completions from an older snapshot can't overwrite a newer one.
   int _feedGeneration = 0;
+  bool _wasOnline = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialTab == PostsInitialTab.saved
+        ? _FeedTab.saved
+        : _FeedTab.all;
+    _scroll.addListener(_onScroll);
+    ConnectionMonitor.isOnline.addListener(_onConnectivityChanged);
+    _loadFirst();
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    ConnectionMonitor.isOnline.removeListener(_onConnectivityChanged);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onConnectivityChanged() {
+    final online = ConnectionMonitor.isOnline.value;
+    if (online && !_wasOnline && mounted) {
+      unawaitedFuture(_loadFirst());
+    }
+    _wasOnline = online;
+  }
+
+  void unawaitedFuture(Future<void> f) {
+    f.catchError((Object e, StackTrace _) {
+      debugPrint('PostsFeedScreen refresh failed: $e');
+    });
+  }
+
+  void _onScroll() {
+    if (_loading || !_hasMore || _cursor == null || !_scroll.hasClients) return;
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 400) {
+      _loadMore();
+    }
+  }
+
+  String get _mode => switch (_tab) {
+        _FeedTab.all => 'all',
+        _FeedTab.following => 'following',
+        _FeedTab.forYou => 'for_you',
+        _FeedTab.saved => 'all',
+      };
+
+  Future<PostsPage> _fetchPage({DateTime? before}) => switch (_tab) {
+        _FeedTab.saved => PostsApi.fetchSaved(limit: _pageSize, before: before),
+        _ => PostsApi.fetchFeed(
+            limit: _pageSize,
+            before: before,
+            mode: _mode,
+          ),
+      };
+
+  void _selectTab(_FeedTab tab) {
+    if (tab == _tab) return;
+    setState(() => _tab = tab);
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+    _loadFirst();
+  }
 
   Future<void> _loadFirst() async {
     final generation = ++_feedGeneration;
@@ -55,8 +126,8 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
       _loading = true;
     });
     try {
-      final page = await PostsApi.fetchFeed(limit: _pageSize);
-      if (!mounted) return;
+      final page = await _fetchPage();
+      if (!mounted || generation != _feedGeneration) return;
       setState(() {
         _posts
           ..clear()
@@ -65,16 +136,14 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
           ..clear()
           ..addEntries(
               page.posts.map((p) => MapEntry(p.id, const <String?>[])));
-        _failedPosts
-          ..clear()
-          ..removeWhere((id) => !page.posts.any((p) => p.id == id));
+        _failedPosts.clear();
         _cursor = page.posts.isNotEmpty ? page.posts.last.createdAt : null;
         _hasMore = page.hasMore;
         _loading = false;
       });
       await _resolveUrls(page.posts, generation);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _feedGeneration) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -84,13 +153,11 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
 
   Future<void> _loadMore() async {
     if (_loading || !_hasMore || _cursor == null) return;
+    final generation = _feedGeneration;
     setState(() => _loading = true);
     try {
-      final page = await PostsApi.fetchFeed(
-        limit: _pageSize,
-        before: _cursor,
-      );
-      if (!mounted) return;
+      final page = await _fetchPage(before: _cursor);
+      if (!mounted || generation != _feedGeneration) return;
       setState(() {
         final seen = _posts.map((p) => p.id).toSet();
         for (final p in page.posts) {
@@ -100,20 +167,19 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
           _urls.putIfAbsent(p.id, () => const <String?>[]);
         }
         _cursor = page.posts.isNotEmpty ? page.posts.last.createdAt : null;
-        _hasMore = page.hasMore;
+        _hasMore = page.hasMore && page.posts.isNotEmpty;
         _loading = false;
       });
-      await _resolveUrls(page.posts, _feedGeneration);
+      await _resolveUrls(page.posts, generation);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _feedGeneration) return;
       setState(() => _loading = false);
       _snack(friendlyErrorMessage(e, fallback: 'Could not load more posts.'));
     }
   }
 
   /// Resolves signed URLs for a page and stores them per post id. Writes are
-  /// skipped when the feed has since been replaced (generation mismatch) so a
-  /// slow completion from an older snapshot can't overwrite a newer one.
+  /// skipped when the feed has since been replaced (generation mismatch).
   Future<void> _resolveUrls(List<BroPost> posts, int generation) async {
     for (final p in posts) {
       if (_urls[p.id]?.isNotEmpty ?? false) continue;
@@ -122,10 +188,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         if (!mounted || generation != _feedGeneration) return;
         setState(() => _urls[p.id] = urls);
       } catch (e) {
-        // One unresolvable image must not blank the rest of the feed: leave
-        // this post's urls empty so it renders its placeholder and the other
-        // posts on the page still display.
-        if (!mounted) return;
+        if (!mounted || generation != _feedGeneration) return;
         setState(() {
           _urls[p.id] = const <String?>[];
           _failedPosts.add(p.id);
@@ -135,16 +198,29 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 
   void _openPost(BroPost post) {
-    context.push(PostsRoutePaths.post(post.id));
+    context.push(PostsRoutePaths.post(post.id), extra: post).then((_) {
+      // Returning from detail may have changed reactions/counts/deletion.
+      if (mounted) _loadFirst();
+    });
   }
 
   void _openComposer() {
-    // Await the composer: on successful publication it returns the new post
-    // id, and we reload the first page so the new post appears (a returned
-    // null / dismissal leaves the current feed intact).
     context.push<String>(PostsRoutePaths.newPost).then((newId) {
       if (newId == null || !mounted) return;
       _loadFirst();
+    });
+  }
+
+  void _openProfile(String userId) {
+    context.push('/profile/$userId');
+  }
+
+  void _removePost(String postId) {
+    if (!mounted) return;
+    setState(() {
+      _posts.removeWhere((p) => p.id == postId);
+      _urls.remove(postId);
+      _failedPosts.remove(postId);
     });
   }
 
@@ -170,9 +246,13 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
       body: Column(
         children: [
           const OfflineBanner(),
+          _TabBar(tab: _tab, onChanged: _selectTab),
           Expanded(
             child: Builder(
               builder: (context) {
+                if (_loading && _posts.isEmpty) {
+                  return const _FeedSkeleton();
+                }
                 if (_error != null && _posts.isEmpty) {
                   return AppErrorState(
                     title: "Posts didn't load",
@@ -183,26 +263,44 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
                 }
                 if (_posts.isEmpty && !_loading) {
                   return AppEmptyState(
-                    icon: Icons.photo_library_outlined,
-                    title: 'No posts yet',
-                    subtitle: 'When friends share photos, they will show up here.',
-                    action: FilledButton.icon(
-                      onPressed: _openComposer,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Create a post'),
-                    ),
+                    icon: _tab == _FeedTab.saved
+                        ? Icons.bookmark_border_outlined
+                        : Icons.photo_library_outlined,
+                    title: _tab == _FeedTab.saved
+                        ? 'No saved posts'
+                        : _tab == _FeedTab.following
+                            ? 'No posts from people you follow'
+                            : 'No posts yet',
+                    subtitle: _tab == _FeedTab.saved
+                        ? 'Bookmark posts to keep them here.'
+                        : 'When friends share photos, they will show up here.',
+                    action: _tab == _FeedTab.saved
+                        ? null
+                        : FilledButton.icon(
+                            onPressed: _openComposer,
+                            icon: const Icon(Icons.add),
+                            label: const Text('Create a post'),
+                          ),
                   );
                 }
-                return _FeedList(
-                  posts: _posts,
-                  urls: _urls,
-                  failedPosts: _failedPosts,
-                  loading: _loading,
-                  hasMore: _hasMore,
-                  onLoadMore: _loadMore,
-                  onOpenPost: _openPost,
-                  onReactionSettled: _onReactionSettled,
-                  onOpenComments: _openComments,
+                return RefreshIndicator(
+                  onRefresh: _loadFirst,
+                  child: _FeedList(
+                    controller: _scroll,
+                    posts: _posts,
+                    urls: _urls,
+                    failedPosts: _failedPosts,
+                    loading: _loading,
+                    hasMore: _hasMore,
+                    onLoadMore: _loadMore,
+                    onOpenPost: _openPost,
+                    onOpenProfile: _openProfile,
+                    onReactionSettled: _onReactionSettled,
+                    onOpenComments: _openComments,
+                    onMore: _showMenu,
+                    onShare: _share,
+                    onSaveChanged: _onSaveChanged,
+                  ),
                 );
               },
             ),
@@ -210,28 +308,6 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         ],
       ),
       floatingActionButton: _FAB(onTap: _openComposer),
-    );
-  }
-
-  void _openComments(BroPost post) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => CommentsSheet(
-        postId: post.id,
-        initialCount: post.commentCount,
-        currentUserId: _meId(),
-        // Reconcile the feed's copy of the post so the count reflects a
-        // successful submission without waiting for a reload.
-        onCommentCountChanged: (count) {
-          final i = _posts.indexWhere((p) => p.id == post.id);
-          if (i < 0 || !mounted) return;
-          setState(() {
-            _posts[i] = _posts[i].copyWith(commentCount: count);
-          });
-        },
-      ),
     );
   }
 
@@ -243,16 +319,58 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
     }
   }
 
-  void _onReactionSettled(BroPost post) {
-    // Merge only the reaction fields the server just confirmed into the current
-    // row, so a settled reaction can't clobber newer fields (caption/media/
-    // counts) that a concurrent reload may have replaced.
+  void _showMenu(BroPost post) {
+    PostActionMenu.show(
+      context,
+      post: post,
+      currentUserId: _meId(),
+      isSaved: post.viewerHasSaved,
+      onSaveChanged: (saved) => _onSaveChanged(post, saved),
+      onDeleted: () => _removePost(post.id),
+      onHidden: () => _removePost(post.id),
+      onChanged: () => setState(() {}),
+    );
+  }
+
+  void _share(BroPost post) => PostShareSheet.show(context, post);
+
+  void _onSaveChanged(BroPost post, bool saved) {
     final i = _posts.indexWhere((p) => p.id == post.id);
-    if (i == -1) return;
+    if (i < 0 || !mounted) return;
+    setState(() => _posts[i] = _posts[i].copyWith(viewerHasSaved: saved));
+  }
+
+  void _openComments(BroPost post) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => CommentsSheet(
+        postId: post.id,
+        initialCount: post.commentCount,
+        currentUserId: _meId(),
+        postOwnerId: post.userId,
+        onOpenProfile: _openProfile,
+        onCommentCountChanged: (count) {
+          final i = _posts.indexWhere((p) => p.id == post.id);
+          if (i < 0 || !mounted) return;
+          setState(() {
+            _posts[i] = _posts[i].copyWith(commentCount: count);
+          });
+        },
+      ),
+    );
+  }
+
+  void _onReactionSettled(BroPost post) {
+    final i = _posts.indexWhere((p) => p.id == post.id);
+    if (i == -1 || !mounted) return;
     final current = _posts[i];
     final updated = current.copyWith(
       reactionCount: post.reactionCount,
       myReaction: post.myReaction,
+      clearMyReaction: post.myReaction == null,
+      reactionBreakdown: post.reactionBreakdown,
     );
     setState(() {
       _posts[i] = updated;
@@ -260,8 +378,148 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 }
 
+class _TabBar extends StatelessWidget {
+  const _TabBar({required this.tab, required this.onChanged});
+
+  final _FeedTab tab;
+  final ValueChanged<_FeedTab> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const tabs = [
+      (_FeedTab.all, 'All'),
+      (_FeedTab.following, 'Following'),
+      (_FeedTab.forYou, 'For you'),
+      (_FeedTab.saved, 'Saved'),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        border: Border(
+            bottom: BorderSide(color: PostsTokens.hairline(context))),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in tabs)
+            Expanded(
+              child: _TabButton(
+                label: label,
+                selected: tab == value,
+                onTap: () => onChanged(value),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TabButton extends StatelessWidget {
+  const _TabButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = PostsTokens.accent(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? accent : PostsTokens.muted(context),
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 5),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 2.5,
+              width: selected ? 32 : 0,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeedSkeleton extends StatelessWidget {
+  const _FeedSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context).colorScheme.surfaceContainerHighest
+        .withValues(alpha: 0.4);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: PostsTokens.feedMaxWidth),
+        child: Column(
+          children: [
+            for (var i = 0; i < 2; i++) ...[
+              Container(
+                margin: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: PostsTokens.surface(context),
+                  borderRadius:
+                      BorderRadius.circular(PostsTokens.cardRadius),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(radius: 20, backgroundColor: base),
+                        const SizedBox(width: 10),
+                        Container(
+                            width: 120, height: 12,
+                            decoration: BoxDecoration(
+                                color: base,
+                                borderRadius: BorderRadius.circular(6))),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    AspectRatio(
+                      aspectRatio: PostsTokens.carouselAspectTarget,
+                      child: Container(
+                        decoration: BoxDecoration(
+                            color: base,
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _FeedList extends StatelessWidget {
   const _FeedList({
+    required this.controller,
     required this.posts,
     required this.urls,
     required this.failedPosts,
@@ -269,19 +527,28 @@ class _FeedList extends StatelessWidget {
     required this.hasMore,
     required this.onLoadMore,
     required this.onOpenPost,
+    required this.onOpenProfile,
     required this.onReactionSettled,
     required this.onOpenComments,
+    required this.onMore,
+    required this.onShare,
+    required this.onSaveChanged,
   });
 
+  final ScrollController controller;
   final List<BroPost> posts;
   final Map<String, List<String?>> urls;
   final Set<String> failedPosts;
   final bool loading;
   final bool hasMore;
   final VoidCallback onLoadMore;
-  final ValueChanged<BroPost> onOpenPost;
+  final void Function(BroPost) onOpenPost;
+  final ValueChanged<String> onOpenProfile;
   final void Function(BroPost) onReactionSettled;
   final void Function(BroPost) onOpenComments;
+  final void Function(BroPost) onMore;
+  final void Function(BroPost) onShare;
+  final void Function(BroPost, bool) onSaveChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -291,6 +558,7 @@ class _FeedList extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: ListView.separated(
+          controller: controller,
           physics: const AlwaysScrollableScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           itemCount: posts.length + 1,
@@ -311,15 +579,27 @@ class _FeedList extends StatelessWidget {
               post: post,
               displayUrls: displayUrls,
               mediaFailed: failedPosts.contains(post.id),
+              currentUserId: _meId(),
               onOpenComments: () => onOpenComments(post),
               onReactionSettled: onReactionSettled,
               onOpenPost: () => onOpenPost(post),
-              onMore: () {},
+              onOpenProfile: onOpenProfile,
+              onMore: () => onMore(post),
+              onShare: () => onShare(post),
+              onSaveChanged: (saved) => onSaveChanged(post, saved),
             );
           },
         ),
       ),
     );
+  }
+
+  static String? _meId() {
+    try {
+      return Supa.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
   }
 }
 
