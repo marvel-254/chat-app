@@ -95,6 +95,8 @@ try {
   // Apply both the shipped MVP migration and the upgrade migration.
   await run(read('../migrations/20270103000000_bro_posts.sql'));
   await run(read('../migrations/20270104000000_posts_upgrade.sql'));
+  // Supabase grants table privileges to authenticated by default.
+  await run(`grant all on all tables in schema public to authenticated;`);
 
   // Seed a public post owned by Alice with one image.
   await as(alice);
