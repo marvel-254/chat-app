@@ -64,6 +64,8 @@ class Groups {
     String? name,
     Object? description = _unchanged,
     Object? avatarPath = _unchanged,
+    bool? isAnnouncementEnabled,
+    GroupNotificationPreference? notificationPreference,
   }) async {
     final params = <String, dynamic>{
       'p_group_id': groupId,
@@ -72,6 +74,10 @@ class Groups {
         'p_description': (description as String?) ?? '',
       if (!identical(avatarPath, _unchanged))
         'p_avatar_path': (avatarPath as String?) ?? '',
+      if (isAnnouncementEnabled != null)
+        'p_is_announcement_enabled': isAnnouncementEnabled,
+      if (notificationPreference != null)
+        'p_notification_preference': notificationPreference.value,
     };
     await client.rpc('update_group', params: params);
     invalidateGroupCache(groupId: groupId);
@@ -234,62 +240,7 @@ class Groups {
     return client.storage.from('avatars').getPublicUrl(path);
   }
 
-  static Stream<T> _watch<T>(
-    String topic,
-    Future<T> Function() fetch, {
-    required List<String> tables,
-    bool emitInitial = true,
-  }) {
-    final controller = StreamController<T>.broadcast();
-    final debouncer = GroupRealtime();
-    StreamSubscription<void>? poll;
-    RealtimeChannel? channel;
-
-    Future<void> refresh() async {
-      if (controller.isClosed) return;
-      try {
-        final value = await fetch();
-        if (!controller.isClosed) controller.add(value);
-      } catch (e) {
-        if (!controller.isClosed) controller.addError(e);
-      }
-    }
-
-    void schedule() => debouncer.schedule(() => unawaited(refresh()));
-
-    controller.onListen = () {
-      if (emitInitial) unawaited(refresh());
-      final uid = client.auth.currentUser?.id;
-      if (uid != null) {
-        try {
-          RealtimeChannel built = client.channel(topic);
-          for (final table in tables) {
-            built = built.onPostgresChanges(
-              event: PostgresChangeEvent.all,
-              schema: 'public',
-              table: table,
-              callback: (_) => schedule(),
-            );
-          }
-          channel = built..subscribe();
-        } catch (e) {
-          dev.log('Group realtime setup failed: $e', error: e);
-        }
-      }
-      poll = Stream<void>.periodic(const Duration(seconds: 60))
-          .listen((_) => unawaited(refresh()));
-    };
-
-    controller.onCancel = () {
-      debouncer.cancel();
-      poll?.cancel();
-      final active = channel;
-      channel = null;
-      if (active != null) unawaited(client.removeChannel(active));
-    };
-    return controller.stream;
-  }
-
+  /// Watch for group changes (realtime + polling fallback)
   static Stream<List<ChatGroup>> watchMyGroups() => _watch<List<ChatGroup>>(
         'bro-groups:${client.auth.currentUser?.id ?? 'anon'}',
         getAllGroups,
@@ -309,6 +260,166 @@ class Groups {
         tables: const ['groups', 'group_members', 'group_invites'],
         emitInitial: false,
       );
+
+  /// Watch for group announcements
+  static Stream<List<GroupAnnouncement>> watchGroupAnnouncements(
+      String groupId) => _watch<List<GroupAnnouncement>>(
+        'bro-group-announcements:$groupId',
+        () async => _fetchGroupAnnouncements(groupId),
+        tables: const ['group_announcements'],
+      );
+
+  /// Watch for group events
+  static Stream<List<GroupEvent>> watchGroupEvents(String groupId) =>
+      _watch<List<GroupEvent>>(
+        'bro-group-events:$groupId',
+        () async => _fetchGroupEvents(groupId),
+        tables: const ['group_events'],
+      );
+
+  /// Watch for group topics
+  static Stream<List<GroupTopic>> watchGroupTopics(String groupId) =>
+      _watch<List<GroupTopic>>(
+        'bro-group-topics:$groupId',
+        () async => _fetchGroupTopics(groupId),
+        tables: const ['group_topics'],
+      );
+
+  /// Watch for group media
+  static Stream<List<GroupMedia>> watchGroupMedia(String groupId) =>
+      _watch<List<GroupMedia>>(
+        'bro-group-media:$groupId',
+        () async => _fetchGroupMedia(groupId),
+        tables: const ['group_media'],
+      );
+
+  /// Fetch group announcements from DB
+  static Future<List<GroupAnnouncement>> _fetchGroupAnnouncements(
+      String groupId) async {
+    final result = await client.rpc('get_group_announcements', params: {
+      'p_group_id': groupId,
+    });
+    if (result is! List) return const [];
+    return result
+        .map((row) => GroupAnnouncement.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Fetch group events from DB
+  static Future<List<GroupEvent>> _fetchGroupEvents(String groupId) async {
+    final result = await client.rpc('get_group_events', params: {
+      'p_group_id': groupId,
+    });
+    if (result is! List) return const [];
+    return result
+        .map((row) => GroupEvent.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Fetch group topics from DB
+  static Future<List<GroupTopic>> _fetchGroupTopics(String groupId) async {
+    final result = await client.rpc('get_group_topics', params: {
+      'p_group_id': groupId,
+    });
+    if (result is! List) return const [];
+    return result
+        .map((row) => GroupTopic.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Fetch group media from DB
+  static Future<List<GroupMedia>> _fetchGroupMedia(String groupId) async {
+    final result = await client.rpc('get_group_media', params: {
+      'p_group_id': groupId,
+    });
+    if (result is! List) return const [];
+    return result
+        .map((row) => GroupMedia.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Create a group announcement
+  static Future<String> createAnnouncement({
+    required String groupId,
+    required String title,
+    required String content,
+    String? mediaPath,
+    String? mediaType,
+  }) async {
+    final result = await client.rpc('create_group_announcement', params: {
+      'p_group_id': groupId,
+      'p_title': title,
+      'p_content': content,
+      'p_media_path': mediaPath,
+      'p_media_type': mediaType,
+    });
+    return result as String;
+  }
+
+  /// Acknowledge an announcement
+  static Future<void> acknowledgeAnnouncement(
+      String groupId, String announcementId) async {
+    await client.rpc('acknowledge_group_announcement', params: {
+      'p_group_id': groupId,
+      'p_announcement_id': announcementId,
+    });
+  }
+
+  /// Create a group event
+  static Future<String> createGroupEvent({
+    required String groupId,
+    required String title,
+    required String description,
+    required DateTime startDateTime,
+    required DateTime endDateTime,
+    String? timezone,
+    String? location,
+    String? onlineMeetingUrl,
+    required String creatorId,
+    bool plusOneSupport = false,
+    int? attendanceLimit,
+  }) async {
+    final result = await client.rpc('create_group_event', params: {
+      'p_group_id': groupId,
+      'p_title': title,
+      'p_description': description,
+      'p_start_date_time': startDateTime.toIso8601String(),
+      'p_end_date_time': endDateTime.toIso8601String(),
+      'p_timezone': timezone,
+      'p_location': location,
+      'p_online_meeting_url': onlineMeetingUrl,
+      'p_creator_id': creatorId,
+      'p_plus_one_support': plusOneSupport,
+      'p_attendance_limit': attendanceLimit,
+    });
+    return result as String;
+  }
+
+  /// Set event RSVP
+  static Future<void> setEventRsvp(
+      String groupId, String eventId, RSVPState rsvpState) async {
+    await client.rpc('set_event_rsvp', params: {
+      'p_group_id': groupId,
+      'p_event_id': eventId,
+      'p_rsvp_state': rsvpState.value,
+    });
+  }
+
+  /// Create a group topic
+  static Future<String> createGroupTopic({
+    required String groupId,
+    required String name,
+    String? description,
+    String? icon,
+  }) async {
+    final result = await client.rpc('create_group_topic', params: {
+      'p_group_id': groupId,
+      'p_name': name,
+      'p_description': description,
+      'p_icon:icon',
+    });
+    return result as String;
+  }
 }
 
 const Object _unchanged = Object();
