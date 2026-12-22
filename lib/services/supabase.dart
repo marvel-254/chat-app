@@ -336,23 +336,6 @@ class Supa {
         redirectTo: passwordResetRedirectUrl(),
       );
 
-  /// Check server-side auth guard for rate limiting.
-  /// Returns {allowed: bool, retry_in_seconds: int}.
-  static Future<Map<String, dynamic>> authGuardCheck(String email) async {
-    final res =
-        await client.rpc('auth_guard_check', params: {'p_email': email.trim()});
-    if (res is Map) return Map<String, dynamic>.from(res);
-    return {'allowed': true, 'retry_in_seconds': 0};
-  }
-
-  static Future<void> authGuardFail(String email) async {
-    await client.rpc('auth_guard_fail', params: {'p_email': email.trim()});
-  }
-
-  static Future<void> authGuardReset(String email) async {
-    await client.rpc('auth_guard_reset', params: {'p_email': email.trim()});
-  }
-
   // Profiles
   static Future<Profile?> getProfile(String uid) async {
     final res = await client

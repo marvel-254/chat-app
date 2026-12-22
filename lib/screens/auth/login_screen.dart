@@ -200,28 +200,13 @@ class _LoginScreenState extends State<LoginScreen> {
         _failedSignInAttempts = 0;
         return;
       } else {
-        // Server-side rate limit check
-        final guard = await Supa.authGuardCheck(email);
-        if (!guard['allowed']) {
-          final retry = (guard['retry_in_seconds'] as int? ?? 0);
-          if (mounted) {
-            setState(
-                () => _error = 'Too many attempts. Try again in ${retry}s.');
-          }
-          _startCooldown(Duration(seconds: retry));
+        // Supabase Auth enforces server-side per-IP limits; the former
+        // client-callable email guard could be abused to lock out any address.
+        await Supa.signIn(email, password);
+        _failedSignInAttempts = 0;
+        if (Supa.needsMfaChallenge()) {
+          if (mounted) context.go('/mfa-challenge');
           return;
-        }
-        try {
-          await Supa.signIn(email, password);
-          _failedSignInAttempts = 0;
-          await Supa.authGuardReset(email);
-          if (Supa.needsMfaChallenge()) {
-            if (mounted) context.go('/mfa-challenge');
-            return;
-          }
-        } catch (e) {
-          await Supa.authGuardFail(email);
-          rethrow;
         }
       }
       if (mounted) {
