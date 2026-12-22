@@ -16,11 +16,14 @@ abstract final class BroNavIcons {
   static const groups = _GroupsPaint.outlined;
   static const calls = _CallsPaint.outlined;
   static const updates = _UpdatesPaint.outlined;
+  static const notifications = _NotificationsPaint.outlined;
+  static const notificationsFilled = _NotificationsPaint.filled;
 
   static const chatsFilled = _ChatsPaint.filled;
   static const groupsFilled = _GroupsPaint.filled;
   static const callsFilled = _CallsPaint.filled;
   static const updatesFilled = _UpdatesPaint.filled;
+  static const postsFilled = _GridPaint.filled;
 
   /// Posts destination glyph (3x3 app-grid).
   static const posts = _GridPaint.outlined;
@@ -69,6 +72,7 @@ class _BrokerPainter extends CustomPainter {
   final BroNavIconData data;
   final Color color;
   final double size;
+
   _BrokerPainter(this.data, this.color, this.size);
 
   @override
@@ -324,6 +328,109 @@ class _UpdatesPaint extends CustomPainter {
       old.color != color || old.isFilled != isFilled;
 }
 
+// --- Notifications: bell with sound waves ----------------------------------
+
+class _NotificationsPaint extends CustomPainter {
+  const _NotificationsPaint(this.color, this.isFilled, this.s);
+  final Color color;
+  final bool isFilled;
+  final double s;
+
+  static const outlined = _outlined;
+  static const filled = _filled;
+  static const _outlined = BroNavIconData(_outlinedFactory);
+  static const _filled = BroNavIconData(_filledFactory);
+  static CustomPainter _outlinedFactory(Color c, double s) =>
+      _NotificationsPaint(c, false, s);
+  static CustomPainter _filledFactory(Color c, double s) =>
+      _NotificationsPaint(c, true, s);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(s);
+    final center = const Offset(12.0, 12.0);
+
+    // Bell shape
+    final bell = Path()
+      ..moveTo(4.0, 14.0)
+      ..cubicTo(4.0, 8.0, 8.0, 4.0, 12.0, 4.0)
+      ..cubicTo(16.0, 4.0, 20.0, 8.0, 20.0, 14.0)
+      ..cubicTo(20.0, 18.0, 16.0, 22.0, 12.0, 22.0)
+      ..cubicTo(8.0, 22.0, 4.0, 18.0)
+      ..close();
+
+    if (isFilled) {
+      canvas.saveLayer(null, Paint());
+      canvas.drawPath(bell, _fillPaint(color));
+
+      // Sound waves coming from the bell
+      final wavePaint = _fillPaint(color)..color = color.withValues(alpha: 0.5);
+      canvas.drawCircle(Offset(8.0, 10.0), 3.0, wavePaint);
+      canvas.drawCircle(Offset(12.0, 10.0), 3.0, wavePaint);
+      canvas.drawCircle(Offset(16.0, 10.0), 3.0, wavePaint);
+
+      canvas.restore();
+    } else {
+      canvas.drawPath(bell, _strokePaint(color, s));
+
+      // Sound waves coming from the bell (outlined)
+      final waveStroke = _strokePaint(color, s)..strokeWidth = 1.5 * s;
+      canvas.drawCircle(Offset(8.0, 10.0), 3.0, waveStroke);
+      canvas.drawCircle(Offset(12.0, 10.0), 3.0, waveStroke);
+      canvas.drawCircle(Offset(16.0, 10.0), 3.0, waveStroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NotificationsPaint old) =>
+      old.color != color || old.isFilled != isFilled;
+}
+
+// --- Posts: 3x3 app-grid -------------------------------------------------
+
+class _GridPaint extends CustomPainter {
+  const _GridPaint(this.color, this.isFilled, this.s);
+  final Color color;
+  final bool isFilled;
+  final double s;
+
+  static const outlined = BroNavIconData(_GridPaint._outlinedFactory);
+  static const filled = BroNavIconData(_GridPaint._filledFactory);
+  static CustomPainter _outlinedFactory(Color c, double s) =>
+      _GridPaint(c, false, s);
+  static CustomPainter _filledFactory(Color c, double s) =>
+      _GridPaint(c, true, s);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(s);
+    final cells = <Offset>[
+      const Offset(6, 6),
+      const Offset(12, 6),
+      const Offset(18, 6),
+      const Offset(6, 12),
+      const Offset(12, 12),
+      const Offset(18, 12),
+      const Offset(6, 18),
+      const Offset(12, 18),
+      const Offset(18, 18),
+    ];
+    if (isFilled) {
+      for (final c in cells) {
+        canvas.drawCircle(c, 2.4, _fillPaint(color));
+      }
+    } else {
+      for (final c in cells) {
+        canvas.drawCircle(c, 1.7, _strokePaint(color, s));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPaint old) =>
+      old.color != color || old.isFilled != isFilled;
+}
+
 // --- Settings: three tuned slider tracks with offset knobs ----------------
 
 class _SettingsPaint extends CustomPainter {
@@ -373,51 +480,5 @@ class _SettingsPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_SettingsPaint old) =>
-      old.color != color || old.isFilled != isFilled;
-}
-
-
-// --- Posts: 3x3 app-grid -------------------------------------------------
-
-class _GridPaint extends CustomPainter {
-  const _GridPaint(this.color, this.isFilled, this.s);
-  final Color color;
-  final bool isFilled;
-  final double s;
-
-  static const outlined = BroNavIconData(_GridPaint._outlinedFactory);
-  static const filled = BroNavIconData(_GridPaint._filledFactory);
-  static CustomPainter _outlinedFactory(Color c, double s) =>
-      _GridPaint(c, false, s);
-  static CustomPainter _filledFactory(Color c, double s) =>
-      _GridPaint(c, true, s);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(s);
-    final cells = <Offset>[
-      const Offset(6, 6),
-      const Offset(12, 6),
-      const Offset(18, 6),
-      const Offset(6, 12),
-      const Offset(12, 12),
-      const Offset(18, 12),
-      const Offset(6, 18),
-      const Offset(12, 18),
-      const Offset(18, 18),
-    ];
-    if (isFilled) {
-      for (final c in cells) {
-        canvas.drawCircle(c, 2.4, _fillPaint(color));
-      }
-    } else {
-      for (final c in cells) {
-        canvas.drawCircle(c, 1.7, _strokePaint(color, s));
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GridPaint old) =>
       old.color != color || old.isFilled != isFilled;
 }

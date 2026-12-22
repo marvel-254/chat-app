@@ -60,6 +60,13 @@ class _HomeNavBarState extends State<HomeNavBar> {
                 badgeCount: badges.pendingGroupInvites,
               ),
               BroDockDestination(
+                label: 'Notifications',
+                icon: BroNavIcons.notifications,
+                selectedIcon: BroNavIcons.notificationsFilled,
+                route: AppNav.notificationsRoute,
+                badgeCount: badges.unreadNotifications,
+              ),
+              BroDockDestination(
                 label: 'Posts',
                 icon: BroNavIcons.posts,
                 selectedIcon: BroNavIcons.postsFilled,

@@ -15,6 +15,7 @@ class NavBadgeData {
     this.unreadChats = 0,
     this.missedCalls = 0,
     this.pendingGroupInvites = 0,
+    this.unreadNotifications = 0,
   });
 
   /// Total unread messages across every conversation.
@@ -26,6 +27,9 @@ class NavBadgeData {
   /// Pending group invitations awaiting a response.
   final int pendingGroupInvites;
 
+  /// Total unread notifications in the notification center.
+  final int unreadNotifications;
+
   static const zero = NavBadgeData();
 
   @override
@@ -33,10 +37,11 @@ class NavBadgeData {
       other is NavBadgeData &&
       other.unreadChats == unreadChats &&
       other.missedCalls == missedCalls &&
-      other.pendingGroupInvites == pendingGroupInvites;
+      other.pendingGroupInvites == pendingGroupInvites &&
+      other.unreadNotifications == unreadNotifications;
 
   @override
-  int get hashCode => Object.hash(unreadChats, missedCalls, pendingGroupInvites);
+  int get hashCode => Object.hash(unreadChats, missedCalls, pendingGroupInvites, unreadNotifications);
 }
 
 /// Streams the real unread state that feeds the dock's animated badges.
