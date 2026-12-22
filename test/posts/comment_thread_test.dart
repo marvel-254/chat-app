@@ -63,7 +63,7 @@ void main() {
     await _pump(tester, comments: [
       _comment(id: 'c1', content: 'First comment'),
       _comment(id: 'c2', content: 'A reply', parentId: 'c1', userId: 'u2'),
-    ], submit: (_) async => throw UnimplementedError());
+    ], submit: ({required String content, String? parentId, required String postId}) async => throw UnimplementedError());
 
     expect(find.text('First comment'), findsOneWidget);
     expect(find.text('A reply'), findsOneWidget);
