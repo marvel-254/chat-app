@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'services/logfire_telemetry.dart';
 import 'services/app_lock.dart';
 import 'services/app_update.dart';
+import 'services/update_check_coordinator.dart';
 import 'screens/call_screen.dart';
 import 'screens/livekit_call_screen.dart';
 import 'screens/recent_calls_screen.dart';
@@ -488,11 +489,34 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
     final ctx = _rootNav.currentContext;
     if (ctx == null || !ctx.mounted || !mounted) return;
     try {
-      await AppUpdate.promptIfNeeded(context: ctx, currentVersion: appVersion);
+      await _promptForUpdate(ctx);
     } catch (_) {
       // Silently ignore update prompt failures on startup.
     }
   }
+
+  /// Resolve an update via the coordinator (throttle/ETag/states/ABI) and
+  /// present it with the existing dialog. Returns false if there is nothing
+  /// to show (up-to-date, throttled, offline, rate-limited, or no compatible
+  /// APK for this device).
+  Future<bool> _promptForUpdate(BuildContext ctx, {bool force = false}) async {
+    final result =
+        await AppUpdate.checkWithCoordinator(currentVersion: appVersion, force: force);
+    final info = _coordinatedToInfo(result);
+    if (info == null || !ctx.mounted) return false;
+    await AppUpdate.promptIfNeeded(
+      context: ctx,
+      currentVersion: appVersion,
+      latest: info,
+      forcePrompt: force,
+    );
+    return true;
+  }
+
+  /// Map a coordinated result to the dialog payload, or null when the device
+  /// cannot install the release (ambiguous/incompatible APK or missing digest).
+  AppUpdateInfo? _coordinatedToInfo(CoordinatedCheck result) =>
+      AppUpdate.coordinatedToInfo(result);
 
   /// Start periodic background update checks (every 6 hours).
   /// The initial startup check runs from [_maybePromptUpdate].
@@ -504,16 +528,11 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   }
 
   Future<void> _backgroundUpdateCheck() async {
+    final ctx = _rootNav.currentContext;
+    if (ctx == null || !ctx.mounted) return;
     try {
-      final update = await AppUpdate.backgroundCheck(appVersion);
-      if (update == null || !mounted || !_foreground) return;
-      final ctx = _rootNav.currentContext;
-      if (ctx == null || !ctx.mounted) return;
-      await AppUpdate.promptIfNeeded(
-        context: ctx,
-        currentVersion: appVersion,
-        latest: update,
-      );
+      final didPrompt = await _promptForUpdate(ctx, force: false);
+      if (!didPrompt || !mounted || !_foreground) return;
     } catch (_) {
       // Silently ignore background check failures.
     }

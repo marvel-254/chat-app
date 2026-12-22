@@ -6,10 +6,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/digests/sha256.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'apk_downloader.dart';
+import 'apk_selection.dart';
+import 'update_check_client.dart';
+import 'update_check_coordinator.dart';
 
 /// Checks GitHub Releases for a newer signed APK than this build.
 /// Downloads are verified against the release asset digest and an APK/ZIP
@@ -22,8 +28,10 @@ class AppUpdate {
   static const _lastCheckKey = 'app_update_last_check_ts';
   static const checkInterval = Duration(hours: 6);
 
+  /// Public fallback release page for the app (used when a release omits html_url).
+  static const releasesUrl = 'https://github.com/$_repo/releases/latest';
+
   static const _channel = MethodChannel('com.omixsystems.pulsechat/app_update');
-  static const _apkSignature = <int>[0x50, 0x4b, 0x03, 0x04];
   static const _maxRedirectHosts = <String>[
     'github.com',
     'api.github.com',
@@ -132,21 +140,29 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
   }
 
   static String? verifyApkHeader(List<int> bytes) {
-    if (bytes.length < 4) return 'The downloaded file is empty.';
-    for (var i = 0; i < _apkSignature.length; i++) {
-      if (bytes[i] != _apkSignature[i]) {
-        return 'The downloaded file is not an Android package.';
-      }
-    }
-    return null;
+    // Delegates to the downloader so there is one APK-header check.
+    return verifyApkHeaderBytes(bytes);
   }
 
+  /// Verifies [actualHex] against [expectedDigest].
+  ///
+  /// Unlike the legacy permissive check, a missing or malformed digest is
+  /// treated as a hard failure, so a corrupt or absent checksum can never
+  /// silently pass. Callers that genuinely have no digest (e.g. a future
+  /// non-stable channel) must call [verifySha256Lenient] instead.
   static String? verifySha256(String actualHex, String? expectedDigest) {
+    return verifySha256Hex(actualHex, expectedDigest);
+  }
+
+  /// Lenient digest check that accepts a null/malformed expected digest by
+  /// returning null (the header check still applies). Used only by callers
+  /// that are intentionally outside the stable strictness policy.
+  static String? verifySha256Lenient(String actualHex, String? expectedDigest) {
     final expected = expectedDigest?.trim().toLowerCase();
     if (expected == null ||
         !expected.startsWith('sha256:') ||
         expected.length != 71) {
-      return null; // No usable digest published for this asset.
+      return null;
     }
     final announced = expected.substring(7);
     if (RegExp(r'^[0-9a-f]{64}$').hasMatch(announced) &&
@@ -157,6 +173,7 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
   }
 
   /// Returns null when [bytes] match the announced digest, otherwise an error.
+  /// Requires a valid digest (strict); see [verifySha256Lenient] otherwise.
   static String? verifyDigest(List<int> bytes, String? expectedDigest) {
     final headerError = verifyApkHeader(bytes);
     if (headerError != null) return headerError;
@@ -250,6 +267,57 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
     }
   }
 
+  /// An HTTP client that pins the GitHub API certificate via [AppUpdate]'s
+  /// pinned [SecurityContext], so the coordinator path keeps the same TLS
+  /// guarantees as the legacy direct fetch.
+  static http.Client _pinnedHttpClient() {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15)
+      ..findProxy = ((_) => 'DIRECT')
+      ..connectionFactory = _pinnedGithubConnect;
+    return IOClient(client);
+  }
+
+  static GitHubReleaseClient? _coordinatorClient;
+  static UpdateCheckCoordinator? _coordinator;
+
+  /// Lazily constructed singleton coordinator (6h throttle, ETag/304,
+  /// in-flight dedup, offline/rate-limit/error states). [prefs] must already
+  /// be initialized (see [_prefsOnce]).
+  static UpdateCheckCoordinator buildCoordinator(SharedPreferences prefs) {
+    _coordinatorClient ??= GitHubReleaseClient(client: _pinnedHttpClient());
+    return _coordinator ??= UpdateCheckCoordinator(
+      client: _coordinatorClient!,
+      prefs: prefs,
+    );
+  }
+
+  /// Run an update check through the coordinator, resolving the ABI-specific
+  /// APK. Returns a [CoordinatedCheck] that distinguishes up-to-date, throttled,
+  /// offline, rate-limited, ambiguous/incompatible APK and hard errors.
+  ///
+  /// [force] bypasses the throttle (explicit user action, e.g. Settings "Check").
+  static Future<CoordinatedCheck> checkWithCoordinator({
+    required String currentVersion,
+    bool force = false,
+  }) async {
+    final prefs = await _prefsOnce();
+    final deviceAbi = await resolveDeviceAbi();
+    return buildCoordinator(prefs).checkWithAssets(
+      currentVersion: currentVersion,
+      deviceAbi: deviceAbi,
+      force: force,
+    );
+  }
+
+  static SharedPreferences? _sharedPrefs;
+
+  /// Ensure [SharedPreferences] is initialized and cache it for the coordinator.
+  static Future<SharedPreferences> _prefsOnce() async {
+    _sharedPrefs ??= await SharedPreferences.getInstance();
+    return _sharedPrefs!;
+  }
+
   /// Check if a newer release exists and return its info.
   static Future<AppUpdateInfo?> latestNewerThan(String currentVersion) async {
     if (parseVersion(currentVersion) == null) return null;
@@ -261,12 +329,20 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
       final tag = (json['tag_name'] as String? ?? '').trim();
       if (!isNewer(tag, currentVersion)) return null;
       final deviceAbi = await resolveDeviceAbi();
-      final selected = selectApkAsset(json['assets'], deviceAbi);
-      String? apk;
+      final selection = selectApk(json['assets'], deviceAbi);
+      final String? apk;
       String? digest;
-      if (selected != null) {
-        apk = selected.$1;
-        digest = selected.$2;
+      if (selection is ApkChosen) {
+        apk = selection.url;
+        // Strict: a stable release must publish a valid SHA-256, otherwise we
+        // cannot guarantee the artifact and will not offer it for install.
+        digest = normalizeAssetDigest(selection.digest);
+        if (digest == null) return null;
+      } else {
+        // Ambiguous or incompatible: no safe artifact, refuse silently (the
+        // update coordinator reports the release but the dialog explains why
+        // this device cannot install it).
+        return null;
       }
       return AppUpdateInfo(
         tag: tag.startsWith('v') ? tag : 'v$tag',
@@ -299,44 +375,26 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
     }
   }
 
-  /// Select the APK asset that matches the running device's ABI.
+  /// Select an APK asset matching [deviceAbi], reporting ambiguity/incompatibility.
   ///
-  /// Returns a `(url, digest)` pair for the best match, or `null` when there
-  /// is no usable APK. Prefers the exact ABI, falls back to a matching
-  /// universal APK when the name contains no ABI marker, and only then to
-  /// any APK so the upgrade prompt still functions.
+  /// Thin wrapper over [selectApk] in `apk_selection.dart`; returns a
+  /// `(url, digest)` pair for the best choice, or null when there is no usable
+  /// APK. Use [selectApk] directly when the UI needs the precise reason.
   static (String, String?)? selectApkAsset(
       Object? rawAssets, String? deviceAbi) {
-    if (rawAssets is! List) return null;
-    String? abiFallbackUrl;
-    String? abiFallbackDigest;
-    String? anyUrl;
-    String? anyDigest;
-    for (final asset in rawAssets) {
-      if (asset is! Map) continue;
-      final name = asset['name'] as String? ?? '';
-      final url = asset['browser_download_url'] as String?;
-      if (url == null || !name.toLowerCase().endsWith('.apk')) continue;
-      final digest = asset['digest'] as String?;
-      anyUrl ??= url;
-      anyDigest ??= digest;
-      // A universal APK has no ABI marker and is valid on every device.
-      if (!name.contains('arm64-v8a') &&
-          !name.contains('armeabi-v7a') &&
-          !name.contains('x86_64') &&
-          !name.contains('-arm64') &&
-          !name.contains('-x86')) {
-        abiFallbackUrl ??= url;
-        abiFallbackDigest ??= digest;
-      }
-      final device = deviceAbi?.trim().toLowerCase();
-      if (device != null && name.contains(device)) {
-        return (url, digest);
-      }
-    }
-    if (abiFallbackUrl != null) return (abiFallbackUrl, abiFallbackDigest);
-    if (anyUrl != null) return (anyUrl, anyDigest);
-    return null;
+    final selection = selectApk(rawAssets, deviceAbi);
+    return switch (selection) {
+      ApkChosen(:final url, :final digest) => (url, digest),
+      ApkAmbiguous() || ApkIncompatible() => _bestEffortApk(rawAssets),
+    };
+  }
+
+  /// Last-resort first-APK pick used only by the compatibility wrapper so
+  /// existing callers keep working; the strict path is [selectApk].
+  static (String, String?)? _bestEffortApk(Object? rawAssets) {
+    final asset = firstApkAsset(rawAssets);
+    if (asset == null) return null;
+    return (asset['browser_download_url'] as String, asset['digest'] as String?);
   }
 
   /// Resolve the Android device ABI (e.g. `arm64-v8a`).
@@ -401,85 +459,36 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
       await updates.create(recursive: true);
       final file = File('${updates.path}/bro_update.apk');
       final part = File('${file.path}.part');
-      final existing = await part.exists() ? await part.length() : 0;
 
-      final request = http.Request('GET', uri)
-        ..headers['User-Agent'] = 'BRO-chat-app';
-      if (existing > 0) {
-        request.headers[HttpHeaders.rangeHeader] = 'bytes=$existing-';
-      }
-      final response =
-          await client.send(request).timeout(const Duration(seconds: 30));
-      final finalUrl = response.request?.url ?? uri;
-      if (finalUrl.scheme != 'https' ||
-          !_isTrustedDownloadHost(finalUrl.host)) {
-        lastError = 'The update was redirected to an untrusted host.';
-        return null;
-      }
-      if (response.statusCode == HttpStatus.requestedRangeNotSatisfiable) {
-        await part.delete();
-        lastError = 'The partial update could not be resumed. Try again.';
-        return null;
-      }
-      if (response.statusCode != HttpStatus.ok &&
-          response.statusCode != HttpStatus.partialContent) {
-        lastError = 'The update server returned HTTP ${response.statusCode}.';
-        return null;
-      }
-
-      final append =
-          response.statusCode == HttpStatus.partialContent && existing > 0;
-      if (!append && await part.exists()) await part.delete();
-      final start = append ? existing : 0;
-      final contentLength = response.contentLength;
-      final total = contentLength == null ? -1 : start + contentLength;
-      final digest = SHA256Digest();
-      if (append) {
-        await for (final chunk in part.openRead()) {
-          final data = chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
-          digest.update(data, 0, data.length);
-        }
+      // The downloader owns the wire protocol: resume via Range, 206
+      // Content-Range validation, 200-during-resume restart, 416 clean
+      // discard, size cap, and digest/ZIP-header verification. Transient
+      // failures preserve the partial so the next attempt resumes.
+      final downloadOutcome = await downloadApk(
+        client: client,
+        uri: uri,
+        partPath: part.path,
+        finalPath: file.path,
+        expectedSha256: expectedSha256,
+        onProgress: onProgress,
+      );
+      switch (downloadOutcome) {
+        case DownloadCompleted():
+          break;
+        case DownloadFailed(:final message, :final discardPartial):
+          lastError = message;
+          if (discardPartial) {
+            try {
+              if (await part.exists()) await part.delete();
+            } catch (_) {}
+          }
+          return null;
+        case DownloadResumableFailure(:final message):
+          lastError = message;
+          return null;
       }
 
-      final sink =
-          part.openWrite(mode: append ? FileMode.append : FileMode.write);
-      var downloaded = start;
-      try {
-        await for (final chunk
-            in response.stream.timeout(const Duration(seconds: 30))) {
-          sink.add(chunk);
-          final data = chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
-          digest.update(data, 0, data.length);
-          downloaded += chunk.length;
-          onProgress(
-            total > 0 ? (downloaded / total).clamp(0.0, 1.0) : -1,
-            downloaded,
-            total,
-          );
-        }
-      } finally {
-        await sink.close();
-      }
-
-      final digestBytes = Uint8List(digest.digestSize);
-      digest.doFinal(digestBytes, 0);
-      final actualHex = digestBytes
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-          .join();
-      final headerBytes = await _readHeader(part);
-      final verificationError = verifyApkHeader(headerBytes) ??
-          verifySha256(actualHex, expectedSha256);
-      if (verificationError != null) {
-        lastError = verificationError;
-        debugPrint('AppUpdate verification failed: $verificationError');
-        await part.delete();
-        return null;
-      }
-
-      if (await file.exists()) await file.delete();
-      await part.rename(file.path);
-      onProgress(1.0, downloaded, downloaded);
-
+      // Post-download: signature verification (Android) or web handoff.
       if (Platform.isAndroid) {
         final signatureOk = await _channel.invokeMethod<bool?>(
                 'verifyApkSignature', {'path': file.path}) ??
@@ -534,15 +543,6 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
       return null;
     } finally {
       client.close();
-    }
-  }
-
-  static Future<List<int>> _readHeader(File file) async {
-    final reader = await file.open();
-    try {
-      return await reader.read(4);
-    } finally {
-      await reader.close();
     }
   }
 
@@ -652,6 +652,11 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
   }
 
   /// Check for a release from Settings and show a notice or update prompt.
+  ///
+  /// Uses the coordinator so the user gets an accurate reason when a check can
+  /// not complete (offline / rate-limited) or when this device has no compatible
+  /// APK (ambiguous split, missing ABI, or an unverifiable artifact), instead of
+  /// a misleading "up to date".
   static Future<void> checkNow({
     required BuildContext context,
     required String currentVersion,
@@ -664,19 +669,86 @@ QqszKbrAKbkTidOIijlBO8n9pu0f9GBj39ItVQGL
       );
       return;
     }
-    final info = await latestNewerThan(currentVersion);
-    if (!context.mounted) return;
-    if (info == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('BRO is up to date.')),
-      );
-      return;
-    }
-    await promptIfNeeded(
-      context: context,
+    final result = await checkWithCoordinator(
       currentVersion: currentVersion,
-      latest: info,
-      forcePrompt: true,
+      force: true,
+    );
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    switch (result) {
+      case CoordinatedUpToDate():
+        messenger.showSnackBar(
+          const SnackBar(content: Text('BRO is up to date.')),
+        );
+      case CoordinatedThrottled():
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Already checked recently. Try again shortly.'),
+          ),
+        );
+      case CoordinatedOffline():
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('No internet connection. Check your network and try again.'),
+          ),
+        );
+      case CoordinatedRateLimited():
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'GitHub rate-limited the update check.'
+              '${result.retryAfter == null ? '' : ' Try again in ${result.retryAfter!.inMinutes} min.'}',
+            ),
+          ),
+        );
+      case CoordinatedError(:final message):
+        // Distinguish "no compatible APK for this device" from a generic failure.
+        final noArtifact = message.contains('No APK build') ||
+            message.contains('ambiguous') ||
+            message.contains('without APK assets');
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              noArtifact
+                  ? 'This device has no compatible build in the latest release.'
+                  : message,
+            ),
+          ),
+        );
+      case CoordinatedAvailable():
+        final info = coordinatedToInfo(result);
+        if (info == null) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('This device has no compatible build in the latest release.'),
+            ),
+          );
+          return;
+        }
+        await promptIfNeeded(
+          context: context,
+          currentVersion: currentVersion,
+          latest: info,
+          forcePrompt: true,
+        );
+    }
+  }
+
+  /// Map a coordinated result to the dialog payload, or null when the device
+  /// cannot install the release (ambiguous/incompatible APK or missing digest).
+  static AppUpdateInfo? coordinatedToInfo(CoordinatedCheck result) {
+    if (result is! CoordinatedAvailable) return null;
+    final selection = result.selection;
+    if (selection is! ApkChosen) return null;
+    final digest = selection.digest;
+    if (digest == null) return null;
+    return AppUpdateInfo(
+      tag: result.release.tag,
+      name: result.release.name,
+      notes: result.release.notes,
+      htmlUrl: result.release.htmlUrl ?? releasesUrl,
+      apkUrl: selection.url,
+      expectedSha256: digest,
     );
   }
 
