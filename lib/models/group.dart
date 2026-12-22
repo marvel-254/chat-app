@@ -11,6 +11,10 @@ class ChatGroup {
     required this.memberCount,
     required this.myRole,
     this.conversationId,
+    this.eventCount = 0,
+    this.activePollCount = 0,
+    this.topicCount = 0,
+    this.isAnnouncementEnabled = false,
   });
 
   final String id;
@@ -23,6 +27,10 @@ class ChatGroup {
   final int memberCount;
   final String myRole;
   final String? conversationId;
+  final int eventCount;
+  final int activePollCount;
+  final int topicCount;
+  final bool isAnnouncementEnabled;
 
   bool get isOwner => myRole == 'owner';
   bool get isAdmin => myRole == 'owner' || myRole == 'admin';
@@ -38,6 +46,10 @@ class ChatGroup {
         memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
         myRole: json['my_role'] as String? ?? 'member',
         conversationId: json['conversation_id'] as String?,
+        eventCount: (json['event_count'] as num?)?.toInt() ?? 0,
+        activePollCount: (json['active_poll_count'] as num?)?.toInt() ?? 0,
+        topicCount: (json['topic_count'] as num?)?.toInt() ?? 0,
+        isAnnouncementEnabled: json['is_announcement_enabled'] as bool? ?? false,
       );
 
   ChatGroup copyWith({
@@ -48,6 +60,10 @@ class ChatGroup {
     String? myRole,
     String? conversationId,
     DateTime? updatedAt,
+    int? eventCount,
+    int? activePollCount,
+    int? topicCount,
+    bool? isAnnouncementEnabled,
   }) =>
       ChatGroup(
         id: id,
@@ -60,6 +76,11 @@ class ChatGroup {
         memberCount: memberCount ?? this.memberCount,
         myRole: myRole ?? this.myRole,
         conversationId: conversationId ?? this.conversationId,
+        eventCount: eventCount ?? this.eventCount,
+        activePollCount: activePollCount ?? this.activePollCount,
+        topicCount: topicCount ?? this.topicCount,
+        isAnnouncementEnabled:
+            isAnnouncementEnabled ?? this.isAnnouncementEnabled,
       );
 }
 

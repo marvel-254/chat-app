@@ -55,9 +55,15 @@ class _PremiumIntroPageState extends State<PremiumIntroPage>
       ),
     );
 
-    if (!reduceMotionOf(context)) {
-      _entranceController.forward();
-    } else {
+    _entranceController.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce-motion must be read after mount (MediaQuery is inherited and must
+    // not be queried in initState). Jump to the end state if the user prefers it.
+    if (reduceMotionOf(context)) {
       _entranceController.value = 1.0;
     }
   }
@@ -124,7 +130,7 @@ class _IntroContent extends StatelessWidget {
             header: true,
             child: Text(
               'YOUR PEOPLE. CLOSER.',
-              style: AppText.eyebrow.copyWith(
+              style: AppText.eyebrow(theme).copyWith(
                 color: theme.colorScheme.primary,
                 letterSpacing: 0.25,
               ),
@@ -222,7 +228,7 @@ class _MascotArtwork extends StatelessWidget {
                 child: Center(
                   child: Text(
                     'BRO',
-                    style: AppText.wordmark.copyWith(
+                    style: AppText.wordmark(theme).copyWith(
                       fontSize: 24,
                       color: app_colors.P.primary,
                     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../services/supabase.dart';
+import '../../services/social_connections.dart';
 import '../../services/presence.dart';
 import '../../models/profile.dart';
 import '../../models/profile_theme.dart';
@@ -13,6 +14,7 @@ import '../chat/widgets/avatar.dart';
 import '../../ui/states.dart';
 import '../../widgets/cached_image.dart';
 import '../../posts/screens/profile_post_grid.dart';
+import '../../widgets/social_sections.dart';
 
 Color _profileThemeColor(ProfileTheme theme) {
   final value = theme.colorHex;
@@ -41,6 +43,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   int _followingCount = 0;
   bool _followLoading = false;
   String? _error;
+  bool _followsYou = false;
+  int _mutualCount = 0;
+  int _sharedGroupsCount = 0;
+  final List<MutualConnection> _mutualConnections = <MutualConnection>[];
+  final List<SharedGroup> _sharedGroups = <SharedGroup>[];
 
   bool get _isSelf => Supa.currentUser?.id == widget.userId;
 
@@ -73,23 +80,39 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         });
         return;
       }
-      final followersResult = await Supa.getFollowersCount(widget.userId);
-      final followingResult = await Supa.getFollowingCount(widget.userId);
-      final results = await Future.wait([
-        if (!_isSelf) Supa.isFollowing(widget.userId),
-        if (!_isSelf) Supa.hasPendingFollowRequest(widget.userId),
-        _safeDigitalAvatar(widget.userId),
-      ]);
+      // Start every independent read before awaiting any of them. Relationship
+      // and social lookups are best-effort: a failure there must not block the
+      // profile itself.
+      final followersFuture = Supa.getFollowersCount(widget.userId);
+      final followingFuture = Supa.getFollowingCount(widget.userId);
+      final avatarFuture = _safeDigitalAvatar(widget.userId);
+      final relationshipFuture = _isSelf ? null : _loadRelationships();
+      final socialFuture = _isSelf ? null : _loadSocial();
+
+      final followersResult = await followersFuture;
+      final followingResult = await followingFuture;
+      final avatar = await avatarFuture;
+      final relationships = await relationshipFuture;
+      final social = await socialFuture;
       if (!mounted) return;
       setState(() {
         _profile = profile;
-        if (!_isSelf) {
-          _isFollowing = results[0] as bool;
-          _followPending = results[1] as bool;
-        }
-        _followersCount = followersResult.isOk ? followersResult.value : -1;
-        _followingCount = followingResult.isOk ? followingResult.value : -1;
-        _digitalAvatar = results[_isSelf ? 0 : 2] as AvatarConfig?;
+        _isFollowing = relationships?.following ?? false;
+        _followPending = relationships?.pending ?? false;
+        _followsYou = relationships?.info?.followsOwner ?? false;
+        _followersCount =
+            followersResult.isOk ? followersResult.value : -1;
+        _followingCount =
+            followingResult.isOk ? followingResult.value : -1;
+        _digitalAvatar = avatar;
+        _mutualCount = social?.mutualCount ?? 0;
+        _mutualConnections
+          ..clear()
+          ..addAll(social?.mutual ?? const <MutualConnection>[]);
+        _sharedGroupsCount = social?.groupsCount ?? 0;
+        _sharedGroups
+          ..clear()
+          ..addAll(social?.groups ?? const <SharedGroup>[]);
         _loading = false;
       });
     } catch (e) {
@@ -110,24 +133,59 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
+  Future<_ProfileRelationships> _loadRelationships() async {
+    try {
+      final results = await Future.wait([
+        Supa.isFollowing(widget.userId),
+        Supa.hasPendingFollowRequest(widget.userId),
+        SocialConnections.getFollowStates(widget.userId, [widget.userId]),
+      ]);
+      return _ProfileRelationships(
+        following: results[0] as bool,
+        pending: results[1] as bool,
+        info: (results[2] as Map<String, FollowStateInfo>)[widget.userId],
+      );
+    } catch (_) {
+      return const _ProfileRelationships();
+    }
+  }
+
+  Future<_ProfileSocial> _loadSocial() async {
+    try {
+      final results = await Future.wait([
+        SocialConnections.countMutualConnections(widget.userId),
+        SocialConnections.getMutualConnections(widget.userId),
+        SocialConnections.countSharedGroups(widget.userId),
+        SocialConnections.getSharedGroups(widget.userId),
+      ]);
+      return _ProfileSocial(
+        mutualCount: results[0] as int,
+        mutual: results[1] as List<MutualConnection>,
+        groupsCount: results[2] as int,
+        groups: results[3] as List<SharedGroup>,
+      );
+    } catch (_) {
+      // Social sections are supplementary; keep the profile usable offline.
+      return const _ProfileSocial();
+    }
+  }
+
   Future<void> _toggleFollow() async {
     setState(() => _followLoading = true);
     try {
       final newFollow = !_isFollowing && !_followPending;
-      final targetPrivate = _profile?.isPrivate ?? false;
-      await Supa.setFollowing(widget.userId, newFollow);
+      final wasFollowing = _isFollowing;
+      // The server decides whether this is an approved follow or a pending
+      // request (private account) and returns the resulting state.
+      final result = await SocialConnections.setFollow(widget.userId, newFollow);
       if (!mounted) return;
       setState(() {
-        if (newFollow) {
-          if (targetPrivate) {
-            _followPending = true;
-          } else {
-            _isFollowing = true;
-            _followersCount += 1;
-          }
-        } else {
-          _followPending = false;
-          _isFollowing = false;
+        _isFollowing = result.isFollowing;
+        _followPending = result.isRequested;
+        if (newFollow && result.isFollowing) {
+          _followersCount = _followersCount < 0 ? 1 : _followersCount + 1;
+        } else if (!newFollow && result.isEmpty && wasFollowing) {
+          // Cancelling a pending request must not change the follower count.
           _followersCount = _followersCount > 0 ? _followersCount - 1 : 0;
         }
       });
@@ -155,6 +213,24 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         ));
       }
     }
+  }
+
+  void _onMutualFollowChanged(
+      String userId, FollowState before, FollowState after) {
+    if (!mounted) return;
+    setState(() {
+      if (before == FollowState.following && after != FollowState.following) {
+        _mutualConnections.removeWhere((item) => item.profile.id == userId);
+        _mutualCount = _mutualCount > 0 ? _mutualCount - 1 : 0;
+      } else if (before != FollowState.following &&
+          after == FollowState.following) {
+        _mutualCount += 1;
+      }
+    });
+  }
+
+  void _openSharedGroup(SharedGroup group) {
+    context.push('/groups/${group.id}');
   }
 
   void _showFollowersSheet({required bool startOnFollowing}) {
@@ -294,7 +370,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
             profile.label,
             style: TextStyle(
@@ -309,6 +385,25 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 14),
           ),
+          if (!isMe && (profile.isPrivate || _followsYou)) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                if (profile.isPrivate)
+                  _ProfileBadge(
+                    icon: Icons.lock_outline,
+                    label: 'Private account',
+                  ),
+                if (_followsYou)
+                  _ProfileBadge(
+                    icon: Icons.person_add_alt_1_outlined,
+                    label: 'Follows you',
+                  ),
+              ],
+            ),
+          ],
           if (profile.statusMessage != null) ...[
             const SizedBox(height: 6),
             Text(
@@ -368,7 +463,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ),
           ],
           _GamePresenceCard(profile: profile),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
 
           // ── Follower / following counts ─────────────────────────────────
           Row(
@@ -457,6 +554,37 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+
+          // ── Social context (only for other users) ─────────────────────────
+          if (!isMe && (_mutualCount > 0 || _sharedGroupsCount > 0)) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_mutualCount > 0 && _mutualConnections.isNotEmpty)
+                    MutualConnectionsSection(
+                      connections: _mutualConnections,
+                      totalCount: _mutualCount,
+                      onOpenProfile: (uid) => context.push('/profile/$uid'),
+                      onFollowChanged: _onMutualFollowChanged,
+                    ),
+                  if (_mutualCount > 0 &&
+                      _mutualConnections.isNotEmpty &&
+                      _sharedGroupsCount > 0 &&
+                      _sharedGroups.isNotEmpty)
+                    const SizedBox(height: 22),
+                  if (_sharedGroupsCount > 0 && _sharedGroups.isNotEmpty)
+                    SharedGroupsSection(
+                      groups: _sharedGroups,
+                      totalCount: _sharedGroupsCount,
+                      onOpenGroup: _openSharedGroup,
+                    ),
                 ],
               ),
             ),
@@ -628,4 +756,65 @@ class _ProfileStatChip extends StatelessWidget {
           ),
         ),
       );
+}
+
+class _ProfileBadge extends StatelessWidget {
+  const _ProfileBadge({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: scheme.outline.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileRelationships {
+  const _ProfileRelationships({
+    this.following = false,
+    this.pending = false,
+    this.info,
+  });
+
+  final bool following;
+  final bool pending;
+  final FollowStateInfo? info;
+}
+
+class _ProfileSocial {
+  const _ProfileSocial({
+    this.mutualCount = 0,
+    this.mutual = const <MutualConnection>[],
+    this.groupsCount = 0,
+    this.groups = const <SharedGroup>[],
+  });
+
+  final int mutualCount;
+  final List<MutualConnection> mutual;
+  final int groupsCount;
+  final List<SharedGroup> groups;
 }

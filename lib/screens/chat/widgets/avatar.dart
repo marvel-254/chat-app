@@ -78,12 +78,18 @@ class Avatar extends StatelessWidget {
             width: dotSize,
             height: dotSize,
             decoration: BoxDecoration(
-              color: app_colors.P.success,
+              color: Theme.of(context).colorScheme.secondary,
               shape: BoxShape.circle,
-              border: Border.all(color: app_colors.P.bg, width: borderWidth),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.surface,
+                width: borderWidth,
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: app_colors.P.success.withValues(alpha: 0.45),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .secondary
+                      .withValues(alpha: 0.45),
                   blurRadius: 5,
                 ),
               ],

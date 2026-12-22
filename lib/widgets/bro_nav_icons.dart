@@ -23,7 +23,6 @@ abstract final class BroNavIcons {
   static const groupsFilled = _GroupsPaint.filled;
   static const callsFilled = _CallsPaint.filled;
   static const updatesFilled = _UpdatesPaint.filled;
-  static const postsFilled = _GridPaint.filled;
 
   /// Posts destination glyph (3x3 app-grid).
   static const posts = _GridPaint.outlined;
@@ -348,7 +347,6 @@ class _NotificationsPaint extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(s);
-    final center = const Offset(12.0, 12.0);
 
     // Bell shape
     final bell = Path()
@@ -356,7 +354,7 @@ class _NotificationsPaint extends CustomPainter {
       ..cubicTo(4.0, 8.0, 8.0, 4.0, 12.0, 4.0)
       ..cubicTo(16.0, 4.0, 20.0, 8.0, 20.0, 14.0)
       ..cubicTo(20.0, 18.0, 16.0, 22.0, 12.0, 22.0)
-      ..cubicTo(8.0, 22.0, 4.0, 18.0)
+      ..cubicTo(8.0, 22.0, 4.0, 18.0, 4.0, 14.0)
       ..close();
 
     if (isFilled) {

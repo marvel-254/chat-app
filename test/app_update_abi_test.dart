@@ -1,4 +1,5 @@
 import 'package:bro_chat/services/app_update.dart';
+import 'package:bro_chat/services/apk_selection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _asset(String name, String url, {String? digest}) => {
@@ -77,6 +78,124 @@ void main() {
       expect(selected!.$1, 'https://x/arm64');
       final universal = AppUpdate.selectApkAsset(mixed, null);
       expect(universal!.$1, 'https://x/plain');
+    });
+  });
+
+  group('AppUpdate.selectApk (strict, with reasons)', () {
+    test('picks the exact ABI-specific APK', () {
+      final s = selectApk(_splitRelease(), 'arm64-v8a');
+      expect(s, isA<ApkChosen>());
+      expect((s as ApkChosen).url, 'https://x/arm64');
+      expect(s.kind, ApkKind.abiSpecific);
+    });
+
+    test('normalizes a generic arm64 name to arm64-v8a', () {
+      // `arm64` alone is treated as 64-bit ARM (arm64-v8a).
+      final assets = [_asset('app-arm64-release.apk', 'https://x/generic')];
+      final s = selectApk(assets, 'arm64-v8a');
+      expect(s, isA<ApkChosen>());
+      expect((s as ApkChosen).url, 'https://x/generic');
+      expect(s.kind, ApkKind.abiSpecific);
+    });
+
+    test('treats arm64 and arm64-v8a as the same ABI (ambiguous if duplicated)',
+        () {
+      final assets = [
+        _asset('app-arm64-release.apk', 'https://x/generic'),
+        _asset('app-arm64-v8a-release.apk', 'https://x/v8a'),
+      ];
+      expect(selectApk(assets, 'arm64-v8a'), isA<ApkAmbiguous>());
+    });
+
+    test('treats armeabi-v7a and x86_64 correctly', () {
+      expect(
+        (selectApk(_splitRelease(), 'armeabi-v7a') as ApkChosen).url,
+        'https://x/armv7',
+      );
+      expect(
+        (selectApk(_splitRelease(), 'x86_64') as ApkChosen).url,
+        'https://x/x86_64',
+      );
+    });
+
+    test('falls back to a universal APK when the ABI split is missing',
+        () {
+      final assets = [
+        _asset('app-armeabi-v7a-release.apk', 'https://x/v7'),
+        _asset('app-universal.apk', 'https://x/univ',
+            digest: 'sha256:${'d' * 64}'),
+      ];
+      final s = selectApk(assets, 'arm64-v8a');
+      expect(s, isA<ApkChosen>());
+      expect((s as ApkChosen).url, 'https://x/univ');
+      expect(s.kind, ApkKind.universal);
+    });
+
+    test('reports incompatible (not silent) when the ABI is absent and no universal',
+        () {
+      final s = selectApk(_splitRelease(), 'x86_64');
+      // The split release HAS x86_64, so this should choose it; use a device
+      // ABI that is genuinely absent.
+      final s2 = selectApk(
+        [
+          _asset('app-arm64-v8a-release.apk', 'https://x/a'),
+          _asset('app-armeabi-v7a-release.apk', 'https://x/v7'),
+        ],
+        'x86_64',
+      );
+      expect(s2, isA<ApkIncompatible>());
+      expect((s2 as ApkIncompatible).availableAbis,
+          containsAll(['arm64-v8a', 'armeabi-v7a']));
+      expect(s, isA<ApkChosen>());
+    });
+
+    test('rejects ambiguous duplicate ABI assets', () {
+      final assets = [
+        _asset('app-arm64-v8a-release.apk', 'https://x/one'),
+        _asset('app-arm64-v8a-alt.apk', 'https://x/two'),
+      ];
+      final s = selectApk(assets, 'arm64-v8a');
+      expect(s, isA<ApkAmbiguous>());
+      final ambiguous = s as ApkAmbiguous;
+      expect(ambiguous.count, 2);
+      expect(ambiguous.abi, 'arm64-v8a');
+    });
+
+    test('unknown ABI prefers a universal over an arbitrary split', () {
+      final assets = [
+        _asset('app-arm64-v8a-release.apk', 'https://x/a'),
+        _asset('app-universal.apk', 'https://x/univ'),
+      ];
+      final s = selectApk(assets, null);
+      expect(s, isA<ApkChosen>());
+      expect((s as ApkChosen).url, 'https://x/univ');
+    });
+
+    test('unknown ABI with no universal falls back to the first split APK',
+        () {
+      final s = selectApk(_splitRelease(), null);
+      expect(s, isA<ApkChosen>());
+      // Deterministic: first ABI encountered.
+      expect((s as ApkChosen).kind, ApkKind.abiSpecific);
+    });
+
+    test('returns incompatible when there are no APKs at all', () {
+      expect(selectApk([], 'arm64-v8a'), isA<ApkIncompatible>());
+      expect(
+        selectApk([_asset('notes.md', 'https://x/notes')], 'arm64-v8a'),
+        isA<ApkIncompatible>(),
+      );
+    });
+
+    test('non-APK assets are ignored', () {
+      final assets = [
+        _asset('app-arm64-v8a-release.apk', 'https://x/a'),
+        _asset('README.md', 'https://x/readme'),
+        _asset('app-armeabi-v7a-release.apk', 'https://x/v7'),
+      ];
+      final s = selectApk(assets, 'armeabi-v7a');
+      expect(s, isA<ApkChosen>());
+      expect((s as ApkChosen).url, 'https://x/v7');
     });
   });
 }

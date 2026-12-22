@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Compute the next BRO version and write it to pubspec.yaml.
 #
-# Version scheme:  X.Y.Z  (plain semver, e.g. 1.9.3)
-#   No +BUILD suffix. The patch/minor/major digits ARE the release version.
+# Version scheme:  CORE+BUILD   e.g. 1.9.2+2126
+#   CORE = semver major.minor.patch  (what the in-app updater compares)
+#   BUILD= monotonic counter (Android versionCode, never decreases)
 #
-# Rules:
-#   - Every release advances the version. Default (BUMP=none) auto-increments
-#     patch: 1.9.2 -> 1.9.3 -> ... -> 1.9.9 -> 2.0.0.
-#   - patch/minor/major force a specific bump type.
-#   - Components stay single-digit: 9 -> 0 and carry into the next place,
-#     so 1.9.9 -> 2.0.0 (not 1.10.0).
+# Rules (simple, by design):
+#   - Every build gets a fresh, monotonically increasing BUILD number.
+#   - CORE only changes when a "meaningful" release is requested via the
+#     BUMP argument: patch -> 1.9.2, minor -> 1.10.0, major -> 2.0.0.
+#     With no BUMP (default) the core is left untouched and only the build
+#     counter advances.
 #
 # Usage: scripts/bump_version.sh [none|patch|minor|major]
-# Prints the resulting full version (e.g. 1.9.3) to stdout.
+# Prints the resulting full version (e.g. 1.9.2+2127) to stdout.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -25,7 +26,7 @@ if [[ ! -f "$PUB" ]]; then
   exit 1
 fi
 
-# Current "X.Y.Z" from pubspec. Tolerate a legacy "X.Y.Z+N" by using the core.
+# Current "X.Y.Z+N" from pubspec.
 current_line="$(grep -m1 '^version:' "$PUB" | awk '{print $2}')"
 if [[ -z "$current_line" ]]; then
   echo "::error::Could not read version from pubspec.yaml" >&2
@@ -33,46 +34,38 @@ if [[ -z "$current_line" ]]; then
 fi
 
 core="${current_line%%+*}"
+if [[ "$current_line" == *+* ]]; then
+  build="${current_line##*+}"
+else
+  build=0
+fi
 
 if ! [[ "$core" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "::error::Unexpected core version '$core' (expected X.Y.Z)" >&2
   exit 1
 fi
+if ! [[ "$build" =~ ^[0-9]+$ ]]; then
+  echo "::error::Unexpected build number '$build'" >&2
+  exit 1
+fi
 
 IFS=. read -r major minor patch <<< "$core"
 
-# Increment the patch digit with carry into minor and then major.
-bump_patch() {
-  local m=$1 n=$2 p=$3
-  p=$(( p + 1 ))
-  if (( p > 9 )); then
-    p=0
-    n=$(( n + 1 ))
-    if (( n > 9 )); then
-      n=0
-      m=$(( m + 1 ))
-    fi
-  fi
-  NEW_MAJOR=$m NEW_MINOR=$n NEW_PATCH=$p
-}
-
 case "$BUMP" in
-  none|patch)
-    bump_patch "$major" "$minor" "$patch"
+  none)
+    # Core untouched; build increments.
+    ;;
+  patch)
+    patch=$((patch + 1))
     ;;
   minor)
-    NEW_MAJOR=$major
-    NEW_MINOR=$(( minor + 1 ))
-    NEW_PATCH=0
-    if (( NEW_MINOR > 9 )); then
-      NEW_MINOR=0
-      NEW_MAJOR=$(( major + 1 ))
-    fi
+    minor=$((minor + 1))
+    patch=0
     ;;
   major)
-    NEW_MAJOR=$(( major + 1 ))
-    NEW_MINOR=0
-    NEW_PATCH=0
+    major=$((major + 1))
+    minor=0
+    patch=0
     ;;
   *)
     echo "::error::Unknown bump '$BUMP' (expected none|patch|minor|major)" >&2
@@ -80,6 +73,15 @@ case "$BUMP" in
     ;;
 esac
 
-new_version="${NEW_MAJOR}.${NEW_MINOR}.${NEW_PATCH}"
+# Build counter is monotonic: never reuse or decrease a published number.
+# When a meaningful release resets the core, continue the build counter from
+# the current value so versionCode never regresses across the core bump.
+build=$((build + 1))
+
+new_core="${major}.${minor}.${patch}"
+new_version="${new_core}+${build}"
+
+# Write back to pubspec.yaml (preserve the rest of the file).
 sed -i -E "s/^version:.*/version: ${new_version}/" "$PUB"
+
 echo "$new_version"

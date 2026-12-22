@@ -6,8 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     hide Presence; // app's services/presence.dart takes precedence
 import 'package:go_router/go_router.dart';
 import 'services/logfire_telemetry.dart';
-import 'services/app_lock.dart';
+import 'services/app_lock_controller.dart';
 import 'services/app_update.dart';
+import 'services/update_check_coordinator.dart';
 import 'screens/call_screen.dart';
 import 'screens/livekit_call_screen.dart';
 import 'screens/recent_calls_screen.dart';
@@ -396,6 +397,16 @@ final _router = GoRouter(
       final normalized = '${stripped.isEmpty ? '/' : stripped}${state.uri.hasQuery ? '?${state.uri.query}' : ''}';
       return normalized;
     }
+    // App Lock gate: protected routes must never render while the app is
+    // locked. The lock overlay covers everything, but this redirect closes
+    // the deep-link/push window where the overlay might not yet have mounted
+    // (e.g. a push tapped before the first frame). It routes to the (locked)
+    // conversations shell rather than the protected destination.
+    final lockedRef = AppLockController.instance.locked;
+    if (lockedRef.value &&
+        AppLockController.isProtectedLocation(state.uri.toString())) {
+      return '/conversations';
+    }
     final authed = Supa.currentUser != null;
     final location = state.matchedLocation;
     final isOnboarding = location == '/onboarding';
@@ -441,10 +452,9 @@ class BroApp extends StatefulWidget {
 
 class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   bool _appLocked = false;
-  DateTime? _pausedAt;
+  bool _foreground = true;
   StreamSubscription<AuthState>? _authSub;
   Timer? _updateCheckTimer;
-  bool _foreground = true;
 
   @override
   void initState() {
@@ -463,22 +473,28 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         _router.go('/reset-password');
       } else if (state.session != null) {
         Presence.resume();
+        unawaited(
+          AppLockController.instance.onAccountChanged(signedIn: true),
+        );
       } else {
         Supa.passwordRecoveryPending.value = false;
         Presence.unbind();
         IncomingCallPoller.closeIncoming();
+        unawaited(
+          AppLockController.instance.onAccountChanged(signedIn: false),
+        );
       }
     });
     PushNavigation.initialize(_router);
-    AppLock.enabled.addListener(_onLockPref);
-    unawaited(AppLock.bootstrap());
+    unawaited(AppLockController.instance.init());
+    AppLockController.instance.locked.addListener(_onLockedChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpdate());
     _startBackgroundUpdateChecks();
   }
 
-  void _onLockPref() {
+  void _onLockedChanged() {
     if (!mounted) return;
-    final locked = AppLock.enabled.value;
+    final locked = AppLockController.instance.isLocked;
     setState(() => _appLocked = locked);
     IncomingCallPoller.setAppLocked(locked);
   }
@@ -488,11 +504,34 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
     final ctx = _rootNav.currentContext;
     if (ctx == null || !ctx.mounted || !mounted) return;
     try {
-      await AppUpdate.promptIfNeeded(context: ctx, currentVersion: appVersion);
+      await _promptForUpdate(ctx);
     } catch (_) {
       // Silently ignore update prompt failures on startup.
     }
   }
+
+  /// Resolve an update via the coordinator (throttle/ETag/states/ABI) and
+  /// present it with the existing dialog. Returns false if there is nothing
+  /// to show (up-to-date, throttled, offline, rate-limited, or no compatible
+  /// APK for this device).
+  Future<bool> _promptForUpdate(BuildContext ctx, {bool force = false}) async {
+    final result =
+        await AppUpdate.checkWithCoordinator(currentVersion: appVersion, force: force);
+    final info = _coordinatedToInfo(result);
+    if (info == null || !ctx.mounted) return false;
+    await AppUpdate.promptIfNeeded(
+      context: ctx,
+      currentVersion: appVersion,
+      latest: info,
+      forcePrompt: force,
+    );
+    return true;
+  }
+
+  /// Map a coordinated result to the dialog payload, or null when the device
+  /// cannot install the release (ambiguous/incompatible APK or missing digest).
+  AppUpdateInfo? _coordinatedToInfo(CoordinatedCheck result) =>
+      AppUpdate.coordinatedToInfo(result);
 
   /// Start periodic background update checks (every 6 hours).
   /// The initial startup check runs from [_maybePromptUpdate].
@@ -504,16 +543,11 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   }
 
   Future<void> _backgroundUpdateCheck() async {
+    final ctx = _rootNav.currentContext;
+    if (ctx == null || !ctx.mounted) return;
     try {
-      final update = await AppUpdate.backgroundCheck(appVersion);
-      if (update == null || !mounted || !_foreground) return;
-      final ctx = _rootNav.currentContext;
-      if (ctx == null || !ctx.mounted) return;
-      await AppUpdate.promptIfNeeded(
-        context: ctx,
-        currentVersion: appVersion,
-        latest: update,
-      );
+      final didPrompt = await _promptForUpdate(ctx, force: false);
+      if (!didPrompt || !mounted || !_foreground) return;
     } catch (_) {
       // Silently ignore background check failures.
     }
@@ -525,8 +559,8 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
     IncomingCallPoller.dispose();
     _authSub?.cancel();
     Presence.unbind();
-    AppLock.enabled.removeListener(_onLockPref);
     WidgetsBinding.instance.removeObserver(this);
+    AppLockController.instance.dispose();
     unawaited(ConnectionMonitor.dispose());
     super.dispose();
   }
@@ -534,29 +568,19 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground) {
+    // Let the central controller own locking decisions; this widget keeps
+    // only the app-wide side effects (polling, presence, NTP refresh).
+    AppLockController.instance.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
       IncomingCallPoller.onForeground();
       Presence.resume();
       PushNotifications.refresh();
-      unawaited(_lockIfTimedOut());
     } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
       IncomingCallPoller.onBackground();
       IncomingCallPoller.closeIncoming();
-      _pausedAt = DateTime.now();
       Presence.pause();
-    }
-  }
-
-  Future<void> _lockIfTimedOut() async {
-    if (!AppLock.enabled.value) return;
-    final timeout = await AppLock.timeoutSeconds();
-    final pausedAt = _pausedAt;
-    final elapsed =
-        pausedAt == null ? Duration.zero : DateTime.now().difference(pausedAt);
-    if (elapsed >= Duration(seconds: timeout) && mounted) {
-      setState(() => _appLocked = true);
-      IncomingCallPoller.setAppLocked(true);
     }
   }
 
@@ -798,10 +822,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
           LockGate(
             title: 'BRO is locked',
             reason: 'Unlock BRO',
-            onUnlocked: () {
-              IncomingCallPoller.setAppLocked(false);
-              if (mounted) setState(() => _appLocked = false);
-            },
+            onUnlocked: AppLockController.instance.onUnlocked,
           ),
       ],
     );

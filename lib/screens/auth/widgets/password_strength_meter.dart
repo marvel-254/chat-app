@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart' as app_colors;
 import '../auth_validation.dart';
 
 /// Lightweight 3-segment strength bar (Weak / Fair / Strong) for password inputs.
@@ -16,7 +15,7 @@ class PasswordStrengthMeter extends StatelessWidget {
     final (filledCount, color, label) = switch (strength) {
       PasswordStrength.weak => (1, const Color(0xFFFF8D8D), 'Weak'),
       PasswordStrength.fair => (2, const Color(0xFFFFB74D), 'Fair'),
-      PasswordStrength.strong => (3, app_colors.P.success, 'Strong'),
+      PasswordStrength.strong => (3, Theme.of(context).colorScheme.secondary, 'Strong'),
     };
 
     return Padding(
@@ -31,7 +30,10 @@ class PasswordStrengthMeter extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: i < filledCount
                       ? color
-                      : app_colors.P.border.withValues(alpha: 0.6),
+                      : Theme.of(context)
+                          .colorScheme
+                          .outlineVariant
+                          .withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

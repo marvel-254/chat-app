@@ -77,15 +77,13 @@ class GroupAnnouncement {
         title: json['title'] as String?,
         pinned: json['pinned'] as bool? ?? false,
         expiresAt: json['expires_at'] != null
-            ? DateTime.tryParse(json['expires_at'] as String?) ?? null
+            ? DateTime.tryParse(json['expires_at'] as String)
             : null,
         createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'] as String?) ?? null
+            ? DateTime.tryParse(json['created_at'] as String)
             : null,
-        readBy: (json['read_by'] as List?)
-                ?.map((id) => id as String)
-                .toSet() ??
-            {};
+        readBy:
+            (json['read_by'] as List?)?.map((id) => id as String).toSet() ?? const {},
       );
 
   Map<String, dynamic> toJson() => {
@@ -151,29 +149,27 @@ class GroupEvent {
         title: json['title'] as String? ?? '',
         description: json['description'] as String? ?? '',
         startDateTime: json['start_date_time'] != null
-            ? DateTime.tryParse(json['start_date_time'] as String?) ??
-                DateTime.now()
+            ? DateTime.tryParse(json['start_date_time'] as String) ?? DateTime.now()
             : DateTime.now(),
         endDateTime: json['end_date_time'] != null
-            ? DateTime.tryParse(json['end_date_time'] as String?) ??
-                DateTime.now()
+            ? DateTime.tryParse(json['end_date_time'] as String) ?? DateTime.now()
             : DateTime.now(),
         timezone: json['timezone'] as String?,
         location: json['location'] as String?,
         onlineMeetingUrl: json['online_meeting_url'] as String?,
         creatorId: json['creator_id'] as String? ?? '',
         rsvpDeadline: json['rsvp_deadline'] != null
-            ? DateTime.tryParse(json['rsvp_deadline'] as String?) ?? null
+            ? DateTime.tryParse(json['rsvp_deadline'] as String)
             : null,
         attendanceLimit: json['attendance_limit'] as int?,
         plusOneSupport: json['plus_one_support'] as bool? ?? false,
         pinned: json['pinned'] as bool? ?? false,
         cancelled: json['cancelled'] as bool? ?? false,
         createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'] as String?) ?? null
+            ? DateTime.tryParse(json['created_at'] as String)
             : null,
         updatedAt: json['updated_at'] != null
-            ? DateTime.tryParse(json['updated_at'] as String?) ?? null
+            ? DateTime.tryParse(json['updated_at'] as String)
             : null,
         rsvpStates: _parseRsvpStates(json['rsvp_states'] as Map<dynamic, dynamic>?),
       );
@@ -356,7 +352,7 @@ class GroupMedia {
         messageId: json['message_id'] as String? ?? '',
         uploaderId: json['uploader_id'] as String? ?? '',
         createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'] as String?) ?? DateTime.now()
+            ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
             : DateTime.now(),
         mediaType: json['media_type'] as String?,
         caption: json['caption'] as String?,

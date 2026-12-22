@@ -60,7 +60,7 @@ class AuthPrimaryButton extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onPrimary,
                 ),
               )
-            : Text(label, style: AppText.button),
+            : Text(label, style: AppText.button(Theme.of(context))),
       ),
     );
   }
@@ -273,7 +273,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
             child: Text(
               widget.label.toUpperCase(),
-              style: AppText.fieldLabel,
+              style: AppText.fieldLabel(Theme.of(context)),
             ),
           ),
           Container(

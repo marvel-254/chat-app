@@ -88,7 +88,7 @@ class _CinematicWordmarkState extends State<CinematicWordmark>
       ),
     );
 
-    if (widget.animate && !reduceMotionOf(context)) {
+    if (widget.animate) {
       _controller.forward();
     } else {
       _controller.value = 1.0;
@@ -98,7 +98,8 @@ class _CinematicWordmarkState extends State<CinematicWordmark>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!widget.animate || reduceMotionOf(context)) {
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (widget.animate && reduceMotionOf(context)) {
       _controller.value = 1.0;
     }
   }
@@ -173,9 +174,9 @@ class _WordmarkStatic extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        const Text(
+        Text(
           'BRO',
-          style: AppText.wordmark,
+          style: AppText.wordmark(Theme.of(context)),
         ),
       ],
     );
@@ -206,6 +207,7 @@ class _StaggeredTextState extends State<StaggeredText>
   late final AnimationController _controller;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
+  bool _reduced = false;
 
   @override
   void initState() {
@@ -226,13 +228,23 @@ class _StaggeredTextState extends State<StaggeredText>
       CurvedAnimation(parent: _controller, curve: Curves.easeOutQuart),
     );
 
-    if (!widget.animate || reduceMotionOf(context)) {
+    if (!widget.animate) {
       _controller.value = 1.0;
     } else {
       final delay = OnboardingMotionTokens.textStagger * widget.staggerIndex;
       Future.delayed(delay, () {
-        if (mounted) _controller.forward();
+        if (mounted && !_reduced) _controller.forward();
       });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (widget.animate && reduceMotionOf(context)) {
+      _reduced = true;
+      _controller.value = 1.0;
     }
   }
 
@@ -385,7 +397,7 @@ class _PremiumButtonState extends State<PremiumButton>
                     children: [
                       Text(
                         widget.label,
-                        style: AppText.button.copyWith(
+                        style: AppText.button(theme).copyWith(
                           color: widget.primary
                               ? app_colors.P.darkOnAccent
                               : theme.colorScheme.primary,
@@ -440,6 +452,7 @@ class _AnimatedMessageBubbleState extends State<AnimatedMessageBubble>
   late final AnimationController _controller;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
+  bool _reduced = false;
 
   @override
   void initState() {
@@ -460,12 +473,22 @@ class _AnimatedMessageBubbleState extends State<AnimatedMessageBubble>
       CurvedAnimation(parent: _controller, curve: Curves.easeOutQuart),
     );
 
-    if (!widget.animate || reduceMotionOf(context)) {
+    if (!widget.animate) {
       _controller.value = 1.0;
     } else {
       Future.delayed(widget.delay, () {
-        if (mounted) _controller.forward();
+        if (mounted && !_reduced) _controller.forward();
       });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (widget.animate && reduceMotionOf(context)) {
+      _reduced = true;
+      _controller.value = 1.0;
     }
   }
 
@@ -624,8 +647,18 @@ class _AnimatedVoiceNoteState extends State<AnimatedVoiceNote>
       duration: OnboardingMotionTokens.waveformCycle,
     );
 
-    if (widget.animate && !reduceMotionOf(context)) {
+    if (widget.animate) {
       _controller.repeat();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (widget.animate && reduceMotionOf(context)) {
+      _controller.stop();
+      _controller.value = 1.0;
     }
   }
 
@@ -748,6 +781,7 @@ class _AnimatedReactionState extends State<AnimatedReaction>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _scale;
+  bool _reduced = false;
 
   @override
   void initState() {
@@ -764,12 +798,22 @@ class _AnimatedReactionState extends State<AnimatedReaction>
       ),
     );
 
-    if (!widget.animate || reduceMotionOf(context)) {
+    if (!widget.animate) {
       _controller.value = 1.0;
     } else {
       Future.delayed(widget.delay, () {
-        if (mounted) _controller.forward();
+        if (mounted && !_reduced) _controller.forward();
       });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (widget.animate && reduceMotionOf(context)) {
+      _reduced = true;
+      _controller.value = 1.0;
     }
   }
 
@@ -842,6 +886,7 @@ class _PremiumFeatureCardState extends State<PremiumFeatureCard>
   late final AnimationController _controller;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
+  bool _reduced = false;
 
   @override
   void initState() {
@@ -862,15 +907,25 @@ class _PremiumFeatureCardState extends State<PremiumFeatureCard>
       CurvedAnimation(parent: _controller, curve: Curves.easeOutQuart),
     );
 
-    if (!widget.animated || reduceMotionOf(context)) {
+    if (!widget.animated) {
       _controller.value = 1.0;
     } else {
       Future.delayed(
         OnboardingMotionTokens.demoStagger * widget.index,
         () {
-          if (mounted) _controller.forward();
+          if (mounted && !_reduced) _controller.forward();
         },
       );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (widget.animated && reduceMotionOf(context)) {
+      _reduced = true;
+      _controller.value = 1.0;
     }
   }
 
@@ -1053,14 +1108,14 @@ class _PremiumSelectionChipState extends State<PremiumSelectionChip>
                   children: [
                     Text(
                       widget.label,
-                      style: AppText.body.copyWith(
+                      style: AppText.body(theme).copyWith(
                         fontWeight: FontWeight.w600,
                         color: theme.colorScheme.onSurface,
                       ),
                     ),
                     Text(
                       widget.subtitle,
-                      style: AppText.caption.copyWith(
+                      style: AppText.caption(theme).copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),

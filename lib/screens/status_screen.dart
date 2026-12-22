@@ -12,7 +12,7 @@ import '../ui/states.dart';
 import '../ui/motion.dart';
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/status_ring_avatar.dart';
-import '../widgets/feature_nudge.dart';
+import '../ui/feature_nudge.dart';
 import '../widgets/cached_image.dart';
 
 String? _statusCurrentUserId() => Supa.currentUser?.id;
@@ -162,33 +162,14 @@ class _StatusScreenState extends State<StatusScreen> {
                 ),
                 tiles[0],
                 if (others.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(28, 48, 28, 24),
-                    child: Column(
-                      children: [
-                        Icon(Icons.slow_motion_video_outlined,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                            size: 48),
-                        SizedBox(height: 14),
-                        Text('No updates yet',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600)),
-                        SizedBox(height: 8),
-                        Text(
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(28, 40, 28, 24),
+                    child: AppEmptyState(
+                      icon: Icons.slow_motion_video_outlined,
+                      title: 'No updates yet',
+                      subtitle:
                           'When contacts share a photo or a thought, it shows up here for $statusLifetimeHours hours.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                              fontSize: 13,
-                              height: 1.4),
-                        ),
-                      ],
+                      showMascot: false,
                     ),
                   )
                 else ...[

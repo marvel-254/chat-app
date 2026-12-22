@@ -14,7 +14,8 @@ import '../services/connection_monitor.dart';
 import '../ui/errors.dart';
 import '../services/supabase.dart';
 import '../widgets/responsive_app_shell.dart';
-import '../widgets/feature_nudge.dart';
+import '../ui/feature_nudge.dart';
+import '../ui/states.dart';
 import 'chat/widgets/avatar.dart';
 
 class RecentCallsScreen extends StatefulWidget {
@@ -363,17 +364,23 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
           ),
         Expanded(
             child: _loading && visible.isEmpty
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: BroSpinner())
                 : visible.isEmpty
                     ? Center(
-                        child:
-                            Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.phone_in_talk_outlined, size: 40),
-                        const SizedBox(height: 12),
-                        Text(_filter == CallFilter.all
-                            ? 'No recent calls'
-                            : 'No calls match this filter'),
-                      ]))
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: AppEmptyState(
+                            icon: Icons.phone_in_talk_outlined,
+                            title: _filter == CallFilter.all
+                                ? 'No recent calls'
+                                : 'No calls match this filter',
+                            subtitle: _filter == CallFilter.all
+                                ? 'Calls you make or receive will appear here.'
+                                : 'Try a different filter to see more history.',
+                            showMascot: false,
+                          ),
+                        ),
+                      )
                     : RefreshIndicator(
                         onRefresh: _load,
                         child: ListView.builder(

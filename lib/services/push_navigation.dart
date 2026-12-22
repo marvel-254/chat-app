@@ -64,11 +64,6 @@ class PushNavigation {
   static void initialize(GoRouter router) {
     _router = router;
     PushNotifications.setOpenHandler(_handlePush);
-    // Expose the current route so the foreground handler can suppress alerts
-    // while the user is already viewing the relevant conversation.
-    PushNotifications.locationProvider = () =>
-        router.routerDelegate.currentConfiguration.lastOrNull?.matchedLocation ??
-        '/';
   }
 
   /// Central handler for all push notification opens.

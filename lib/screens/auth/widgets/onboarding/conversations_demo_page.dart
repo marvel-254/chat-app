@@ -49,9 +49,14 @@ class _ConversationsDemoPageState extends State<ConversationsDemoPage>
       ),
     );
 
-    if (!reduceMotionOf(context)) {
-      _demoController.forward();
-    } else {
+    _demoController.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (reduceMotionOf(context)) {
       _demoController.value = 1.0;
     }
   }
@@ -67,16 +72,18 @@ class _ConversationsDemoPageState extends State<ConversationsDemoPage>
     final theme = Theme.of(context);
 
     return CinematicScene(
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          // Atmospheric glow overlay
-          const AtmosphericGlow(
-            topRight: true,
-            intensity: 0.1,
+          // Full-bleed atmospheric glow overlay
+          const Positioned.fill(
+            child: AtmosphericGlow(
+              topRight: true,
+              intensity: 0.1,
+            ),
           ),
-
           // Content
-          Expanded(
+          Positioned.fill(
             child: SafeArea(
               child: AnimatedBuilder(
                 animation: _demoController,
@@ -137,6 +144,7 @@ class _MessageDemoState extends State<_MessageDemo>
     with SingleTickerProviderStateMixin {
   late final AnimationController _typingController;
   bool _showReply = false;
+  bool _reduced = false;
 
   @override
   void initState() {
@@ -148,7 +156,7 @@ class _MessageDemoState extends State<_MessageDemo>
 
     // Sequence: show typing → show messages → reply
     Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) {
+      if (mounted && !_reduced) {
         _typingController.repeat();
       }
     });
@@ -157,6 +165,16 @@ class _MessageDemoState extends State<_MessageDemo>
         setState(() => _showReply = true);
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (reduceMotionOf(context)) {
+      _reduced = true;
+      _typingController.stop();
+    }
   }
 
   @override

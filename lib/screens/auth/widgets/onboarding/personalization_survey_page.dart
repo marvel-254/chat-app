@@ -57,9 +57,14 @@ class _PersonalizationSurveyPageState extends State<PersonalizationSurveyPage>
       ),
     );
 
-    if (!reduceMotionOf(context)) {
-      _entranceController.forward();
-    } else {
+    _entranceController.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (reduceMotionOf(context)) {
       _entranceController.value = 1.0;
     }
   }
@@ -80,10 +85,13 @@ class _PersonalizationSurveyPageState extends State<PersonalizationSurveyPage>
     final theme = Theme.of(context);
 
     return CinematicScene(
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          const AtmosphericGlow(topRight: true, intensity: 0.08),
-          Expanded(
+          const Positioned.fill(
+            child: AtmosphericGlow(topRight: true, intensity: 0.08),
+          ),
+          Positioned.fill(
             child: SafeArea(
               child: AnimatedBuilder(
                 animation: _entranceController,
@@ -210,7 +218,7 @@ class _PersonalizationSurveyPageState extends State<PersonalizationSurveyPage>
                 ),
                 child: Text(
                   'Skip personalization',
-                  style: AppText.button.copyWith(fontWeight: FontWeight.w500),
+                  style: AppText.button(theme).copyWith(fontWeight: FontWeight.w500),
                 ),
               ),
             ),

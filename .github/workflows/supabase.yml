@@ -30,7 +30,7 @@ jobs:
       - run: node supabase/tests/groups_replacement.mjs
       - run: node supabase/tests/bro_posts_upgrade.mjs
       - run: node --test supabase/tests/web_push_worker.test.mjs
-      - run: node --test cloudflare/storage/src/index.test.mjs
+      - run: node --test cloudflare/storage/src/index.test.mjs cloudflare/storage/src/cache.test.mjs
       - run: deno check supabase/functions/*/index.ts
       - run: deno test supabase/functions
 

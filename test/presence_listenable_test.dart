@@ -1,5 +1,4 @@
 import 'package:bro_chat/services/presence.dart';
-import 'package:bro_chat/services/supabase.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -55,39 +54,5 @@ void main() {
 
     notifier.value = true; // same value: no notify
     expect(fires, 1);
-  });
-
-  group('Supa.messagesRowsEqual (message-stream dedupe)', () {
-    Map<String, dynamic> row(String id, String? updated, String? expires) =>
-        {'id': id, 'updated_at': updated, 'expires_at': expires};
-
-    test('identical windows are considered equal', () {
-      final a = [row('1', 't1', null), row('2', 't2', null)];
-      final b = [row('2', 't2', null), row('1', 't1', null)];
-      expect(Supa.messagesRowsEqual(a, b), isTrue);
-    });
-
-    test('a new message breaks equality', () {
-      final a = [row('1', 't1', null)];
-      final b = [row('1', 't1', null), row('2', 't2', null)];
-      expect(Supa.messagesRowsEqual(a, b), isFalse);
-    });
-
-    test('an edit (updated_at change) breaks equality', () {
-      final a = [row('1', 't1', null)];
-      final b = [row('1', 't2', null)];
-      expect(Supa.messagesRowsEqual(a, b), isFalse);
-    });
-
-    test('an expiry change breaks equality', () {
-      final a = [row('1', 't1', null)];
-      final b = [row('1', 't1', '2026-12-31T00:00:00Z')];
-      expect(Supa.messagesRowsEqual(a, b), isFalse);
-    });
-
-    test('different lengths are unequal', () {
-      expect(Supa.messagesRowsEqual(<Map<String, dynamic>>[],
-          [row('1', 't1', null)]), isFalse);
-    });
   });
 }

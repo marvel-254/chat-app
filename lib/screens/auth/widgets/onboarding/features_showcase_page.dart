@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../theme/app_text.dart';
@@ -24,6 +26,7 @@ class _FeaturesShowcasePageState extends State<FeaturesShowcasePage>
   late final Animation<double> _contentFade;
   late final Animation<Offset> _contentSlide;
   int _currentFeature = 0;
+  Timer? _autoProgressTimer;
 
   @override
   void initState() {
@@ -50,32 +53,31 @@ class _FeaturesShowcasePageState extends State<FeaturesShowcasePage>
       ),
     );
 
-    if (!reduceMotionOf(context)) {
-      _entranceController.forward();
-    } else {
-      _entranceController.value = 1.0;
-    }
+    _entranceController.forward();
 
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) _autoProgressFeatures();
-    });
-  }
-
-  void _autoProgressFeatures() {
-    Future.doWhile(() async {
-      await Future.delayed(const Duration(seconds: 3));
-      if (mounted && _currentFeature < 3) {
-        setState(() => _currentFeature++);
-        return true;
-      }
-      return false;
+    _autoProgressTimer = Timer(const Duration(milliseconds: 500), () {
+      _autoProgressFeatures();
     });
   }
 
   @override
-  void dispose() {
-    _entranceController.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (reduceMotionOf(context)) {
+      _entranceController.value = 1.0;
+    }
+  }
+
+  void _autoProgressFeatures() {
+    if (_autoProgressTimer?.isActive ?? false) return;
+    _autoProgressTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      if (_currentFeature < 3) {
+        setState(() => _currentFeature++);
+        _autoProgressFeatures();
+      }
+    });
   }
 
   @override
@@ -83,10 +85,13 @@ class _FeaturesShowcasePageState extends State<FeaturesShowcasePage>
     final theme = Theme.of(context);
 
     return CinematicScene(
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          const AtmosphericGlow(topRight: true, intensity: 0.08),
-          Expanded(
+          const Positioned.fill(
+            child: AtmosphericGlow(topRight: true, intensity: 0.08),
+          ),
+          Positioned.fill(
             child: SafeArea(
               child: AnimatedBuilder(
                 animation: _entranceController,
@@ -161,6 +166,13 @@ class _FeaturesShowcasePageState extends State<FeaturesShowcasePage>
       description: feature.$3,
       animated: !reduceMotion,
     );
+  }
+
+  @override
+  void dispose() {
+    _autoProgressTimer?.cancel();
+    _entranceController.dispose();
+    super.dispose();
   }
 }
 

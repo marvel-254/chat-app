@@ -125,27 +125,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     
     // Page 4 (final non-auth page) -> show auth entrance
     if (_currentPage == _pageCount - 1) {
-      if (_surveySelections.isNotEmpty) {
-        try {
+      try {
+        if (_surveySelections.isNotEmpty) {
           await OnboardingFlags.setSurveySelections(_surveySelections.toList());
-          await markOnboardingComplete();
-        } catch (e) {
-          if (mounted) {
-            setState(() {
-              _persistenceError = 'Could not save selections. Please try again.';
-            });
-          }
-          return;
         }
-      } else {
         await markOnboardingComplete();
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _persistenceError = 'Could not save onboarding status. Please try again.';
+          });
+        }
+        return;
       }
-      
+
       OnboardingAnalytics.logEvent(
         OnboardingAnalytics.eventComplete,
         params: {'final_page': _currentPage},
       );
-      
+
       if (mounted) {
         setState(() => _showAuthEntrance = true);
       }
@@ -368,19 +366,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               },
                               child: Text(
                                 'Skip to sign in',
-                                style: AppText.button.copyWith(
+                                style: AppText.button(Theme.of(context)).copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                           if (_currentPage == _pageCount - 1) ...[
                             const SizedBox(height: 10),
-                            // Direct "Let's go" action for final page
-                            PremiumButton(
-                              onPressed: _continuing ? null : _continue,
-                              label: "Let's go",
-                              icon: Icons.rocket_launch_rounded,
-                            ),
+                            // (The primary CTA above already reads "Let's go" and
+                            // completes onboarding on the final page.)
                           ],
                           // Error state
                           if (_persistenceError != null)

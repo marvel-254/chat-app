@@ -8,12 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart' as app_colors;
-import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../widgets/responsive_app_shell.dart';
 import 'screens/chat/widgets/avatar.dart';
 import 'models/profile.dart';
 import 'services/supabase.dart';
+import 'services/social_connections.dart';
+import 'widgets/follow_button.dart';
 
 class FollowersFollowingScreen extends StatefulWidget {
   const FollowersFollowingScreen({
@@ -76,6 +77,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
   int _keyboardIndex = 0;
   int _activePane = 0;
   bool _isOwnProfile = false;
+  Map<String, FollowStateInfo> _followStates = <String, FollowStateInfo>{};
 
   @override
   void initState() {
@@ -206,6 +208,31 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
         _followersError = "We couldn't load followers right now.";
       });
     }
+    unawaited(_refreshFollowStates());
+  }
+
+  /// One batched lookup for the visible page instead of one query per tile.
+  Future<void> _refreshFollowStates() async {
+    if (_currentUserId == null) return;
+    final ids = <String>{
+      ..._followers.map((profile) => profile.id),
+      ..._following.map((profile) => profile.id),
+    }..remove(_currentUserId);
+    if (ids.isEmpty) return;
+    final states = await SocialConnections.getFollowStates(widget.userId, ids.toList());
+    if (!mounted) return;
+    setState(() => _followStates = states);
+  }
+
+  void _onFollowChanged(int tabIndex, String userId, FollowState before,
+      FollowState after) {
+    // Only the current user's own "Following" count is affected by a toggle.
+    if (!_isOwnProfile || tabIndex != 1) return;
+    if (before == FollowState.following && after != FollowState.following) {
+      setState(() => _followingCount = _followingCount > 0 ? _followingCount - 1 : 0);
+    } else if (before != FollowState.following && after == FollowState.following) {
+      setState(() => _followingCount += 1);
+    }
   }
 
   Future<void> _loadFollowing({bool reset = false}) async {
@@ -261,6 +288,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
         _followingError = "We couldn't load following right now.";
       });
     }
+    unawaited(_refreshFollowStates());
   }
 
   Future<void> _loadIncomingRequests({bool reset = false}) async {
@@ -277,6 +305,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
       final result = await Supa.getIncomingFollowRequests(
         limit: _pageSize,
         offset: reset ? 0 : _incomingOffset,
+        search: _incomingSearchQuery.isEmpty ? null : _incomingSearchQuery,
       );
       if (!mounted) return;
       final list = result.valueOrNull;
@@ -332,6 +361,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
       final result = await Supa.getOutgoingFollowRequests(
         limit: _pageSize,
         offset: reset ? 0 : _outgoingOffset,
+        search: _outgoingSearchQuery.isEmpty ? null : _outgoingSearchQuery,
       );
       if (!mounted) return;
       final list = result.valueOrNull;
@@ -379,6 +409,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
       if (!mounted) return;
       unawaited(_loadIncomingRequests(reset: true));
       unawaited(_loadFollowers(reset: true));
+      unawaited(_loadCounts());
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Follow request approved'), behavior: SnackBarBehavior.floating),
       );
@@ -771,6 +802,9 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                             profile: profile,
                             isCurrentUser: profile.id == _currentUserId,
                             highlighted: index == _keyboardIndex && _activePane == tabIndex,
+                            state: _followStates[profile.id],
+                            onFollowChanged: (before, after) => _onFollowChanged(
+                                tabIndex, profile.id, before, after),
                             onTap: () => widget.onOpenProfile(profile.id),
                           );
                         } else if (isIncoming) {
@@ -988,15 +1022,28 @@ class _FollowListTile extends StatelessWidget {
     required this.isCurrentUser,
     required this.highlighted,
     required this.onTap,
+    this.state,
+    this.onFollowChanged,
   });
 
   final Profile profile;
   final bool isCurrentUser;
   final bool highlighted;
   final VoidCallback onTap;
+  final FollowStateInfo? state;
+  final void Function(FollowState before, FollowState after)? onFollowChanged;
+
+  String? _badgeFor(FollowStateInfo? info) {
+    if (info == null) return null;
+    return relationshipBadge(
+      state: info.state,
+      followsOwner: info.followsOwner,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final badge = _badgeFor(state);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: highlighted
@@ -1034,14 +1081,39 @@ class _FollowListTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '@${profile.username}',
-                      style: const TextStyle(
-                        color: app_colors.muted,
-                        fontSize: 12,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '@${profile.username}',
+                            style: const TextStyle(
+                              color: app_colors.muted,
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: app_colors.volt.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              badge,
+                              style: const TextStyle(
+                                color: app_colors.volt,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
@@ -1065,7 +1137,14 @@ class _FollowListTile extends StatelessWidget {
                   ),
                 )
               else
-                _FollowToggleButton(userId: profile.id),
+                FollowButton(
+                  userId: profile.id,
+                  initialState: state?.state ?? FollowState.unknown,
+                  followsYou: state?.followsOwner ?? false,
+                  loadIfUnknown: false,
+                  onChanged: onFollowChanged,
+                  compact: true,
+                ),
             ],
           ),
         ),
@@ -1297,88 +1376,4 @@ class _OutgoingRequestTile extends StatelessWidget {
   }
 }
 
-class _FollowToggleButton extends StatefulWidget {
-  const _FollowToggleButton({required this.userId});
 
-  final String userId;
-
-  @override
-  State<_FollowToggleButton> createState() => _FollowToggleButtonState();
-}
-
-class _FollowToggleButtonState extends State<_FollowToggleButton> {
-  bool? _following;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadState());
-  }
-
-  Future<void> _loadState() async {
-    try {
-      final value = await Supa.isFollowing(widget.userId);
-      if (mounted) setState(() => _following = value);
-    } catch (_) {
-      if (mounted) setState(() => _following = false);
-    }
-  }
-
-  Future<void> _toggle() async {
-    final current = _following;
-    if (current == null || _busy) return;
-    setState(() => _busy = true);
-    try {
-      await Supa.setFollowing(widget.userId, !current);
-      if (mounted) setState(() => _following = !current);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(friendlyErrorMessage(error)),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_following == null) {
-      return const BroSpinner(size: 18);
-    }
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 180),
-      child: _busy
-          ? const BroSpinner(key: ValueKey('busy'), size: 18)
-          : OutlinedButton(
-              key: ValueKey(_following),
-              onPressed: _toggle,
-              style: OutlinedButton.styleFrom(
-                foregroundColor:
-                    _following! ? app_colors.muted : app_colors.volt,
-                side: BorderSide(
-                  color:
-                      _following! ? app_colors.border : app_colors.volt,
-                  width: 1.2,
-                ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                minimumSize: const Size(80, 32),
-                textStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: Text(_following! ? 'Following' : 'Follow'),
-            ),
-    );
-  }
-}

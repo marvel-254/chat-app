@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/group.dart';
+import '../models/group_pulse_models.dart';
 import 'avatar_upload.dart';
 import 'group_realtime.dart';
 
@@ -265,7 +266,7 @@ class Groups {
   static Stream<List<GroupAnnouncement>> watchGroupAnnouncements(
       String groupId) => _watch<List<GroupAnnouncement>>(
         'bro-group-announcements:$groupId',
-        () async => _fetchGroupAnnouncements(groupId),
+        () async => fetchGroupAnnouncements(groupId),
         tables: const ['group_announcements'],
       );
 
@@ -273,7 +274,7 @@ class Groups {
   static Stream<List<GroupEvent>> watchGroupEvents(String groupId) =>
       _watch<List<GroupEvent>>(
         'bro-group-events:$groupId',
-        () async => _fetchGroupEvents(groupId),
+        () async => fetchGroupEvents(groupId),
         tables: const ['group_events'],
       );
 
@@ -281,7 +282,7 @@ class Groups {
   static Stream<List<GroupTopic>> watchGroupTopics(String groupId) =>
       _watch<List<GroupTopic>>(
         'bro-group-topics:$groupId',
-        () async => _fetchGroupTopics(groupId),
+        () async => fetchGroupTopics(groupId),
         tables: const ['group_topics'],
       );
 
@@ -289,12 +290,12 @@ class Groups {
   static Stream<List<GroupMedia>> watchGroupMedia(String groupId) =>
       _watch<List<GroupMedia>>(
         'bro-group-media:$groupId',
-        () async => _fetchGroupMedia(groupId),
+        () async => fetchGroupMedia(groupId),
         tables: const ['group_media'],
       );
 
   /// Fetch group announcements from DB
-  static Future<List<GroupAnnouncement>> _fetchGroupAnnouncements(
+  static Future<List<GroupAnnouncement>> fetchGroupAnnouncements(
       String groupId) async {
     final result = await client.rpc('get_group_announcements', params: {
       'p_group_id': groupId,
@@ -306,7 +307,7 @@ class Groups {
   }
 
   /// Fetch group events from DB
-  static Future<List<GroupEvent>> _fetchGroupEvents(String groupId) async {
+  static Future<List<GroupEvent>> fetchGroupEvents(String groupId) async {
     final result = await client.rpc('get_group_events', params: {
       'p_group_id': groupId,
     });
@@ -317,7 +318,7 @@ class Groups {
   }
 
   /// Fetch group topics from DB
-  static Future<List<GroupTopic>> _fetchGroupTopics(String groupId) async {
+  static Future<List<GroupTopic>> fetchGroupTopics(String groupId) async {
     final result = await client.rpc('get_group_topics', params: {
       'p_group_id': groupId,
     });
@@ -328,7 +329,7 @@ class Groups {
   }
 
   /// Fetch group media from DB
-  static Future<List<GroupMedia>> _fetchGroupMedia(String groupId) async {
+  static Future<List<GroupMedia>> fetchGroupMedia(String groupId) async {
     final result = await client.rpc('get_group_media', params: {
       'p_group_id': groupId,
     });
@@ -416,9 +417,75 @@ class Groups {
       'p_group_id': groupId,
       'p_name': name,
       'p_description': description,
-      'p_icon:icon',
+      'p_icon': icon,
     });
     return result as String;
+  }
+
+  /// Generic realtime watcher: subscribes to Postgres change channels and
+  /// emits the refreshed value (debounced), with an optional initial fetch.
+  /// Returns an inert stream when signed out.
+  static Stream<T> _watch<T>(
+    String channelKey,
+    Future<T> Function() fetch, {
+    required List<String> tables,
+    bool emitInitial = true,
+  }) {
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return Stream<T>.empty();
+
+    final controller = StreamController<T>.broadcast();
+    final debouncer = GroupRealtime();
+    final channels = <RealtimeChannel>[];
+    var listeners = 0;
+
+    Future<void> refresh() async {
+      if (controller.isClosed) return;
+      try {
+        final value = await fetch();
+        if (!controller.isClosed) controller.add(value);
+      } catch (e) {
+        if (!controller.isClosed) controller.addError(e);
+      }
+    }
+
+    void schedule() => debouncer.schedule(() => unawaited(refresh()));
+
+    controller.onListen = () {
+      listeners++;
+      if (listeners == 1) {
+        if (emitInitial) unawaited(refresh());
+        for (final table in tables) {
+          try {
+            final channel = client
+                .channel('$channelKey-$table')
+                .onPostgresChanges(
+                  event: PostgresChangeEvent.all,
+                  schema: 'public',
+                  table: table,
+                  callback: (_) => schedule(),
+                )
+                .subscribe();
+            channels.add(channel);
+          } catch (_) {
+            // Realtime unavailable: initial fetch still delivers data.
+          }
+        }
+      }
+    };
+
+    controller.onCancel = () {
+      listeners--;
+      if (listeners == 0) {
+        for (final channel in channels) {
+          unawaited(channel.unsubscribe());
+        }
+        channels.clear();
+        debouncer.cancel();
+      }
+    };
+
+    return controller.stream;
   }
 }
 

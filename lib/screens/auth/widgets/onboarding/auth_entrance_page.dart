@@ -71,9 +71,14 @@ class _AuthEntrancePageState extends State<AuthEntrancePage>
       ),
     );
 
-    if (!reduceMotionOf(context)) {
-      _entranceController.forward();
-    } else {
+    _entranceController.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read reduce-motion after mount (MediaQuery is inherited; not in initState).
+    if (reduceMotionOf(context)) {
       _entranceController.value = 1.0;
     }
   }
@@ -112,7 +117,7 @@ class _AuthEntrancePageState extends State<AuthEntrancePage>
                       Text(
                         'Welcome to BRO.',
                         textAlign: TextAlign.center,
-                        style: AppText.heroTitle.copyWith(
+                        style: AppText.heroTitle(theme).copyWith(
                           fontSize: 28,
                           height: 1.05,
                           color: theme.colorScheme.onSurface,
@@ -122,7 +127,7 @@ class _AuthEntrancePageState extends State<AuthEntrancePage>
                       Text(
                         'Your people. Your space. Your conversations.',
                         textAlign: TextAlign.center,
-                        style: AppText.subtitle.copyWith(
+                        style: AppText.subtitle(theme).copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -190,7 +195,7 @@ class _AuthEntrancePageState extends State<AuthEntrancePage>
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
                 'or continue with',
-                style: AppText.oauthDivider.copyWith(
+                style: AppText.oauthDivider(theme).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),

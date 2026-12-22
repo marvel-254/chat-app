@@ -13,6 +13,12 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = true
 
+[functions.cached-reads]
+# Read-through cache proxy. The client calls this with the user's access token;
+# the Edge Function reads Supabase service-side and (optionally) Upstash.
+# Redis failure never blocks the Supabase fallback.
+verify_jwt = true
+
 [api]
 enabled = true
 # Port to use for the API URL.

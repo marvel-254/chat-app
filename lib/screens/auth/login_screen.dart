@@ -346,7 +346,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     end: Alignment.bottomRight,
                     colors: [
                       Theme.of(context).colorScheme.primary,
-                      const Color(0xFFC7EF00),
+                      Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.85),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(10),
@@ -380,13 +383,13 @@ class _LoginScreenState extends State<LoginScreen> {
           _heading,
           textAlign: TextAlign.center,
           maxLines: 2,
-          style: AppText.heroTitleCompact,
+          style: AppText.heroTitleCompact(Theme.of(context)),
         ),
         const SizedBox(height: 6),
         Text(
           _subheading,
           textAlign: TextAlign.center,
-          style: AppText.subtitle,
+          style: AppText.subtitle(Theme.of(context)),
         ),
         const SizedBox(height: 24),
       ],
@@ -502,7 +505,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 ),
-                child: const Text(
+                child: Text(
                   'Forgot password?',
                   style: TextStyle(
                     fontSize: 13,
@@ -588,11 +591,11 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           const SizedBox(height: 2),
-          const Text('By stepping in, you rep the Bro Code.',
-              style: AppText.caption),
+          Text('By stepping in, you rep the Bro Code.',
+              style: AppText.caption(Theme.of(context))),
           if (buildNumber.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('BRO · build $buildNumber', style: AppText.caption),
+            Text('BRO · build $buildNumber', style: AppText.caption(Theme.of(context))),
           ],
         ],
       ),
@@ -796,7 +799,7 @@ class _OAuthButton extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.oauthButton.copyWith(
+                    style: AppText.oauthButton(Theme.of(context)).copyWith(
                       color: loading
                           ? theme.colorScheme.onSurfaceVariant
                           : fgColor,
@@ -845,7 +848,7 @@ class _OAuthDivider extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Text(
               'or continue with',
-              style: AppText.oauthDivider.copyWith(
+              style: AppText.oauthDivider(Theme.of(context)).copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),

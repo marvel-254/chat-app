@@ -20,6 +20,7 @@ import 'reactions.dart' as reactions;
 import 'message_safety.dart' as message_safety;
 import 'read_receipts.dart' as read_receipts;
 import 'block_report.dart' as block_report;
+import 'social_connections.dart';
 import 'legacy_message_codec.dart';
 import 'local_cache.dart';
 
@@ -675,33 +676,10 @@ class Supa {
   static Future<void> setFollowing(String userId, bool follow) async {
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
-    if (follow) {
-      final target = await _fetchProfile(userId);
-      final private = target?.isPrivate ?? false;
-      if (private) {
-        // Private account: create a pending follow request.
-        await client.from('follow_requests').upsert(
-            {'requester_id': me.id, 'target_id': userId},
-            onConflict: 'requester_id,target_id', ignoreDuplicates: true);
-      } else {
-        // Public account: direct follow.
-        await client.from('user_follows').upsert(
-            {'follower_id': me.id, 'followed_id': userId},
-            onConflict: 'follower_id,followed_id', ignoreDuplicates: true);
-      }
-    } else {
-      // Unfollow: remove any pending request AND any approved edge.
-      await client
-          .from('follow_requests')
-          .delete()
-          .eq('requester_id', me.id)
-          .eq('target_id', userId);
-      await client
-          .from('user_follows')
-          .delete()
-          .eq('follower_id', me.id)
-          .eq('followed_id', userId);
-    }
+    // The server reads the target's privacy setting and block list, and
+    // performs follow/request/unfollow atomically. No client-side privacy
+    // probe (which could be bypassed) is involved any more.
+    await SocialConnections.setFollow(userId, follow);
   }
 
   /// Approve a pending follow request from [requesterId] (target's action).
@@ -741,11 +719,13 @@ class Supa {
   static Future<Result<List<Map<String, dynamic>>>> getIncomingFollowRequests({
     int? limit,
     int? offset,
+    String? search,
   }) async {
     try {
       final rows = await client.rpc('get_incoming_follow_requests', params: {
         'p_limit': (limit ?? 30).clamp(1, 100).toInt(),
         'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
+        'p_search': sanitizeSearchTerm(search ?? ''),
       });
       return Ok((rows as List).cast<Map<String, dynamic>>());
     } catch (e) {
@@ -759,30 +739,18 @@ class Supa {
   static Future<Result<List<Map<String, dynamic>>>> getOutgoingFollowRequests({
     int? limit,
     int? offset,
+    String? search,
   }) async {
     try {
       final rows = await client.rpc('get_outgoing_follow_requests', params: {
         'p_limit': (limit ?? 30).clamp(1, 100).toInt(),
         'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
+        'p_search': sanitizeSearchTerm(search ?? ''),
       });
       return Ok((rows as List).cast<Map<String, dynamic>>());
     } catch (e) {
       _logUnexpected('getOutgoingFollowRequests', e);
       return Err(e);
-    }
-  }
-
-  static Future<Profile?> _fetchProfile(String userId) async {
-    try {
-      final row = await client
-          .from('profiles')
-          .select('*')
-          .eq('id', userId)
-          .maybeSingle();
-      if (row == null) return null;
-      return Profile.fromJson(row);
-    } catch (_) {
-      return null;
     }
   }
 
@@ -1415,8 +1383,8 @@ class Supa {
           return [];
         } catch (fb) {
           // Only capture truly unexpected fallback failures to Sentry
-          fallback_msg = fb.toString().lowercase();
-          if (!fallback_msg.contains('not found') && !fallback_msg.contains('pgrst202')) {
+          final fallbackMsg = fb.toString().toLowerCase();
+          if (!fallbackMsg.contains('not found') && !fallbackMsg.contains('pgrst202')) {
             Sentry.captureException(Exception(
                 'Fallback RPC also failed unexpectedly: $fb'));
           }

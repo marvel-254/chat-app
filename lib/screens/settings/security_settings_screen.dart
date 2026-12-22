@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 
 import '../../services/supabase.dart';
 import '../../services/app_lock.dart';
+import '../../services/app_lock_controller.dart';
+
 import '../../ui/errors.dart';
 import '../../services/hibp_password_check.dart';
 import '../auth/widgets/reauth_dialog.dart';
@@ -31,7 +33,6 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   bool _signingOutOthers = false;
   Factor? _totpFactor;
   String? _error;
-  Duration? _autoLockTimer;
 
   @override
   void initState() {
@@ -141,9 +142,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
 
   Future<void> _loadProfile() async {
     try {
-      final profile = await Supa.getProfile(Supa.currentUser!.id);
-      if (!mounted) return;
-      _autoLockTimer = profile?.autoLockTimer;
+      await Supa.getProfile(Supa.currentUser!.id);
       if (!mounted) return;
       setState(() => _loading = false);
       _profileLoaded = true;
@@ -274,39 +273,8 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     constraints: const BoxConstraints(maxWidth: 560),
                     child: ListView(padding: const EdgeInsets.all(24), children: [
                       const SizedBox(height: 20),
-                      Text('App Lock',
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 10),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: AppLock.enabled,
-                        builder: (context, enabled, _) {
-                          return SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('App Lock'),
-                            subtitle: Text(
-                              'Require biometrics or a PIN when you come back',
-                              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-                            ),
-                            value: enabled,
-                            onChanged: (v) async {
-                              if (v && !await AppLock.hasPin()) {
-                                if (!context.mounted) return;
-                                final set = await promptSetPin(context);
-                                if (!set) return;
-                              }
-                              await AppLock.setEnabled(v);
-                              if (v) {
-                                final timeout = await AppLock.timeoutSeconds();
-                                final seconds = _autoLockTimer?.inSeconds ??
-                                    (timeout == 15 ? 60 : timeout);
-                                await AppLock.setTimeoutSeconds(
-                                    seconds == 0 ? 60 : seconds);
-                              }
-                            },
-                          );
-                        },
-                      ),
+                      const _AppLockSection(),
+                      const SizedBox(height: 24),
                       const SizedBox(height: 24),
                       Text('Security',
                           style: TextStyle(
@@ -498,4 +466,772 @@ class _SettingsFieldState extends State<_SettingsField> {
               borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
         ),
       );
+}
+
+/// Comprehensive App Lock section for Settings → Security.
+/// Provides:
+///   • Security overview (enabled, biometric, last unlock, lockout)
+///   • Enable/disable with PIN setup gate
+///   • Change PIN (requires current PIN confirmation)
+///   • Biometric unlock toggle (independent of PIN)
+///   • Auto-lock interval selector (including "Immediately")
+///   • Lock Now manual action
+///   • Privacy toggles: notification previews, screen switcher protection
+///   • Recovery guidance and web/desktop caveats
+///   • Secure confirm before destructive actions
+class _AppLockSection extends StatefulWidget {
+  const _AppLockSection();
+
+  @override
+  State<_AppLockSection> createState() => _AppLockSectionState();
+}
+
+class _AppLockSectionState extends State<_AppLockSection> {
+  bool _busy = false;
+  String? _error;
+  Duration? _lockoutRemaining;
+  DateTime? _lastUnlocked;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshOverview();
+  }
+
+  Future<void> _refreshOverview() async {
+    final lockout = await AppLock.lockoutRemaining();
+    final last = await AppLock.lastUnlockedAt();
+    if (!mounted) return;
+    setState(() {
+      _lockoutRemaining = lockout;
+      if (last != null) {
+        _lastUnlocked = DateTime.fromMillisecondsSinceEpoch(last);
+      }
+    });
+  }
+
+  Future<void> _setError(String? msg) async {
+    if (!mounted) return;
+    setState(() => _error = msg);
+    if (msg != null) {
+      await Future.delayed(const Duration(seconds: 5));
+      if (mounted) setState(() => _error = null);
+    }
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // 1) Enable / Disable with secure confirmation
+  // ────────────────────────────────────────────────────────────────
+
+  Future<void> _toggleEnabled(bool targetEnabled) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (targetEnabled) {
+        // Require PIN setup before enabling
+        final hasPin = await AppLock.hasPin();
+        if (!hasPin) {
+          if (!mounted) return;
+          final set = await promptSetPin(context);
+          if (!set) return;
+        }
+      } else {
+        // Disable requires current PIN/biometric confirmation
+        if (!mounted) return;
+        final confirmed = await _confirmCurrentIdentity(
+          context,
+          reason: 'Turn off App Lock',
+        );
+        if (!confirmed) return;
+      }
+      await AppLock.setEnabled(targetEnabled);
+      if (targetEnabled) {
+        await AppLockController.instance.setEnabled(true);
+      } else {
+        await AppLockController.instance.setEnabled(false);
+      }
+      await _refreshOverview();
+      if (!mounted) return;
+      setState(() => _busy = false);
+    } catch (e) {
+      await _setError(e.toString());
+      setState(() => _busy = false);
+    }
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // 2) Change PIN — requires current PIN verification
+  // ────────────────────────────────────────────────────────────────
+
+  Future<void> _changePin() async {
+    if (_busy) return;
+    final confirmed = await _confirmCurrentIdentity(
+      context,
+      reason: 'Change your PIN',
+    );
+    if (!confirmed) return;
+
+    if (!mounted) return;
+    final newPinSet = await promptSetPin(context);
+    if (newPinSet) {
+      await _refreshOverview();
+    }
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // 3) Biometric toggle (independent of PIN)
+  // ────────────────────────────────────────────────────────────────
+
+  Future<void> _toggleBiometrics(bool targetEnabled) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (targetEnabled) {
+        // Verify availability first
+        final available = await AppLock.isBiometricAvailable();
+        if (!available) {
+          if (!mounted) return;
+          await _showAvailabilityDialog();
+          setState(() => _busy = false);
+          return;
+        }
+      }
+      await AppLock.setBiometricEnabledLocally(targetEnabled);
+      await _refreshOverview();
+      setState(() => _busy = false);
+    } catch (e) {
+      await _setError(e.toString());
+      setState(() => _busy = false);
+    }
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // 4) Auto-lock selector
+  // ────────────────────────────────────────────────────────────────
+
+  Future<void> _setAutoLock(AppLockAutoLock option) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await AppLock.setAutoLock(option);
+      await AppLockController.instance.setAutoLockSeconds(option.seconds);
+      await _refreshOverview();
+      setState(() => _busy = false);
+    } catch (e) {
+      await _setError(e.toString());
+      setState(() => _busy = false);
+    }
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // 5) Lock Now
+  // ────────────────────────────────────────────────────────────────
+
+  void _lockNow() {
+    AppLockController.instance.lockNow();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('App locked')),
+    );
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // 6) Privacy toggles
+  // ────────────────────────────────────────────────────────────────
+
+  Future<void> _toggleHideNotifications(bool value) async {
+    await AppLock.setHideNotificationPreviews(value);
+    await _refreshOverview();
+  }
+
+  Future<void> _toggleSwitcherProtection(bool value) async {
+    await AppLock.setSwitcherProtection(value);
+    await _refreshOverview();
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // Helpers
+  // ────────────────────────────────────────────────────────────────
+
+  Future<bool> _confirmCurrentIdentity(
+    BuildContext context, {
+    required String reason,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => Dialog(
+        insetPadding: const EdgeInsets.all(24),
+        child: SizedBox(
+          width: 380,
+          height: 480,
+          child: LockGate(
+            title: 'Confirm your identity',
+            reason: reason,
+            onUnlocked: () => Navigator.of(context).pop(true),
+            allowSkip: false,
+          ),
+        ),
+      ),
+    );
+    return result == true;
+  }
+
+  Future<void> _showAvailabilityDialog() async {
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Biometrics not available'),
+        content: const Text(
+          'This device does not have biometric hardware enrolled, '
+          'or the OS does not support it. '
+          'You can still use your PIN.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatLockout(Duration? d) {
+    if (d == null) return '';
+    final minutes = d.inMinutes;
+    final seconds = d.inSeconds % 60;
+    if (minutes > 0) {
+      return '${minutes}m ${seconds}s remaining';
+    }
+    return '${seconds}s remaining';
+  }
+
+  String _formatLastUnlocked(DateTime? dt) {
+    if (dt == null) return 'Never unlocked this session';
+    final now = DateTime.now();
+    final diff = now.difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+    if (diff.inDays < 1) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // Build
+  // ────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppLock.enabled,
+      builder: (context, enabled, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Text('App Lock',
+                style: TextStyle(
+                    color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 10),
+
+            // Security overview card
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        enabled ? Icons.lock_outline : Icons.lock_open_outlined,
+                        color: enabled
+                            ? cs.primary
+                            : cs.onSurfaceVariant,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              enabled ? 'App Lock is ON' : 'App Lock is OFF',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Text(
+                              enabled
+                                  ? 'Biometrics and PIN protect this app'
+                                  : 'No local lock; anyone can open the app',
+                              style: TextStyle(
+                                  color: cs.onSurfaceVariant, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: enabled,
+                        onChanged: _busy ? null : _toggleEnabled,
+                      ),
+                    ],
+                  ),
+
+                  // Sub-status row: biometric, lockout, last unlock
+                  if (enabled) ...[
+                    const SizedBox(height: 10),
+                    const Divider(height: 1),
+                    const SizedBox(height: 10),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: AppLock.biometricEnabled,
+                      builder: (context, bioEnabled, _) => _StatusRow(
+                        icon: bioEnabled
+                            ? Icons.fingerprint
+                            : Icons.fingerprint_outlined,
+                        label: 'Biometric unlock',
+                        value: bioEnabled ? 'Enabled' : 'Disabled',
+                        valueColor: bioEnabled ? cs.primary : cs.onSurfaceVariant,
+                        trailing: Switch(
+                          value: bioEnabled,
+                          onChanged: _busy ? null : _toggleBiometrics,
+                        ),
+                      ),
+                    ),
+                    if (_lockoutRemaining != null) ...[
+                      const SizedBox(height: 8),
+                      _StatusRow(
+                        icon: Icons.timer_outlined,
+                        label: 'Lockout',
+                        value: _formatLockout(_lockoutRemaining),
+                        valueColor: cs.error,
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    _StatusRow(
+                      icon: Icons.history_outlined,
+                      label: 'Last unlocked',
+                      value: _formatLastUnlocked(_lastUnlocked),
+                      valueColor: cs.onSurfaceVariant,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            if (!enabled) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Turn on App Lock to protect BRO with a PIN and/or biometrics.',
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+              ),
+            ] else ...[
+              const SizedBox(height: 16),
+
+              // ───── PIN management ─────
+              Text('PIN',
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border:
+                      Border.all(color: cs.outline.withValues(alpha: 0.5)),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.pin_outlined, size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Change PIN',
+                                  style: TextStyle(fontWeight: FontWeight.w600)),
+                              Text(
+                                '4–6 digits. Requires current PIN.',
+                                style: TextStyle(
+                                    color: cs.onSurfaceVariant, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _busy ? null : _changePin,
+                          child: const Text('Change'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // ───── Auto-lock selector ─────
+              Text('Auto-lock',
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              ValueListenableBuilder<AppLockAutoLock>(
+                valueListenable: AppLock.autoLock,
+                builder: (context, currentAutoLock, _) {
+                  return Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Lock after leaving the app',
+                            style: TextStyle(
+                                color: cs.onSurfaceVariant, fontSize: 13)),
+                        const SizedBox(height: 8),
+                        RadioGroup<AppLockAutoLock>(
+                          groupValue: currentAutoLock,
+                          onChanged: (v) {
+                            if (_busy || v == null) return;
+                            _setAutoLock(v);
+                          },
+                          child: Column(
+                            children: [
+                              ...AppLockAutoLock.values.map((opt) => RadioListTile<AppLockAutoLock>(
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    title: Text(opt.label),
+                                    value: opt,
+                                  )),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 12),
+
+              // ───── Lock Now ─────
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lock_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Lock now',
+                              style: TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            'Immediately lock the app; requires PIN/biometric to return.',
+                            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _lockNow,
+                      child: const Text('Lock now'),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // ───── Privacy toggles ─────
+              Text('Privacy',
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+                ),
+                child: Column(
+                  children: [
+                    _PrivacyToggle(
+                      icon: Icons.notifications_outlined,
+                      title: 'Hide notification previews',
+                      subtitle:
+                          'Shows only "New message" when app is locked',
+                      storageKey: 'hideNotifs',
+                      getter: AppLock.hideNotificationPreviews,
+                      setter: _toggleHideNotifications,
+                    ),
+                    const Divider(height: 1),
+                    _PrivacyToggle(
+                      icon: Icons.apps_outlined,
+                      title: 'Screen switcher protection',
+                      subtitle:
+                          'Hides app content in recent apps / app switcher (Android FLAG_SECURE)',
+                      storageKey: 'switcher',
+                      getter: AppLock.switcherProtection,
+                      setter: _toggleSwitcherProtection,
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // ───── Recovery / caveats ─────
+              _RecoveryCard(),
+              const SizedBox(height: 12),
+              _WebCaveatCard(),
+            ],
+
+            // Error banner
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cs.errorContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, color: cs.error, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(_error!,
+                          style: TextStyle(color: cs.error, fontSize: 13)),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => setState(() => _error = null),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Reusable status row for the overview card.
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, color: cs.onSurfaceVariant, size: 18),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant, fontSize: 12)),
+              Text(value,
+                  style: TextStyle(
+                      color: valueColor ?? cs.onSurface,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500)),
+            ],
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    );
+  }
+}
+
+/// Privacy toggle row with async getter/setter.
+class _PrivacyToggle extends StatefulWidget {
+  const _PrivacyToggle({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.storageKey,
+    required this.getter,
+    required this.setter,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String storageKey;
+  final Future<bool> Function() getter;
+  final Future<void> Function(bool) setter;
+
+  @override
+  State<_PrivacyToggle> createState() => _PrivacyToggleState();
+}
+
+class _PrivacyToggleState extends State<_PrivacyToggle> {
+  bool _value = false;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.getter().then((v) {
+      if (!mounted) return;
+      setState(() {
+        _value = v;
+        _loading = false;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Opacity(
+      opacity: _loading ? 0.6 : 1,
+      child: Row(
+        children: [
+          Icon(widget.icon, color: cs.onSurfaceVariant, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.title,
+                    style: const TextStyle(fontWeight: FontWeight.w500)),
+                Text(widget.subtitle,
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+              ],
+            ),
+          ),
+          Switch(
+            value: _value,
+            onChanged: _loading
+                ? null
+                : (v) async {
+                    await widget.setter(v);
+                    if (mounted) setState(() => _value = v);
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Recovery guidance card: explains what happens if you forget your PIN.
+class _RecoveryCard extends StatelessWidget {
+  const _RecoveryCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.primaryContainer.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.primary.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.help_outline, color: cs.primary, size: 20),
+              const SizedBox(width: 8),
+              Text('If you forget your PIN',
+                  style: TextStyle(
+                      color: cs.primary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'There is no backdoor. If you forget your PIN, you must:\n'
+            '• Use biometrics (if enabled) to unlock, then change the PIN.\n'
+            '• Or uninstall and reinstall the app — this erases local data\n'
+            '  (your messages and contacts are in the cloud and will sync).\n\n'
+            'We do not store your PIN or any recovery key on our servers. '
+            'This is intentional: only you can unlock the app.',
+            style: TextStyle(color: cs.onSurface, fontSize: 12, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Web / desktop caveat: browser-based builds cannot match native security.
+class _WebCaveatCard extends StatelessWidget {
+  const _WebCaveatCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, color: cs.onSurfaceVariant, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Web and desktop versions cannot fully enforce App Lock.\n'
+              '• DevTools, browser storage, and session restore can bypass.\n'
+              '• Screenshot/recording prevention is not possible.\n'
+              '• Screen switcher protection is not available.\n'
+              '• Lock is enforced in-app only; a determined user with local\n'
+              '  access can view cached data.\n\n'
+              'For true local privacy, use the native Android or iOS app.',
+              style: TextStyle(
+                  color: cs.onSurfaceVariant, fontSize: 11, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

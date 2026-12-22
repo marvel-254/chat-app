@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../services/supabase.dart';
-import '../../../theme/app_colors.dart' as app_colors;
 import '../../../ui/errors.dart';
 
 /// Prompts the user to re-authenticate before performing a sensitive account
@@ -111,7 +110,10 @@ class _ReauthDialogState extends State<_ReauthDialog> {
         children: [
           Text(
             widget.subtitle,
-            style: const TextStyle(color: app_colors.P.muted, fontSize: 13),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(height: 14),
           if (_error != null) SoftErrorBanner(message: _error!),

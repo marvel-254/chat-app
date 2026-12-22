@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart' as app_colors;
 import '../../../theme/app_text.dart';
 import '../../../ui/motion.dart';
 import 'bro_wordmark.dart';
@@ -87,10 +86,10 @@ class _BroBootSurfaceState extends State<BroBootSurface>
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             colors: [
-                              app_colors.P.primary,
-                              app_colors.P.primary,
+                              Theme.of(context).colorScheme.primary,
+                              Theme.of(context).colorScheme.primary,
                             ],
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
@@ -103,9 +102,9 @@ class _BroBootSurfaceState extends State<BroBootSurface>
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'Getting everything ready',
-              style: AppText.subtitle,
+              style: AppText.subtitle(Theme.of(context)),
             ),
           ],
         ),

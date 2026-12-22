@@ -19,7 +19,11 @@ class AuthBackdrop extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: app_colors.P.bg),
+        ColoredBox(
+          color: Theme.of(context).brightness == Brightness.dark
+              ? app_colors.P.bg
+              : Theme.of(context).colorScheme.surface,
+        ),
         // Volt aurora — top right
         Positioned(
           top: -190,
@@ -31,8 +35,11 @@ class AuthBackdrop extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  app_colors.P.primary.withValues(alpha: 0.17),
-                  app_colors.P.primary.withValues(alpha: 0.05),
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.17),
+                  Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.05),
                   Colors.transparent,
                 ],
                 stops: const [0, 0.55, 1],

@@ -661,12 +661,11 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
   }
 
   Widget _buildFooter() {
-    final category = _categories[_selectedCategoryIndex].id;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Center(
         child: Text(
-          category == 'all' ? 'End of suggestions' : 'No more in this category',
+          "You're all caught up for now",
           style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
         ),
       ),

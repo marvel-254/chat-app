@@ -22,6 +22,7 @@ import '../call/call_interactions.dart';
 import '../widgets/call_device_picker.dart';
 import '../services/calls.dart';
 import '../services/supabase.dart';
+import '../theme/app_colors.dart' as app_colors;
 import '../ui/motion.dart';
 import '../widgets/cached_image.dart';
 
@@ -153,14 +154,14 @@ class _CallScreenState extends State<CallScreen>
   }
 
   Color get _statusColor {
-    if (_status == 'Connected') return const Color(0xFF22C55E);
+    if (_status == 'Connected') return app_colors.P.success;
     if (_status == 'Connecting…' ||
         _status.startsWith('Calling') ||
         _status == 'Joining call…' ||
         _status == 'Reconnecting…') {
-      return Colors.amber;
+      return app_colors.P.warning;
     }
-    return Colors.redAccent;
+    return app_colors.P.error;
   }
 
   /// Applies a validated phase change; duplicate or reverse transitions are
@@ -1694,7 +1695,10 @@ class _CallScreenState extends State<CallScreen>
                 onPressed: () => _declineWithReply(null),
                 child: const Text(
                   'Decline without message',
-                  style: TextStyle(color: Colors.redAccent, fontSize: 13),
+                  style: TextStyle(
+                    color: app_colors.P.error,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],

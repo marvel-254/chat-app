@@ -3,22 +3,17 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/group.dart';
-import '../navigation/app_destinations.dart';
+import '../models/group_pulse_models.dart';
 import '../models/profile.dart';
 import '../services/groups.dart';
 import '../services/supabase.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/errors.dart';
-import '../ui/motion.dart';
-import '../ui/states.dart';
-import '../widgets/responsive_app_shell.dart';
 import '../widgets/cached_image.dart';
-import '../widgets/feature_nudge.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   final String groupId;
@@ -48,11 +43,19 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   StreamSubscription<List<GroupEvent>>? _eventsSub;
   StreamSubscription<List<GroupTopic>>? _topicsSub;
   StreamSubscription<List<GroupMedia>>? _mediaSub;
+  List<GroupAnnouncement> _announcements = [];
+  List<GroupEvent> _events = [];
+  List<GroupTopic> _topics = [];
+  List<GroupMedia> _media = [];
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadAnnouncements(showSpinner: false);
+    _loadEvents(showSpinner: false);
+    _loadTopics(showSpinner: false);
+    _loadMedia(showSpinner: false);
     _changesSub = Groups.watchGroupChanges(widget.groupId).listen((_) {
       if (mounted) unawaited(_load(showSpinner: false));
     });
@@ -88,14 +91,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       final results = await Future.wait([
         Groups.getGroup(widget.groupId),
         Groups.getGroupMembers(widget.groupId),
+        Groups.invitesForGroup(widget.groupId),
       ]);
       if (!mounted) return;
       final group = results[0] as ChatGroup?;
       final members = (results[1] as List).cast<ChatGroupMember>();
+      final invites = (results[2] as List).cast<GroupPendingInvite>();
       if (!mounted) return;
       setState(() {
         _group = group;
         _members = members;
+        _invites = invites;
         _isLoading = false;
         _error = null;
       });
@@ -112,9 +118,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (!mounted) return;
     if (showSpinner) setState(() => _isLoading = true);
     try {
-      final announcements = await Groups._fetchGroupAnnouncements(widget.groupId);
+      final announcements = await Groups.fetchGroupAnnouncements(widget.groupId);
       if (!mounted) return;
       setState(() {
+        _announcements = announcements;
         _isLoading = false;
       });
       // Handle announcements updates silently
@@ -130,9 +137,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (!mounted) return;
     if (showSpinner) setState(() => _isLoading = true);
     try {
-      final events = await Groups._fetchGroupEvents(widget.groupId);
+      final events = await Groups.fetchGroupEvents(widget.groupId);
       if (!mounted) return;
       setState(() {
+        _events = events;
         _isLoading = false;
       });
     } catch (e) {
@@ -147,9 +155,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (!mounted) return;
     if (showSpinner) setState(() => _isLoading = true);
     try {
-      final topics = await Groups._fetchGroupTopics(widget.groupId);
+      final topics = await Groups.fetchGroupTopics(widget.groupId);
       if (!mounted) return;
       setState(() {
+        _topics = topics;
         _isLoading = false;
       });
     } catch (e) {
@@ -164,9 +173,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (!mounted) return;
     if (showSpinner) setState(() => _isLoading = true);
     try {
-      final media = await Groups._fetchGroupMedia(widget.groupId);
+      final media = await Groups.fetchGroupMedia(widget.groupId);
       if (!mounted) return;
       setState(() {
+        _media = media;
         _isLoading = false;
       });
     } catch (e) {
@@ -465,6 +475,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       context: context,
       builder: (context) => _AnnouncementMediaPicker(),
     );
+    if (!mounted) return;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -523,7 +534,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (saved == true) {
       await _runAction(
         () => Groups.createAnnouncement(
-          widget.groupId,
+          groupId: widget.groupId,
           title: titleController.text.trim(),
           content: contentController.text.trim(),
           mediaPath: mediaPath,
@@ -546,61 +557,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   /// Create a new group event
   Future<void> _createGroupEvent() async {
-    final titleController = TextEditingController();
-    final descriptionController = TextEditingController();
-    DateTime? startDateTime;
-    DateTime? endDateTime;
-    String? timezone;
-    String? location;
-    String? onlineMeetingUrl;
-    bool plusOneSupport = false;
-    int? attendanceLimit;
-
-    // Show date/time pickers
-    final selected = await showDialog<bool>(
+    final saved = await showDialog<bool>(
       context: context,
       builder: (context) => _GroupEventForm(
-        onStartSelected: (date) {
-          startDateTime = date;
-        },
-        onEndSelected: (date) {
-          endDateTime = date;
-        },
-        onTimezoneSelected: (tz) {
-          timezone = tz;
-        },
-        onLocationEntered: (loc) {
-          location = loc;
-        },
-        onOnlineMeetingEntered: (url) {
-          onlineMeetingUrl = url;
-        },
-        onPlusOneToggled: (value) {
-          plusOneSupport = value;
-        },
-        onAttendanceLimitEntered: (limit) {
-          attendanceLimit = limit;
-        },
+        groupId: widget.groupId,
+        creatorId: Supa.currentUser?.id ?? '',
+        onCreated: () => _load(showSpinner: false),
       ),
     );
-
-    if (selected == true && startDateTime != null) {
-      await _runAction(
-        () => Groups.createGroupEvent(
-          widget.groupId,
-          title: titleController.text,
-          description: descriptionController.text,
-          startDateTime: startDateTime!,
-          endDateTime: endDateTime ?? startDateTime!.add(const Duration(hours: 2)),
-          timezone: timezone,
-          location: location,
-          onlineMeetingUrl: onlineMeetingUrl,
-          creatorId: Supa.currentUser?.id ?? '',
-          plusOneSupport: plusOneSupport,
-          attendanceLimit: attendanceLimit,
-        ),
-        success: 'Event created',
-      );
+    if (saved == true) {
+      await _load(showSpinner: false);
     }
   }
 
@@ -663,7 +629,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (saved == true) {
       await _runAction(
         () => Groups.createGroupTopic(
-          widget.groupId,
+          groupId: widget.groupId,
           name: nameController.text.trim(),
           description: descriptionController.text.trim(),
         ),
@@ -705,12 +671,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 child: CircleAvatar(
                   radius: 44,
                   backgroundColor: app_colors.P.surfaceHigh,
-                  backgroundImage: _group.avatarUrl == null
+                  backgroundImage: group.avatarPath == null
                       ? null
-                      : cachedImageProvider(_group.avatarUrl),
-                  child: _group.avatarUrl == null
+                      : cachedImageProvider(group.avatarPath!),
+                  child: group.avatarPath == null
                       ? Text(
-                          _initials(_group.name),
+                          _initials(group.name),
                           style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w700,
@@ -720,8 +686,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       : null,
                 ),
               ),
-              if (onChangeAvatar != null)
-                Positioned(
+              Positioned(
                   right: 0,
                   bottom: 0,
                   child: Material(
@@ -729,7 +694,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: onChangeAvatar,
+                      onTap: _changeAvatar,
                       child: Padding(
                         padding: const EdgeInsets.all(6),
                         child: Icon(Icons.camera_alt,
@@ -870,32 +835,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 itemCount: _getUpcomingEvents().length,
                 itemBuilder: (context, index) {
                   final event = _getUpcomingEvents()[index];
-                  return _EventCard(event: event);
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // Active polls
-          if (group.activePollCount > 0) ...[
-            const Text(
-              'Active Polls',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 100,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: _getActivePolls().length,
-                itemBuilder: (context, index) {
-                  final poll = _getActivePolls()[index];
-                  return _PollSummaryCard(poll: poll);
+                  return _EventCard(event: event, onRsvp: _rsvpEvent);
                 },
               ),
             ),
@@ -915,6 +855,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             const SizedBox(height: 8),
             _AnnouncementsList(
               groupId: widget.groupId,
+              announcements: _announcements,
               onAcknowledge: _acknowledgeAnnouncement,
             ),
             const SizedBox(height: 16),
@@ -933,6 +874,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             const SizedBox(height: 8),
             _TopicsList(
               groupId: widget.groupId,
+              topics: _topics,
               onTopicSelected: _switchTopic,
             ),
             const SizedBox(height: 16),
@@ -945,24 +887,22 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: Colors.black87,
+            ),
           ),
-            const SizedBox(height: 8),
-            _RecentMediaGrid(groupId: widget.groupId),
-            const SizedBox(height: 16),
-          ],
+          const SizedBox(height: 8),
+          _RecentMediaGrid(groupId: widget.groupId, media: _media),
+          const SizedBox(height: 16),
         ],
       ),
     );
   }
 
   List<GroupEvent> _getUpcomingEvents() {
-    // This would fetch from the stream; for now return empty
-    return [];
-  }
-
-  List<GroupEvent> _getActivePolls() {
-    // This would fetch active polls; for now return empty
-    return [];
+    final now = DateTime.now();
+    return _events
+        .where((e) => !e.cancelled && e.startDateTime.isAfter(now))
+        .toList()
+      ..sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
   }
 
   /// Build members section
@@ -1003,5 +943,808 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         ],
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading && _group == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null && _group == null) {
+      return _ErrorView(
+        message: _error!,
+        onRetry: () => _load(showSpinner: false),
+      );
+    }
+    final group = _group;
+    if (group == null) return const SizedBox.shrink();
+
+    final body = _buildBody(group);
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(group.name),
+        actions: [
+          IconButton(
+            tooltip: 'Invite member',
+            icon: const Icon(Icons.person_add_outlined),
+            onPressed: _inviteMember,
+          ),
+          IconButton(
+            tooltip: 'Create event',
+            icon: const Icon(Icons.event_outlined),
+            onPressed: _createGroupEvent,
+          ),
+          IconButton(
+            tooltip: 'Create topic',
+            icon: const Icon(Icons.topic_outlined),
+            onPressed: _createTopic,
+          ),
+          IconButton(
+            tooltip: 'Publish announcement',
+            icon: const Icon(Icons.campaign_outlined),
+            onPressed: _publishAnnouncement,
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) {
+              switch (v) {
+                case 'edit':
+                  _editGroup();
+                  break;
+                case 'settings':
+                  _openSettings();
+                  break;
+                case 'leave':
+                  _leaveGroup();
+                  break;
+                case 'delete':
+                  _deleteGroup();
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit group')),
+              const PopupMenuItem(value: 'settings', child: Text('Group settings')),
+              if (group.myRole == 'owner' || group.myRole == 'admin')
+                const PopupMenuItem(value: 'leave', child: Text('Leave group')),
+              if (group.myRole == 'owner')
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete group', style: TextStyle(color: Colors.red)),
+                ),
+            ],
+          ),
+        ],
+      ),
+      body: body,
+    );
+  }
+
+  Widget _buildBody(ChatGroup group) {
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildGroupPulseHeader(context),
+              const SizedBox(height: 16),
+              _buildPulseOverview(),
+              const SizedBox(height: 16),
+              _buildMembersSection(),
+              if (_invites.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _buildInvitesSection(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInvitesSection() {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Pending invites (${_invites.length})',
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final invite in _invites)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.person_add_alt_1_outlined),
+              title: Text(invite.inviteeName),
+              subtitle: Text('Pending invitation'),
+              trailing: TextButton(
+                onPressed: () => _revokeInvite(invite),
+                child: const Text('Cancel'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _openSettings() {
+    final group = _group;
+    if (group == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Group settings'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit group'),
+              onTap: () {
+                Navigator.pop(context);
+                _editGroup();
+              },
+            ),
+            if (group.myRole == 'owner' || group.myRole == 'admin')
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Leave group'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _leaveGroup();
+                },
+              ),
+            if (group.myRole == 'owner')
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                title: const Text('Delete group', style: TextStyle(color: Colors.red)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _deleteGroup();
+                },
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return '?';
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length.clamp(0, 2)).toUpperCase();
+    }
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+}
+
+/// A placeholder used while the group is loading or has errored.
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 40),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An upcoming event row with RSVP actions.
+class _EventCard extends StatelessWidget {
+  const _EventCard({required this.event, required this.onRsvp});
+
+  final GroupEvent event;
+  final void Function(String, RSVPState) onRsvp;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dateStr = MaterialLocalizations.of(context).formatMediumDate(event.startDateTime);
+    return Container(
+      width: 220,
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            event.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(dateStr, style: theme.textTheme.bodySmall),
+          if (event.location != null && event.location!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.place, size: 14),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    event.location!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              TextButton(
+                onPressed: () => onRsvp(event.id, RSVPState.going),
+                child: const Text('Going'),
+              ),
+              TextButton(
+                onPressed: () => onRsvp(event.id, RSVPState.maybe),
+                child: const Text('Maybe'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A scrollable list of recent announcements with acknowledge state.
+class _AnnouncementsList extends StatelessWidget {
+  const _AnnouncementsList({
+    required this.groupId,
+    this.announcements,
+    required this.onAcknowledge,
+  });
+
+  final String groupId;
+  final List<GroupAnnouncement>? announcements;
+  final ValueChanged<String> onAcknowledge;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = announcements;
+    if (list != null) {
+      return _buildList(list);
+    }
+    return FutureBuilder<List<GroupAnnouncement>>(
+      future: Groups.fetchGroupAnnouncements(groupId),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+        }
+        return _buildList(snapshot.data ?? const <GroupAnnouncement>[]);
+      },
+    );
+  }
+
+  Widget _buildList(List<GroupAnnouncement> list) {
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final a in list.take(5))
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: Text(a.title ?? 'Announcement'),
+            subtitle: Text(a.content, maxLines: 2, overflow: TextOverflow.ellipsis),
+            trailing: TextButton(
+              onPressed: () => onAcknowledge(a.id),
+              child: const Text('Acknowledge'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A list of discussion topics; selecting one navigates to its chat.
+class _TopicsList extends StatelessWidget {
+  const _TopicsList({
+    required this.groupId,
+    this.topics,
+    required this.onTopicSelected,
+  });
+
+  final String groupId;
+  final List<GroupTopic>? topics;
+  final ValueChanged<GroupTopic> onTopicSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = topics;
+    if (list != null) return _buildChips(list);
+    return FutureBuilder<List<GroupTopic>>(
+      future: Groups.fetchGroupTopics(groupId),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+        }
+        return _buildChips(snapshot.data ?? const <GroupTopic>[]);
+      },
+    );
+  }
+
+  Widget _buildChips(List<GroupTopic> list) {
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final t in list.take(8))
+          ActionChip(
+            avatar: t.isGeneral ? const Icon(Icons.tag, size: 18) : null,
+            label: Text('#${t.name}'),
+            onPressed: () => onTopicSelected(t),
+          ),
+      ],
+    );
+  }
+}
+
+/// A grid of recent media items from the group.
+class _RecentMediaGrid extends StatelessWidget {
+  const _RecentMediaGrid({required this.groupId, this.media});
+
+  final String groupId;
+  final List<GroupMedia>? media;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = media;
+    if (list != null) return _buildGrid(list);
+    return FutureBuilder<List<GroupMedia>>(
+      future: Groups.fetchGroupMedia(groupId),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+        }
+        return _buildGrid(snapshot.data ?? const <GroupMedia>[]);
+      },
+    );
+  }
+
+  Widget _buildGrid(List<GroupMedia> list) {
+    if (list.isEmpty) return const SizedBox.shrink();
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+      ),
+      itemCount: list.take(9).length,
+      itemBuilder: (context, index) {
+        final media = list[index];
+        return _MediaTile(media: media);
+      },
+    );
+  }
+}
+
+class _MediaTile extends StatelessWidget {
+  const _MediaTile({required this.media});
+
+  final GroupMedia media;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Icon(Icons.image_outlined, size: 28),
+    );
+  }
+}
+
+/// A member row with role actions.
+class _MemberPulseTile extends StatelessWidget {
+  const _MemberPulseTile({
+    required this.member,
+    required this.isMe,
+    required this.group,
+    required this.busy,
+    required this.onRemove,
+    required this.onSetRole,
+    required this.onTransfer,
+    required this.onAcknowledge,
+  });
+
+  final ChatGroupMember member;
+  final bool isMe;
+  final ChatGroup group;
+  final bool busy;
+  final VoidCallback onRemove;
+  final ValueChanged<String> onSetRole;
+  final VoidCallback onTransfer;
+  final ValueChanged<String> onAcknowledge;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListTile(
+      dense: true,
+      leading: CircleAvatar(
+        backgroundColor: theme.colorScheme.primaryContainer,
+        child: Text(
+          member.displayName.isNotEmpty
+              ? member.displayName.substring(0, 1).toUpperCase()
+              : '?',
+        ),
+      ),
+      title: Text(member.displayName),
+      subtitle: Text('@${member.username} · ${member.role}'),
+      trailing: busy
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : PopupMenuButton<String>(
+              onSelected: (v) {
+                if (v == 'remove') onRemove();
+                if (v == 'admin') onSetRole('admin');
+                if (v == 'member') onSetRole('member');
+                if (v == 'transfer') onTransfer();
+              },
+              itemBuilder: (context) => [
+                if (member.role != 'admin')
+                  const PopupMenuItem(value: 'admin', child: Text('Make admin')),
+                if (member.role != 'member')
+                  const PopupMenuItem(value: 'member', child: Text('Make member')),
+                if (member.userId != group.ownerId)
+                  const PopupMenuItem(value: 'transfer', child: Text('Transfer ownership')),
+                if (member.userId != group.ownerId)
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text('Remove', style: TextStyle(color: Colors.red)),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Dialog for creating a group event, collecting all fields.
+class _GroupEventForm extends StatefulWidget {
+  const _GroupEventForm({
+    required this.groupId,
+    required this.creatorId,
+    required this.onCreated,
+  });
+
+  final String groupId;
+  final String creatorId;
+  final VoidCallback onCreated;
+
+  @override
+  State<_GroupEventForm> createState() => _GroupEventFormState();
+}
+
+class _GroupEventFormState extends State<_GroupEventForm> {
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _locationController = TextEditingController();
+  final _urlController = TextEditingController();
+  final _attendanceController = TextEditingController();
+
+  DateTime? _start;
+  DateTime? _end;
+  String? _timezone;
+  bool _plusOne = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _locationController.dispose();
+    _urlController.dispose();
+    _attendanceController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickStart() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _start ?? DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_start ?? DateTime.now()),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _start = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
+      _end ??= _start!.add(const Duration(hours: 2));
+    });
+  }
+
+  Future<void> _pickEnd() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _end ?? _start ?? DateTime.now(),
+      firstDate: _start ?? DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_end ?? _start ?? DateTime.now()),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _end = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    });
+  }
+
+  Future<void> _submit() async {
+    final start = _start;
+    if (start == null) return;
+    final end = _end ?? start.add(const Duration(hours: 2));
+    final limit = int.tryParse(_attendanceController.text.trim());
+    await Groups.createGroupEvent(
+      groupId: widget.groupId,
+      title: _titleController.text.trim(),
+      description: _descriptionController.text.trim(),
+      startDateTime: start,
+      endDateTime: end,
+      timezone: _timezone,
+      location: _locationController.text.trim().isEmpty ? null : _locationController.text.trim(),
+      onlineMeetingUrl: _urlController.text.trim().isEmpty ? null : _urlController.text.trim(),
+      creatorId: widget.creatorId,
+      plusOneSupport: _plusOne,
+      attendanceLimit: limit,
+    );
+    widget.onCreated();
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create event'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _titleController,
+              decoration: const InputDecoration(labelText: 'Title *'),
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _descriptionController,
+              decoration: const InputDecoration(labelText: 'Description'),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickStart,
+                    icon: const Icon(Icons.event, size: 18),
+                    label: Text(_start == null ? 'Start' : MaterialLocalizations.of(context).formatMediumDate(_start!)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickEnd,
+                    icon: const Icon(Icons.event, size: 18),
+                    label: Text(_end == null ? 'End' : MaterialLocalizations.of(context).formatMediumDate(_end!)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _locationController,
+              decoration: const InputDecoration(labelText: 'Location'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _urlController,
+              decoration: const InputDecoration(labelText: 'Online meeting URL'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _attendanceController,
+              decoration: const InputDecoration(labelText: 'Attendance limit (optional)'),
+              keyboardType: TextInputType.number,
+            ),
+            SwitchListTile(
+              value: _plusOne,
+              onChanged: (v) => setState(() => _plusOne = v),
+              title: const Text('Plus-one support'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Create'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog to pick a user to invite to the group.
+class _UserPickerDialog extends StatefulWidget {
+  const _UserPickerDialog();
+
+  @override
+  State<_UserPickerDialog> createState() => _UserPickerDialogState();
+}
+
+class _UserPickerDialogState extends State<_UserPickerDialog> {
+  final _controller = TextEditingController();
+  List<Profile> _results = const [];
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onQueryChanged);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onQueryChanged() async {
+    final query = _controller.text.trim();
+    if (query.isEmpty) {
+      setState(() => _results = const []);
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final results = await Supa.searchUsers(query, limit: 20);
+      if (!mounted) return;
+      setState(() {
+        _results = results;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Invite a member'),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Search by name or username',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else
+              SizedBox(
+                height: 300,
+                child: ListView(
+                  children: [
+                    for (final p in _results)
+                      ListTile(
+                        leading: CircleAvatar(
+                          child: Text(
+                            p.label.isNotEmpty ? p.label.substring(0, 1).toUpperCase() : '?',
+                          ),
+                        ),
+                        title: Text(p.label),
+                        subtitle: Text('@${p.username}'),
+                        onTap: () => Navigator.pop(context, p),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Picks media to attach to a new announcement.
+class _AnnouncementMediaPicker extends StatefulWidget {
+  const _AnnouncementMediaPicker();
+
+  @override
+  State<_AnnouncementMediaPicker> createState() => _AnnouncementMediaPickerState();
+}
+
+class _AnnouncementMediaPickerState extends State<_AnnouncementMediaPicker> {
+  // Placeholder picker: the announcement form handles media upload separately.
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.shrink();
   }
 }
