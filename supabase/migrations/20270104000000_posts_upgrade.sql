@@ -370,7 +370,11 @@ create index if not exists post_reactions_user_created_idx
 --    multiplication in the MVP. Adds is_following, is_hidden and
 --    reaction_breakdown for client-side UI without N+1 calls.
 -- -----------------------------------------------------------------
-create or replace function public.get_posts_feed(
+-- Single 5-arg signature (p_mode defaults to 'all' for backwards-compatible
+-- PostgREST calls with 2-4 named args). Drop the 4-arg version first: two
+-- overloads with defaulted trailing args make partial SQL calls ambiguous.
+drop function if exists public.get_posts_feed(uuid, int, timestamptz, uuid);
+create function public.get_posts_feed(
   p_viewer uuid,
   p_limit int default 20,
   p_before timestamptz default null,
@@ -450,45 +454,6 @@ as $$
     else 0 end desc,
     p.created_at desc
   limit least(greatest(p_limit, 1), 100)
-$$;
-
--- Backwards-compatible 4-arg signature used by the shipped client.
--- Dropped explicitly first: PostgreSQL forbids changing a function's return
--- type with CREATE OR REPLACE.
-drop function if exists public.get_posts_feed(uuid, int, timestamptz, uuid);
-create function public.get_posts_feed(
-  p_viewer uuid,
-  p_limit int default 20,
-  p_before timestamptz default null,
-  p_for_user uuid default null
-)
-returns table (
-  id uuid,
-  user_id uuid,
-  caption text,
-  image_description text,
-  media jsonb,
-  visibility text,
-  created_at timestamptz,
-  updated_at timestamptz,
-  author_username text,
-  author_display_name text,
-  author_avatar_url text,
-  reaction_count bigint,
-  my_reaction text,
-  comment_count bigint,
-  viewer_has_saved boolean,
-  is_following boolean,
-  is_hidden boolean,
-  reaction_breakdown jsonb
-)
-language sql
-stable
-set search_path = ''
-as $$
-  select * from public.get_posts_feed(
-    p_viewer, p_limit, p_before, p_for_user, 'all'
-  )
 $$;
 
 drop function if exists public.get_post(uuid, uuid);
@@ -722,7 +687,6 @@ as $$
   limit least(greatest(p_limit, 1), 50)
 $$;
 
-grant execute on function public.get_posts_feed(uuid, int, timestamptz, uuid) to authenticated;
 grant execute on function public.get_posts_feed(uuid, int, timestamptz, uuid, text) to authenticated;
 grant execute on function public.get_post(uuid, uuid) to authenticated;
 grant execute on function public.get_post_comments(uuid, uuid, int, timestamptz, uuid) to authenticated;

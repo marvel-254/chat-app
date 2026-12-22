@@ -7,6 +7,7 @@ import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
+import '../../ui/motion.dart';
 import '../../ui/states.dart';
 import '../posts_theme.dart';
 import '../widgets/post_action_menu.dart';
@@ -207,6 +208,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   void _openComposer() {
     context.push<String>(PostsRoutePaths.newPost).then((newId) {
       if (newId == null || !mounted) return;
+      _snack('Post published');
       _loadFirst();
     });
   }
@@ -446,7 +448,9 @@ class _TabButton extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: reduceMotionOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
               height: 2.5,
               width: selected ? 32 : 0,
               decoration: BoxDecoration(
