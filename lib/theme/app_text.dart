@@ -93,6 +93,24 @@ abstract final class AppText {
     color: app_colors.P.muted,
   );
 
+  /// Heading style for onboarding pages.
+  static const heading = TextStyle(
+    fontFamily: fontFamily,
+    fontWeight: FontWeight.w700,
+    fontSize: 36,
+    height: 1.15,
+    letterSpacing: -1.2,
+    color: app_colors.P.text,
+  );
+
+  /// Subheading for onboarding pages — slightly smaller than display.
+  static const subheading = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 16,
+    height: 1.5,
+    color: app_colors.P.muted,
+  );
+
   /// Micro captions (footer, helper lines).
   static const caption = TextStyle(
     fontFamily: fontFamily,
