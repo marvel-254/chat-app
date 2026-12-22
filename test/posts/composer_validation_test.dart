@@ -37,5 +37,16 @@ void main() {
         isNull,
       );
     });
+
+    test('edit mode allows zero new images', () {
+      expect(
+        ComposerValidation.validate(
+          imageCount: 0,
+          caption: 'Updated caption',
+          requireImages: false,
+        ),
+        isNull,
+      );
+    });
   });
 }
