@@ -151,7 +151,7 @@ try {
   await run(`select public.set_post_reaction('${postA}', '🔥')`);
   await run(`select public.set_post_reaction('${postA}', '❤️')`);
   const detail = await rows(`select * from public.get_post('${postA}', '${bob}')`);
-  assert.equal(detail[0].reaction_count, '1');
+  assert.equal(Number(detail[0].reaction_count), 1);
   assert.equal(detail[0].my_reaction, '❤️');
   assert.deepEqual(detail[0].reaction_breakdown, { '❤️': 1 });
   const notifs = await rows(`select * from public.bro_notification_events where kind = 'post_reaction'`);
@@ -162,9 +162,13 @@ try {
   await run(`
     insert into public.post_comments(id, post_id, user_id, content)
     values ('${commentA}', '${postA}', '${bob}', 'First');
+  `);
+  await as(alice);
+  await run(`
     insert into public.post_comments(id, post_id, user_id, parent_id, content)
     values ('${replyA}', '${postA}', '${alice}', '${commentA}', 'Reply');
   `);
+  await as(bob);
   await run(`update public.post_comments set content = 'First edited' where id = '${commentA}'`);
   const edited = await rows(`select content, updated_at from public.post_comments where id = '${commentA}'`);
   assert.equal(edited[0].content, 'First edited');
@@ -178,13 +182,17 @@ try {
   const comments = await rows(`select * from public.get_post_comments('${postA}', '${bob}', 30)`);
   assert.equal(comments.length, 2);
   assert.equal(comments[0].content, 'First edited');
-  assert.equal(comments[0].reaction_count, '1');
+  assert.equal(Number(comments[0].reaction_count), 1);
   assert.equal(comments[0].my_reaction, '👏');
   assert.equal(comments[1].reply_to_content, 'First edited');
   assert.equal(comments[1].reply_to_username, 'bob');
   const commentNotifs = await rows(`select * from public.bro_notification_events where kind = 'post_comment'`);
   assert.equal(commentNotifs.length, 1);
   assert.equal(commentNotifs[0].user_id, alice);
+  // The reply was written as Alice to Bob's comment: Bob gets a post_reply event.
+  const replyNotifs = await rows(`select * from public.bro_notification_events where kind = 'post_reply'`);
+  assert.equal(replyNotifs.length, 1);
+  assert.equal(replyNotifs[0].user_id, bob);
 
   // Keyset cursor: requesting comments before the first returns the second.
   const cursorTs = comments[0].created_at instanceof Date

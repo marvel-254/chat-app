@@ -723,21 +723,43 @@ set search_path = ''
 as $$
 declare
   v_owner uuid;
+  v_parent_author uuid;
 begin
   if auth.uid() is null then return new; end if;
   select p.user_id into v_owner
     from public.posts p where p.id = new.post_id;
-  if v_owner is null or v_owner = auth.uid() then return new; end if;
-  if exists (
-    select 1 from public.blocked_users b
-    where (b.blocker_id = v_owner and b.blocked_id = auth.uid())
-       or (b.blocker_id = auth.uid() and b.blocked_id = v_owner)
-  ) then return new; end if;
-  insert into public.bro_notification_events
-    (user_id, category, kind, source_id, actor_id, group_key)
-  values
-    (v_owner, 'social', 'post_comment', new.post_id, auth.uid(),
-     'post_comment:' || new.post_id::text);
+  if v_owner is not null and v_owner <> auth.uid()
+     and not exists (
+       select 1 from public.blocked_users b
+       where (b.blocker_id = v_owner and b.blocked_id = auth.uid())
+          or (b.blocker_id = auth.uid() and b.blocked_id = v_owner)
+     ) then
+    insert into public.bro_notification_events
+      (user_id, category, kind, source_id, actor_id, group_key)
+    values
+      (v_owner, 'social', 'post_comment', new.post_id, auth.uid(),
+       'post_comment:' || new.post_id::text);
+  end if;
+
+  -- Reply author also gets a targeted notification (unless it is the post
+  -- owner who already received one above, or is blocked).
+  if new.parent_id is not null then
+    select c.user_id into v_parent_author
+      from public.post_comments c where c.id = new.parent_id;
+    if v_parent_author is not null and v_parent_author <> auth.uid()
+       and (v_parent_author is distinct from v_owner)
+       and not exists (
+         select 1 from public.blocked_users b
+         where (b.blocker_id = v_parent_author and b.blocked_id = auth.uid())
+            or (b.blocker_id = auth.uid() and b.blocked_id = v_parent_author)
+       ) then
+      insert into public.bro_notification_events
+        (user_id, category, kind, source_id, actor_id, group_key)
+      values
+        (v_parent_author, 'social', 'post_reply', new.post_id, auth.uid(),
+         'post_reply:' || new.post_id::text);
+    end if;
+  end if;
   return new;
 end;
 $$;
