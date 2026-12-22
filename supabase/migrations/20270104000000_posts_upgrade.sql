@@ -453,7 +453,10 @@ as $$
 $$;
 
 -- Backwards-compatible 4-arg signature used by the shipped client.
-create or replace function public.get_posts_feed(
+-- Dropped explicitly first: PostgreSQL forbids changing a function's return
+-- type with CREATE OR REPLACE.
+drop function if exists public.get_posts_feed(uuid, int, timestamptz, uuid);
+create function public.get_posts_feed(
   p_viewer uuid,
   p_limit int default 20,
   p_before timestamptz default null,
@@ -488,7 +491,8 @@ as $$
   )
 $$;
 
-create or replace function public.get_post(p_post_id uuid, p_viewer uuid)
+drop function if exists public.get_post(uuid, uuid);
+create function public.get_post(p_post_id uuid, p_viewer uuid)
 returns table (
   id uuid,
   user_id uuid,
