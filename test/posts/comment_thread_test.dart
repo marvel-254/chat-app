@@ -100,7 +100,8 @@ void main() {
       tester,
       comments: [_comment(id: 'c1', content: 'Hello')],
       onProfile: (id) => opened = id,
-      submit: (_) async => throw UnimplementedError(),
+      submit: ({required postId, required content, parentId}) async =>
+          throw UnimplementedError(),
     );
     await tester.tap(find.text('User u2'));
     expect(opened, 'u2');

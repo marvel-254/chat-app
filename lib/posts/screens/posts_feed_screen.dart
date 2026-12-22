@@ -13,6 +13,7 @@ import '../posts_theme.dart';
 import '../widgets/post_action_menu.dart';
 import '../widgets/post_card.dart';
 import 'comments_sheet.dart';
+import 'post_share_sheet.dart';
 
 /// Home feed of image posts with infinite keyset pagination, feed modes
 /// (All / Following / For you / Saved), pull-to-refresh and reconnect reload.

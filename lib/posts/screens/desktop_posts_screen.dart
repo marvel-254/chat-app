@@ -372,7 +372,7 @@ class _SuggestionList extends StatelessWidget {
               style: TextStyle(
                   color: PostsTokens.muted(context), fontSize: 12),
             ),
-            trailing: followBusy.contains(s.id)
+            trailing: followBusy.contains(s.userId)
                 ? const SizedBox(
                     width: 16,
                     height: 16,

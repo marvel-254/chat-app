@@ -83,6 +83,20 @@ create policy "Viewers read post media"
     )
   );
 
+-- Hide-for-me also removes reaction rows from the hider's view.
+drop policy if exists "Reactions readable" on public.post_reactions;
+create policy "Reactions readable"
+  on public.post_reactions for select to authenticated
+  using (exists (
+    select 1 from public.posts p
+    where p.id = post_reactions.post_id
+      and public.posts_visible_to(p, auth.uid())
+      and not exists (
+        select 1 from public.post_hides h
+        where h.user_id = auth.uid() and h.post_id = p.id
+      )
+  ));
+
 -- -----------------------------------------------------------------
 -- 3. Comment editing + comment reactions
 -- -----------------------------------------------------------------
@@ -515,6 +529,10 @@ as $$
   left join public.visible_profiles pr on pr.id = p.user_id
   where p.id = p_post_id
     and public.posts_visible_to(p, p_viewer)
+    and not exists (
+      select 1 from public.post_hides h
+      where h.user_id = p_viewer and h.post_id = p.id
+    )
 $$;
 
 -- Cursor-paginated, author+reply-context enriched comments for a single post.

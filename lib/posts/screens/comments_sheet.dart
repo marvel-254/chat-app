@@ -495,7 +495,6 @@ class _CommentsSheetState extends State<CommentsSheet> {
                             onReact: _react,
                             onPickReaction: _pickReaction,
                           ),
-                          ),
           ),
           _buildComposer(scheme),
         ],
@@ -588,7 +587,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    _error!,
+                    friendlyErrorMessage(_error, fallback: 'Try again.'),
                     style: TextStyle(color: scheme.error, fontSize: 12),
                   ),
                 ),

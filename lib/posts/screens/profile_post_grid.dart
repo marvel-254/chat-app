@@ -242,6 +242,7 @@ class _GridTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedUrl = url;
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
@@ -249,7 +250,7 @@ class _GridTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            url == null
+            resolvedUrl == null
                 ? ColoredBox(
                     color: Theme.of(context)
                         .colorScheme
@@ -258,7 +259,7 @@ class _GridTile extends StatelessWidget {
                     child: const Center(child: Icon(Icons.photo_outlined)),
                   )
                 : CachedImage(
-                    url: url,
+                    url: resolvedUrl,
                     fit: BoxFit.cover,
                     maxWidthDiskCache: 360,
                     memCacheWidth: 360,
