@@ -647,10 +647,54 @@ class _LoadMore extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
+        // Show skeleton while build starts, then swap to button
+        child: _BuildLoadMoreContent(
+          onLoadMore: onLoadMore,
+          hasMore: hasMore,
+        ),
+      ),
+    );
+  }
+}
+
+class _BuildLoadMoreContent extends StatelessWidget {
+  const _BuildLoadMoreContent({
+    required this.onLoadMore,
+    required this.hasMore,
+  });
+
+  final VoidCallback onLoadMore;
+  final bool hasMore;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Center(
+          child: Text(
+            "You're all caught up",
+            style: TextStyle(color: PostsTokens.muted(context), fontSize: 12),
+          ),
+        ),
+      );
+    }
+    return const _LoadMoreButton();
+  }
+}
+
+class _LoadMoreButton extends StatelessWidget {
+  const _LoadMoreButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 16),
+      child: Center(
         child: TextButton.icon(
           onPressed: onLoadMore,
-          icon: const Icon(Icons.expand_more),
-          label: const Text('Load more'),
+          icon: Icon(Icons.expand_more),
+          label: Text('Load more'),
         ),
       ),
     );

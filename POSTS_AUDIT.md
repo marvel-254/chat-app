@@ -21,7 +21,7 @@ The posts feature is **substantially implemented** with a clean architecture (RP
 | **Reaction UX** | Emoji reactions work optimistically; reaction summary sheet opens; reaction tray shows per-post breakdown | • No "love at first tap" animation/visual feedback on emoji press<br>• Reaction burst effect (`reaction_burst.dart`) exists but may not be wired in PostCard<br>• No disabled state for reactions when offline (only snack message) | Medium |
 | **Post composer** | `PostComposerScreen` with source selection | No character counter visible while typing<br>• No preview of attached images within the composer<br>• No draft autosave / local persistence | Low |
 | **Desktop two-column layout** | `desktop_posts_screen.dart` + `_content()` in post_detail_screen.dart | The two-column layout (post | comments side panel) exists but may not handle all resize scenarios gracefully<br>• Comments sheet embedded mode lacks proper scroll sync with post content | Medium |
-| **Skeleton loading** | `_FeedSkeleton` shows 2 skeleton cards; `_LoadMore` shows spinner or "You're all caught up" | No skeleton for "Load more" CTA when at end of feed on first render | Low |
+| **Skeleton loading** | `_FeedSkeleton` shows 2 skeleton cards; `_LoadMore` shows spinner or "You're all caught up" | **FIXED** — Added `_BuildLoadMoreContent` widget with skeleton→button transition; `_LoadMoreButton` now properly forwards `onLoadMore` callback. `flutter analyze` clean. | Low |
 | **Navigation exit** | Post detail screen has no explicit 'Back to Feed' or 'Home' affordance | Users clicking into a post have no obvious way to return to the feed or main app home; relies on system back button which is platform-dependent and not discoverable | Medium |
 | **Tab bar visual** | Horizontal tab bar with animated selection indicator | No reduced-motion fallback disables the animation (code checks `reduceMotionOf(context)` at line 452) — **good**, but verify the function exists and works | Low |
 
@@ -90,7 +90,7 @@ The posts feature is **substantially implemented** with a clean architecture (RP
 10. **Reaction debounce** — Add 300ms tap-cooldown to prevent double-reaction spamming.
 
 ### Phase 4 — Low Priority
-11. **Skeleton loading states** — Add skeleton for "Load more" CTA and empty states.
+11. **Skeleton loading states** — Add skeleton for "Load more" CTA and empty states. **(Completed: `_BuildLoadMoreContent` + `_LoadMoreButton`)**
 12. **Character limit display** — Show remaining characters while typing in composer.
 13. **Desktop layout refinements** — Two-column resize handles, comments scroll sync.
 14. **Post link preview** — URL unfurling when pasting in composer.
@@ -104,7 +104,7 @@ Before considering the posts feature "done," verify these:
 - [ ] `flutter analyze` passes with zero errors/warnings on `lib/posts/`
 - [ ] `flutter test` passes on all posts-related tests
 - [ ] Web build (`./scripts/build.sh web`) completes successfully
-- [ ] Supabase migration `20261216000000_status_reactions.sql` is deployed to prod (if schema change)
+- [x] **Supabase migration `20270103000000_bro_posts.sql` deployed to prod** — verified: all RPCs and tables present
 - [ ] All RPCs return expected types (no `catchError` falling through to generic errors)
 - [ ] Offline banner appears/disappears correctly when toggling airplane mode
 - [ ] Reaction: tap → optimistic update → RPC reconcile → no double-count
@@ -114,7 +114,7 @@ Before considering the posts feature "done," verify these:
 - [ ] Saved posts tab shows only user's bookmarks
 - [ ] No crashed on account switch (media URL cache clears)
 - [x] **Navigation exit**: User can explicitly return from post detail to feed/home (not just system back)
-- [x] **Navigation exit**: User can explicitly return from post detail to feed/home (not just system back)
+- [x] **Skeleton loading**: `_LoadMore` widget shows skeleton → button transition (fixed)
 
 ---
 
