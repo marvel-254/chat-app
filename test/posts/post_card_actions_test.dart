@@ -45,7 +45,11 @@ Future<void> _pumpCard(WidgetTester tester,
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  // Bounded pumps: the card shows an indeterminate media skeleton (a legitimate
+  // infinite loader) when displayUrls is unresolved, so pumpAndSettle would
+  // never settle. One pump is enough to lay out the static widgets asserted
+  // below.
+  await tester.pump();
 }
 
 void main() {

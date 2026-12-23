@@ -2,10 +2,23 @@ import 'package:bro_chat/posts/screens/desktop_posts_screen.dart';
 import 'package:bro_chat/posts/screens/posts_feed_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// `/posts` switches between the desktop rail+feed+discovery layout and the
 /// compact feed by viewport width. We assert the switch and that neither path
 /// throws on the scaffolds used in the app.
+///
+/// The screens read `Supa.currentUser` / fetch feed data, so Supabase must be
+/// initialized before pumping. A dummy URL is enough: the layout assertions
+/// don't depend on network results (the feed shows its skeleton/error state).
+Future<void> setUpDummySupabase() async {
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  await Supabase.initialize(
+    url: 'https://example.supabase.co',
+    anonKey: 'dummy-anon-key-for-tests',
+  );
+}
 Future<void> pumpShell(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -17,6 +30,8 @@ Future<void> pumpShell(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  setUpAll(setUpDummySupabase);
+
   testWidgets('compact viewport renders the compact feed (no rail)', (tester) async {
     await pumpShell(tester, const Size(390, 844));
     expect(find.byType(PostsFeedScreen), findsOneWidget);

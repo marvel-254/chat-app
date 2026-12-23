@@ -473,49 +473,54 @@ class _FeedSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = Theme.of(context).colorScheme.surfaceContainerHighest
         .withValues(alpha: 0.4);
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: PostsTokens.feedMaxWidth),
-        child: Column(
-          children: [
-            for (var i = 0; i < 2; i++) ...[
-              Container(
-                margin: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 6),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: PostsTokens.surface(context),
-                  borderRadius:
-                      BorderRadius.circular(PostsTokens.cardRadius),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(radius: 20, backgroundColor: base),
-                        const SizedBox(width: 10),
-                        Container(
-                            width: 120, height: 12,
-                            decoration: BoxDecoration(
-                                color: base,
-                                borderRadius: BorderRadius.circular(6))),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    AspectRatio(
-                      aspectRatio: PostsTokens.carouselAspectTarget,
-                      child: Container(
-                        decoration: BoxDecoration(
-                            color: base,
-                            borderRadius: BorderRadius.circular(12)),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: PostsTokens.feedMaxWidth),
+          child: Column(
+            children: [
+              for (var i = 0; i < 2; i++) ...[
+                Container(
+                  margin: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: PostsTokens.surface(context),
+                    borderRadius:
+                        BorderRadius.circular(PostsTokens.cardRadius),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(radius: 20, backgroundColor: base),
+                          const SizedBox(width: 10),
+                          Container(
+                              width: 120, height: 12,
+                              decoration: BoxDecoration(
+                                  color: base,
+                                  borderRadius:
+                                      BorderRadius.circular(6))),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      AspectRatio(
+                        aspectRatio: PostsTokens.carouselAspectTarget,
+                        child: Container(
+                          decoration: BoxDecoration(
+                              color: base,
+                              borderRadius:
+                                  BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
