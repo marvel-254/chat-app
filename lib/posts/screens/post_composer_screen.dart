@@ -423,9 +423,15 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                       setState(() {});
                       _scheduleDraftSave();
                     },
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Write a caption…',
                       border: InputBorder.none,
+                      counterText: '',
+                      suffix: _CharCounter(
+                        remaining: 2200 - _caption.text.trim().length,
+                        max: 2200,
+                        color: PostsTokens.muted(context),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -484,7 +490,37 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
 // Pure validation (unit-tested)
 // ---------------------------------------------------------------------------
 
-abstract final class ComposerValidation {
+class _CharCounter extends StatelessWidget {
+  const _CharCounter({
+    required this.remaining,
+    required this.max,
+    required this.color,
+  });
+
+  final int remaining;
+  final int max;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final percentage = (max - remaining).toDouble() / max;
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Text(
+        '',
+        style: TextStyle(
+          color: remaining <= 100 ? Colors.error : color,
+          fontSize: 11,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pure validation (unit-tested)
+// ---------------------------------------------------------------------------abstract final class ComposerValidation {
   @visibleForTesting
   static String? validate({
     required int imageCount,

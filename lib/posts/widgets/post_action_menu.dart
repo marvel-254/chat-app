@@ -34,8 +34,7 @@ abstract final class PostActionMenu {
       showDragHandle: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -70,12 +69,14 @@ abstract final class PostActionMenu {
                         'This permanently removes the post and its photos. This cannot be undone.',
                     confirmLabel: 'Delete',
                   );
-                  if (ok != true || !_mounted(context)) return;
+                  if (ok != true || !context.mounted) return;
                   try {
                     await PostsApi.deletePost(post);
                     onDeleted?.call();
+                    if (!context.mounted) return;
                     _toast(context, 'Post deleted');
                   } catch (e) {
+                    if (!context.mounted) return;
                     _toast(
                         context,
                         friendlyErrorMessage(e,
@@ -95,8 +96,10 @@ abstract final class PostActionMenu {
                 try {
                   await PostsApi.toggleSave(post.id, next);
                   onChanged?.call();
+                  if (!context.mounted) return;
                   _toast(context, next ? 'Saved' : 'Removed from saved');
                 } catch (e) {
+                  if (!context.mounted) return;
                   onSaveChanged?.call(isSaved);
                   _toast(context,
                       friendlyErrorMessage(e, fallback: "Couldn't update save."));
@@ -118,6 +121,7 @@ abstract final class PostActionMenu {
                 Navigator.of(sheetContext).pop();
                 await Clipboard.setData(
                     ClipboardData(text: PostsApi.shareLink(post.id)));
+                if (!context.mounted) return;
                 _toast(context, 'Post link copied');
               },
             ),
@@ -135,6 +139,7 @@ abstract final class PostActionMenu {
                     ),
                   );
                 } catch (e) {
+                  if (!context.mounted) return;
                   _toast(context,
                       friendlyErrorMessage(e, fallback: "Couldn't share."));
                 }
@@ -163,8 +168,10 @@ abstract final class PostActionMenu {
                   try {
                     await PostsApi.hidePost(post.id);
                     onHidden?.call();
+                    if (!context.mounted) return;
                     _toast(context, 'Post hidden');
                   } catch (e) {
+                    if (!context.mounted) return;
                     _toast(context,
                         friendlyErrorMessage(e, fallback: "Couldn't hide post."));
                   }
@@ -192,13 +199,15 @@ abstract final class PostActionMenu {
                         'You will no longer see their posts, and they will not be able to see yours.',
                     confirmLabel: 'Block',
                   );
-                  if (ok != true || !_mounted(context)) return;
+                  if (ok != true || !context.mounted) return;
                   try {
                     await Supa.blockUser(post.userId);
                     await PostsApi.hidePost(post.id);
                     onHidden?.call();
+                    if (!context.mounted) return;
                     _toast(context, 'User blocked');
                   } catch (e) {
+                    if (!context.mounted) return;
                     _toast(context,
                         friendlyErrorMessage(e, fallback: "Couldn't block user."));
                   }
@@ -244,7 +253,7 @@ abstract final class PostActionMenu {
         ],
       ),
     );
-    if (choice == null || !_mounted(context)) return;
+    if (choice == null || !context.mounted) return;
     try {
       await PostsApi.reportPost(
         postId: post.id,
@@ -253,8 +262,10 @@ abstract final class PostActionMenu {
       );
       await PostsApi.hidePost(post.id);
       onHidden?.call();
+      if (!context.mounted) return;
       _toast(context, 'Report submitted. Thanks for keeping BRO safe.');
     } catch (e) {
+      if (!context.mounted) return;
       _toast(context,
           friendlyErrorMessage(e, fallback: "Couldn't submit your report."));
     }
@@ -287,8 +298,6 @@ abstract final class PostActionMenu {
           ],
         ),
       );
-
-  static bool _mounted(BuildContext context) => context.mounted;
 
   static void _toast(BuildContext context, String message) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -172,6 +174,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             onPressed: _refresh,
             icon: const Icon(Icons.refresh),
           ),
+          IconButton(
+            icon: const Icon(Icons.arrow_back_ios),
+            tooltip: 'Back to Posts',
+            onPressed: () => context.pop(),
+          ),
         ],
       ),
       body: Column(
@@ -184,7 +191,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 return AppErrorState(
                   title: 'Post unavailable',
                   detail: friendlyErrorMessage(_error,
-                      fallback: 'It may have been removed or isn’t visible to you.'),
+                      fallback: 'It may have been removed or isn't visible to you.'),
                   onRetry: _load,
                 );
               }

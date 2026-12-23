@@ -122,6 +122,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 
   Future<void> _loadFirst() async {
+    _ensureCacheUser(_meId());
     final generation = ++_feedGeneration;
     setState(() {
       _error = null;

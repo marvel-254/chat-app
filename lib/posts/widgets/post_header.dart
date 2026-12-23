@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../models/post.dart';
@@ -25,10 +27,6 @@ class PostHeader extends StatefulWidget {
   final String postId;
   final DateTime? createdAt;
   final bool showFollow;
-
-  /// Server-authoritative initial follow state from the feed RPC. When null,
-  /// the header resolves it once via [Supa.isFollowing] instead of flashing
-  /// an incorrect "Follow" pill.
   final bool? following;
   final VoidCallback? onTapProfile;
   final VoidCallback? onMore;
@@ -142,6 +140,21 @@ class _PostHeaderState extends State<PostHeader> {
               ],
             ),
           ),
+          if (author.imageDescription != null && author.imageDescription!.isNotEmpty)
+            Tooltip(
+              message: 'Image description: ' + author.imageDescription!,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 4, top: 2, bottom: 2),
+                child: Text(
+                  author.imageDescription!,
+                  style: TextStyle(
+                    color: PostsTokens.muted(context),
+                    fontSize: 11,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ),
           if (widget.showFollow && (_resolved || _busy))
             _FollowPill(
               following: _following,
@@ -169,7 +182,7 @@ class _PostHeaderState extends State<PostHeader> {
     if (d.inDays < 7) return '${d.inDays}d';
     return '${dt.toLocal().day}/${dt.toLocal().month}/${dt.toLocal().year}';
   }
-}
+
 
 class _FollowPill extends StatelessWidget {
   const _FollowPill({
@@ -214,4 +227,5 @@ class _FollowPill extends StatelessWidget {
       ),
     );
   }
+}
 }
