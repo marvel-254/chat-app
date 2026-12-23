@@ -332,52 +332,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Enterprise branding: App icon + wordmark
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (MediaQuery.sizeOf(context).width >= 360) ...[
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Theme.of(context).colorScheme.primary,
-                      Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.85),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: const Center(
-                  child: Text(
-                    'B',
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      height: 1,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            const BroWordmark(),
-          ],
-        ),
+        const BroWordmark(),
         const SizedBox(height: 14),
         Text(
           _heading,
@@ -765,10 +720,10 @@ class _OAuthButton extends StatelessWidget {
       enabled: !loading,
       child: Material(
         color: bgColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(28),
         child: InkWell(
           onTap: loading ? null : onPressed,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(28),
           child: Container(
             height: 52,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -778,7 +733,7 @@ class _OAuthButton extends StatelessWidget {
                     ? theme.colorScheme.outline.withValues(alpha: 0.5)
                     : borderColor,
               ),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(28),
             ),
             child: Row(
               children: [

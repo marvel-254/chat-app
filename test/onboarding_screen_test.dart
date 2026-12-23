@@ -6,7 +6,10 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import 'package:bro_chat/screens/auth/onboarding_screen.dart';
 
-Widget _buildApp({bool disableAnimations = true}) {
+Widget _buildApp({
+  bool disableAnimations = true,
+  ThemeData? theme,
+}) {
   final router = GoRouter(
     initialLocation: '/onboarding',
     routes: [
@@ -23,6 +26,7 @@ Widget _buildApp({bool disableAnimations = true}) {
     ],
   );
   return MaterialApp.router(
+    theme: theme,
     routerConfig: router,
     builder: (context, child) {
       return MediaQuery(
@@ -47,22 +51,65 @@ class _ThrowingSharedPreferencesStore extends InMemorySharedPreferencesStore {
   }
 }
 
-/// Advances through the four premium pages (0 -> 3) using the CTA labels.
 Future<void> _walkThroughPages(WidgetTester tester) async {
-  await tester.tap(find.text('Show me groups'));
+  await tester.tap(find.text('Next'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
-  await tester.tap(find.text('See features'));
+  await tester.tap(find.text('Next'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
-  await tester.tap(find.text('Personalize'));
+  await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
 }
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    onboardingCompleted = false;
   });
 
-  testWidgets('walks through all four premium pages to get started',
+  testWidgets('walks through all four pages to get started', (tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_buildApp(disableAnimations: true));
+    await tester.pumpAndSettle();
+
+    // Step 0.
+    expect(find.text('YOUR PEOPLE, CLOSER'), findsOneWidget);
+    expect(find.text('For the people who feel like home.'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    // Step 1.
+    expect(find.text('Your circle. Your rules.'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    // Step 2.
+    expect(find.text('Fast. Personal. Yours.'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    // Survey.
+    expect(find.text('Start with your people.'), findsOneWidget);
+
+    // Finish on the survey -> auth prompt, then sign in.
+    await tester.tap(find.text('Finish setup'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    expect(find.text('Ready when you are.'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    expect(find.text('login-destination'), findsOneWidget);
+    expect(onboardingCompleted, isTrue);
+  });
+
+  testWidgets('skip marks onboarding complete and jumps to the login route',
       (tester) async {
     tester.view.physicalSize = const Size(800, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -71,57 +118,15 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    // Page 0: premium intro
-    expect(find.text('YOUR PEOPLE. CLOSER.'), findsOneWidget);
-
-    await tester.tap(find.text('Show me groups'));
-    await tester.pumpAndSettle(const Duration(seconds: 1));
-
-    // Page 1: conversations demo
-    expect(find.text('Real conversations, no algorithms.'), findsOneWidget);
-
-    await tester.tap(find.text('See features'));
-    await tester.pumpAndSettle(const Duration(seconds: 1));
-
-    // Page 2: features showcase
-    expect(find.text("Everything you need, nothing you don't."), findsOneWidget);
-
-    await tester.tap(find.text('Personalize'));
-    await tester.pumpAndSettle(const Duration(seconds: 1));
-
-    // Page 3: personalization survey
-    expect(find.text('Make BRO yours.'), findsOneWidget);
-
-    // Finish on the last page -> auth entrance, then sign in.
-    await tester.tap(find.text("Let's go"));
-    await tester.pumpAndSettle(const Duration(seconds: 1));
-
-    expect(find.text('Sign In'), findsOneWidget);
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle(const Duration(seconds: 1));
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
 
     expect(find.text('login-destination'), findsOneWidget);
     expect(onboardingCompleted, isTrue);
   });
 
-  testWidgets('skip jumps straight to the login route', (tester) async {
-    tester.view.physicalSize = const Size(800, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
-
-    await tester.pumpWidget(_buildApp(disableAnimations: true));
-    await tester.pumpAndSettle();
-
-    final skipButton = find.text('Skip to sign in');
-    await tester.ensureVisible(skipButton);
-    await tester.pumpAndSettle();
-    await tester.tap(skipButton);
-    await tester.pumpAndSettle();
-
-    expect(find.text('login-destination'), findsOneWidget);
-  });
-
-  testWidgets('page dots expose labeled, tappable semantics', (tester) async {
+  testWidgets('page segments expose labeled, tappable semantics',
+      (tester) async {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
@@ -130,11 +135,24 @@ void main() {
     expect(find.bySemanticsLabel('Go to page 3 of 4'), findsOneWidget);
     expect(find.bySemanticsLabel('Go to page 4 of 4'), findsOneWidget);
 
-    // Tap last page dot
     await tester.tap(find.bySemanticsLabel('Go to page 4 of 4'));
     await tester.pumpAndSettle(const Duration(seconds: 1));
 
-    expect(find.text('Make BRO yours.'), findsOneWidget);
+    expect(find.text('Start with your people.'), findsOneWidget);
+  });
+
+  testWidgets('back button returns to the previous page', (tester) async {
+    await tester.pumpWidget(_buildApp(disableAnimations: true));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Back'), findsNothing);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('Your circle. Your rules.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('For the people who feel like home.'), findsOneWidget);
   });
 
   testWidgets('first-run route renders before animation completes',
@@ -142,12 +160,62 @@ void main() {
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
 
-    // With reduced motion the intro renders its headline immediately.
-    expect(find.text('YOUR PEOPLE. CLOSER.'), findsOneWidget);
+    expect(find.text('For the people who feel like home.'), findsOneWidget);
+  });
+
+  testWidgets('renders all pages without overflow on a compact Android viewport',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+    addTearDown(() => tester.view.resetDevicePixelRatio());
+
+    await tester.pumpWidget(_buildApp(disableAnimations: true));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await _walkThroughPages(tester);
+    expect(find.text('Start with your people.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renders all pages without overflow on a wide web viewport',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_buildApp(disableAnimations: true));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await _walkThroughPages(tester);
+    expect(find.text('Start with your people.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renders the flow in the dark theme', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      _buildApp(
+        disableAnimations: true,
+        theme: ThemeData.dark(useMaterial3: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('For the people who feel like home.'), findsOneWidget);
+    await _walkThroughPages(tester);
+    expect(find.text('Start with your people.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   group('onboarding persistence failure', () {
-    testWidgets('shows error and stays on onboarding when write fails (no redirect loop)',
+    testWidgets(
+        'shows error and stays on onboarding when write fails (no redirect loop)',
         (tester) async {
       SharedPreferencesStorePlatform.instance = _ThrowingSharedPreferencesStore();
 
@@ -156,12 +224,12 @@ void main() {
 
       await _walkThroughPages(tester);
 
-      // Tap "Let's go" on the final page -> markOnboardingComplete throws.
-      await tester.tap(find.text("Let's go"));
+      await tester.tap(find.text('Finish setup'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Could not save onboarding status'), findsOneWidget);
-      expect(find.text('Make BRO yours.'), findsOneWidget);
+      expect(find.textContaining('Could not save onboarding status'),
+          findsOneWidget);
+      expect(find.text('Start with your people.'), findsOneWidget);
       expect(find.text('login-destination'), findsNothing);
     });
 
@@ -174,19 +242,17 @@ void main() {
 
       await _walkThroughPages(tester);
 
-      // First attempt fails.
-      await tester.tap(find.text("Let's go"));
+      await tester.tap(find.text('Finish setup'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Could not save onboarding status'), findsOneWidget);
+      expect(find.textContaining('Could not save onboarding status'),
+          findsOneWidget);
 
-      // Reset the mock store (clears the throwing instance) and retry.
       SharedPreferences.setMockInitialValues({});
-      await tester.tap(find.text("Let's go"));
+      await tester.tap(find.text('Finish setup'));
       await tester.pumpAndSettle(const Duration(seconds: 1));
 
-      // Successful save shows the auth entrance, then sign in reaches login.
-      expect(find.text('Sign In'), findsOneWidget);
-      await tester.tap(find.text('Sign In'));
+      expect(find.text('Ready when you are.'), findsOneWidget);
+      await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle(const Duration(seconds: 1));
 
       expect(find.text('login-destination'), findsOneWidget);

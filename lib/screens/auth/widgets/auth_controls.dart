@@ -32,13 +32,18 @@ class AuthPrimaryButton extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(height / 2),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.32),
-            blurRadius: 22,
-            spreadRadius: 1,
-          ),
-        ],
+        boxShadow: enabled
+            ? [
+                BoxShadow(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.32),
+                  blurRadius: 22,
+                  spreadRadius: 1,
+                ),
+              ]
+            : const [],
       ),
       child: ElevatedButton(
         onPressed: enabled ? onPressed : null,
