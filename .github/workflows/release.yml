@@ -179,7 +179,7 @@ jobs:
                   ANDROID_BUILD_TOOLS=$(find "$BUILD_TOOLS" -name 'apksigner' -type f 2>/dev/null | head -1)
                 fi
               fi
-            
+            done
           fi
           if [ -n "$ANDROID_BUILD_TOOLS" ]; then
             echo "ANDROID_BUILD_TOOLS=$ANDROID_BUILD_TOOLS" >> $GITHUB_ENV
