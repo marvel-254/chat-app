@@ -25,7 +25,7 @@ try {
   assert.equal(beforeFix.allowed, false, 'reproduces public email lockout');
 
   await as('postgres');
-  await run(read('../migrations/20261227000000_auth_guard_remediation.sql'));
+  await run(read('../migrations/20270103000001_auth_guard_remediation.sql'));
   assert.equal(
     (await rows("select to_regclass('public.auth_guard') as relation_name"))[0]
       .relation_name,
