@@ -706,6 +706,14 @@ end $$;
 revoke all on public.supabase_config_status from public, anon;
 grant select on public.supabase_config_status to authenticated;
 
+-- The applied 20270103000001_auth_guard_remediation migration created these
+-- shims with a void return type (auth_guard_fail/auth_guard_reset) or a
+-- different signature; create or replace cannot change a return type, so drop
+-- them first and recreate below with the jsonb contract.
+drop function if exists public.auth_guard_check(p_email text);
+drop function if exists public.auth_guard_fail(p_email text);
+drop function if exists public.auth_guard_reset(p_email text);
+
 -- auth_guard_* compatibility shims: constant-allow/no-op so legacy test
 -- harnesses and any old client code that calls them cannot lock out or probe
 -- accounts. They are intentionally allowlisted for both roles.
