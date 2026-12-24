@@ -18,8 +18,14 @@ jobs:
       - name: Read version from pubspec.yaml
         id: version
         run: |
-          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
-          BUILD_NUMBER="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f2)"
+          VERSION_FULL="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
+          VERSION="${VERSION_FULL%%+*}"
+          BUILD_NUMBER="${VERSION_FULL##*+}"
+          if [[ "$BUILD_NUMBER" == "$VERSION_FULL" || ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            # No numeric build suffix in pubspec (e.g. '2.0.7'): fall back to a
+            # monotonic integer so Flutter does not reject the build number.
+            BUILD_NUMBER="${{ github.run_number }}"
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "Release version: $VERSION (build $BUILD_NUMBER)"

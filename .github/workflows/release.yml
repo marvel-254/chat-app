@@ -225,10 +225,15 @@ jobs:
           for apk in "${apks[@]}"; do
             echo "== Verifying $apk =="
             # apksigner must report a valid signature...
-            # build-tools 35 apksigner needs --enable-native-access on modern
-            # JDKs; without it verification can fail or emit incomplete output.
+            # --enable-native-access is only supported by newer apksigner builds
+            # (build-tools 36+); build-tools 35 (apksigner 0.9) rejects it, so
+            # add the flag only when the installed apksigner advertises it.
+            native_args=()
+            if "$APKSIGNER" verify --help 2>&1 | grep -q -- '--enable-native-access'; then
+              native_args=(--enable-native-access=ALL-UNNAMED)
+            fi
             if ! "$APKSIGNER" verify --verbose --print-certs \
-                 --enable-native-access=ALL-UNNAMED "$apk" > apksigner.out 2>&1; then
+                 ${native_args[@]+"${native_args[@]}"} "$apk" > apksigner.out 2>&1; then
               echo "::error::$apk failed signature verification"
               cat apksigner.out || true
               exit 1
