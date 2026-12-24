@@ -9,6 +9,9 @@
 -- column order for any positional consumers).
 -- ============================================================
 
+-- create or replace cannot change the OUT-table shape; drop and recreate.
+drop function if exists public.claim_bro_push();
+
 create or replace function public.claim_bro_push() returns table (
   id text, attempts int, token text, platform text, device_id uuid,
   recipient_id uuid, conversation_id uuid, source_id uuid, kind text,
