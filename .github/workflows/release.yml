@@ -175,10 +175,23 @@ jobs:
           set -euo pipefail
           : "${EXPECTED_CERT_FINGERPRINT:?missing RELEASE_CERT_FINGERPRINT secret}"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          # The runner's default build-tools (34.0.0) is too old to reliably
-          # verify APKs built with compileSdk 37 / AGP 9.x. Ensure a current
-          # build-tools and use its apksigner (the NEWEST, not the first glob match).
-          if ! ls "$SDK"/build-tools/35.0.0/apksigner >/dev/null 2>&1; then
+          # Prefer a recent build-tools whose apksigner can verify APKs built
+          # by AGP 9.x/compileSdk 37 and supports --enable-native-access.
+          # Try 37, then 36; fall back to 35 (apksigner 0.9) which verifies
+          # without the native-access flag (see the conditional below).
+          for bt in 37.0.0 36.0.0; do
+            if [[ -x "$SDK/build-tools/$bt/apksigner" ]]; then
+              : # already present
+              break
+            fi
+            if command -v sdkmanager >/dev/null 2>&1; then
+              yes | sdkmanager "build-tools;$bt" >/dev/null 2>&1 \
+                || "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;$bt" >/dev/null 2>&1 \
+                || true
+            fi
+            [[ -x "$SDK/build-tools/$bt/apksigner" ]] && break
+          done
+          if [[ ! -x "$SDK/build-tools/35.0.0/apksigner" ]]; then
             if command -v sdkmanager >/dev/null 2>&1; then
               yes | sdkmanager "build-tools;35.0.0" >/dev/null 2>&1 \
                 || "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" >/dev/null 2>&1 \
@@ -186,9 +199,11 @@ jobs:
             fi
           fi
           APKSIGNER=""
-          # Prefer an explicit current version, then the newest by version sort.
+          # Prefer the newest apksigner (37 -> 36 -> 35) so modern signature
+          # schemes and --enable-native-access are supported when available.
           for candidate in \
-            "$SDK/build-tools/35.0.0/apksigner" \
+            "$SDK/build-tools/37.0.0/apksigner" \
+            "$SDK/build-tools/36.0.0/apksigner" \
             $(ls -1d "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1) \
             "$(command -v apksigner 2>/dev/null || true)"; do
             if [[ -n "$candidate" && -x "$candidate" ]]; then
