@@ -111,10 +111,10 @@ create table if not exists public.group_topics (
   unread_count integer not null default 0,
   notification_preference text not null default 'all_messages'
     check (notification_preference in ('all_messages', 'mentions_only', 'replies_only', 'muted')),
-  // Plain uuid: the referenced message table (group_messages) is not created
-  // by any migration and is not read by the client, so we intentionally store
-  // the id without a foreign key to avoid a hard dependency on a table that
-  // may not exist in every environment.
+  -- Plain uuid: the referenced message table (group_messages) is not created
+  -- by any migration and is not read by the client, so we intentionally store
+  -- the id without a foreign key to avoid a hard dependency on a table that
+  -- may not exist in every environment.
   pinned_message_id uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
