@@ -14,6 +14,7 @@ create table if not exists public.group_announcements (
   media_path text check (media_path is null or char_length(media_path) <= 512),
   media_type text check (media_type is null or media_type in ('image', 'video', 'file')),
   pinned boolean not null default false,
+  read_by uuid[] not null default '{}',
   expires_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
