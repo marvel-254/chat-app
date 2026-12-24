@@ -167,7 +167,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           supabaseUrl,
           serviceKey,
           "groups",
-          { select: "id,name,description,avatar_url,privacy,member_count", id: `eq.${groupId}` },
+          { select: "id,name,description,avatar_path", id: `eq.${groupId}` },
         );
         if (!data) return null;
         const rows = JSON.parse(data);
@@ -274,7 +274,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           supabaseUrl,
           serviceKey,
           "groups",
-          { select: "id,name,description,avatar_url,privacy,member_count", id: `eq.${groupId}` },
+          { select: "id,name,description,avatar_path", id: `eq.${groupId}` },
         );
         if (!data) return null;
         const rows = JSON.parse(data);

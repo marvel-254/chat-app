@@ -39,7 +39,7 @@ class IncomingCallPoller {
     _router = router;
 
     _timer = Timer.periodic(
-      const Duration(seconds: 3),
+      const Duration(seconds: 10),
       (_) => unawaited(_pollIncoming()),
     );
   }

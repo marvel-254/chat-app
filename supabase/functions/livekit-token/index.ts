@@ -68,6 +68,9 @@ Deno.serve(async (request) => {
       .eq("id", body.callId)
       .maybeSingle();
     if (callError) return reply(500, { error: "Could not verify call" });
+    // Do not distinguish "no such call" from "blocked": both return the same
+    // generic response so a guessed callId cannot be used to probe whether a
+    // call exists.
     if (!callData) return reply(403, { error: "Call unavailable" });
     const call = callData as CallSessionAuthorizationRow;
 
@@ -86,6 +89,7 @@ Deno.serve(async (request) => {
       (callerBlocked.data?.length ?? 0) > 0 ||
       (calleeBlocked.data?.length ?? 0) > 0
     ) {
+      // Same generic response as "no such call": no existence signal.
       return reply(403, { error: "Call unavailable" });
     }
 
@@ -95,13 +99,16 @@ Deno.serve(async (request) => {
       Date.now(),
     );
     if (!authorizationDecision.allowed) {
-      return reply(403, {
-        error: authorizationDecision.reason === "not_accepted"
-          ? "Call has not been accepted"
-          : authorizationDecision.reason === "inactive"
-          ? "Call is no longer active"
-          : "Not a call participant",
+      // Non-participants get the same generic response as blocked/non-existent
+      // calls. Specific reasons are logged server-side only, never returned, so
+      // the endpoint cannot be used to enumerate calls.
+      const reason: string =
+        authorizationDecision.allowed ? "" : authorizationDecision.reason;
+      console.warn("livekit-token rejected caller", {
+        reason,
+        userId: userData.user.id,
       });
+      return reply(403, { error: "Call unavailable" });
     }
 
     const { data: reservation, error: reservationError } = await admin.rpc(

@@ -1526,8 +1526,33 @@ class Supa {
   }
 
   static Future<List<Map<String, dynamic>>> fetchConversationRows() async {
-    final res = await client.rpc('get_conversations_for_user');
-    return (res as List).cast<Map<String, dynamic>>();
+    // The group-aware RPC is the preferred source; the older name is the
+    // fallback for deploy windows before the migration is applied.
+    try {
+      final res = await client.rpc('get_all_conversations_for_user');
+      if (res is List) return res.cast<Map<String, dynamic>>();
+      return [];
+    } on PostgrestException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('not found') || msg.contains('pgrst202')) {
+        try {
+          final fallback = await client.rpc('get_conversations_for_user');
+          if (fallback is List) {
+            return fallback.cast<Map<String, dynamic>>();
+          }
+          return [];
+        } catch (fb) {
+          final fbMsg = fb.toString().toLowerCase();
+          if (!fbMsg.contains('not found') && !fbMsg.contains('pgrst202')) {
+            Sentry.captureException(Exception(
+                'fetchConversationRows fallback also failed: $fb'));
+          }
+          return [];
+        }
+      }
+      Sentry.captureException(Exception('fetchConversationRows failed: $e'));
+      rethrow;
+    }
   }
 
   /// Orders conversations so the most recent message (or update) appears first.

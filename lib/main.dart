@@ -122,8 +122,17 @@ Future<void> _initializeSentry() async {
 Future<void> _initializePush(Uri launchUri) async {
   try {
     await PushNotifications.initialize(launchUri: launchUri);
-  } catch (_) {
+  } catch (e) {
     debugPrint('Notifications could not start. Chat is still available.');
+    unawaited(
+      () async {
+        try {
+          await Sentry.captureException(
+            Exception('PushNotifications.initialize failed: $e'),
+          );
+        } catch (_) {}
+      }(),
+    );
   }
   try {
     // Per-conversation Android channels (Phase 2) so dynamic FCM
@@ -139,8 +148,19 @@ Future<void> _initializePush(Uri launchUri) async {
         // through PushNavigation; local handling arrives in Phase 3.
       },
     );
-  } catch (_) {
+  } catch (e) {
     debugPrint('Notification channels could not start. Push still works.');
+    // Channels are important for per-conversation push grouping on Android;
+    // surface the failure so it is not silently lost.
+    unawaited(
+      () async {
+        try {
+          await Sentry.captureException(
+            Exception('NotificationChannels.initialize failed: $e'),
+          );
+        } catch (_) {}
+      }(),
+    );
   }
 }
 

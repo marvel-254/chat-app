@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'supabase.dart';
 
 /// The user's notification intelligence preferences.
@@ -126,24 +124,11 @@ class NotificationPreferencesService {
       ...patch,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
-    // Persist nested maps as JSON text via jsonb columns automatically.
+    // The nested columns are jsonb; the supabase Dart client serializes
+    // Map<String, dynamic> to jsonb directly. Do NOT jsonEncode them here,
+    // or the jsonb stores a JSON string inside the JSON value (double
+    // encoding), which would break the -> operators used by the push policy.
     final payload = <String, dynamic>{...row};
-    if (patch.containsKey('quiet_hours')) {
-      payload['quiet_hours'] =
-          jsonEncode(patch['quiet_hours'] as Map<String, dynamic>);
-    }
-    if (patch.containsKey('priority_prefs')) {
-      payload['priority_prefs'] =
-          jsonEncode(patch['priority_prefs'] as Map<String, dynamic>);
-    }
-    if (patch.containsKey('per_conversation')) {
-      payload['per_conversation'] =
-          jsonEncode(patch['per_conversation'] as Map<String, dynamic>);
-    }
-    if (patch.containsKey('muted_conversations')) {
-      payload['muted_conversations'] =
-          jsonEncode(patch['muted_conversations'] as Map<String, dynamic>);
-    }
     await Supa.client.from(_table).upsert(payload);
     final reloaded = await load(userId);
     return reloaded;

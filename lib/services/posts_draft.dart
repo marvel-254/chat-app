@@ -64,7 +64,34 @@ abstract final class PostsDraftStore {
     }
   }
 
+  // Serializes saves/clears so concurrent auto-saves and a clear() cannot
+  // interleave: a new manifest must never be overwritten while another save
+  // is still deleting the blobs the old manifest references.
+  static Future<void> _lock = Future<void>.value();
+
+  static Future<T> _serialized<T>(Future<T> Function() body) {
+    final result = _lock.then((_) => body());
+    // Keep the chain alive even if a previous body failed.
+    _lock = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
   static Future<void> save({
+    required String caption,
+    required String visibility,
+    required String imageDescription,
+    required List<Uint8List> images,
+    required List<String> names,
+  }) =>
+      _serialized(() => _save(
+            caption: caption,
+            visibility: visibility,
+            imageDescription: imageDescription,
+            images: images,
+            names: names,
+          ));
+
+  static Future<void> _save({
     required String caption,
     required String visibility,
     required String imageDescription,
@@ -114,7 +141,10 @@ abstract final class PostsDraftStore {
     }
   }
 
-  static Future<void> clear() async {
+  static Future<void> clear() =>
+      _serialized(() => _clear());
+
+  static Future<void> _clear() async {
     final me = Supa.currentUser?.id;
     if (me == null) return;
     try {

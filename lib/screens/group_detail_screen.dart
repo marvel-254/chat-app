@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 
 import '../models/group.dart';
 import '../models/group_pulse_models.dart';
@@ -470,12 +471,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     String? mediaPath;
     String? mediaType;
 
-    // Show media picker
-    final mediaSelected = await showDialog<bool>(
+    // Show media picker (optional). Returns null when skipped/cancelled.
+    final mediaSelected = await showDialog<(String, String)?>(
       context: context,
-      builder: (context) => _AnnouncementMediaPicker(),
+      builder: (context) =>
+          _AnnouncementMediaPicker(groupId: widget.groupId),
     );
     if (!mounted) return;
+    if (mediaSelected != null) {
+      mediaPath = mediaSelected.$1;
+      mediaType = mediaSelected.$2;
+    }
 
     final saved = await showDialog<bool>(
       context: context,
@@ -502,7 +508,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 ),
                 maxLines: 5,
               ),
-              if (mediaSelected == true) ...[
+              if (mediaSelected != null) ...[
                 const SizedBox(height: 8),
                 ListTile(
                   leading: const Icon(Icons.image),
@@ -640,10 +646,71 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     descriptionController.dispose();
   }
 
-  /// Switch to a topic
+  /// Show a topic's details. Topics are standalone `group_topics` records
+  /// (not separate conversations), so we present a detail sheet rather than
+  /// pushing a nonexistent `/topic/:id` route.
   void _switchTopic(GroupTopic topic) {
-    // Navigate to topic-specific chat
-    context.push('/groups/${_group!.id}/topic/${topic.id}');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.tag, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '#${topic.name}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+              if (topic.description != null && topic.description!.isNotEmpty) ...
+              [
+                const SizedBox(height: 12),
+                Text(topic.description!),
+              ],
+              if (topic.pinnedMessageId != null) ...
+              [
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(Icons.push_pin, size: 16),
+                    const SizedBox(width: 6),
+                    const Text('Pinned message'),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Text('${topic.messageCount} messages'),
+                  if (topic.unreadCount > 0) ...[
+                    const SizedBox(width: 12),
+                    Text('• $topic.unreadCount unread'),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 20),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// Build the group header with pulse overview
@@ -1231,6 +1298,46 @@ class _EventCard extends StatelessWidget {
   }
 }
 
+// Renders an announcement's media thumbnail when available, or a neutral
+// icon otherwise.
+class _AnnouncementMedia extends StatelessWidget {
+  const _AnnouncementMedia({this.mediaPath, this.mediaType});
+
+  final String? mediaPath;
+  final String? mediaType;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = mediaPath?.trim();
+    final isImage = mediaType == 'image' &&
+        path != null &&
+        !path.startsWith('http://') &&
+        !path.startsWith('https://');
+    if (isImage) {
+      final url = Supa.client.storage
+          .from('avatars')
+          .getPublicUrl(path);
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          url,
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Icon(
+              Icons.notifications_active_outlined, size: 20),
+        ),
+      );
+    }
+    final icon = mediaType == 'video'
+        ? Icons.videocam_outlined
+        : mediaType == 'file'
+            ? Icons.insert_drive_file_outlined
+            : Icons.notifications_active_outlined;
+    return Icon(icon, size: 20);
+  }
+}
+
 /// A scrollable list of recent announcements with acknowledge state.
 class _AnnouncementsList extends StatelessWidget {
   const _AnnouncementsList({
@@ -1268,7 +1375,10 @@ class _AnnouncementsList extends StatelessWidget {
         for (final a in list.take(5))
           ListTile(
             dense: true,
-            leading: const Icon(Icons.notifications_active_outlined),
+            leading: _AnnouncementMedia(
+              mediaPath: a.mediaPath,
+              mediaType: a.mediaType,
+            ),
             title: Text(a.title ?? 'Announcement'),
             subtitle: Text(a.content, maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: TextButton(
@@ -1733,18 +1843,111 @@ class _UserPickerDialogState extends State<_UserPickerDialog> {
   }
 }
 
-/// Picks media to attach to a new announcement.
+// Picks media to attach to a new announcement and uploads it, returning
+// (storagePath, mediaType). Shows a simple dialog with Image/Video/File
+// options plus a Skip action. Returns null when the user cancels.
 class _AnnouncementMediaPicker extends StatefulWidget {
-  const _AnnouncementMediaPicker();
+  const _AnnouncementMediaPicker({required this.groupId});
+
+  final String groupId;
 
   @override
-  State<_AnnouncementMediaPicker> createState() => _AnnouncementMediaPickerState();
+  State<_AnnouncementMediaPicker> createState() =>
+      _AnnouncementMediaPickerState();
 }
 
-class _AnnouncementMediaPickerState extends State<_AnnouncementMediaPicker> {
-  // Placeholder picker: the announcement form handles media upload separately.
+class _AnnouncementMediaPickerState
+    extends State<_AnnouncementMediaPicker> {
+  bool _busy = false;
+
+  Future<(String, String)?> _pickAndUpload(ImageSource source,
+      {required bool isVideo}) async {
+    final picker = ImagePicker();
+    final XFile? file = isVideo
+        ? await picker.pickVideo(source: source)
+        : await picker.pickImage(source: source);
+    if (file == null) return null;
+    if (!mounted) return null;
+    setState(() => _busy = true);
+    try {
+      final bytes = await file.readAsBytes();
+      final ext = _extFor(file.path);
+      final path =
+          'announcements/${widget.groupId}/${DateTime.now().microsecondsSinceEpoch}-$ext';
+      await Supa.client.storage
+          .from('avatars')
+          .uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(
+          cacheControl: '3600',
+          contentType: _mimeFor(file.path),
+        ),
+      );
+      return (path, isVideo ? 'video' : 'image');
+    } catch (e) {
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not attach media: $e')),
+      );
+      return null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static String _extFor(String path) {
+    final m = RegExp(r'\.([A-Za-z0-9]+)$').firstMatch(path);
+    return m?.group(1)?.toLowerCase() ?? 'bin';
+  }
+
+  static String _mimeFor(String path) {
+    final e = path.toLowerCase();
+    if (e.endsWith('.png')) return 'image/png';
+    if (e.endsWith('.gif')) return 'image/gif';
+    if (e.endsWith('.webp')) return 'image/webp';
+    if (e.endsWith('.mp4')) return 'video/mp4';
+    if (e.endsWith('.mov')) return 'video/quicktime';
+    if (e.endsWith('.webm')) return 'video/webm';
+    return 'application/octet-stream';
+  }
+
+  Future<void> _open(ImageSource source, {required bool isVideo}) async {
+    final result = await _pickAndUpload(source, isVideo: isVideo);
+    if (!mounted) return;
+    Navigator.pop(context, result);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.shrink();
+    return AlertDialog(
+      title: const Text('Add media'),
+      content: _busy
+          ? const SizedBox(
+              height: 60,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.image_outlined),
+                  title: const Text('Photo'),
+                  onTap: () => _open(ImageSource.gallery, isVideo: false),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.videocam_outlined),
+                  title: const Text('Video'),
+                  onTap: () => _open(ImageSource.gallery, isVideo: true),
+                ),
+              ],
+            ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Skip'),
+        ),
+      ],
+    );
   }
 }

@@ -130,6 +130,16 @@ Deno.serve(async (request) => {
             (r) => (r.data?.[0] ?? null) as DeliveryHints | null,
             () => null,
           );
+          if (!hints) {
+            // The hints RPC/migration is missing or failing. We deliberately
+            // fail open (send) rather than drop every push, but surface it so
+            // the missing dependency is visible instead of silently bypassing
+            // mute suppression.
+            console.warn(
+              "BRO delivery hints unavailable (muting not enforced)",
+              { source_id: job.source_id },
+            );
+          }
           if (Date.parse(job.expires_at) <= Date.now()) outcome = "discarded";
           else if (hints && hints.muted && !hints.mention) {
             // Deterministic suppression: muted conversation, not a mention.
@@ -193,8 +203,10 @@ Deno.serve(async (request) => {
     }
     if (deliveries.length) console.info("BRO push batch", counts);
     return Response.json(counts);
-  } catch (_) {
-    console.error("BRO push worker unavailable");
+  } catch (err) {
+    // Log the real error so credential expiry, DB failures and payload bugs
+    // are distinguishable in the function logs instead of a generic 503.
+    console.error("BRO push worker failed", err instanceof Error ? err.stack : err);
     return Response.json({ error: "Worker unavailable" }, { status: 503 });
   }
 });
