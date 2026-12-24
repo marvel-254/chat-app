@@ -28,6 +28,13 @@ Future<void> _pumpCard(WidgetTester tester,
     VoidCallback? onShare,
     VoidCallback? onMore,
     ValueChanged<String>? onProfile}) async {
+  // Give the surface enough height that the whole card (media + engagement row)
+  // is on-screen, so taps hit-test. The card shows an indeterminate media
+  // skeleton when displayUrls is unresolved (a legitimate infinite loader), so
+  // use bounded pumps rather than pumpAndSettle.
+  tester.view.physicalSize = const Size(420, 1600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -45,10 +52,6 @@ Future<void> _pumpCard(WidgetTester tester,
       ),
     ),
   );
-  // Bounded pumps: the card shows an indeterminate media skeleton (a legitimate
-  // infinite loader) when displayUrls is unresolved, so pumpAndSettle would
-  // never settle. Two pumps let the layout settle for hit-testing; the static
-  // widgets asserted below don't depend on animations.
   await tester.pump();
   await tester.pump();
 }

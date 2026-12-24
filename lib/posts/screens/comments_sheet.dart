@@ -83,6 +83,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
   bool _hasMore = true;
   bool _submitting = false;
   Object? _error;
+  /// Composer-only submit/edit error, kept separate from [ _error ] (list load
+  /// errors) so a failed send doesn't replace the whole thread with an error.
+  Object? _composeError;
   int _count = 0;
   String? _cursorId;
   DateTime? _cursorCreated;
@@ -222,7 +225,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
         });
       } catch (e) {
         if (!_disposed && mounted) {
-          setState(() => _error = friendlyErrorMessage(e,
+          setState(() => _composeError = friendlyErrorMessage(e,
               fallback: "Couldn't edit your comment. Try again."));
         }
       } finally {
@@ -234,6 +237,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
     // Optimistic: clear the composer and append the created comment on success.
     _composer.clear();
     setState(() => _replyingTo = null);
+    _composeError = null;
     try {
       final created = await widget.submitComment(
         postId: widget.postId,
@@ -249,7 +253,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       }
     } catch (e) {
       if (!_disposed && mounted) {
-        setState(() => _error = friendlyErrorMessage(e,
+        setState(() => _composeError = friendlyErrorMessage(e,
             fallback: "Couldn't post your comment. Try again."));
         // Restore the composer text AND the reply target so a retry re-sends
         // to the same parent instead of silently publishing a top-level reply.
@@ -267,7 +271,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       _replyingToLabel = comment.authorLabel;
       _editingId = null;
     });
-    Focus.of(context).requestFocus();
+    FocusScope.of(context).requestFocus();
   }
 
   void _startEdit(PostComment comment) {
@@ -277,7 +281,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       _replyingToLabel = null;
       _composer.text = comment.content;
     });
-    Focus.of(context).requestFocus();
+    FocusScope.of(context).requestFocus();
   }
 
   void _cancelComposeContext() {
@@ -407,6 +411,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   /// Groups top-level comments with their direct replies (one level deep).
+  /// Replies get their reply-context (`↳ parent`) derived from the parent so a
+  /// reply that only carries `parentId` still renders its breadcrumb.
   List<_Thread> _threads() {
     final byId = {for (final c in _comments) c.id: c};
     final children = <String, List<PostComment>>{};
@@ -414,7 +420,15 @@ class _CommentsSheetState extends State<CommentsSheet> {
     for (final c in _comments) {
       final parentId = c.parentId;
       if (parentId != null && byId.containsKey(parentId)) {
-        children.putIfAbsent(parentId, () => []).add(c);
+        final parent = byId[parentId]!;
+        final enriched = (c.replyToUsername != null || c.replyToContent != null)
+            ? c
+            : c.copyWith(
+                replyToUserId: parent.userId,
+                replyToUsername: parent.authorLabel,
+                replyToContent: parent.content,
+              );
+        children.putIfAbsent(parentId, () => []).add(enriched);
       } else {
         roots.add(c);
       }
@@ -581,13 +595,13 @@ class _CommentsSheetState extends State<CommentsSheet> {
               ),
             ],
           ),
-          if (_error != null) ...[
+          if (_composeError != null) ...[
             const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    friendlyErrorMessage(_error, fallback: 'Try again.'),
+                    friendlyErrorMessage(_composeError, fallback: 'Try again.'),
                     style: TextStyle(color: scheme.error, fontSize: 12),
                   ),
                 ),

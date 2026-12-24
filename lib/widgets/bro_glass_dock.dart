@@ -314,67 +314,76 @@ class _DockItemState extends State<_DockItem> {
           width: widget.itemWidth,
           height: 62,
           child: Center(
-            child: AnimatedScale(
-              scale: pressScale,
-              duration: Duration(
-                  milliseconds: widget.reduceMotion ? 0 : 120),
-              curve: Curves.easeOut,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // Icon: animated swap between outlined/filled + tint.
-                      AnimatedSwitcher(
-                        duration: Duration(
-                            milliseconds: widget.reduceMotion ? 0 : 220),
-                        switchInCurve: Curves.easeOutBack,
-                        switchOutCurve: Curves.easeIn,
-                        transitionBuilder: (child, anim) => ScaleTransition(
-                          scale: Tween(begin: .7, end: 1.0).animate(anim),
-                          child: FadeTransition(opacity: anim, child: child),
-                        ),
-                        child: KeyedSubtree(
-                          key: ValueKey(widget.selected),
-                          child: IconTheme(
-                            data: IconThemeData(
-                              color: labelColor,
-                              size: 23,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 62),
+              child: AnimatedScale(
+                scale: pressScale,
+                duration: Duration(
+                    milliseconds: widget.reduceMotion ? 0 : 120),
+                curve: Curves.easeOut,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Icon: animated swap between outlined/filled + tint.
+                        AnimatedSwitcher(
+                          duration: Duration(
+                              milliseconds: widget.reduceMotion ? 0 : 220),
+                          switchInCurve: Curves.easeOutBack,
+                          switchOutCurve: Curves.easeIn,
+                          transitionBuilder: (child, anim) => ScaleTransition(
+                            scale: Tween(begin: .7, end: 1.0).animate(anim),
+                            child: FadeTransition(opacity: anim, child: child),
+                          ),
+                          child: KeyedSubtree(
+                            key: ValueKey(widget.selected),
+                            child: IconTheme(
+                              data: IconThemeData(
+                                color: labelColor,
+                                size: 22,
+                              ),
+                              child: BroNavIcon(widget.selected
+                                  ? widget.destination.selectedIcon
+                                  : widget.destination.icon),
                             ),
-                            child: BroNavIcon(widget.selected
-                                ? widget.destination.selectedIcon
-                                : widget.destination.icon),
                           ),
                         ),
-                      ),
-                      // Animated unread badge.
-                      if (widget.destination.badgeCount > 0)
-                        Positioned(
-                          right: -7,
-                          top: -3,
-                          child: _DockBadge(
-                            count: widget.destination.badgeCount,
-                            reduceMotion: widget.reduceMotion,
+                        // Animated unread badge.
+                        if (widget.destination.badgeCount > 0)
+                          Positioned(
+                            right: -7,
+                            top: -3,
+                            child: _DockBadge(
+                              count: widget.destination.badgeCount,
+                              reduceMotion: widget.reduceMotion,
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  AnimatedDefaultTextStyle(
-                    duration: Duration(
-                        milliseconds: widget.reduceMotion ? 0 : 180),
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: widget.selected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: labelColor,
-                      letterSpacing: .1,
+                      ],
                     ),
-                    child: Text(widget.destination.label),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    AnimatedDefaultTextStyle(
+                      duration: Duration(
+                          milliseconds: widget.reduceMotion ? 0 : 180),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: widget.selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: labelColor,
+                        letterSpacing: .1,
+                        height: 1.1,
+                      ),
+                      child: Text(
+                        widget.destination.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

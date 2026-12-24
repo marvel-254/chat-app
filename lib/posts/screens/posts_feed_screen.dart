@@ -122,7 +122,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 
   Future<void> _loadFirst() async {
-    _ensureCacheUser(_meId());
+    PostsApi.ensureCacheUser(_meId());
     final generation = ++_feedGeneration;
     setState(() {
       _error = null;
@@ -679,22 +679,24 @@ class _BuildLoadMoreContent extends StatelessWidget {
         ),
       );
     }
-    return const _LoadMoreButton();
+    return _LoadMoreButton(onLoadMore: onLoadMore);
   }
 }
 
 class _LoadMoreButton extends StatelessWidget {
-  const _LoadMoreButton();
+  const _LoadMoreButton({required this.onLoadMore});
+
+  final VoidCallback onLoadMore;
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 16),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
         child: TextButton.icon(
           onPressed: onLoadMore,
-          icon: Icon(Icons.expand_more),
-          label: Text('Load more'),
+          icon: const Icon(Icons.expand_more),
+          label: const Text('Load more'),
         ),
       ),
     );

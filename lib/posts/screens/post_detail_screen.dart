@@ -191,7 +191,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 return AppErrorState(
                   title: 'Post unavailable',
                   detail: friendlyErrorMessage(_error,
-                      fallback: 'It may have been removed or isn't visible to you.'),
+                      fallback: "It may have been removed or isn't visible to you."),
                   onRetry: _load,
                 );
               }

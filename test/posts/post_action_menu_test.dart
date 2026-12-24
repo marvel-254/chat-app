@@ -17,6 +17,11 @@ BroPost _post({String ownerId = 'u1'}) => BroPost(
 
 Future<void> _pumpMenu(WidgetTester tester,
     {required BroPost post, String? me}) async {
+  // Tall surface so the full (scrollable) action menu is laid out and its
+  // items are discoverable by the finder.
+  tester.view.physicalSize = const Size(800, 1600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: Builder(

@@ -40,14 +40,18 @@ abstract final class PostsApi {
     if (uri == null) return null;
     final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     final isBroHost =
+        uri.scheme == deepLinkScheme ||
         uri.host == Uri.parse(shareBaseUrl).host ||
         uri.host == deepLinkScheme ||
         uri.host == 'bro.omixsystems.store' ||
         uri.host.isEmpty;
     if (!isBroHost) return null;
     int index;
-    if (uri.scheme == deepLinkScheme && segments.first == 'post') {
-      index = 1;
+    if (uri.scheme == deepLinkScheme) {
+      // Custom scheme: `io.bro.chat://post/<uuid>` puts `post` in the HOST and
+      // the id in the path, so the id is the first path segment.
+      index = segments.isNotEmpty ? 0 : -1;
+      if (index == -1) return null;
     } else if (segments.length >= 2 && segments[0] == 'app' &&
         (segments[1] == 'posts' || segments[1] == 'post')) {
       index = 2;
@@ -90,7 +94,7 @@ abstract final class PostsApi {
     _cacheUserId = null;
   }
 
-  static void _ensureCacheUser(String? userId) {
+  static void ensureCacheUser(String? userId) {
     if (_cacheUserId != userId) {
       _mediaUrlCache.clear();
       _cacheUserId = userId;
@@ -104,7 +108,7 @@ abstract final class PostsApi {
     bool thumbnail = true,
   }) async {
     final user = _currentUserId();
-    _ensureCacheUser(user);
+    ensureCacheUser(user);
     final out = <String?>[];
     for (final m in media) {
       final key = '${thumbnail ? 'thumb' : 'full'}:${m.path}';

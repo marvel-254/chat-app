@@ -36,8 +36,8 @@ class PostHeader extends StatefulWidget {
 }
 
 class _PostHeaderState extends State<PostHeader> {
-  late bool _following;
-  late bool _resolved;
+  bool _following = false;
+  bool _resolved = false;
   bool _busy = false;
 
   @override
@@ -140,21 +140,6 @@ class _PostHeaderState extends State<PostHeader> {
               ],
             ),
           ),
-          if (author.imageDescription != null && author.imageDescription!.isNotEmpty)
-            Tooltip(
-              message: 'Image description: ' + author.imageDescription!,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 4, top: 2, bottom: 2),
-                child: Text(
-                  author.imageDescription!,
-                  style: TextStyle(
-                    color: PostsTokens.muted(context),
-                    fontSize: 11,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ),
           if (widget.showFollow && (_resolved || _busy))
             _FollowPill(
               following: _following,
@@ -182,7 +167,7 @@ class _PostHeaderState extends State<PostHeader> {
     if (d.inDays < 7) return '${d.inDays}d';
     return '${dt.toLocal().day}/${dt.toLocal().month}/${dt.toLocal().year}';
   }
-
+}
 
 class _FollowPill extends StatelessWidget {
   const _FollowPill({
@@ -227,5 +212,4 @@ class _FollowPill extends StatelessWidget {
       ),
     );
   }
-}
 }

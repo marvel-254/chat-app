@@ -92,6 +92,12 @@ The posts feature is **substantially implemented** with a clean architecture (RP
 ### Phase 4 — Low Priority
 11. **Skeleton loading states** — Add skeleton for "Load more" CTA and empty states. **(Completed: `_BuildLoadMoreContent` + `_LoadMoreButton`)**
 12. **Character limit display** — Show remaining characters while typing in composer.
+
+13. **Link preview unfurling** — When pasting a URL in the composer, show title/description/image preview (via `LinkPreviewService`). _(Implemented: `lib/services/link_preview_service.dart`, `lib/posts/screens/post_composer_screen.dart)_
+
+14. **Analytics tracking infrastructure** — `AnalyticsService` with SharedPreferences tracking post views, reactions, saves, comments. _(Implemented: `lib/services/analytics_service.dart)_
+
+15. **Extended character limit for premium** — 5000 chars for premium subscribers (store in prefs or Supabase).
 13. **Desktop layout refinements** — Two-column resize handles, comments scroll sync.
 14. **Post link preview** — URL unfurling when pasting in composer.
 

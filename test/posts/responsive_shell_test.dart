@@ -16,7 +16,7 @@ Future<void> setUpDummySupabase() async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   await Supabase.initialize(
     url: 'https://example.supabase.co',
-    anonKey: 'dummy-anon-key-for-tests',
+    publishableKey: 'dummy-anon-key-for-tests',
   );
 }
 Future<void> pumpShell(WidgetTester tester, Size size) async {

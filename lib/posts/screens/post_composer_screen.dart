@@ -10,6 +10,8 @@ import '../../models/post.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
 import '../../services/posts_draft.dart';
+import '../../services/link_preview_service.dart';
+import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../widgets/cached_image.dart';
 import '../posts_theme.dart';
@@ -59,6 +61,18 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   String? _submittedFingerprint;
   bool _disposed = false;
   StorageRetryController? _cancelController;
+
+  String? _meId() {
+    try {
+      return Supa.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Link preview state
+  LinkPreview? _urlPreview;
+  bool _isFetchingPreview = false;
 
   bool get _isEdit => widget.editPost != null;
 
@@ -142,6 +156,25 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
       _visibility = 'everyone';
       _restoredDraftAt = null;
       _error = null;
+    });
+  }
+
+  Future<void> _fetchLinkPreview() async {
+    final text = _caption.text.trim();
+    if (text.isEmpty) return;
+
+    // Find first URL in caption
+    final uriRegExp = RegExp(r'https?://[^\s]+');
+    final match = uriRegExp.firstMatch(text);
+    if (match == null) return;
+
+    setState(() => _isFetchingPreview = true);
+    final url = match.group(0) ?? '';
+    final preview = await LinkPreviewService.instance.fetch(url, userId: _meId());
+    if (!mounted || _disposed) return;
+    setState(() {
+      _urlPreview = preview;
+      _isFetchingPreview = false;
     });
   }
 
@@ -395,7 +428,9 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                 children: [
                   if (edit != null) ...[
                     _ExistingMediaPreview(
-                        media: edit.media, displayUrls: _editUrls),
+                      media: edit.media,
+                      displayUrls: _editUrls,
+                    ),
                     const SizedBox(height: 12),
                   ] else if (_images.isNotEmpty) ...[
                     _ImageGrid(
@@ -422,6 +457,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                     onChanged: (_) {
                       setState(() {});
                       _scheduleDraftSave();
+                      _fetchLinkPreview();
                     },
                     decoration: InputDecoration(
                       hintText: 'Write a caption…',
@@ -433,6 +469,11 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                         color: PostsTokens.muted(context),
                       ),
                     ),
+                  ),
+                  _LinkPreviewDisplay(
+                    urlPreview: _urlPreview,
+                    isFetching: _isFetchingPreview,
+                    onRefresh: _fetchLinkPreview,
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -503,13 +544,12 @@ class _CharCounter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final percentage = (max - remaining).toDouble() / max;
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Text(
         '',
         style: TextStyle(
-          color: remaining <= 100 ? Colors.error : color,
+          color: remaining <= 100 ? Colors.red : color,
           fontSize: 11,
           height: 1.2,
         ),
@@ -520,7 +560,9 @@ class _CharCounter extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 // Pure validation (unit-tested)
-// ---------------------------------------------------------------------------abstract final class ComposerValidation {
+// ---------------------------------------------------------------------------
+
+class ComposerValidation {
   @visibleForTesting
   static String? validate({
     required int imageCount,
@@ -646,8 +688,7 @@ class _ImageGrid extends StatelessWidget {
     return ReorderableListView.builder(
       scrollDirection: Axis.horizontal,
       buildDefaultDragHandles: false,
-      onReorderItem: (oldI, newI) =>
-          onMove(oldI, newI > oldI ? newI - 1 : newI),
+      onReorderItem: (oldI, newI) => onMove(oldI, newI > oldI ? newI - 1 : newI),
       padding: const EdgeInsets.only(bottom: 8),
       itemCount: images.length + (showAdd ? 1 : 0),
       itemBuilder: (context, i) {
@@ -776,7 +817,9 @@ class _VisibilityPicker extends StatelessWidget {
         DropdownButton<String>(
           value: value,
           isDense: true,
-          onChanged: enabled ? (v) => v != null ? onChanged(v) : null : null,
+          onChanged: enabled
+              ? (v) => v != null ? onChanged(v) : null
+              : null,
           items: const [
             DropdownMenuItem(value: 'everyone', child: Text('Everyone')),
             DropdownMenuItem(value: 'followers', child: Text('Followers')),
@@ -813,6 +856,99 @@ class _ErrorBanner extends StatelessWidget {
           ),
           if (onRetry != null)
             TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Link preview display in composer
+// ---------------------------------------------------------------------------
+
+class _LinkPreviewDisplay extends StatelessWidget {
+  const _LinkPreviewDisplay({
+    required this.urlPreview,
+    required this.isFetching,
+    required this.onRefresh,
+  });
+
+  final LinkPreview? urlPreview;
+  final bool isFetching;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    if (urlPreview == null || urlPreview!.title.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final color = Theme.of(context).colorScheme.primary;
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          // Preview image (if available)
+          if (urlPreview!.imageUrl.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.network(
+                urlPreview!.imageUrl,
+                width: 40,
+                height: 40,
+                fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Icon(
+                  Icons.link,
+                  size: 40,
+                  color: PostsTokens.muted(context),
+                ),
+              ),
+            ),
+          const SizedBox(width: 8),
+          // Text preview
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  urlPreview!.title,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  maxLines: 1,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  urlPreview!.description,
+                  style: TextStyle(
+                    color: PostsTokens.muted(context),
+                    fontSize: 10,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          if (isFetching)
+            const Padding(
+              padding: EdgeInsets.only(left: 4),
+              child: SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
         ],
       ),
     );

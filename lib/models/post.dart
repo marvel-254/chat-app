@@ -308,6 +308,9 @@ class PostComment {
     int? reactionCount,
     String? myReaction,
     bool clearMyReaction = false,
+    String? replyToUserId,
+    String? replyToUsername,
+    String? replyToContent,
   }) =>
       PostComment(
         id: id,

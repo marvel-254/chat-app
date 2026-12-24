@@ -50,7 +50,7 @@ Widget _host({
 
 void main() {
   group('BroGlassDock rendering', () {
-    testWidgets('renders four destinations with labels and icons on Android',
+    testWidgets('renders the dock destinations with labels and icons on Android',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -68,9 +68,9 @@ void main() {
       expect(find.text('Groups'), findsOneWidget);
       expect(find.text('Calls'), findsOneWidget);
       expect(find.text('Updates'), findsOneWidget);
-      // Custom icon language in use.
-      // Five primary destinations: Chats, Groups, Posts, Calls, Updates.
-      expect(find.byType(BroNavIcon), findsNWidgets(5));
+      // HomeNavBar exposes six destinations: Chats, Groups, Notifications,
+      // Posts, Calls, Updates.
+      expect(find.byType(BroNavIcon), findsNWidgets(6));
     });
 
     testWidgets('dock respects reduced motion (no spring, instant state)',
