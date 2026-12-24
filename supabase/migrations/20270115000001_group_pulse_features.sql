@@ -210,7 +210,7 @@ create function public.acknowledge_group_announcement(
   p_announcement_id text
 ) returns void language sql security definer as $$
   update public.group_announcements set read_by = read_by || array[auth.uid()]
-  where id = p_announcement_id;
+  where id::text = p_announcement_id;
 $$;
 
 -- Create group event
@@ -256,7 +256,7 @@ create function public.set_event_rsvp(
   update public.group_events set 
     -- Store RSVP in a future dedicated table or metadata
     updated_at = now()
-  where id = p_event_id;
+  where id::text = p_event_id;
 $$;
 
 -- Create group topic
