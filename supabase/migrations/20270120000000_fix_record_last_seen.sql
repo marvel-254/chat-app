@@ -17,4 +17,4 @@ end;
 $$;
 
 -- Grant execution
-grant execute on public.record_last_seen to authenticated;
+grant execute on function public.record_last_seen() to authenticated;
