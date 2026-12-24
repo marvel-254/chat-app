@@ -39,20 +39,20 @@ create policy "conversations for user with privacy"
           -- Enforce photo_visibility from profiles
           exists (
             select 1 from public.profiles p
-            where p.user_id = s.user_id
+            where p.id = s.user_id
               and (p.photo_visibility = 'everyone'
                 or (p.photo_visibility = 'contacts' and exists (
                   select 1 from public.conversation_participants cp2
-                  where cp2.conversation_id = s.conversation_id
+                  where cp2.conversation_id = conversation_participants.conversation_id
                     and cp2.user_id = auth.uid()
                 ))
                 or (p.photo_visibility = 'followers' and exists (
                   select 1 from public.user_follows f
-                  where f.followed_id = p.user_id and f.follower_id = auth.uid()
+                  where f.followed_id = p.id and f.follower_id = auth.uid()
                 ))
                 or (p.photo_visibility = 'close_friends' and exists (
                   select 1 from public.close_friend_members c
-                  where c.owner_id = p.user_id and c.friend_id = auth.uid()
+                  where c.owner_id = p.id and c.friend_id = auth.uid()
                 ))
               )
           )
@@ -60,20 +60,20 @@ create policy "conversations for user with privacy"
           -- Enforce status_visibility from profiles
           exists (
             select 1 from public.profiles p
-            where p.user_id = s.user_id
+            where p.id = s.user_id
               and (p.status_visibility = 'everyone'
                 or (p.status_visibility = 'contacts' and exists (
                   select 1 from public.conversation_participants cp2
-                  where cp2.conversation_id = s.conversation_id
+                  where cp2.conversation_id = conversation_participants.conversation_id
                     and cp2.user_id = auth.uid()
                 ))
                 or (p.status_visibility = 'followers' and exists (
                   select 1 from public.user_follows f
-                  where f.followed_id = p.user_id and f.follower_id = auth.uid()
+                  where f.followed_id = p.id and f.follower_id = auth.uid()
                 ))
                 or (p.status_visibility = 'close_friends' and exists (
                   select 1 from public.close_friend_members c
-                  where c.owner_id = p.user_id and c.friend_id = auth.uid()
+                  where c.owner_id = p.id and c.friend_id = auth.uid()
                 ))
               )
           )
@@ -81,20 +81,20 @@ create policy "conversations for user with privacy"
           -- Enforce about_visibility from profiles
           exists (
             select 1 from public.profiles p
-            where p.user_id = s.user_id
+            where p.id = s.user_id
               and (p.about_visibility = 'everyone'
                 or (p.about_visibility = 'contacts' and exists (
                   select 1 from public.conversation_participants cp2
-                  where cp2.conversation_id = s.conversation_id
+                  where cp2.conversation_id = conversation_participants.conversation_id
                     and cp2.user_id = auth.uid()
                 ))
                 or (p.about_visibility = 'followers' and exists (
                   select 1 from public.user_follows f
-                  where f.followed_id = p.user_id and f.follower_id = auth.uid()
+                  where f.followed_id = p.id and f.follower_id = auth.uid()
                 ))
                 or (p.about_visibility = 'close_friends' and exists (
                   select 1 from public.close_friend_members c
-                  where c.owner_id = p.user_id and c.friend_id = auth.uid()
+                  where c.owner_id = p.id and c.friend_id = auth.uid()
                 ))
               )
           )
