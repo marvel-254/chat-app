@@ -595,8 +595,8 @@ as $$
       where h.user_id = p_viewer and h.post_id = p.id
     )
     and (p_before is null
-      or c.created_at < p_before
-      or (c.created_at = p_before and (p_before_id is null or c.id < p_before_id)))
+      or c.created_at > p_before
+      or (c.created_at = p_before and (p_before_id is null or c.id > p_before_id)))
   order by c.created_at asc, c.id asc
   limit least(greatest(p_limit, 1), 100)
 $$;

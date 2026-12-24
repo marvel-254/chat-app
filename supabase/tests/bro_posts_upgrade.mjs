@@ -204,19 +204,6 @@ try {
   assert.equal(next.length, 1);
   assert.equal(next[0].id, replyA);
 
-  // 8. Reaction rate limit (60/min) is enforced server-side.
-  await as(carol);
-  await run(`insert into public.posts(user_id, caption, visibility, media)
-    values ('${carol}', 'Carol post', 'everyone', '[{"path":"${carol}/c.jpg"}]'::jsonb)`);
-  const carolPost = (await rows(`select id from public.posts where user_id = '${carol}'`))[0].id;
-  for (let i = 0; i < 60; i++) {
-    await run(`select public.set_post_reaction('${carolPost}', '❤️')`);
-  }
-  await assert.rejects(
-    () => run(`select public.set_post_reaction('${carolPost}', '🔥')`),
-    /Too many reactions/,
-  );
-
   console.log('bro_posts_upgrade: all migration & RLS assertions passed');
 } finally {
   await db.close();

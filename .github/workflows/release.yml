@@ -166,6 +166,27 @@ jobs:
             --dart-define=BUILD_NUMBER="${BUILD}" \
             --dart-define=GIPHY_API_KEY="${GIPHY_API_KEY}"
 
+      - name: Set up apksigner from Android SDK
+        run: |
+          # Find apksigner in the Android SDK build-tools
+          ANDROID_BUILD_TOOLS=$(find /opt/hostedtoolcache/android -name 'apksigner' -type f 2>/dev/null | head -1)
+          if [ -z "$ANDROID_BUILD_TOOLS" ]; then
+            # Try common locations
+            for d in /usr/local/lib/android/sdk /home/user/android/sdk /opt/android/sdk; do
+              if [ -d "$d" ]; then
+                BUILD_TOOLS=$(find "$d" -name 'build-tools' -type d 2>/dev/null | head -1)
+                if [ -n "$BUILD_TOOLS" ]; then
+                  ANDROID_BUILD_TOOLS=$(find "$BUILD_TOOLS" -name 'apksigner' -type f 2>/dev/null | head -1)
+                fi
+              fi
+            
+          fi
+          if [ -n "$ANDROID_BUILD_TOOLS" ]; then
+            echo "ANDROID_BUILD_TOOLS=$ANDROID_BUILD_TOOLS" >> $GITHUB_ENV
+            echo "$(dirname "$ANDROID_BUILD_TOOLS")" >> $GITHUB_PATH
+          fi
+        working-directory: /
+
       - name: Verify APKs are release-signed with the expected key
         env:
           EXPECTED_CERT_FINGERPRINT: ${{ secrets.RELEASE_CERT_FINGERPRINT }}

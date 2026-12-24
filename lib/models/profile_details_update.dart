@@ -27,9 +27,9 @@ Map<String, dynamic> profileDetailsUpdatePayload({
   if (readReceiptsEnabled != null) {
     updates['read_receipts_enabled'] = readReceiptsEnabled;
   }
-  if (clearDefaultMessageExpiry) {
-    updates['default_message_expiry'] = null;
-  } else if (defaultMessageExpiry != null) {
+  // Only set default_message_expiry when explicitly provided (not when clearing)
+  // This prevents null from overwriting the stored default with '0 seconds'
+  if (defaultMessageExpiry != null) {
     updates['default_message_expiry'] = _intervalLiteral(defaultMessageExpiry);
   }
   if (clearAutoLockTimer) {
