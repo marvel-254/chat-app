@@ -104,11 +104,14 @@ export function createUpstashClient(
     };
   }
 
-  async function execute(command: string[]) {
+  async function execute(command: (string | number)[]) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, {
+      // Narrow the closure-captured url/token to string (guaranteed by the
+      // isConfigured guard above) so fetch() accepts it.
+      const redisUrl: string = url as string;
+      const res = await fetch(redisUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -137,7 +140,7 @@ export function createUpstashClient(
       return execute(["GET", key]);
     },
     async set(key: string, value: string, ttlSeconds: number) {
-      const args = ["SET", key, value];
+      const args: (string | number)[] = ["SET", key, value];
       if (ttlSeconds && ttlSeconds > 0) args.push("EX", Math.ceil(ttlSeconds));
       const r = await execute(args);
       return r === "OK";

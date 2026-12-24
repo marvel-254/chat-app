@@ -7,9 +7,21 @@ export type Delivery = {
   recipient_id: string;
   conversation_id: string;
   source_id: string;
+  sender_id?: string | null;
   kind: "message" | "incoming_call" | "missed_call" | "friendship_reminder";
   expires_at: string;
+  content?: string;
 };
+
+// Per-delivery push hints from public.bro_delivery_hints(category, priority,
+// mention, muted). Used to route channel/priority and to honour mute.
+export type DeliveryHints = {
+  category: string;
+  priority: number;
+  mention: boolean;
+  muted: boolean;
+};
+
 export function classify(
   status: number,
   body: unknown,
@@ -24,6 +36,7 @@ export function classify(
   if ([401, 408, 429].includes(status) || status >= 500) return "retry";
   return "discarded";
 }
+
 export function retryDelay(
   attempt: number,
   retryAfter: string | null,
@@ -40,52 +53,83 @@ export function retryDelay(
     seconds || 0,
   );
 }
+
 const messages = {
   message: "You have a new message.",
   incoming_call: "You have an incoming call.",
   missed_call: "You missed a call.",
   friendship_reminder: "A friendship anniversary is today.",
 };
-export function payload(job: Delivery, now = Date.now()) {
-  const call = job.kind === "incoming_call" || job.kind === "missed_call";
+
+const isCall = (kind: Delivery["kind"]) =>
+  kind === "incoming_call" || kind === "missed_call";
+
+/**
+ * Map delivery hints + kind to the notification channel and FCM priority.
+ * Category wins (calls -> bro_calls, mentions -> bro_mentions, everything
+ * else -> bro_messages); calls are always HIGH priority.
+ */
+export function deliveryPolicy(hints: DeliveryHints, call: boolean) {
+  let channelId = "bro_messages";
+  if (call) channelId = "bro_calls";
+  else if (hints.category === "mention") channelId = "bro_mentions";
+  return { channelId, priority: call || hints.category === "mention" ? "HIGH" : "NORMAL" };
+}
+
+export function payload(
+  job: Delivery,
+  hints: DeliveryHints = { category: "dm", priority: 300, mention: false, muted: false },
+  now: number = Date.now(),
+) {
+  const call = isCall(job.kind);
   const eventTag = `${job.kind}-${job.source_id}`;
   const body = messages[job.kind];
   const ttl = Math.max(0, Math.ceil((Date.parse(job.expires_at) - now) / 1000));
+  const { channelId, priority } = deliveryPolicy(hints, call);
+  // Category/priority are routing metadata only — never include the sender or
+  // message content in the push payload (content is sent separately/derived).
+  const data = {
+    kind: job.kind,
+    conversation_id: job.conversation_id,
+    recipient_user_id: job.recipient_id,
+    event_id: eventTag,
+    category: hints.category,
+    priority_hint: String(hints.priority),
+    ...(call ? { call_id: job.source_id, actions: "answer,decline" } : { message_id: job.source_id }),
+    expires_at: job.expires_at,
+  } as Record<string, string | undefined> & {
+    kind: Delivery["kind"];
+    conversation_id: string;
+    recipient_user_id: string;
+    event_id: string;
+    category: string;
+    priority_hint: string;
+    expires_at: string;
+    call_id?: string;
+    message_id?: string;
+    actions?: string;
+  };
   return {
     token: job.token,
-    data: {
-      kind: job.kind,
-      conversation_id: job.conversation_id,
-      recipient_user_id: job.recipient_id,
-      event_id: eventTag,
-      ...(call ? { call_id: job.source_id } : { message_id: job.source_id }),
-      expires_at: job.expires_at,
-    },
+    data,
     ...(job.platform === "web"
       ? { webpush: { headers: { TTL: String(ttl) } } }
       : {
         notification: { title: "BRO", body },
         android: {
-          priority: call ? "HIGH" : "NORMAL",
+          priority,
           ttl: `${ttl}s`,
           notification: {
             tag: eventTag,
             visibility: "PRIVATE",
-            // Phase 2: per-conversation channels. The client pre-creates
-            // `bro_conv_<id>` on conversation load; calls keep the shared
-            // high-priority channel. Messages to unregistered channels fall
-            // back to the app's default channel on the device.
-            channel_id: call
-              ? "bro_calls"
-              : `bro_conv_${job.conversation_id}`,
+            channel_id: channelId,
             // Collapse messages per conversation while keeping calls distinct.
             ...(call
-              ? {}
+              ? { sound: "default" }
               : {
-                  group: job.conversation_id,
-                  groupSummary: "New messages",
-                }),
-            ...(call ? { sound: "default" } : {}),
+                group: job.conversation_id,
+                groupSummary: "New messages",
+              }),
           },
         },
         apns: {

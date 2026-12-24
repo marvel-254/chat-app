@@ -11,6 +11,7 @@ import {
   createMetrics,
   snapshot,
   namespacePolicy,
+  cacheFromEnv,
   type CacheFacade,
   type UpstashClient,
 } from "./cache_core.ts";
