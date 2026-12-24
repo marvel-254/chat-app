@@ -719,6 +719,9 @@ as $$
   select jsonb_build_object('allowed', true, 'attempts', 0, 'locked', false);
 $$;
 
+-- The 20270103000001_auth_guard_remediation migration created a void-returning
+-- auth_guard_fail, so drop it first; create or replace cannot change return type.
+drop function if exists public.auth_guard_fail(p_email text);
 create or replace function public.auth_guard_fail(p_email text)
 returns jsonb
 language sql
