@@ -1,25 +1,59 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart' as app_colors;
 import 'home_nav_bar.dart';
+import '../widgets/bro_ambient_background.dart';
 import '../screens/navigation/nav_sidebar.dart';
 
-/// Shared responsive frame for authenticated BRO surfaces.
+/// Screen type resolver for ambient background configuration.
+ScreenType _screenTypeForNavIndex(int navIndex, BuildContext context) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  // Map nav indices to screen types
+  // 0 = Chats, 1 = Groups, 2 = Posts, 3 = Calls, 4 = Updates
+  switch (navIndex) {
+    case 0:
+      return ScreenType.chats;
+    case 1:
+      return ScreenType.groups;
+    case 2:
+      return ScreenType.posts;
+    case 3:
+      return ScreenType.calls;
+    case 4:
+      return ScreenType.updates;
+    default:
+      return ScreenType.chats;
+  }
+}
+
+/// Scheduler-based reduced motion check.
+bool _reducedMotionOf(BuildContext context) {
+  final platformDispatcher = SchedulerBinding.instance.platformDispatcher;
+  return platformDispatcher.reduceMotion ?? false;
+}
+
+/// Premium ambient background system for BRO surfaces.
 ///
-/// Android and narrow windows (< 600 px) get a native app bar plus bottom
-/// dock. Tablets (600–959 px) get a compact 76 px navigation rail, and desktop
-/// windows (>= 960 px) get the full 240 px sidebar and workspace header.
-class ResponsiveAppShell extends StatelessWidget {
-  const ResponsiveAppShell({
+/// Applies four-layer ambient design across all screen sizes and layouts.
+/// Uses [BroAmbientBackground] beneath the content area, with screen-specific
+/// configurations that preserve readability and support the glassmorphic UI.
+class BroAmbientShell extends StatelessWidget {
+  /// Creates an ambient shell widget.
+  ///
+  /// [title] and [subtitle] are displayed in the workspace header when applicable.
+  /// [body] is the main content widget for the current screen.
+  /// [navIndex] maps to a [ScreenType] for ambient configuration.
+  /// [showBottomNavigation] controls whether the bottom dock is visible.
+  const BroAmbientShell({
     super.key,
     required this.title,
-    required this.navIndex,
     required this.body,
+    required this.navIndex,
     this.subtitle,
     this.actions = const <Widget>[],
     this.floatingActionButton,
     this.leading,
     this.showBottomNavigation = true,
-    this.backgroundColor = app_colors.bg,
+    this.backgroundColor,
   });
 
   final String title;
@@ -30,20 +64,45 @@ class ResponsiveAppShell extends StatelessWidget {
   final Widget? floatingActionButton;
   final Widget? leading;
   final bool showBottomNavigation;
-  final Color backgroundColor;
+  final Color? backgroundColor;
 
-  static const tabletBreakpoint = app_colors.adaptiveBreakpoint;
-  static const desktopBreakpoint = app_colors.desktopBreakpoint;
+  ScreenType _getScreenType() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Map nav indices to screen types
+    // 0 = Chats, 1 = Groups, 2 = Posts, 3 = Calls, 4 = Updates
+    switch (navIndex) {
+      case 0:
+        return ScreenType.chats;
+      case 1:
+        return ScreenType.groups;
+      case 2:
+        return ScreenType.posts;
+      case 3:
+        return ScreenType.calls;
+      case 4:
+        return ScreenType.updates;
+      default:
+        return ScreenType.chats;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final screenType = _getScreenType();
+    final reducedMotion = _reducedMotionOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = backgroundColor ??
+        (isDark
+            ? app_colors.BroAmbientTokens.baseSurfaceDark
+            : app_colors.BroAmbientTokens.baseSurfaceLight);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final sizeClass =
             app_colors.screenSizeClassForWidth(constraints.maxWidth);
         if (sizeClass == app_colors.ScreenSizeClass.compact) {
           return Scaffold(
-            backgroundColor: backgroundColor,
+            backgroundColor: Colors.transparent,
             appBar: AppBar(
               leading: leading,
               title: Text(title),
@@ -51,7 +110,12 @@ class ResponsiveAppShell extends StatelessWidget {
             ),
             body: Column(
               children: [
-                Expanded(child: body),
+                Expanded(
+                  child: BroAmbientBackground(
+                    screenType: screenType,
+                    reducedMotion: reducedMotion,
+                  ),
+                ),
               ],
             ),
             floatingActionButton: floatingActionButton,
@@ -67,7 +131,7 @@ class ResponsiveAppShell extends StatelessWidget {
             : const EdgeInsets.fromLTRB(24, 0, 24, 24);
 
         return Scaffold(
-          backgroundColor: backgroundColor,
+          backgroundColor: Colors.transparent,
           body: Row(
             children: [
               NavSidebar(compact: isTablet, collapsible: !isTablet),
@@ -89,7 +153,11 @@ class ResponsiveAppShell extends StatelessWidget {
                           child: SizedBox.expand(
                             child: Padding(
                               padding: contentPadding,
-                              child: body,
+                              // Ambient background wraps the content area
+                              child: BroAmbientBackground(
+                                screenType: screenType,
+                                reducedMotion: reducedMotion,
+                              ),
                             ),
                           ),
                         ),

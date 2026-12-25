@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../navigation/app_destinations.dart';
 import '../services/nav_badges.dart';
 import '../ui/motion.dart';
-import 'bro_glass_dock.dart';
 import 'bro_nav_icons.dart';
+import 'bro_glass_dock.dart';
 
 /// The compact-width primary navigation bar.
 ///
@@ -58,13 +58,6 @@ class _HomeNavBarState extends State<HomeNavBar> {
                 selectedIcon: BroNavIcons.groupsFilled,
                 route: AppNav.groupsRoute,
                 badgeCount: badges.pendingGroupInvites,
-              ),
-              BroDockDestination(
-                label: 'Notifications',
-                icon: BroNavIcons.notifications,
-                selectedIcon: BroNavIcons.notificationsFilled,
-                route: AppNav.notificationsRoute,
-                badgeCount: badges.unreadNotifications,
               ),
               BroDockDestination(
                 label: 'Posts',

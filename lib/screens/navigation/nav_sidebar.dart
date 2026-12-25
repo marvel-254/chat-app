@@ -98,6 +98,13 @@ class _NavSidebarState extends State<NavSidebar> {
         route: '/status',
       ),
       (
+        icon: BroNavIcons.notifications,
+        selectedIcon: BroNavIcons.notificationsFilled,
+        label: 'Notifications',
+        selected: location.startsWith('/notifications'),
+        route: '/notifications',
+      ),
+      (
         icon: BroNavIcons.settings,
         selectedIcon: BroNavIcons.settingsFilled,
         label: 'Settings',

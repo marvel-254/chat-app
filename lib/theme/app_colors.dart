@@ -19,20 +19,7 @@ const darkOnVolt = Color(0xFF000000); // text on lime accents (WCAG AA: 14.9:1)
 const adaptiveBreakpoint = 600.0;
 const desktopBreakpoint = 960.0;
 
-/// Width at which chats/groups switch to nav + list + detail panes.
-const desktopWideBreakpoint = 1200.0;
-
-/// Responsive layout tiers for Android/mobile, tablet, and desktop web views.
-enum ScreenSizeClass { compact, tablet, desktop }
-
-/// Returns the [ScreenSizeClass] for a given viewport or layout [width].
-ScreenSizeClass screenSizeClassForWidth(double width) {
-  if (width >= desktopBreakpoint) return ScreenSizeClass.desktop;
-  if (width >= adaptiveBreakpoint) return ScreenSizeClass.tablet;
-  return ScreenSizeClass.compact;
-}
-
-/// #284: Centralized status palette - single source of truth for status gradients
+// #284: Centralized status palette - single source of truth for status gradients
 /// Derived from brand colours (volt, slate) not hardcoded hex
 class StatusPalette {
   // Wash gradients for status composer - subtle brand-tinted backgrounds
@@ -53,6 +40,41 @@ class StatusPalette {
   ];
 }
 
+/// #285: BRO Ambient Background System — layered visual design tokens.
+///
+/// These tokens support the BroAmbientBackground widget which provides
+/// premium, futuristic ambient lighting across all screens. The system uses
+/// four layers: base surface, ambient lighting, atmospheric depth, and texture.
+///
+/// Important visual restrictions (enforced by the widget):
+/// - No excessive neon, large glowing circles, rainbow gradients, busy wallpaper
+/// - No constantly moving background animations, heavy photographic backgrounds
+/// - Bright backgrounds that reduce text contrast are prohibited
+///
+/// The intended appearance is sophisticated ambient lighting, not a gaming dashboard.
+abstract class BroAmbientTokens {
+  // Layer 1: Base surface - deep charcoal/navy foundation
+  static const baseSurfaceDark = Color(0xFF14151B);
+  static const baseSurfaceLight = Color(0xFFF8F9FA);
+
+  // Layer 2: Ambient lighting - carefully positioned soft lime illumination
+  // Used sparingly around selected screen edges, navigation surfaces, and focal points
+  static const ambientLime = Color(0xFFFFF6C3); // very pale lime for subtle glow
+  static const ambientLimeDark = Color(0xFFFFF3B0);
+  static const accentLime = Color(0xFFD4FF00); // primary accent (volt)
+
+  // Layer 3: Atmospheric depth - slate-blue and cool charcoal tones
+  // Subtle gradients and blurred abstract shapes creating depth without wallpaper
+  static const atmosphericCool = Color(0xFF2A343F); // cool slate-blue
+  static const atmosphericCharcoal = Color(0xFF1E2127);
+  static const subtleGradientStart = Color(0xFF1A1C1B);
+  static const subtleGradientEnd = Color(0xFF15161A);
+
+  // Layer 4: Texture - very subtle grain to prevent flat feeling
+  // Lightweight, should not introduce expensive rendering operations
+  static const textureOverlay = Color(0xFF000000); // used with very low alpha
+}
+
 const chatBackgroundOptions = <(String, String, List<Color>)>[
   ('default', 'Night', [bg, surfaceLow]),
   ('ocean', 'Ocean', [Color(0xFF102438), Color(0xFF0D1724)]),
@@ -60,74 +82,3 @@ const chatBackgroundOptions = <(String, String, List<Color>)>[
   ('plum', 'Plum', [Color(0xFF2A1D35), Color(0xFF191521)]),
   ('ember', 'Ember', [Color(0xFF34221B), Color(0xFF1D1715)]),
 ];
-
-class P {
-  // Dark theme (default) - existing values
-  static const bg = Color(0xFF121318);
-  static const surface = Color(0xFF1E1F25);
-  static const surfaceHigh = Color(0xFF292A2F);
-  static const surfaceLow = Color(0xFF0D0E13);
-  static const border = Color(0xFF3A3D42); // #282: neutral slate
-  static const text = Color(0xFFE3E1E9);
-  static const muted = Color(0xFF9CA3AF); // #282: neutral slate-400
-  static const success = Color(0xFF22C55E);
-  static const primary = Color(0xFFD4FF00);
-  static const volt = Color(0xFFD4FF00);
-  static const darkOnAccent = Color(0xFF000000); // WCAG AA: 14.9:1 on volt
-  static const error = Color(0xFFFF5252); // standard red for error states
-
-  // #283: Semantic colour tokens
-  static const warning = Color(0xFFF59E0B); // amber-500
-  static const info = Color(0xFF3B82F6); // blue-500
-
-  // Light theme palette
-  static const lightBg = Color(0xFFF8F9FA);
-  static const lightSurface = Color(0xFFFFFFFF);
-  static const lightSurfaceHigh = Color(0xFFF1F3F5);
-  static const lightSurfaceLow = Color(0xFFE9ECEF);
-  static const lightBorder = Color(0xFFDEE2E6);
-  static const lightText = Color(0xFF1A1A2E);
-  static const lightMuted = Color(0xFF6C757D);
-  static const lightSuccess = Color(0xFF198754);
-  static const lightPrimary = Color(0xFFD4FF00);
-  static const lightVolt = Color(0xFFD4FF00);
-  static const lightOnVolt =
-      Color(0xFF000000); // pure black on volt for contrast
-  static const lightError = Color(0xFFDC3545);
-}
-
-/// Resolves BRO's active component corner radius from the current ThemeData.
-///
-/// `applyAppearanceTheme` writes the user's chosen corner radius into
-/// `cardTheme.shape`, so reading it back here keeps every chat surface
-/// (search bar, composer, tiles, banners) on the same token instead of each
-/// component hand-tuning its own radius. Falls back to 16 when the shape is
-/// not a rounded-rectangle border.
-double componentRadius(BuildContext context) {
-  final shape = Theme.of(context).cardTheme.shape;
-  if (shape is RoundedRectangleBorder &&
-      shape.borderRadius is BorderRadius) {
-    final radius = shape.borderRadius as BorderRadius;
-    return radius.topLeft.x;
-  }
-  return 16;
-}
-
-BoxDecoration chatCanvas(String name, {String? imageUrl}) {
-  if (imageUrl != null) {
-    return BoxDecoration(
-        image: DecorationImage(
-      image: cachedImageProvider(imageUrl),
-      fit: BoxFit.cover,
-      colorFilter: ColorFilter.mode(
-          Colors.black.withValues(alpha: 0.28), BlendMode.darken),
-    ));
-  }
-  final option = chatBackgroundOptions.firstWhere((entry) => entry.$1 == name,
-      orElse: () => chatBackgroundOptions.first);
-  return BoxDecoration(
-      gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: option.$3));
-}

@@ -8,24 +8,24 @@ abstract final class AppNav {
   static const int posts = 2;
   static const int calls = 3;
   static const int status = 4;
-  static const int notifications = 5;
 
-  static const int count = 6;
+  static const int count = 5;
 
   static const String chatsRoute = '/conversations';
   static const String groupsRoute = '/groups';
   static const String postsRoute = '/posts';
   static const String callsRoute = '/recent-calls';
   static const String statusRoute = '/status';
-  static const String notificationsRoute = '/notifications';
 
+  /// Generates the route path for a given [AppNav] index.
+  ///
+  /// This is the source of truth for navigation routing. The [HomeNavBar]
+  /// and [NavSidebar] should use these indices in the same order.
   static String routeFor(int index) => switch (index) {
         chats => chatsRoute,
         groups => groupsRoute,
         posts => postsRoute,
         calls => callsRoute,
         status => statusRoute,
-        notifications => notificationsRoute,
         _ => chatsRoute,
       };
-}
