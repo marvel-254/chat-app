@@ -1,5 +1,13 @@
+-- ============================================================
 -- Fix get_conversations_for_user RPC to enforce privacy columns
+-- and use SECURITY DEFINER helper to avoid RLS recursion (42P17)
+-- ============================================================
+-- NOTE: Self-referencing EXISTS on conversation_participants causes
+-- infinite recursion. Use is_conversation_member() (SECURITY DEFINER)
+-- from 20261110000000_peer_identity_co_participants.sql instead.
+
 drop policy if exists "conversations for user with privacy" on public.conversation_participants;
+
 create policy "conversations for user with privacy"
   on public.conversation_participants for select to authenticated
   using (
@@ -13,11 +21,7 @@ create policy "conversations for user with privacy"
           or
           -- Contacts statuses visible to conversation participants
           s.privacy = 'contacts'
-          and exists (
-            select 1 from public.conversation_participants cp
-            where cp.conversation_id = conversation_participants.conversation_id
-              and cp.user_id = auth.uid()
-          )
+          and public.is_conversation_member(conversation_participants.conversation_id)
           or
           -- Followers statuses visible to followers
           s.privacy = 'followers'
@@ -41,11 +45,8 @@ create policy "conversations for user with privacy"
             select 1 from public.profiles p
             where p.id = s.user_id
               and (p.photo_visibility = 'everyone'
-                or (p.photo_visibility = 'contacts' and exists (
-                  select 1 from public.conversation_participants cp2
-                  where cp2.conversation_id = conversation_participants.conversation_id
-                    and cp2.user_id = auth.uid()
-                ))
+                or (p.photo_visibility = 'contacts'
+                and public.is_conversation_member(conversation_participants.conversation_id))
                 or (p.photo_visibility = 'followers' and exists (
                   select 1 from public.user_follows f
                   where f.followed_id = p.id and f.follower_id = auth.uid()
@@ -62,11 +63,8 @@ create policy "conversations for user with privacy"
             select 1 from public.profiles p
             where p.id = s.user_id
               and (p.status_visibility = 'everyone'
-                or (p.status_visibility = 'contacts' and exists (
-                  select 1 from public.conversation_participants cp2
-                  where cp2.conversation_id = conversation_participants.conversation_id
-                    and cp2.user_id = auth.uid()
-                ))
+                or (p.status_visibility = 'contacts'
+                and public.is_conversation_member(conversation_participants.conversation_id))
                 or (p.status_visibility = 'followers' and exists (
                   select 1 from public.user_follows f
                   where f.followed_id = p.id and f.follower_id = auth.uid()
@@ -83,11 +81,8 @@ create policy "conversations for user with privacy"
             select 1 from public.profiles p
             where p.id = s.user_id
               and (p.about_visibility = 'everyone'
-                or (p.about_visibility = 'contacts' and exists (
-                  select 1 from public.conversation_participants cp2
-                  where cp2.conversation_id = conversation_participants.conversation_id
-                    and cp2.user_id = auth.uid()
-                ))
+                or (p.about_visibility = 'contacts'
+                and public.is_conversation_member(conversation_participants.conversation_id))
                 or (p.about_visibility = 'followers' and exists (
                   select 1 from public.user_follows f
                   where f.followed_id = p.id and f.follower_id = auth.uid()

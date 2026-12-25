@@ -1,0 +1,13 @@
+-- ============================================================
+-- Seed data for local development
+-- ============================================================
+--
+-- This file is executed after migrations during `supabase db reset`.
+-- Add seed data here that is needed for local development.
+-- Keep it idempotent: safe to run multiple times.
+--
+-- Example (commented out):
+-- -- Insert a test user
+-- INSERT INTO public.profiles (id, username)
+-- VALUES ('00000000-0000-0000-0000-000000000001', 'testuser')
+-- ON CONFLICT DO NOTHING;

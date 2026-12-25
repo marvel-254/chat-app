@@ -235,16 +235,15 @@ create policy "Users can insert own status views"
   with check (viewer_id = (select auth.uid()));
 
 -- conversation_participants - consolidated policies
+-- NOTE: Do NOT use EXISTS that self-references conversation_participants
+-- as this causes RLS recursion (42P17 error). Use the SECURITY DEFINER helper
+-- from 20261110000000_peer_identity_co_participants.sql instead.
 drop policy if exists "Users can view conversation participants" on public.conversation_participants;
 create policy "Users can view conversation participants"
   on public.conversation_participants for select
   using (
     user_id = (select auth.uid())
-    or exists (
-      select 1 from public.conversation_participants cp
-      where cp.conversation_id = conversation_participants.conversation_id
-        and cp.user_id = (select auth.uid())
-    )
+    or public.is_conversation_member(conversation_id)
   );
 
 -- ============================================================

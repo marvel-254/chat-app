@@ -16,24 +16,41 @@ abstract final class AuthArt {
   static const mascot = 'assets/images/prop_mascot.webp';
 
   /// Onboarding 1 — the people you talk to.
+  /// @deprecated Use [OnboardingArt] vector illustrations instead. Asset removed from
+  /// pubspec.yaml to reduce bundle size. Kept for widget test backwards compat.
+  @Deprecated('Use OnboardingArt vector illustrations; asset not bundled')
   static const chat = 'assets/images/prop_chat.webp';
 
   /// Onboarding 2 — your circle.
+  /// @deprecated Use [OnboardingArt] vector illustrations instead. Asset removed from
+  /// pubspec.yaml to reduce bundle size. Kept for widget test backwards compat.
+  @Deprecated('Use OnboardingArt vector illustrations; asset not bundled')
   static const circle = 'assets/images/prop_circle.webp';
 
   /// Onboarding 3 — quick and personal.
+  /// @deprecated Use [OnboardingArt] vector illustrations instead. Asset removed from
+  /// pubspec.yaml to reduce bundle size. Kept for widget test backwards compat.
+  @Deprecated('Use OnboardingArt vector illustrations; asset not bundled')
   static const bolt = 'assets/images/prop_bolt.webp';
 
   /// NEW — Onboarding Speed screen (wireframe node_2456217720577495032).
+  /// @deprecated Asset removed from pubspec.yaml.
+  @Deprecated('Asset not bundled')
   static const chatNew = 'assets/images/prop_chat-6446be.webp';
 
   /// NEW — Onboarding Security screen (wireframe node_17879720348077935101).
+  /// @deprecated Asset removed from pubspec.yaml.
+  @Deprecated('Asset not bundled')
   static const boltNew = 'assets/images/prop_bolt-e7a7c6.webp';
 
   /// NEW — Onboarding Circle screen (wireframe node_12127719344789721653).
+  /// @deprecated Asset removed from pubspec.yaml.
+  @Deprecated('Asset not bundled')
   static const circleNew = 'assets/images/prop_circle-20ee51.webp';
 
   /// NEW — BRO logo for Onboarding Block Permissions screen.
+  /// @deprecated Asset removed from pubspec.yaml.
+  @Deprecated('Asset not bundled')
   static const logo = 'assets/images/bro_logo-ec9050.png';
 
   /// width / height for each render, so a prop keeps its proportions.

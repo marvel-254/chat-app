@@ -6,7 +6,6 @@ import '../posts/screens/desktop_posts_screen.dart';
 import '../posts/screens/posts_feed_screen.dart';
 import '../posts/screens/post_composer_screen.dart';
 import '../posts/screens/post_detail_screen.dart';
-import '../services/posts.dart';
 
 /// Route seam for BRO Posts.
 ///
