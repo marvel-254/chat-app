@@ -33,6 +33,7 @@ Future<void> _savePng(WidgetTester tester, String filename) async {
     final image = await boundary.toImage();
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     final file = File('docs/navigation-redesign/screenshots/$filename');
+    file.parent.createSync(recursive: true);
     file.writeAsBytesSync(bytes!
         .buffer
         .asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
@@ -156,12 +157,13 @@ Widget _androidShell({
     unreadChats: badges.isNotEmpty ? badges[0] : 0,
     pendingGroupInvites: badges.length > 1 ? badges[1] : 0,
     missedCalls: badges.length > 2 ? badges[2] : 0,
+    unreadNotifications: badges.length > 3 ? badges[3] : 0,
   ));
   return _themeWrap(
     light: light,
     child: ResponsiveAppShell(
-      title: 'Chats',
-      subtitle: 'Your conversations and new contacts',
+      title: AppNav.destination(index).label,
+      subtitle: index == AppNav.calls ? 'Your recent calls' : 'Your conversations and new contacts',
       navIndex: index,
       body: const _FakeChatsBody(),
     ),
@@ -191,7 +193,7 @@ void main() {
     await tester.pumpWidget(RepaintBoundary(
       key: _boundaryKey,
       child: _androidShell(
-          index: AppNav.calls, badges: [3, 2, 1, 0]),
+          index: AppNav.calls, badges: [3, 2, 1, 4]),
     ));
     await _savePng(tester, '02_dock_dark_calls_badges.png');
   });

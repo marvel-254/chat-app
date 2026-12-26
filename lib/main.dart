@@ -51,6 +51,8 @@ import 'screens/settings/friendship_timeline_screen.dart';
 import 'routes/settings_routes.dart';
 import 'routes/notification_routes.dart';
 import 'routes/posts_routes.dart';
+import 'navigation/app_destinations.dart';
+import 'navigation/app_navigation_shell.dart';
 import 'services/app_boot_bridge.dart';
 
 // Set the restart callback so auth_gate.dart can restart the app without importing BroApp
@@ -65,6 +67,8 @@ void _setupAuthGateCallback() {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Keep pushed detail URLs and browser back aligned with the visible route.
+  if (kIsWeb) GoRouter.optionURLReflectsImperativeAPIs = true;
 
   // Initialize Logfire telemetry (non-blocking)
   bootstrapLogfireTelemetry();
@@ -290,13 +294,10 @@ final _router = GoRouter(
       path: '/onboarding',
       builder: (_, __) => const onboarding.OnboardingScreen(),
     ),
-    GoRoute(path: '/circles', redirect: (_, __) => '/groups'),
-    GoRoute(path: '/groups', builder: (_, __) => const GroupsScreen()),
-    GoRoute(
-      path: '/groups/:groupId',
-      builder: (_, state) =>
-          GroupDetailScreen(groupId: state.pathParameters['groupId']!),
-    ),
+    GoRoute(path: '/circles', redirect: (_, __) => AppNav.groupsRoute),
+    GoRoute(path: '/bestie', redirect: (_, __) => AppNav.chatsRoute),
+    GoRoute(path: '/explore', redirect: (_, __) => AppNav.chatsRoute),
+    GoRoute(path: '/post/:postId', redirect: (_, state) => '/posts/${state.pathParameters['postId']}'),
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
     GoRoute(
       path: '/reset-password',
@@ -316,52 +317,52 @@ final _router = GoRouter(
       path: '/auth/callback',
       builder: (_, __) => const AuthCallbackScreen(),
     ),
-    GoRoute(
-      path: '/conversations',
-      builder: (_, __) => const ConversationListScreen(),
-    ),
-    GoRoute(path: '/bestie', redirect: (_, __) => '/conversations'),
-    GoRoute(
-      path: '/suggest-friends',
-      builder: (_, __) => const SuggestFriendsScreen(),
-    ),
-    GoRoute(path: '/status', builder: (_, __) => const StatusScreen()),
-    GoRoute(path: '/explore', redirect: (_, __) => '/conversations'),
-    GoRoute(
-      path: '/status/new',
-      builder: (_, state) => StatusComposerScreen(
-        initialSource: state.uri.queryParameters['source'],
-      ),
-    ),
-    GoRoute(
-      path: '/status/view/:userId',
-      builder: (_, state) => StatusViewerScreen(
-        userId: state.pathParameters['userId']!,
-        peerUserIds: switch (state.extra) {
-          final List list => list.whereType<String>().toList(),
-          _ => const <String>[],
-        },
-      ),
-    ),
-    GoRoute(
-      path: '/status/insights/:statusId',
-      builder: (_, state) => StatusInsightsScreen(
-        statusId: state.pathParameters['statusId']!,
-        ownerUserId: state.uri.queryParameters['owner'],
-      ),
+    StatefulShellRoute.indexedStack(
+      builder: (_, __, shell) => AppNavigationShell(navigationShell: shell),
+      branches: [
+        StatefulShellBranch(routes: [
+          GoRoute(path: AppNav.chatsRoute, builder: (_, __) => const ConversationListScreen()),
+          GoRoute(path: '/chat/:conversationId', builder: (_, state) => ChatScreen(
+            key: ValueKey(state.pathParameters['conversationId']),
+            conversationId: state.pathParameters['conversationId']!,
+            initialPeer: state.extra is Profile ? state.extra as Profile : null,
+          )),
+          GoRoute(path: '/suggest-friends', builder: (_, __) => const SuggestFriendsScreen()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: AppNav.groupsRoute, builder: (_, __) => const GroupsScreen(), routes: [
+            GoRoute(path: ':groupId', builder: (_, state) =>
+              GroupDetailScreen(key: ValueKey(state.pathParameters['groupId']),
+                groupId: state.pathParameters['groupId']!)),
+          ]),
+        ]),
+        StatefulShellBranch(routes: [buildPostsRoute()]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: AppNav.callsRoute, builder: (_, state) => RecentCallsScreen(
+            key: ValueKey(state.uri),
+            highlight: PushMessageTarget.isId(state.uri.queryParameters['id'])
+              ? state.uri.queryParameters['id'] : null,
+          )),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: AppNav.statusRoute, builder: (_, __) => const StatusScreen(), routes: [
+            GoRoute(path: 'new', builder: (_, state) => StatusComposerScreen(
+              initialSource: state.uri.queryParameters['source'])),
+            GoRoute(path: 'view/:userId', builder: (_, state) => StatusViewerScreen(
+              key: ValueKey(state.pathParameters['userId']),
+              userId: state.pathParameters['userId']!,
+              peerUserIds: state.extra is List
+                ? (state.extra as List).whereType<String>().toList()
+                : const <String>[])),
+            GoRoute(path: 'insights/:statusId', builder: (_, state) => StatusInsightsScreen(
+              key: ValueKey(state.pathParameters['statusId']),
+              statusId: state.pathParameters['statusId']!, ownerUserId: state.uri.queryParameters['owner'])),
+          ]),
+        ]),
+      ],
     ),
     ...buildSettingsRoutes(),
     ...buildNotificationRoutes(),
-    ...buildPostsRoutes(),
-    GoRoute(
-      path: '/recent-calls',
-      builder: (_, state) => RecentCallsScreen(
-        key: ValueKey(state.uri),
-        highlight: PushMessageTarget.isId(state.uri.queryParameters['id'])
-            ? state.uri.queryParameters['id']
-            : null,
-      ),
-    ),
     GoRoute(
       path: '/call/:conversationId',
       redirect: (context, state) =>
@@ -388,20 +389,15 @@ final _router = GoRouter(
       },
     ),
     GoRoute(
-      path: '/chat/:conversationId',
-      builder: (_, state) => ChatScreen(
-        conversationId: state.pathParameters['conversationId']!,
-        initialPeer: state.extra is Profile ? state.extra as Profile : null,
-      ),
-    ),
-    GoRoute(
       path: '/profile/:userId',
       builder: (_, state) =>
-          UserProfileScreen(userId: state.pathParameters['userId']!),
+          UserProfileScreen(key: ValueKey(state.pathParameters['userId']),
+            userId: state.pathParameters['userId']!),
     ),
     GoRoute(
       path: '/friendship-timeline/:userId',
       builder: (_, state) => FriendshipTimelineScreen(
+        key: ValueKey(state.pathParameters['userId']),
         peerId: state.pathParameters['userId']!,
         peer: state.extra is Profile ? state.extra as Profile : null,
       ),

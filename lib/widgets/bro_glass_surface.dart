@@ -1,227 +1,133 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart' as app_colors;
-import '../ui/motion.dart';
+import 'bro_ambient_background.dart';
 
-/// Premium glassmorphic surface component for BRO navigation and content areas.
-///
-/// A reusable glass surface with frosted blur, subtle gradient, and
-/// decorative border that embodies the BRO premium visual identity.
-/// Designed for use in navigation bars, tab bars, conversation cards,
-/// and any area requiring a glass aesthetic.
-///
-/// The glass effect uses a combination of:
-/// - [ blur ]: Frosted glass blur ( Gaussian blur via [backdropFilter] )
-/// - [ gradient ]: Subtle gradient for depth without harsh edges
-/// - [ border ]: Decorative border with low opacity for definition
-/// - [ shadow ]: Minimal elevation shadow for lift
+/// Bounded glass for chrome and overlays, never for ordinary message content.
+/// The fallback is opaque, not invisible, when blur is disabled or unavailable.
 class BroGlassSurface extends StatelessWidget {
-  /// Creates a glassmorphic surface.
-  ///
-  /// [color] is the surface color underneath the glass effect. If null,
-  /// the widget uses the theme's surface color with a slight tint.
-  /// [blurSigma] controls the blur radius for the frosted effect.
-  /// [borderRadius] defines the rounded corners.
-  /// [borderWidth] and [borderColor] define the decorative border.
-  /// [enableShadow] adds a subtle elevation shadow.
   const BroGlassSurface({
     super.key,
+    this.child,
     this.color,
-    this.blurSigma = 12.0,
-    this.borderRadius = 20.0,
-    this.borderWidth = 0.0,
-    this.borderColor = Colors.white12,
+    this.blurSigma = app_colors.BroAmbientTokens.glassBlur,
+    this.borderRadius = 20,
+    this.borderWidth = 1,
+    this.borderColor,
+    this.borderOpacity = 1,
     this.enableShadow = true,
-    this opacity = 0.3,
+    this.shadowIntensity = app_colors.BroAmbientTokens.shadowIntensity,
+    this.opacity = app_colors.BroAmbientTokens.glassOpacity,
+    this.fallbackOpacity = app_colors.BroAmbientTokens.glassFallbackOpacity,
     this.useThemeTint = true,
+    this.padding = EdgeInsets.zero,
+    this.performanceMode = false,
+    this.enableBlur = true,
   });
 
-  /// Surface color underneath the glass. If null, theme-provided.
+  final Widget? child;
   final Color? color;
-
-  /// Blur sigma for frosted glass effect. Higher = more blur, softer.
   final double blurSigma;
-
-  /// Corner radius for the glass surface.
   final double borderRadius;
-
-  /// Decorative border width.
   final double borderWidth;
-
-  /// Decorative border color (low opacity by default).
-  final Color borderColor;
-
-  /// Whether to enable the subtle shadow.
+  final Color? borderColor;
+  final double borderOpacity;
   final bool enableShadow;
-
-  /// Overall opacity of the glass surface (0.0 = transparent, 1.0 = opaque).
+  final double shadowIntensity;
   final double opacity;
-
-  /// Whether to apply the theme's surface tint.
+  final double fallbackOpacity;
   final bool useThemeTint;
-
-  /// Returns the glass backdrop filter blur matrix.
-  Matrix4 _buildBlurMatrix() {
-    // Gaussian approximation using a 3x3 kernel scaled by sigma
-    final sigma = blurSigma.clamp(1.0, 50.0);
-    // Simple approximation: increase kernel size with sigma
-    final kernelSize = sigma.ceil().toInt().clamp(3, 25);
-    final offset = kernelSize / 2;
-    return Matrix4.diagonal3Values(1, 1, 1)
-      ..translate(offset, offset, 0);
-  }
+  final EdgeInsetsGeometry padding;
+  final bool performanceMode;
+  final bool enableBlur;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceColor = color ?? _resolveSurfaceColor(context);
-    final effectiveOpacity = opacity.clamp(0.0, 1.0);
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
+    final low = performanceMode || BroAmbientBackground.lowPerformanceOf(context);
+    final blur = enableBlur && !low && !highContrast && blurSigma > 0;
+    final base = color ?? (useThemeTint ? theme.colorScheme.surface : Colors.transparent);
+    final effectiveOpacity = !blur || highContrast
+        ? (highContrast ? 0.98 : fallbackOpacity.clamp(0.82, 1.0))
+        : opacity.clamp(0.0, 1.0);
+    final edge = borderColor ?? (dark ? Colors.white : Colors.black);
+    final edgeOpacity = borderColor == null
+        ? (highContrast ? 0.70 : (dark ? 0.13 : 0.16))
+        : (edge.a * borderOpacity).clamp(0.0, 1.0);
+    final radius = BorderRadius.circular(borderRadius);
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        color: base.withValues(alpha: effectiveOpacity),
+        borderRadius: radius,
+        border: borderWidth > 0
+            ? Border.all(color: edge.withValues(alpha: edgeOpacity), width: borderWidth)
+            : null,
+      ),
+      child: Padding(padding: padding, child: child),
+    );
 
-    // Shadow elevation
-    final shadowColor = enableShadow
-        ? Colors.black.withValues(alpha: isDark ? 0.4 : 0.15)
-        : Colors.transparent;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: Container(
-        color: color, // explicit color prevents flashing
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Frosted glass backdrop
-            BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: blurSigma,
-                sigmaY: blurSigma,
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: surfaceColor.withValues(alpha: effectiveOpacity * 0.1),
-                  borderRadius: BorderRadius.circular(borderRadius),
-                ),
-              ),
+    Widget clipped = ClipRRect(
+      borderRadius: radius,
+      child: blur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: surface,
+            )
+          : surface,
+    );
+    if (enableShadow && shadowIntensity > 0) {
+      clipped = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: shadowIntensity * (dark ? 1 : 0.42)),
+              blurRadius: 22,
+              spreadRadius: -5,
+              offset: const Offset(0, 9),
             ),
-
-            // Subtle gradient overlay for depth
-            Positioned.fill(
-              child: AnimatedOpacity(
-                duration: app_colors.mediumMotionDuration,
-                curve: Curves.easeOutCubic,
-                opacity: effectiveOpacity,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: isDark
-                          ? [
-                              surfaceColor
-                                  .withValues(alpha: effectiveOpacity * 0.08),
-                              surfaceColor
-                                  .withValues(alpha: effectiveOpacity * 0.02),
-                            ]
-                          : [
-                              surfaceColor
-                                  .withValues(alpha: effectiveOpacity * 0.04),
-                              surfaceColor
-                                  .withValues(alpha: effectiveOpacity * 0.01),
-                            ],
-                      stops: const [0.0, 1.0],
-                    ),
-                    borderRadius: BorderRadius.circular(borderRadius),
-                  ),
-                ),
-              ),
-            ),
-
-            // Decorative border
-            if (borderWidth > 0)
-              Container(
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: borderColor.withValues(alpha: effectiveOpacity),
-                    width: borderWidth,
-                  ),
-                  borderRadius: BorderRadius.circular(borderRadius),
-                ),
-              ),
-
-            // Minimal shadow elevation
-            if (enableShadow)
-              Positioned.fill(
-                child: Material(
-                  color: Colors.transparent,
-                  elevation: 2,
-                  shadowColor: shadowColor,
-                  borderRadius: BorderRadius.circular(borderRadius),
-                ),
-              ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// Resolves the surface color based on theme and useThemeTint flag.
-  Color _resolveSurfaceColor(BuildContext context) {
-    if (useThemeTint) {
-      final themeSurface = Theme.of(context).colorScheme.surface;
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-
-      if (isDark) {
-        // Dark mode: slightly warmer charcoal
-        return themeSurface.resolve(const Color(0xFF1E1F25));
-      }
-
-      // Light mode: cool surface
-      return themeSurface.resolve(const Color(0xFFFAFAFF));
+        child: clipped,
+      );
     }
-
-    // Return explicit color if provided without tinting
-    return color ?? Colors.transparent;
+    return clipped;
   }
 }
 
-/// Predefined glass surface styles for common BRO use cases.
-class BroGlassStyles {
-  /// Glass surface for navigation bars and dock areas.
-  static BroGlassSurface navBar({
-    double opacity = 0.35,
-    BorderSide? border,
-  }) => BroGlassSurface(
-    opacity: opacity,
-    borderWidth: border?.width ?? 0.0,
-    borderColor: border?.color ?? Colors.white12,
-    enableShadow: false,
-  );
+/// Presets for opt-in glass chrome. Ordinary cards and chat bubbles remain
+/// opaque Material surfaces, as required for readability.
+abstract final class BroGlassStyles {
+  static BroGlassSurface navBar({double opacity = 0.78, BorderSide? border, Widget? child}) =>
+      BroGlassSurface(
+        opacity: opacity,
+        borderWidth: border?.width ?? 1,
+        borderColor: border?.color,
+        enableShadow: false,
+        child: child,
+      );
 
-  /// Glass surface for conversation cards and message bubbles.
-  static BroGlassSurface conversationCard({
-    double opacity = 0.4,
-    Color? backgroundColor,
-  }) => BroGlassSurface(
-    opacity: opacity,
-    color: backgroundColor,
-    enableShadow: true,
-  );
+  static BroGlassSurface overlay({Widget? child, double opacity = 0.82}) =>
+      BroGlassSurface(opacity: opacity, child: child);
 
-  /// Glass surface for profile areas and settings.
-  static BroGlassSurface profile({
-    double opacity = 0.3,
-    BorderSide? border,
-  }) => BroGlassSurface(
-    opacity: opacity,
-    borderWidth: border?.width ?? 1.0,
-    borderColor: border?.color ?? Colors.white24,
-    enableShadow: true,
-  );
+  /// Compatibility preset: ordinary conversation cards stay opaque and unblurred.
+  static BroGlassSurface conversationCard({double opacity = 0.4,
+    Color? backgroundColor, Widget? child}) => BroGlassSurface(
+      color: backgroundColor, opacity: opacity, enableBlur: false,
+      enableShadow: false, child: child);
 
-  /// Glass surface for message input areas.
-  static BroGlassSurface messageInput({
-    double opacity = 0.45,
-  }) => BroGlassSurface(
-    opacity: opacity,
-    enableShadow: false,
-  );
+  static BroGlassSurface profile({double opacity = 0.78, BorderSide? border, Widget? child}) =>
+      BroGlassSurface(
+        opacity: opacity,
+        borderWidth: border?.width ?? 1,
+        borderColor: border?.color,
+        child: child,
+      );
+
+  static BroGlassSurface messageInput({double opacity = 0.84, Widget? child}) =>
+      BroGlassSurface(opacity: opacity, enableShadow: false, child: child);
 }

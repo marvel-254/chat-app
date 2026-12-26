@@ -193,7 +193,7 @@ class _StatusScreenState extends State<StatusScreen> {
     );
 
     return ResponsiveAppShell(
-      title: 'Status',
+      title: 'Updates',
       subtitle: 'Share a moment with your people',
       navIndex: AppNav.status,
       body: content,

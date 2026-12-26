@@ -45,6 +45,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 import 'widgets/avatar.dart';
 import '../navigation/nav_sidebar.dart';
 import '../../widgets/desktop_workspace_shell.dart';
+import '../../widgets/notification_action.dart';
+import '../../navigation/navigation_controller.dart';
 import 'conversation_list_screen.dart';
 import '../lock_gate.dart';
 import '../../services/app_lock.dart';
@@ -523,11 +525,13 @@ class _ChatScreenState extends State<ChatScreen> {
         });
         return;
       }
+      final me = Supa.currentUser?.id;
+      if (me == null) return;
       final ids = await Supa.client
           .from('conversation_participants')
           .select('user_id')
           .eq('conversation_id', widget.conversationId)
-          .not('user_id', 'eq', Supa.currentUser!.id)
+          .not('user_id', 'eq', me)
           .limit(2);
       if (!mounted) return;
       final otherIds = (ids as List).cast<Map<String, dynamic>>();
@@ -583,7 +587,7 @@ class _ChatScreenState extends State<ChatScreen> {
       isGroup: _group != null,
       senderName: _group == null ? null : member?.displayName,
       senderAvatarUrl: _group == null ? null : member?.avatarUrl,
-      me: Supa.currentUser!.id,
+      me: Supa.currentUser?.id ?? '',
       onLongPress: _showMessageActions,
       onReactionTap: _toggleReaction,
       replyTarget: replyTarget,
@@ -612,6 +616,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _focusNode.dispose();
     _peerTypingTimer?.cancel();
     _draftSaveTimer?.cancel();
+    _searchHighlightTimer?.cancel();
     ConnectionMonitor.isOnline.removeListener(_outboxConnectivityListener);
     unawaited(_outboxAuthSubscription?.cancel());
     Supa.chatBackgroundChanged.removeListener(_chatBackgroundListener);
@@ -727,12 +732,20 @@ class _ChatScreenState extends State<ChatScreen> {
   /// messages sent before the server echoed them back, rendered as a pending
   /// bubble until they reach the server.
   Future<void> _addPending(PendingMessage pm) async {
-    _pendingMessages[pm.localId] = pm;
+    if (mounted) {
+      setState(() => _pendingMessages[pm.localId] = pm);
+    } else {
+      _pendingMessages[pm.localId] = pm;
+    }
     await MessageOutbox.put(pm);
   }
 
   void _removePending(String localId) {
-    _pendingMessages.remove(localId);
+    if (mounted) {
+      setState(() => _pendingMessages.remove(localId));
+    } else {
+      _pendingMessages.remove(localId);
+    }
     unawaited(MessageOutbox.remove(localId));
   }
 
@@ -782,7 +795,8 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Mark unread messages as read. Called once when the chat opens and again
   /// when new messages arrive (detected by comparing the message count/id).
   void _markUnreadAsReadIfNeeded(List<Message> messages) {
-    if (messages.isEmpty) return;
+    final currentUserId = Supa.currentUser?.id;
+    if (messages.isEmpty || currentUserId == null) return;
     // Only mark if the message list changed since the last time we marked read.
     // This avoids calling the RPC on every rebuild.
     final lastId = messages.last.id;
@@ -791,7 +805,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!listChanged) return;
     // Check if there are any unread inbound messages
     final hasUnread = messages
-        .any((m) => m.senderId != Supa.currentUser!.id && m.readAt == null);
+        .any((m) => m.senderId != currentUserId && m.readAt == null);
     if (!hasUnread) return;
     _lastMarkedMessageCount = messages.length;
     _lastMarkedMessageId = lastId;
@@ -858,7 +872,15 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _onRetry() => setState(() {});
+  Future<void> _refreshChat() async {
+    Supa.triggerConversationRefresh();
+    await Supa.refreshMessages(widget.conversationId);
+  }
+
+  void _onRetry() {
+    if (mounted) setState(() {});
+    unawaited(_refreshChat());
+  }
 
   void _unsupported(String message) {
     if (!mounted) return;
@@ -2264,17 +2286,13 @@ class _ChatScreenState extends State<ChatScreen> {
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go('/conversations');
-          }
+          NavigationController.backTo(context, '/conversations');
         },
         child: Focus(
           autofocus: true,
           onKeyEvent: _onRootKeyEvent,
-          child: LayoutBuilder(builder: (context, outer) {
-            if (outer.maxWidth >= app_colors.desktopWideBreakpoint) {
+          child: LayoutBuilder(builder: (context, _) {
+            if (MediaQuery.sizeOf(context).width >= app_colors.desktopWideBreakpoint) {
               return Scaffold(
                 body: DesktopWorkspaceShell(
                   navIndex: 0,
@@ -2283,9 +2301,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   listPane: ConversationListPane(
                     embedded: true,
                     selectedId: widget.conversationId,
-                    onConversationSelected: (conv) => context.go(
-                      '/chat/${conv.id}',
-                      extra: conv.toPeerProfile(),
+                    onConversationSelected: (conv) => NavigationController.openChat(
+                      context, conv.id, extra: conv.toPeerProfile(), replace: true,
                     ),
                   ),
                   detailPane: Scaffold(
@@ -2306,11 +2323,7 @@ class _ChatScreenState extends State<ChatScreen> {
   KeyEventResult _onRootKeyEvent(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go('/conversations');
-      }
+      NavigationController.backTo(context, '/conversations');
       return KeyEventResult.handled;
     }
     // '?' = Shift + Slash, or Ctrl/Cmd + ? to show the shortcuts cheatsheet.
@@ -2400,13 +2413,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ? IconButton(
               icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
               tooltip: 'Back to chats',
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go('/conversations');
-                }
-              },
+              onPressed: () => NavigationController.backTo(context, '/conversations'),
             )
           : null,
       title: InkWell(
@@ -2493,6 +2500,7 @@ class _ChatScreenState extends State<ChatScreen> {
           _ActionBtn(Icons.phone_rounded,
               tooltip: 'Voice call', onTap: () => _startCall(video: false)),
         ],
+        const NotificationAction(),
         _ActionBtn(Icons.more_vert,
             tooltip: 'More options', onTap: () => _showChatMenu(context)),
         const SizedBox(width: 6),
@@ -2552,8 +2560,9 @@ class _ChatScreenState extends State<ChatScreen> {
         final messages = snapshot.data ?? [];
         _cachedMessages = messages;
         _resolveUnreadDivider(messages);
+        final display = _displayMessages(messages);
         // Scroll to bottom on initial load
-        if (!_hasInitialScrolled && messages.isNotEmpty && _scroll.hasClients) {
+        if (!_hasInitialScrolled && display.isNotEmpty && _scroll.hasClients) {
           _hasInitialScrolled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (_scroll.hasClients) {
@@ -2561,7 +2570,6 @@ class _ChatScreenState extends State<ChatScreen> {
             }
           });
         }
-        final display = _displayMessages(messages);
         final pinnedMessages = messages
             .where((m) => m.pinnedAt != null)
             .toList()
@@ -2626,11 +2634,11 @@ class _ChatScreenState extends State<ChatScreen> {
                       display.isEmpty) {
                     return const BubbleSkeleton();
                   }
-                  if (snapshot.hasError) {
+                  if (snapshot.hasError && display.isEmpty) {
                     return _ErrorState(
                         message: "Couldn't load this chat",
                         detail: kLoadFailedDetail,
-                        onRetry: () => setState(() {}));
+                        onRetry: _onRetry);
                   }
                   if (display.isEmpty) {
                     return _EmptyState(
@@ -2659,11 +2667,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: Stack(
                         children: [
                           RefreshIndicator(
-                            onRefresh: () async {
-                              Supa.triggerConversationRefresh();
-                              await Future<void>.delayed(
-                                  const Duration(milliseconds: 400));
-                            },
+                            onRefresh: _refreshChat,
                             child: ListView.builder(
                               controller: _scroll,
                               padding: const EdgeInsets.symmetric(
@@ -2771,9 +2775,11 @@ class _ChatScreenState extends State<ChatScreen> {
       stream: Supa.watchMessages(widget.conversationId),
       builder: (context, snapshot) {
         final messages = snapshot.data ?? [];
+        _cachedMessages = messages;
         _resolveUnreadDivider(messages);
+        final display = _displayMessages(messages);
         // Scroll to bottom on initial load
-        if (!_hasInitialScrolled && messages.isNotEmpty && _scroll.hasClients) {
+        if (!_hasInitialScrolled && display.isNotEmpty && _scroll.hasClients) {
           _hasInitialScrolled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (_scroll.hasClients) {
@@ -2781,7 +2787,6 @@ class _ChatScreenState extends State<ChatScreen> {
             }
           });
         }
-        final display = _displayMessages(messages);
         final pinnedMessages = messages
             .where((m) => m.pinnedAt != null)
             .toList()
@@ -2843,16 +2848,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     imageUrl: _chatBackgroundImageUrl),
                 child: Builder(builder: (context) {
                   if (snapshot.connectionState == ConnectionState.waiting &&
-                      messages.isEmpty) {
+                      display.isEmpty) {
                     return const BubbleSkeleton();
                   }
-                  if (snapshot.hasError) {
+                  if (snapshot.hasError && display.isEmpty) {
                     return _ErrorState(
                         message: "Couldn't load this chat",
                         detail: kLoadFailedDetail,
                         onRetry: _onRetry);
                   }
-                  if (messages.isEmpty) {
+                  if (display.isEmpty) {
                     return _EmptyState(
                       focusNode: _focusNode,
                       peerName: _group?.name ?? _peer?.label,
@@ -2880,11 +2885,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: Stack(
                         children: [
                           RefreshIndicator(
-                            onRefresh: () async {
-                              Supa.triggerConversationRefresh();
-                              await Future<void>.delayed(
-                                  const Duration(milliseconds: 400));
-                            },
+                            onRefresh: _refreshChat,
                             child: ListView.builder(
                               controller: _scroll,
                               padding: const EdgeInsets.symmetric(
@@ -2984,7 +2985,7 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       },
     );
-    if (embedded) return content;
+    if (embedded || AppNavigationScope.maybeOf(context) != null) return content;
     return Row(
       children: [
         NavSidebar(compact: compactRail, collapsible: !compactRail),

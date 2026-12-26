@@ -13,6 +13,10 @@ import '../../widgets/digital_avatar.dart';
 import '../chat/widgets/avatar.dart';
 import '../../ui/states.dart';
 import '../../widgets/cached_image.dart';
+import '../../widgets/bro_ambient_background.dart';
+import '../../widgets/bro_glass_surface.dart';
+import '../../widgets/notification_action.dart';
+import '../../navigation/navigation_controller.dart';
 import '../../posts/screens/profile_post_grid.dart';
 import '../../widgets/social_sections.dart';
 
@@ -204,7 +208,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<void> _openDM() async {
     try {
       final conv = await Supa.getOrCreateDM(widget.userId);
-      if (mounted) context.go('/chat/${conv.id}', extra: _profile);
+      if (mounted) NavigationController.openChat(context, conv.id, extra: _profile);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -247,12 +251,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+    return BroAmbientBackground(
+      screenType: BroAmbientScreenType.neutral,
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: const BroGlassSurface(borderRadius: 0, borderWidth: 0,
+          blurSigma: 8, enableShadow: false),
+        actions: const [NotificationAction()],
         elevation: 0,
-        leading: BackButton(color: Theme.of(context).colorScheme.onSurface),
+        leading: BackButton(color: Theme.of(context).colorScheme.onSurface,
+          onPressed: () => NavigationController.backTo(context, '/conversations')),
         title: (_profileNotFound || _error != null || _profile == null)
             ? null
             : Text(
@@ -305,6 +316,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       ),
                     )
                   : _buildBody(),
+      ),
     );
   }
 

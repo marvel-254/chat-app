@@ -1,28 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../navigation/app_destinations.dart';
+import '../../navigation/navigation_controller.dart';
+import '../../services/nav_badges.dart';
 import '../../services/supabase.dart';
+import '../../theme/app_colors.dart' as app_colors;
 import '../../ui/motion.dart';
+import '../../widgets/bro_glass_surface.dart';
 import '../../widgets/bro_nav_icons.dart';
 
 class NavSidebar extends StatefulWidget {
-  const NavSidebar({
-    super.key,
-    this.compact = false,
-    this.collapsible = false,
-  });
+  const NavSidebar({super.key, this.compact = false, this.collapsible = false});
 
-  /// Renders a narrow 76 px icon-and-label rail for tablet widths.
   final bool compact;
-
-  /// When true, a rail toggle lets the user collapse/expand the sidebar.
   final bool collapsible;
 
   static String _currentEmail() {
-    try {
-      return Supa.currentUser?.email ?? '';
-    } catch (_) {
-      return '';
-    }
+    try { return Supa.currentUser?.email ?? ''; } catch (_) { return ''; }
   }
 
   @override
@@ -33,276 +28,145 @@ class _NavSidebarState extends State<NavSidebar> {
   late bool _collapsed = widget.compact;
 
   @override
+  void initState() {
+    super.initState();
+    NavBadges.instance.start();
+  }
+
+  @override
   void didUpdateWidget(covariant NavSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.compact != oldWidget.compact) {
-      _collapsed = widget.compact;
-    }
+    if (widget.compact != oldWidget.compact) _collapsed = widget.compact;
   }
 
   @override
   Widget build(BuildContext context) {
     final compact = _collapsed;
-    final location = GoRouter.maybeOf(context)
-            ?.routerDelegate
-            .currentConfiguration
-            .uri
-            .path ??
-        '';
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final location = NavigationController.locationOf(GoRouter.maybeOf(context));
+    final selected = AppNav.indexForLocation(location) ?? AppNavigationScope.maybeOf(context)?.index ??
+        (location.isEmpty ? AppNav.chats : null);
     final email = NavSidebar._currentEmail();
     final initial = email.isNotEmpty ? email[0].toUpperCase() : '?';
 
-    void go(String route) => GoRouter.maybeOf(context)?.go(route);
-
-    final items = <({
-      BroNavIconData icon,
-      BroNavIconData selectedIcon,
-      String label,
-      bool selected,
-      String route
-    })>[
-      (
-        icon: BroNavIcons.chats,
-        selectedIcon: BroNavIcons.chatsFilled,
-        label: 'Chats',
-        selected: location.startsWith('/conversations') ||
-            location.startsWith('/chat'),
-        route: '/conversations',
-      ),
-      (
-        icon: BroNavIcons.groups,
-        selectedIcon: BroNavIcons.groupsFilled,
-        label: 'Groups',
-        selected: location.startsWith('/groups'),
-        route: '/groups',
-      ),
-      (
-        icon: BroNavIcons.posts,
-        selectedIcon: BroNavIcons.postsFilled,
-        label: 'Posts',
-        selected: location.startsWith('/posts'),
-        route: '/posts',
-      ),
-      (
-        icon: BroNavIcons.calls,
-        selectedIcon: BroNavIcons.callsFilled,
-        label: 'Calls',
-        selected: location.startsWith('/recent-calls'),
-        route: '/recent-calls',
-      ),
-      (
-        icon: BroNavIcons.updates,
-        selectedIcon: BroNavIcons.updatesFilled,
-        label: 'Updates',
-        selected: location.startsWith('/status'),
-        route: '/status',
-      ),
-      (
-        icon: BroNavIcons.notifications,
-        selectedIcon: BroNavIcons.notificationsFilled,
-        label: 'Notifications',
-        selected: location.startsWith('/notifications'),
-        route: '/notifications',
-      ),
-      (
-        icon: BroNavIcons.settings,
-        selectedIcon: BroNavIcons.settingsFilled,
-        label: 'Settings',
-        selected: location.startsWith('/settings'),
-        route: '/settings',
-      ),
-    ];
-
-    return Container(
-      width: compact ? 76 : 240,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          right: BorderSide(
-              color: Theme.of(context).colorScheme.outline, width: 1),
-        ),
-      ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 12 : 16,
-                20,
-                compact ? 12 : 16,
-                18,
-              ),
-              child: Row(
-                mainAxisAlignment: compact
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Image.asset(
-                      'assets/images/bro_logo.png',
-                      width: 28,
-                      height: 28,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, __, ___) => Icon(
-                        Icons.flash_on,
-                        color: Theme.of(context).colorScheme.primary,
-                        size: 22,
+    return SizedBox(
+      width: compact ? app_colors.BroAmbientTokens.railWidth : app_colors.BroAmbientTokens.sidebarWidth,
+      child: BroGlassSurface(
+        borderRadius: 0,
+        borderWidth: 0,
+        enableBlur: false,
+        fallbackOpacity: 0.86,
+        enableShadow: false,
+        color: dark ? const Color(0xFF141821) : scheme.surface,
+        child: DecoratedBox(
+          decoration: BoxDecoration(border: Border(right: BorderSide(color: scheme.outline.withValues(alpha: 0.28)))),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(compact ? 12 : 16, 20, compact ? 12 : 16, 18),
+                  child: Row(
+                    mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                        child: Image.asset('assets/images/bro_logo.png', width: 28, height: 28,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, __, ___) => Icon(Icons.flash_on, color: scheme.primary, size: 22)),
                       ),
-                    ),
+                      if (!compact) ...[
+                        const SizedBox(width: 10),
+                        Text('BRO', style: TextStyle(color: scheme.onSurface, fontSize: 18,
+                          fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+                      ],
+                    ],
                   ),
-                  if (!compact) ...[
-                    const SizedBox(width: 10),
-                    Text(
-                      'BRO',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Divider(color: Theme.of(context).colorScheme.outline, height: 1),
-            if (widget.collapsible)
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => setState(() => _collapsed = !_collapsed),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Tooltip(
-                    message:
-                        compact ? 'Expand navigation' : 'Collapse navigation',
-                    child: SizedBox(
-                      height: 34,
-                      child: Row(
-                        mainAxisAlignment: compact
-                            ? MainAxisAlignment.center
-                            : MainAxisAlignment.start,
+                ),
+                Divider(color: scheme.outline.withValues(alpha: 0.30), height: 1),
+                if (widget.collapsible)
+                  Tooltip(
+                    message: compact ? 'Expand navigation' : 'Collapse navigation',
+                    child: InkWell(
+                      onTap: () => setState(() => _collapsed = !_collapsed),
+                      child: SizedBox(height: 40, child: Row(
+                        mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
                         children: [
                           if (!compact) const SizedBox(width: 16),
-                          Icon(
-                            compact
-                                ? Icons.chevron_right_rounded
-                                : Icons.chevron_left_rounded,
-                            size: 18,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                          Icon(compact ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+                            size: 18, color: scheme.onSurfaceVariant),
                           if (!compact) ...[
                             const SizedBox(width: 8),
-                            Text(
-                              'Collapse',
-                              style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                            Text('Collapse', style: TextStyle(color: scheme.onSurfaceVariant,
+                              fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
                         ],
-                      ),
+                      )),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: NavBadges.instance,
+                    builder: (context, _) => ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (final destination in AppNav.destinations)
+                          NavItem(
+                            icon: destination.icon,
+                            selectedIcon: destination.selectedIcon,
+                            label: destination.label,
+                            selected: selected == destination.index,
+                            compact: compact,
+                            badge: switch (destination.index) {
+                              AppNav.chats => NavBadges.instance.data.unreadChats,
+                              AppNav.groups => NavBadges.instance.data.pendingGroupInvites,
+                              AppNav.calls => NavBadges.instance.data.missedCalls,
+                              _ => 0,
+                            },
+                            onTap: () => NavigationController.select(context, destination.index),
+                          ),
+                        const SizedBox(height: 10),
+                        NavItem(
+                          icon: BroNavIcons.settings,
+                          selectedIcon: BroNavIcons.settingsFilled,
+                          label: 'Settings',
+                          selected: location.startsWith(AppNav.settingsRoute),
+                          compact: compact,
+                          onTap: () => NavigationController.openSettings(context),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                // Keep the rail from overflowing short viewports: the nav
-                // items scroll instead of pushing the user card off-screen.
-                children: [
-                  for (final item in items)
-                    NavItem(
-                      icon: item.icon,
-                      selectedIcon: item.selectedIcon,
-                      label: item.label,
-                      selected: item.selected,
-                      compact: compact,
-                      onTap: () => go(item.route),
+                Divider(color: scheme.outline.withValues(alpha: 0.30), height: 1),
+                Padding(
+                  padding: EdgeInsets.all(compact ? 10 : 12),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 10, vertical: 8),
+                    decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(10), border: Border.all(color: scheme.outline.withValues(alpha: 0.2))),
+                    child: Row(
+                      mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+                      children: [
+                        Container(width: 28, height: 28,
+                          decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                          child: Center(child: Text(initial, style: TextStyle(color: scheme.primary,
+                            fontWeight: FontWeight.w700, fontSize: 12)))),
+                        if (!compact) ...[
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(email, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: scheme.onSurface, fontSize: 11, fontWeight: FontWeight.w600, height: 1.2))),
+                        ],
+                      ],
                     ),
-                ],
-              ),
-            ),
-            Divider(color: Theme.of(context).colorScheme.outline, height: 1),
-            Padding(
-              padding: EdgeInsets.all(compact ? 10 : 12),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 0 : 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .outline
-                        .withValues(alpha: 0.2),
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: compact
-                      ? MainAxisAlignment.center
-                      : MainAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (!compact) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          email,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            height: 1.2,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -310,15 +174,9 @@ class _NavSidebarState extends State<NavSidebar> {
 }
 
 class NavItem extends StatelessWidget {
-  const NavItem({
-    super.key,
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.compact = false,
-  });
+  const NavItem({super.key, required this.icon, required this.selectedIcon,
+    required this.label, required this.selected, required this.onTap,
+    this.compact = false, this.badge = 0});
 
   final BroNavIconData icon;
   final BroNavIconData selectedIcon;
@@ -326,89 +184,50 @@ class NavItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool compact;
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
+    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final iconWidget = BroNavIcon(selected ? selectedIcon : icon, size: 21, color: color);
     return Semantics(
       button: true,
+      enabled: true,
+      focusable: true,
       selected: selected,
-      label: label,
+      label: badge > 0 ? '$label, $badge unread' : label,
       onTap: onTap,
       child: ExcludeSemantics(
         child: Padding(
-          padding:
-              EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 2),
-          child: PressScale(
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 4 : 12,
-                vertical: compact ? 8 : 10,
-              ),
-              decoration: BoxDecoration(
-                color: selected
-                    ? Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: selected
-                      ? Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.25)
-                      : Colors.transparent,
-                  width: 1,
+          padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 2),
+          child: Tooltip(
+            message: label,
+            child: PressScale(
+              onTap: onTap,
+              child: AnimatedContainer(
+                duration: reduceMotionOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+                padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 12, vertical: compact ? 8 : 10),
+                constraints: const BoxConstraints(minHeight: 48),
+                decoration: BoxDecoration(
+                  color: selected ? scheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: selected ? scheme.primary.withValues(alpha: 0.28) : Colors.transparent),
                 ),
-              ),
-              child: compact
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        BroNavIcon(
-                          selected ? selectedIcon : icon,
-                          size: 20,
-                          color: color,
-                        ),
+                child: compact
+                    ? Column(mainAxisSize: MainAxisSize.min, children: [
+                        if (badge > 0) Badge(label: Text(badge > 99 ? '99+' : '$badge'), child: iconWidget) else iconWidget,
                         const SizedBox(height: 4),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: color,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        BroNavIcon(
-                          selected ? selectedIcon : icon,
-                          size: 18,
-                          color: color,
-                        ),
+                        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, fontSize: 10)),
+                      ])
+                    : Row(children: [
+                        if (badge > 0) Badge(label: Text(badge > 99 ? '99+' : '$badge'), child: iconWidget) else iconWidget,
                         const SizedBox(width: 10),
-                        Text(
-                          label,
-                          style: TextStyle(
-                            color: color,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
+                        Expanded(child: Text(label, style: TextStyle(color: color,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500, fontSize: 13))),
+                      ]),
+              ),
             ),
           ),
         ),

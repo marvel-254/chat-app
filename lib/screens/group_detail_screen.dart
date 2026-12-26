@@ -10,11 +10,13 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 import '../models/group.dart';
 import '../models/group_pulse_models.dart';
 import '../models/profile.dart';
+import '../navigation/navigation_controller.dart';
 import '../services/groups.dart';
 import '../services/supabase.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/errors.dart';
 import '../widgets/cached_image.dart';
+import '../widgets/notification_action.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   final String groupId;
@@ -1015,47 +1017,69 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading && _group == null) {
-      return const Center(child: CircularProgressIndicator());
+      const body = Center(child: CircularProgressIndicator());
+      return widget.embedded ? body : _standaloneState(body);
     }
     if (_error != null && _group == null) {
-      return _ErrorView(
+      final body = _ErrorView(
         message: _error!,
         onRetry: () => _load(showSpinner: false),
       );
+      return widget.embedded ? body : _standaloneState(body);
     }
     final group = _group;
-    if (group == null) return const SizedBox.shrink();
+    if (group == null) {
+      final body = _ErrorView(
+        message: 'This group is unavailable.',
+        onRetry: () => _load(showSpinner: false),
+      );
+      return widget.embedded ? body : _standaloneState(body);
+    }
 
     final body = _buildBody(group);
     if (widget.embedded) return body;
+    final wide = MediaQuery.sizeOf(context).width >= app_colors.adaptiveBreakpoint;
     return Scaffold(
       appBar: AppBar(
+        leading: BackButton(onPressed: () => NavigationController.backTo(context, '/groups')),
         title: Text(group.name),
         actions: [
+          const NotificationAction(),
           IconButton(
             tooltip: 'Invite member',
             icon: const Icon(Icons.person_add_outlined),
             onPressed: _inviteMember,
           ),
-          IconButton(
-            tooltip: 'Create event',
-            icon: const Icon(Icons.event_outlined),
-            onPressed: _createGroupEvent,
-          ),
-          IconButton(
-            tooltip: 'Create topic',
-            icon: const Icon(Icons.topic_outlined),
-            onPressed: _createTopic,
-          ),
-          IconButton(
-            tooltip: 'Publish announcement',
-            icon: const Icon(Icons.campaign_outlined),
-            onPressed: _publishAnnouncement,
-          ),
+          if (wide) ...[
+            IconButton(
+              tooltip: 'Create event',
+              icon: const Icon(Icons.event_outlined),
+              onPressed: _createGroupEvent,
+            ),
+            IconButton(
+              tooltip: 'Create topic',
+              icon: const Icon(Icons.topic_outlined),
+              onPressed: _createTopic,
+            ),
+            IconButton(
+              tooltip: 'Publish announcement',
+              icon: const Icon(Icons.campaign_outlined),
+              onPressed: _publishAnnouncement,
+            ),
+          ],
           PopupMenuButton<String>(
             tooltip: 'More',
             onSelected: (v) {
               switch (v) {
+                case 'event':
+                  _createGroupEvent();
+                  break;
+                case 'topic':
+                  _createTopic();
+                  break;
+                case 'announcement':
+                  _publishAnnouncement();
+                  break;
                 case 'edit':
                   _editGroup();
                   break;
@@ -1071,6 +1095,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               }
             },
             itemBuilder: (context) => [
+              if (!wide) ...[
+                const PopupMenuItem(value: 'event', child: Text('Create event')),
+                const PopupMenuItem(value: 'topic', child: Text('Create topic')),
+                const PopupMenuItem(value: 'announcement', child: Text('Publish announcement')),
+              ],
               const PopupMenuItem(value: 'edit', child: Text('Edit group')),
               const PopupMenuItem(value: 'settings', child: Text('Group settings')),
               if (group.myRole == 'owner' || group.myRole == 'admin')
@@ -1087,6 +1116,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       body: body,
     );
   }
+
+  Widget _standaloneState(Widget body) => Scaffold(
+    appBar: AppBar(
+      leading: BackButton(onPressed: () => NavigationController.backTo(context, '/groups')),
+      title: const Text('Group'),
+      actions: const [NotificationAction()],
+    ),
+    body: body,
+  );
 
   Widget _buildBody(ChatGroup group) {
     return SafeArea(

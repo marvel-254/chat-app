@@ -345,8 +345,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= app_colors.desktopWideBreakpoint;
+    return LayoutBuilder(builder: (context, _) {
+      final wide = MediaQuery.sizeOf(context).width >= app_colors.desktopWideBreakpoint;
       final createAction = IconButton(
         tooltip: 'Create group',
         icon: const Icon(Icons.add),
@@ -365,6 +365,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       size: 56))
               : GroupDetailScreen(
+                  key: ValueKey(_selectedGroupId),
                   groupId: _selectedGroupId!,
                   embedded: true,
                 ),

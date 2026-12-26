@@ -1,78 +1,139 @@
 import 'package:flutter/material.dart';
+
 import '../widgets/cached_image.dart';
 
 const bg = Color(0xFF121318);
 const surface = Color(0xFF1E1F25);
 const surfaceHigh = Color(0xFF292A2F);
 const surfaceLow = Color(0xFF0D0E13);
-// #282: Neutral border - slate neutral instead of olive
 const border = Color(0xFF3A3D42);
 const text = Color(0xFFE3E1E9);
-// #282: Neutral muted - slate-400 instead of yellow-green
 const muted = Color(0xFF9CA3AF);
 const success = Color(0xFF22C55E);
-
-// Electric Street accents
-const volt = Color(0xFFD4FF00); // primary accent (lime)
-const darkOnVolt = Color(0xFF000000); // text on lime accents (WCAG AA: 14.9:1)
+const warning = Color(0xFFFBBF24);
+const error = Color(0xFFF87171);
+const volt = Color(0xFFD4FF00);
+const darkOnVolt = Color(0xFF000000);
 
 const adaptiveBreakpoint = 600.0;
 const desktopBreakpoint = 960.0;
+const desktopWideBreakpoint = 1200.0;
 
-// #284: Centralized status palette - single source of truth for status gradients
-/// Derived from brand colours (volt, slate) not hardcoded hex
-class StatusPalette {
-  // Wash gradients for status composer - subtle brand-tinted backgrounds
+/// Shared palette compatibility for screens that predate the Material theme.
+/// New UI should prefer `Theme.of(context).colorScheme`.
+abstract final class P {
+  static const bg = Color(0xFF121318);
+  static const surface = Color(0xFF1E1F25);
+  static const surfaceHigh = Color(0xFF292A2F);
+  static const surfaceLow = Color(0xFF0D0E13);
+  static const border = Color(0xFF3A3D42);
+  static const text = Color(0xFFE3E1E9);
+  static const muted = Color(0xFF9CA3AF);
+  static const primary = volt;
+  static const darkOnAccent = darkOnVolt;
+  static const success = Color(0xFF22C55E);
+  static const warning = Color(0xFFFBBF24);
+  static const error = Color(0xFFF87171);
+
+  static const lightBg = Color(0xFFF5F6F8);
+  static const lightSurface = Color(0xFFFFFFFF);
+  static const lightSurfaceHigh = Color(0xFFE9ECF1);
+  static const lightBorder = Color(0xFFD6DBE2);
+  static const lightText = Color(0xFF151820);
+  static const lightMuted = Color(0xFF535D6D);
+  static const lightPrimary = Color(0xFF526600);
+  static const lightOnVolt = Color(0xFFFFFFFF);
+}
+
+enum ScreenSizeClass { compact, tablet, desktop }
+
+ScreenSizeClass screenSizeClassForWidth(double width) {
+  if (width < adaptiveBreakpoint) return ScreenSizeClass.compact;
+  if (width < desktopBreakpoint) return ScreenSizeClass.tablet;
+  return ScreenSizeClass.desktop;
+}
+
+/// Appearance settings are applied to Material's card radius in `main.dart`.
+double componentRadius(BuildContext context) {
+  final shape = Theme.of(context).cardTheme.shape;
+  if (shape is RoundedRectangleBorder && shape.borderRadius is BorderRadius) {
+    return (shape.borderRadius as BorderRadius).topLeft.x;
+  }
+  return 16;
+}
+
+/// The chat canvas is intentionally separate from ambient chrome. User-selected
+/// backgrounds and message contrast take precedence over decorative effects.
+BoxDecoration chatCanvas(String name, {String? imageUrl}) {
+  if (name == 'custom' && imageUrl != null && imageUrl.isNotEmpty) {
+    return BoxDecoration(
+      color: bg,
+      image: DecorationImage(
+        image: cachedImageProvider(imageUrl),
+        fit: BoxFit.cover,
+        colorFilter: ColorFilter.mode(
+          Colors.black.withValues(alpha: 0.48),
+          BlendMode.darken,
+        ),
+      ),
+    );
+  }
+  final colors = chatBackgroundOptions
+      .firstWhere((entry) => entry.$1 == name,
+          orElse: () => chatBackgroundOptions.first)
+      .$3;
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: colors,
+    ),
+  );
+}
+
+/// Status-specific palettes are preserved independently of ambient chrome.
+abstract final class StatusPalette {
   static const washes = <List<Color>>[
-    [Color(0xFF1A1C12), Color(0xFF3D4A00)], // volt-tinted
-    [Color(0xFF102438), Color(0xFF0D1724)], // blue-tinted
-    [Color(0xFF241018), Color(0xFF4A1530)], // red-tinted
-    [Color(0xFF142A24), Color(0xFF0E1B19)], // teal-tinted
+    [Color(0xFF1A1C12), Color(0xFF3D4A00)],
+    [Color(0xFF102438), Color(0xFF0D1724)],
+    [Color(0xFF241018), Color(0xFF4A1530)],
+    [Color(0xFF142A24), Color(0xFF0E1B19)],
   ];
 
-  // Backdrop gradients for status viewer - richer brand-tinted backgrounds
   static const backdrops = <List<Color>>[
-    [Color(0xFF1A1C12), Color(0xFF3D4A00)], // volt-tinted
-    [Color(0xFF102438), Color(0xFF0D1724)], // blue-tinted
-    [Color(0xFF241018), Color(0xFF4A1530)], // red-tinted
-    [Color(0xFF142A24), Color(0xFF0E1B19)], // teal-tinted
-    [Color(0xFF2A1D35), Color(0xFF191521)], // purple-tinted
+    [Color(0xFF1A1C12), Color(0xFF3D4A00)],
+    [Color(0xFF102438), Color(0xFF0D1724)],
+    [Color(0xFF241018), Color(0xFF4A1530)],
+    [Color(0xFF142A24), Color(0xFF0E1B19)],
+    [Color(0xFF2A1D35), Color(0xFF191521)],
   ];
 }
 
-/// #285: BRO Ambient Background System — layered visual design tokens.
-///
-/// These tokens support the BroAmbientBackground widget which provides
-/// premium, futuristic ambient lighting across all screens. The system uses
-/// four layers: base surface, ambient lighting, atmospheric depth, and texture.
-///
-/// Important visual restrictions (enforced by the widget):
-/// - No excessive neon, large glowing circles, rainbow gradients, busy wallpaper
-/// - No constantly moving background animations, heavy photographic backgrounds
-/// - Bright backgrounds that reduce text contrast are prohibited
-///
-/// The intended appearance is sophisticated ambient lighting, not a gaming dashboard.
-abstract class BroAmbientTokens {
-  // Layer 1: Base surface - deep charcoal/navy foundation
+/// Ambient and glass tokens live alongside the original BRO palette.
+abstract final class BroAmbientTokens {
   static const baseSurfaceDark = Color(0xFF14151B);
   static const baseSurfaceLight = Color(0xFFF8F9FA);
-
-  // Layer 2: Ambient lighting - carefully positioned soft lime illumination
-  // Used sparingly around selected screen edges, navigation surfaces, and focal points
-  static const ambientLime = Color(0xFFFFF6C3); // very pale lime for subtle glow
+  static const ambientLime = Color(0xFFFFF6C3);
   static const ambientLimeDark = Color(0xFFFFF3B0);
-  static const accentLime = Color(0xFFD4FF00); // primary accent (volt)
-
-  // Layer 3: Atmospheric depth - slate-blue and cool charcoal tones
-  // Subtle gradients and blurred abstract shapes creating depth without wallpaper
-  static const atmosphericCool = Color(0xFF2A343F); // cool slate-blue
+  static const accentLime = volt;
+  static const atmosphericCool = Color(0xFF2A343F);
   static const atmosphericCharcoal = Color(0xFF1E2127);
   static const subtleGradientStart = Color(0xFF1A1C1B);
   static const subtleGradientEnd = Color(0xFF15161A);
+  static const textureOverlay = Color(0xFF000000);
 
-  // Layer 4: Texture - very subtle grain to prevent flat feeling
-  // Lightweight, should not introduce expensive rendering operations
-  static const textureOverlay = Color(0xFF000000); // used with very low alpha
+  static const double glassOpacity = 0.78;
+  static const double glassFallbackOpacity = 0.96;
+  static const double glassBlur = 12;
+  static const double dockBlur = 12;
+  static const double dockRadius = 28;
+  static const double dockHeight = 68;
+  static const double dockMargin = 14;
+  static const double sidebarWidth = 240;
+  static const double railWidth = 76;
+  static const double hairline = 1;
+  static const double shadowIntensity = 0.30;
+  static const double textureOpacity = 0.12;
 }
 
 const chatBackgroundOptions = <(String, String, List<Color>)>[

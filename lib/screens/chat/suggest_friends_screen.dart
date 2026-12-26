@@ -11,6 +11,7 @@ import 'widgets/avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../widgets/recent_people_searches.dart';
 import '../../theme/app_colors.dart' as app_colors;
+import '../../navigation/navigation_controller.dart';
 
 class SuggestFriendsScreen extends StatefulWidget {
   const SuggestFriendsScreen({
@@ -213,7 +214,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
   Future<void> _startDM(FriendSuggestion user) async {
     try {
       final conv = await Supa.getOrCreateDM(user.userId);
-      if (mounted) context.go('/chat/${conv.id}', extra: user.toProfile());
+      if (mounted) NavigationController.openChat(context, conv.id, extra: user.toProfile());
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

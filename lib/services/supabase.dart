@@ -212,6 +212,12 @@ class Supa {
     // the previous session's channels/controllers. Keeps the per-user keys
     // honest even if the app process outlives the session.
     _conversationStreamCache.clear();
+    for (final controller in _messageStreams.values) {
+      unawaited(controller.close());
+    }
+    _messageStreams.clear();
+    _messageRefreshHandlers.clear();
+    _messageLastRows.clear();
     return client.auth.signOut();
   }
 
@@ -1813,16 +1819,11 @@ class Supa {
   }
 
   static Stream<List<Message>> watchMessages(String conversationId) {
-    final controller = _messageStreams.putIfAbsent(
-      conversationId,
-      () => StreamController<List<Message>>.broadcast(),
-    );
-
-    // Initialize the controller's subscriptions on first use
-    if (!controller.hasListener) {
+    final controller = _messageStreams.putIfAbsent(conversationId, () {
+      final controller = StreamController<List<Message>>.broadcast();
       _initMessageController(controller, conversationId);
-    }
-
+      return controller;
+    });
     return controller.stream;
   }
 
@@ -1935,26 +1936,6 @@ class Supa {
 
     _messageRefreshHandlers[conversationId] = fetchAndEmit;
 
-    // Subscribe to messages table
-    final messagesStream = client
-        .from('messages')
-        .stream(primaryKey: ['id'])
-        .eq('conversation_id', conversationId)
-        .order('created_at', ascending: true)
-        .asBroadcastStream();
-
-    // Subscribe to message_reads for this conversation (via message_id join)
-    // We filter message_reads by message_ids from the conversation.
-    // Since we can't join in the stream, we listen to all message_reads
-    // and re-enrich when any read receipt for our conversation arrives.
-    // This is acceptable because read receipts are low volume.
-    final readsStream = client
-        .from('message_reads')
-        .stream(primaryKey: ['message_id', 'user_id'])
-        .map((_) =>
-            <Map<String, dynamic>>[]) // placeholder, we re-fetch messages
-        .asBroadcastStream();
-
     StreamSubscription? messagesSub;
     StreamSubscription? readsSub;
     var listeners = 0;
@@ -1966,6 +1947,17 @@ class Supa {
       listeners++;
       if (listeners == 1) {
         final cacheUserId = client.auth.currentUser?.id;
+        final messagesStream = client
+            .from('messages')
+            .stream(primaryKey: ['id'])
+            .eq('conversation_id', conversationId)
+            .order('created_at', ascending: true)
+            .asBroadcastStream();
+        // Read receipts are global to the account; re-fetch this thread when one arrives.
+        final readsStream = client
+            .from('message_reads')
+            .stream(primaryKey: ['message_id', 'user_id'])
+            .asBroadcastStream();
         if (cacheUserId != null) {
           unawaited(LocalCache.loadMessages(cacheUserId, conversationId)
               .then((cached) {
@@ -1995,7 +1987,7 @@ class Supa {
             readDebounce = null;
             unawaited(fetchAndEmit());
           });
-        });
+        }, onError: (Object error) => _logUnexpected('watchMessages read receipts', error));
         // Also do an initial enrich in case stream hasn't emitted yet
         unawaited(fetchAndEmit());
       }
@@ -2004,8 +1996,10 @@ class Supa {
     controller.onCancel = () {
       listeners--;
       if (listeners == 0) {
-        messagesSub?.cancel();
-        readsSub?.cancel();
+        unawaited(messagesSub?.cancel());
+        unawaited(readsSub?.cancel());
+        messagesSub = null;
+        readsSub = null;
         readDebounce?.cancel();
         readDebounce = null;
       }

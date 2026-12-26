@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../models/post.dart';
+import '../../navigation/app_destinations.dart';
 import '../../routes/posts_routes.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
@@ -9,6 +10,7 @@ import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../ui/motion.dart';
 import '../../ui/states.dart';
+import '../../widgets/responsive_app_shell.dart';
 import '../posts_theme.dart';
 import '../widgets/post_action_menu.dart';
 import '../widgets/post_card.dart';
@@ -30,9 +32,10 @@ enum PostsInitialTab { feed, saved }
 enum _FeedTab { all, following, forYou, saved }
 
 class PostsFeedScreen extends StatefulWidget {
-  const PostsFeedScreen({super.key, this.initialTab = PostsInitialTab.feed});
+  const PostsFeedScreen({super.key, this.initialTab = PostsInitialTab.feed, this.embedded = false});
 
   final PostsInitialTab initialTab;
+  final bool embedded;
 
   @override
   State<PostsFeedScreen> createState() => _PostsFeedScreenState();
@@ -65,6 +68,15 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
     _scroll.addListener(_onScroll);
     ConnectionMonitor.isOnline.addListener(_onConnectivityChanged);
     _loadFirst();
+  }
+
+  @override
+  void didUpdateWidget(covariant PostsFeedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tab = widget.initialTab == PostsInitialTab.saved ? _FeedTab.saved : _FeedTab.all;
+      _loadFirst();
+    }
   }
 
   @override
@@ -236,18 +248,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Posts'),
-        actions: [
-          IconButton(
-            tooltip: 'Create post',
-            onPressed: _openComposer,
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ),
-      body: Column(
+    final content = Column(
         children: [
           const OfflineBanner(),
           _TabBar(tab: _tab, onChanged: _selectTab),
@@ -310,7 +311,15 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
             ),
           ),
         ],
-      ),
+      );
+    if (widget.embedded) return content;
+    return ResponsiveAppShell(
+      title: 'Posts',
+      navIndex: AppNav.posts,
+      actions: [
+        IconButton(tooltip: 'Create post', onPressed: _openComposer, icon: const Icon(Icons.add)),
+      ],
+      body: content,
       floatingActionButton: _FAB(onTap: _openComposer),
     );
   }

@@ -14,6 +14,7 @@ import '../../services/presence.dart';
 import '../../models/profile.dart';
 import '../../ui/states.dart';
 import '../../theme/app_colors.dart' as app_colors;
+import '../../navigation/navigation_controller.dart';
 import 'widgets/avatar.dart';
 import '../../widgets/status_ring_avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
@@ -109,8 +110,8 @@ class ConversationListScreen extends StatelessWidget {
         onPressed: () => _signOutFromShell(context),
       ),
     ];
-    return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth >= app_colors.desktopWideBreakpoint) {
+    return LayoutBuilder(builder: (context, _) {
+      if (MediaQuery.sizeOf(context).width >= app_colors.desktopWideBreakpoint) {
         return DesktopWorkspaceShell(
           navIndex: 0,
           listTitle: 'Chats',
@@ -122,7 +123,7 @@ class ConversationListScreen extends StatelessWidget {
             key: paneKey,
             embedded: true,
             onConversationSelected: (conv) =>
-                context.go('/chat/${conv.id}', extra: conv.toPeerProfile()),
+                NavigationController.openChat(context, conv.id, extra: conv.toPeerProfile()),
           ),
         );
       }
@@ -372,7 +373,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
   Future<void> _startDM(String peerId) async {
     try {
       final conv = await Supa.getOrCreateDM(peerId);
-      if (mounted) context.go('/chat/${conv.id}');
+      if (mounted) NavigationController.openChat(context, conv.id);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -468,7 +469,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       final conversationId =
                           request['conversation_id'] as String?;
                       if (conversationId != null) {
-                        context.go('/chat/$conversationId');
+                        NavigationController.openChat(context, conversationId);
                       }
                     },
                   ),
@@ -533,7 +534,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
       callback(conversation);
       return;
     }
-    context.go('/chat/${conversation.id}', extra: conversation.toPeerProfile());
+    NavigationController.openChat(context, conversation.id, extra: conversation.toPeerProfile());
   }
 
   Widget _buildPeopleSearchResults() {
@@ -718,7 +719,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
             if (conversation != null) {
               _openConversation(conversation);
             } else if (conversationId != null) {
-              context.go('/chat/$conversationId');
+              NavigationController.openChat(context, conversationId);
             }
           },
         ),
