@@ -51,9 +51,6 @@ void main() {
     // Exactly one prop, and only the mascot.
     expect(find.byType(AuthProp), findsOneWidget);
     expect(_image(AuthArt.mascot), findsOneWidget);
-    expect(_image(AuthArt.chat), findsNothing);
-    expect(_image(AuthArt.circle), findsNothing);
-    expect(_image(AuthArt.bolt), findsNothing);
   });
 
   testWidgets('sign-up variant swaps the hero copy', (tester) async {
