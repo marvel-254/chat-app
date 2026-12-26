@@ -20,6 +20,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
   bool _reduceMotion = false;
   bool _highContrast = false;
   double _textScale = 1.0;
+  bool _lowPerformance = false;
 
   @override
   void initState() {
@@ -46,6 +47,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
       _reduceMotion = settings.reduceMotion;
       _highContrast = settings.highContrast;
       _textScale = settings.textScale;
+      _lowPerformance = settings.lowPerformance;
     });
   }
 
@@ -63,6 +65,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
       _reduceMotion = settings.reduceMotion;
       _highContrast = settings.highContrast;
       _textScale = settings.textScale;
+      _lowPerformance = settings.lowPerformance;
     });
   }
 
@@ -72,6 +75,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
     bool? reduceMotion,
     bool? highContrast,
     double? textScale,
+    bool? lowPerformance,
   }) {
     setState(() {
       _selectedAccent = accent ?? _selectedAccent;
@@ -79,6 +83,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
       _reduceMotion = reduceMotion ?? _reduceMotion;
       _highContrast = highContrast ?? _highContrast;
       _textScale = textScale ?? _textScale;
+      _lowPerformance = lowPerformance ?? _lowPerformance;
     });
     final previous = AppearanceSettingsService.current;
     AppearanceSettingsService.set(
@@ -88,6 +93,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
         reduceMotion: _reduceMotion,
         highContrast: _highContrast,
         textScale: _textScale,
+        lowPerformance: _lowPerformance,
       ),
     ).catchError((_) {});
   }
@@ -191,6 +197,16 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
                 ),
                 value: _reduceMotion,
                 onChanged: (value) => _updateAppearance(reduceMotion: value),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Low-performance mode'),
+                subtitle: const Text(
+                  'Disables glass blur and ambient texture for smoother rendering.',
+                ),
+                value: _lowPerformance,
+                onChanged: (value) => _updateAppearance(lowPerformance: value),
               ),
               const SizedBox(height: 24),
               Text('Accessibility',

@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'notification_policy.dart';
 import 'supabase.dart';
 
@@ -68,6 +72,81 @@ class NotificationEventsService {
     } catch (_) {
       return const <NotificationEvent>[];
     }
+  }
+
+  /// Exact unread count using the existing indexed, RLS-protected table.
+  /// Returns null on transient failure so callers can retain their last value.
+  static Future<int?> unreadCount() async {
+    try {
+      final owner = Supa.currentUser?.id;
+      if (owner == null) return 0;
+      final response = await Supa.client
+          .from('bro_notification_events')
+          .select('id')
+          .eq('user_id', owner)
+          .eq('dismissed', false)
+          .isFilter('read_at', null)
+          .limit(1)
+          .count(CountOption.exact);
+      return response.count;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Realtime when published, with a bounded fallback for older deployments.
+  /// The center and foreground push also refresh explicitly.
+  static Stream<int> watchUnreadCount() {
+    String? owner;
+    try {
+      owner = Supa.currentUser?.id;
+    } catch (_) {
+      return const Stream.empty();
+    }
+    if (owner == null) return const Stream.empty();
+    final userId = owner;
+    late StreamController<int> controller;
+    RealtimeChannel? channel;
+    Timer? timer;
+    Timer? debounce;
+    Future<void> refresh() async {
+      if (controller.isClosed) return;
+      final count = await unreadCount();
+      if (count != null && !controller.isClosed && Supa.currentUser?.id == userId) {
+        controller.add(count);
+      }
+    }
+    void schedule() {
+      if (controller.isClosed) return;
+      debounce?.cancel();
+      debounce = Timer(const Duration(milliseconds: 250), () => unawaited(refresh()));
+    }
+    controller = StreamController<int>(
+      onListen: () {
+        unawaited(refresh());
+        try {
+          channel = Supa.client.channel('bro-notification-badges-$userId')
+              .onPostgresChanges(
+                event: PostgresChangeEvent.all,
+                schema: 'public',
+                table: 'bro_notification_events',
+                filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq,
+                  column: 'user_id', value: userId),
+                callback: (_) => schedule(),
+              ).subscribe();
+        } catch (_) {
+          // Bounded polling below still works when Realtime is unavailable.
+        }
+        timer = Timer.periodic(const Duration(seconds: 60), (_) => unawaited(refresh()));
+      },
+      onCancel: () {
+        timer?.cancel();
+        debounce?.cancel();
+        final active = channel;
+        if (active != null) unawaited(Supa.client.removeChannel(active));
+      },
+    );
+    return controller.stream;
   }
 
   static Future<void> markRead(String eventId) async {

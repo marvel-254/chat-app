@@ -25,6 +25,7 @@ Widget _host({
       for (final route in const [
         AppNav.chatsRoute,
         AppNav.groupsRoute,
+        AppNav.postsRoute,
         AppNav.callsRoute,
         AppNav.statusRoute,
       ])
@@ -66,11 +67,11 @@ void main() {
       expect(find.byType(BroGlassDock), findsOneWidget);
       expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Groups'), findsOneWidget);
+      expect(find.text('Posts'), findsOneWidget);
       expect(find.text('Calls'), findsOneWidget);
       expect(find.text('Updates'), findsOneWidget);
-      // HomeNavBar exposes six destinations: Chats, Groups, Notifications,
-      // Posts, Calls, Updates.
-      expect(find.byType(BroNavIcon), findsNWidgets(6));
+      expect(find.text('Notifications'), findsNothing);
+      expect(find.byType(BroNavIcon), findsNWidgets(5));
     });
 
     testWidgets('dock respects reduced motion (no spring, instant state)',
@@ -113,6 +114,7 @@ void main() {
             .first,
       );
       expect(opacity.opacity, 0);
+      expect(tester.getSize(find.byType(BroGlassDock)).height, 0);
     });
 
     testWidgets('dock is visible without the keyboard', (tester) async {
@@ -325,6 +327,23 @@ void main() {
       ]);
       await Future<void>.delayed(Duration.zero);
       expect(badges.data.pendingGroupInvites, 2);
+    });
+
+    test('notification count is separate and survives other badge updates', () async {
+      final notifications = StreamController<int>.broadcast();
+      final conversations = StreamController<List<Conversation>>.broadcast();
+      final badges = NavBadges.forStreams(notifications: notifications.stream,
+        conversations: conversations.stream);
+      addTearDown(() { notifications.close(); conversations.close(); badges.dispose(); });
+      badges.start();
+      notifications.add(7);
+      await Future<void>.delayed(Duration.zero);
+      expect(badges.data.unreadNotifications, 7);
+      conversations.add([Conversation(id: 'a', createdAt: DateTime(2026),
+        updatedAt: DateTime(2026), unreadCount: 2)]);
+      await Future<void>.delayed(Duration.zero);
+      expect(badges.data.unreadChats, 2);
+      expect(badges.data.unreadNotifications, 7);
     });
 
     test('start is idempotent', () {

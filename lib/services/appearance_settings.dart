@@ -27,6 +27,7 @@ class AppearanceSettings {
     this.reduceMotion = false,
     this.highContrast = false,
     this.textScale = 1.0,
+    this.lowPerformance = false,
   });
 
   final AccentColor accent;
@@ -39,12 +40,16 @@ class AppearanceSettings {
   /// User multiplier layered on top of the system text scale.
   final double textScale;
 
+  /// Disables expensive glass blur and ambient texture without changing layout.
+  final bool lowPerformance;
+
   AppearanceSettings copyWith({
     AccentColor? accent,
     double? cornerRadius,
     bool? reduceMotion,
     bool? highContrast,
     double? textScale,
+    bool? lowPerformance,
   }) =>
       AppearanceSettings(
         accent: accent ?? this.accent,
@@ -52,6 +57,7 @@ class AppearanceSettings {
         reduceMotion: reduceMotion ?? this.reduceMotion,
         highContrast: highContrast ?? this.highContrast,
         textScale: textScale ?? this.textScale,
+        lowPerformance: lowPerformance ?? this.lowPerformance,
       );
 
   @override
@@ -61,11 +67,12 @@ class AppearanceSettings {
       other.cornerRadius == cornerRadius &&
       other.reduceMotion == reduceMotion &&
       other.highContrast == highContrast &&
-      other.textScale == textScale;
+      other.textScale == textScale &&
+      other.lowPerformance == lowPerformance;
 
   @override
-  int get hashCode =>
-      Object.hash(accent, cornerRadius, reduceMotion, highContrast, textScale);
+  int get hashCode => Object.hash(
+      accent, cornerRadius, reduceMotion, highContrast, textScale, lowPerformance);
 }
 
 /// Service for managing and persisting user appearance preferences.
@@ -77,6 +84,7 @@ class AppearanceSettingsService {
   static const _reduceKey = 'appearance_reduce_motion';
   static const _highContrastKey = 'appearance_high_contrast';
   static const _textScaleKey = 'appearance_text_scale';
+  static const _lowPerformanceKey = 'appearance_low_performance';
 
   static final ValueNotifier<AppearanceSettings> _settings = ValueNotifier(
     const AppearanceSettings(),
@@ -94,6 +102,7 @@ class AppearanceSettingsService {
     final reduce = prefs.getBool(_reduceKey);
     final highContrast = prefs.getBool(_highContrastKey);
     final textScale = prefs.getDouble(_textScaleKey);
+    final lowPerformance = prefs.getBool(_lowPerformanceKey);
 
     final accent = AccentColor.values.firstWhere(
       (e) => e.key == accentKey,
@@ -106,6 +115,7 @@ class AppearanceSettingsService {
       reduceMotion: reduce ?? false,
       highContrast: highContrast ?? false,
       textScale: _clampTextScale(textScale ?? 1.0),
+      lowPerformance: lowPerformance ?? false,
     );
   }
 
@@ -126,6 +136,7 @@ class AppearanceSettingsService {
     await prefs.setBool(_reduceKey, clamped.reduceMotion);
     await prefs.setBool(_highContrastKey, clamped.highContrast);
     await prefs.setDouble(_textScaleKey, clamped.textScale);
+    await prefs.setBool(_lowPerformanceKey, clamped.lowPerformance);
   }
 }
 

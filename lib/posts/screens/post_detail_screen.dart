@@ -8,6 +8,8 @@ import '../../services/supabase.dart';
 import '../../services/posts.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
+import '../../widgets/notification_action.dart';
+import '../../navigation/navigation_controller.dart';
 import '../posts_theme.dart';
 import '../widgets/post_action_menu.dart';
 import '../widgets/post_card.dart';
@@ -163,6 +165,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       appBar: AppBar(
         title: const Text('Post'),
         actions: [
+          const NotificationAction(),
           if (post != null)
             IconButton(
               tooltip: 'More options',
@@ -177,7 +180,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           IconButton(
             icon: const Icon(Icons.arrow_back_ios),
             tooltip: 'Back to Posts',
-            onPressed: () => context.pop(),
+            onPressed: () => NavigationController.backTo(context, '/posts'),
           ),
         ],
       ),

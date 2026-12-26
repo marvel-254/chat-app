@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../models/post.dart';
 import '../../models/profile.dart';
+import '../../navigation/app_destinations.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
+import '../../widgets/responsive_app_shell.dart';
 import '../../screens/chat/widgets/avatar.dart';
 import '../posts_theme.dart';
 import 'posts_feed_screen.dart';
@@ -121,18 +123,24 @@ class _DesktopPostsScreenState extends State<DesktopPostsScreen> {
   @override
   Widget build(BuildContext context) {
     final me = Supa.currentUser?.id;
-    return Scaffold(
+    return ResponsiveAppShell(
+      title: 'Posts',
+      subtitle: 'A little closer to your people',
+      navIndex: AppNav.posts,
+      contentPadding: EdgeInsets.zero,
+      contentMaxWidth: double.infinity,
+      actions: [
+        IconButton(tooltip: 'Saved', onPressed: () => context.push('/posts/saved'), icon: const Icon(Icons.bookmark_border_outlined)),
+        IconButton(tooltip: 'Create post', onPressed: () => context.push('/posts/new'), icon: const Icon(Icons.add_circle_outline)),
+        if (me != null)
+          IconButton(tooltip: 'Profile', onPressed: () => context.push('/profile/$me'), icon: const Icon(Icons.person_outline)),
+      ],
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Rail(
-            onCompose: () => context.push('/posts/new'),
-            onProfile: me == null ? null : () => context.push('/profile/$me'),
-            onSaved: () => context.push('/posts/saved'),
-          ),
           Expanded(
             flex: 3,
-            child: PostsFeedScreen(initialTab: widget.initialTab),
+            child: PostsFeedScreen(initialTab: widget.initialTab, embedded: true),
           ),
           SizedBox(
             width: 340,
@@ -149,95 +157,6 @@ class _DesktopPostsScreenState extends State<DesktopPostsScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Rail extends StatelessWidget {
-  const _Rail({
-    required this.onCompose,
-    required this.onProfile,
-    required this.onSaved,
-  });
-
-  final VoidCallback onCompose;
-  final VoidCallback? onProfile;
-  final VoidCallback onSaved;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 76,
-      decoration: BoxDecoration(
-        color: PostsTokens.surface(context),
-        border: Border(right: BorderSide(color: PostsTokens.hairline(context))),
-      ),
-      child: Column(
-        children: [
-          const SizedBox(height: 24),
-          _RailButton(
-              icon: Icons.grid_view_rounded,
-              label: 'Posts',
-              selected: true,
-              onTap: () {}),
-          const SizedBox(height: 8),
-          _RailButton(
-              icon: Icons.bookmark_border_outlined,
-              label: 'Saved',
-              onTap: onSaved),
-          const SizedBox(height: 8),
-          _RailButton(
-              icon: Icons.add_circle_outline,
-              label: 'Create post',
-              onTap: onCompose),
-          const Spacer(),
-          _RailButton(
-              icon: Icons.person_outline,
-              label: 'Profile',
-              onTap: onProfile),
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
-}
-
-class _RailButton extends StatelessWidget {
-  const _RailButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = PostsTokens.accent(context);
-    return Tooltip(
-      message: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(28),
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: selected
-                ? accent.withValues(alpha: 0.16)
-                : Colors.transparent,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            icon,
-            color: selected ? accent : PostsTokens.muted(context),
-          ),
-        ),
       ),
     );
   }
@@ -270,7 +189,7 @@ class _DiscoveryRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: PostsTokens.surface(context),
+        color: PostsTokens.surface(context).withValues(alpha: 0.78),
         border: Border(left: BorderSide(color: PostsTokens.hairline(context))),
       ),
       child: ListView(

@@ -1,49 +1,19 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart' as app_colors;
-import 'home_nav_bar.dart';
-import '../widgets/bro_ambient_background.dart';
+import 'package:go_router/go_router.dart';
+
+import '../navigation/app_destinations.dart';
+import '../navigation/navigation_controller.dart';
 import '../screens/navigation/nav_sidebar.dart';
+import '../theme/app_colors.dart' as app_colors;
+import 'bro_ambient_background.dart';
+import 'bro_glass_surface.dart';
+import 'home_nav_bar.dart';
+import 'notification_action.dart';
 
-/// Screen type resolver for ambient background configuration.
-ScreenType _screenTypeForNavIndex(int navIndex, BuildContext context) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  // Map nav indices to screen types
-  // 0 = Chats, 1 = Groups, 2 = Posts, 3 = Calls, 4 = Updates
-  switch (navIndex) {
-    case 0:
-      return ScreenType.chats;
-    case 1:
-      return ScreenType.groups;
-    case 2:
-      return ScreenType.posts;
-    case 3:
-      return ScreenType.calls;
-    case 4:
-      return ScreenType.updates;
-    default:
-      return ScreenType.chats;
-  }
-}
-
-/// Scheduler-based reduced motion check.
-bool _reducedMotionOf(BuildContext context) {
-  final platformDispatcher = SchedulerBinding.instance.platformDispatcher;
-  return platformDispatcher.reduceMotion ?? false;
-}
-
-/// Premium ambient background system for BRO surfaces.
-///
-/// Applies four-layer ambient design across all screen sizes and layouts.
-/// Uses [BroAmbientBackground] beneath the content area, with screen-specific
-/// configurations that preserve readability and support the glassmorphic UI.
-class BroAmbientShell extends StatelessWidget {
-  /// Creates an ambient shell widget.
-  ///
-  /// [title] and [subtitle] are displayed in the workspace header when applicable.
-  /// [body] is the main content widget for the current screen.
-  /// [navIndex] maps to a [ScreenType] for ambient configuration.
-  /// [showBottomNavigation] controls whether the bottom dock is visible.
-  const BroAmbientShell({
+/// Responsive screen layout. When hosted by [AppNavigationShell], this owns
+/// only the screen header/body; the persistent shell owns navigation once.
+class ResponsiveAppShell extends StatelessWidget {
+  const ResponsiveAppShell({
     super.key,
     required this.title,
     required this.body,
@@ -53,7 +23,11 @@ class BroAmbientShell extends StatelessWidget {
     this.floatingActionButton,
     this.leading,
     this.showBottomNavigation = true,
+    this.showNotifications,
     this.backgroundColor,
+    this.ambientScreenType,
+    this.contentPadding,
+    this.contentMaxWidth,
   });
 
   final String title;
@@ -64,191 +38,162 @@ class BroAmbientShell extends StatelessWidget {
   final Widget? floatingActionButton;
   final Widget? leading;
   final bool showBottomNavigation;
+  final bool? showNotifications;
   final Color? backgroundColor;
-
-  ScreenType _getScreenType() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Map nav indices to screen types
-    // 0 = Chats, 1 = Groups, 2 = Posts, 3 = Calls, 4 = Updates
-    switch (navIndex) {
-      case 0:
-        return ScreenType.chats;
-      case 1:
-        return ScreenType.groups;
-      case 2:
-        return ScreenType.posts;
-      case 3:
-        return ScreenType.calls;
-      case 4:
-        return ScreenType.updates;
-      default:
-        return ScreenType.chats;
-    }
-  }
+  final BroAmbientScreenType? ambientScreenType;
+  final EdgeInsetsGeometry? contentPadding;
+  final double? contentMaxWidth;
 
   @override
   Widget build(BuildContext context) {
-    final screenType = _getScreenType();
-    final reducedMotion = _reducedMotionOf(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceColor = backgroundColor ??
-        (isDark
-            ? app_colors.BroAmbientTokens.baseSurfaceDark
-            : app_colors.BroAmbientTokens.baseSurfaceLight);
+    final scope = AppNavigationScope.maybeOf(context);
+    return LayoutBuilder(builder: (context, constraints) => _build(
+      context, scope, scope?.viewportWidth ?? (constraints.maxWidth.isFinite
+        ? constraints.maxWidth : MediaQuery.sizeOf(context).width)));
+  }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final sizeClass =
-            app_colors.screenSizeClassForWidth(constraints.maxWidth);
-        if (sizeClass == app_colors.ScreenSizeClass.compact) {
-          return Scaffold(
-            backgroundColor: Colors.transparent,
+  Widget _build(BuildContext context, AppNavigationScope? scope, double width) {
+    final standalone = scope == null;
+    final route = NavigationController.locationOf(GoRouter.maybeOf(context));
+    final selected = route.isEmpty ? navIndex : AppNav.indexForLocation(route) ?? navIndex;
+    final size = app_colors.screenSizeClassForWidth(width);
+    final compact = size == app_colors.ScreenSizeClass.compact;
+    final tablet = size == app_colors.ScreenSizeClass.tablet;
+    final notifications = showNotifications ?? showBottomNavigation;
+    final effectiveActions = <Widget>[
+      ...actions,
+      if (notifications && !actions.any((action) => action is NotificationAction))
+        const NotificationAction(),
+    ];
+
+    final scaffold = compact
+        ? Scaffold(
+            backgroundColor: backgroundColor ?? Colors.transparent,
             appBar: AppBar(
               leading: leading,
               title: Text(title),
-              actions: actions,
+              actions: effectiveActions,
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              flexibleSpace: const BroGlassSurface(
+                borderRadius: 0,
+                borderWidth: 0,
+                blurSigma: 8,
+                enableShadow: false,
+              ),
             ),
-            body: Column(
+            body: body,
+            floatingActionButton: floatingActionButton,
+            bottomNavigationBar: standalone && showBottomNavigation
+                ? HomeNavBar(index: selected)
+                : null,
+          )
+        : Scaffold(
+            backgroundColor: backgroundColor ?? Colors.transparent,
+            body: Row(
               children: [
+                if (standalone)
+                  NavSidebar(compact: tablet, collapsible: !tablet),
                 Expanded(
-                  child: BroAmbientBackground(
-                    screenType: screenType,
-                    reducedMotion: reducedMotion,
+                  child: Column(
+                    children: [
+                      WorkspaceHeader(
+                        leading: leading,
+                        title: title,
+                        subtitle: subtitle,
+                        actions: effectiveActions,
+                        horizontalPadding: tablet ? 16 : 24,
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: contentMaxWidth ?? (tablet ? 860 : 1180)),
+                            child: Padding(
+                              padding: contentPadding ?? (tablet
+                                  ? const EdgeInsets.fromLTRB(16, 0, 16, 16)
+                                  : const EdgeInsets.fromLTRB(24, 0, 24, 24)),
+                              child: body,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
             floatingActionButton: floatingActionButton,
-            bottomNavigationBar:
-                showBottomNavigation ? HomeNavBar(index: navIndex) : null,
           );
-        }
 
-        final isTablet = sizeClass == app_colors.ScreenSizeClass.tablet;
-        final contentMaxWidth = isTablet ? 860.0 : 1180.0;
-        final contentPadding = isTablet
-            ? const EdgeInsets.fromLTRB(16, 0, 16, 16)
-            : const EdgeInsets.fromLTRB(24, 0, 24, 24);
-
-        return Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Row(
-            children: [
-              NavSidebar(compact: isTablet, collapsible: !isTablet),
-              Expanded(
-                child: Column(
-                  children: [
-                    WorkspaceHeader(
-                      leading: leading,
-                      title: title,
-                      subtitle: subtitle,
-                      actions: actions,
-                      horizontalPadding: isTablet ? 16 : 24,
-                    ),
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints:
-                              BoxConstraints(maxWidth: contentMaxWidth),
-                          child: SizedBox.expand(
-                            child: Padding(
-                              padding: contentPadding,
-                              // Ambient background wraps the content area
-                              child: BroAmbientBackground(
-                                screenType: screenType,
-                                reducedMotion: reducedMotion,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          floatingActionButton: floatingActionButton,
-        );
-      },
+    if (!standalone) return scaffold;
+    return BroAmbientBackground(
+      screenType: ambientScreenType ?? BroAmbientBackground.forDestination(navIndex),
+      child: scaffold,
     );
   }
 }
 
+/// Compatibility name for older callers; it now renders the supplied body.
+class BroAmbientShell extends ResponsiveAppShell {
+  const BroAmbientShell({super.key, required super.title, required super.body,
+    required super.navIndex, super.subtitle, super.actions, super.floatingActionButton,
+    super.leading, super.showBottomNavigation, super.backgroundColor, super.ambientScreenType});
+}
+
 class WorkspaceHeader extends StatelessWidget {
-  const WorkspaceHeader({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.actions,
-    this.leading,
-    this.horizontalPadding = 24,
-  });
+  const WorkspaceHeader({super.key, required this.title, required this.subtitle,
+    required this.actions, this.leading, this.horizontalPadding = 24,
+    this.showNotifications = false});
 
   final Widget? leading;
   final String title;
   final String? subtitle;
   final List<Widget> actions;
   final double horizontalPadding;
+  final bool showNotifications;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 68),
-      padding:
-          EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
-      decoration: BoxDecoration(
-        color: app_colors.bg,
-        border: Border(
-          bottom: BorderSide(
-            color: app_colors.border.withValues(alpha: 0.28),
-          ),
+    final theme = Theme.of(context);
+    final effectiveActions = <Widget>[
+      ...actions,
+      if (showNotifications && !actions.any((action) => action is NotificationAction))
+        const NotificationAction(),
+    ];
+    return BroGlassSurface(
+      borderRadius: 0,
+      borderWidth: 0,
+      enableShadow: false,
+      blurSigma: 8,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 68),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.28))),
         ),
-      ),
-      child: Row(
-        children: [
-          if (leading != null) ...[
-            leading!,
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: app_colors.text,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.1,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(
-                      color: app_colors.muted,
-                      fontSize: 12,
-                      height: 1.3,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 8)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.3)),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          if (actions.isNotEmpty)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: actions,
-            ),
-        ],
+            if (effectiveActions.isNotEmpty)
+              Row(mainAxisSize: MainAxisSize.min, children: effectiveActions),
+          ],
+        ),
       ),
     );
   }

@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/call_record.dart';
 import 'calls.dart';
+import 'nav_badges.dart';
 import 'notification_channels.dart';
 import 'push_message_target.dart';
 import 'supabase.dart';
@@ -344,6 +345,7 @@ class PushNotifications {
         !_once(_shown, target.eventId)) {
       return;
     }
+    unawaited(NavBadges.instance.refreshNotifications());
     // Phase 2: make sure the per-conversation channel exists before we render
     // (a channel created after the FCM send would still be unknown to the
     // shade; foreground shows a SnackBar, but future notifications rely on it).

@@ -312,7 +312,7 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
     final visible = _records.where((r) => r.matches(_filter, _owner)).toList();
     final online = ConnectionMonitor.isOnline.value;
     return ResponsiveAppShell(
-      title: 'Recent Calls',
+      title: 'Calls',
       navIndex: AppNav.calls,
       actions: [
         IconButton(

@@ -108,6 +108,8 @@ class SettingsHomeScreen extends StatelessWidget {
         title: 'Settings',
         subtitle: 'Make BRO work the way you do',
         navIndex: 0, // Settings is no longer a primary nav destination
+        showBottomNavigation: false,
+        showNotifications: true,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),

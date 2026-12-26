@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/post.dart';
+import '../../navigation/swipe_navigation_coordinator.dart';
 import '../../widgets/cached_image.dart';
 import '../posts_theme.dart';
 import 'reactions/reaction_burst.dart';
@@ -169,9 +170,9 @@ class _PostMediaCarouselState extends State<PostMediaCarousel>
           ),
       ],
     );
-    return widget.height != null
+    return SwipeNavigationExclusion(child: widget.height != null
         ? SizedBox(height: widget.height, child: child)
-        : child;
+        : child);
   }
 }
 

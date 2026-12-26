@@ -1,22 +1,18 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../navigation/app_destinations.dart';
+import '../navigation/dock_visibility_controller.dart';
+import '../services/nav_badges.dart';
+import '../theme/app_colors.dart' as app_colors;
 import '../ui/motion.dart';
+import 'bro_glass_surface.dart';
 import 'bro_nav_icons.dart';
 
-/// A destination item shown in [BroGlassDock].
 class BroDockDestination {
-  const BroDockDestination({
-    required this.label,
-    required this.icon,
-    required this.selectedIcon,
-    required this.route,
-    this.badgeCount = 0,
-  });
+  const BroDockDestination({required this.label, required this.icon,
+    required this.selectedIcon, required this.route, this.badgeCount = 0});
 
   final String label;
   final BroNavIconData icon;
@@ -25,18 +21,8 @@ class BroDockDestination {
   final int badgeCount;
 }
 
-/// A floating translucent "glass" bottom dock for compact Android widths.
-///
-/// Design goals:
-/// - Dark-first, translucent surface with restrained (28px sigma) backdrop
-///   blur so the dock feels embedded in the UI rather than bolted on.
-/// - 1px hairline border + soft ambient shadow: controlled elevation.
-/// - Premium pill geometry (28px radius) with an animated active pill that
-///   slides between destinations instead of hard state swaps.
-/// - Haptic tick on selection, icon scale-pop on activation.
-/// - Fully honors reduced motion: indicator snaps, no loops, no pop.
-/// - Safe-area aware: reserves the system nav-bar inset without adding a
-///   solid strip, keeping the immersive look under gesture navigation.
+/// The compact floating dock. It has exactly five primary destinations, a
+/// bounded blur, a keyboard-aware hidden state and an icon-only collapsed state.
 class BroGlassDock extends StatefulWidget {
   const BroGlassDock({
     super.key,
@@ -44,58 +30,54 @@ class BroGlassDock extends StatefulWidget {
     required this.currentIndex,
     required this.onDestinationSelected,
     this.reduceMotion = false,
+    this.visibility = DockVisibility.expanded,
+    this.onExpand,
   });
 
   final List<BroDockDestination> destinations;
   final int currentIndex;
   final ValueChanged<int> onDestinationSelected;
   final bool reduceMotion;
+  final DockVisibility visibility;
+  final VoidCallback? onExpand;
 
-  /// Builds the default BRO destination set (Chats/Groups/Calls/Updates).
   static List<BroDockDestination> defaultDestinations({
-    required int unreadChats,
-    required int groupBadge,
-    required int callBadge,
-    required int updateBadge,
-  }) =>
-      [
-        BroDockDestination(
-          label: 'Chats',
-          icon: BroNavIcons.chats,
-          selectedIcon: BroNavIcons.chatsFilled,
-          route: AppNav.chatsRoute,
-          badgeCount: unreadChats,
-        ),
-        BroDockDestination(
-          label: 'Groups',
-          icon: BroNavIcons.groups,
-          selectedIcon: BroNavIcons.groupsFilled,
-          route: AppNav.groupsRoute,
-          badgeCount: groupBadge,
-        ),
-        BroDockDestination(
-          label: 'Calls',
-          icon: BroNavIcons.calls,
-          selectedIcon: BroNavIcons.callsFilled,
-          route: AppNav.callsRoute,
-          badgeCount: callBadge,
-        ),
-        BroDockDestination(
-          label: 'Updates',
-          icon: BroNavIcons.updates,
-          selectedIcon: BroNavIcons.updatesFilled,
-          route: AppNav.statusRoute,
-          badgeCount: updateBadge,
-        ),
-      ];
+    int unreadChats = 0,
+    int groupBadge = 0,
+    int callBadge = 0,
+    int updateBadge = 0,
+    int postBadge = 0,
+  }) => destinationsFor(NavBadgeData(
+    unreadChats: unreadChats,
+    pendingGroupInvites: groupBadge,
+    missedCalls: callBadge,
+  ), updateBadge: updateBadge, postBadge: postBadge);
+
+  static List<BroDockDestination> destinationsFor(NavBadgeData badges,
+      {int updateBadge = 0, int postBadge = 0}) => [
+    for (final destination in AppNav.destinations)
+      BroDockDestination(
+        label: destination.label,
+        icon: destination.icon,
+        selectedIcon: destination.selectedIcon,
+        route: destination.route,
+        badgeCount: switch (destination.index) {
+          AppNav.chats => badges.unreadChats,
+          AppNav.groups => badges.pendingGroupInvites,
+          AppNav.posts => postBadge,
+          AppNav.calls => badges.missedCalls,
+          AppNav.status => updateBadge,
+          _ => 0,
+        },
+      ),
+  ];
 
   @override
   State<BroGlassDock> createState() => _BroGlassDockState();
 }
 
-class _BroGlassDockState extends State<BroGlassDock>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _indicator;
+class _BroGlassDockState extends State<BroGlassDock> with SingleTickerProviderStateMixin {
+  late final AnimationController _indicator;
 
   @override
   void initState() {
@@ -103,7 +85,8 @@ class _BroGlassDockState extends State<BroGlassDock>
     _indicator = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),
-      value: widget.currentIndex.toDouble(),
+      upperBound: 100,
+      value: widget.currentIndex.clamp(0, 99).toDouble(),
     );
   }
 
@@ -111,20 +94,14 @@ class _BroGlassDockState extends State<BroGlassDock>
   void didUpdateWidget(covariant BroGlassDock old) {
     super.didUpdateWidget(old);
     if (old.currentIndex != widget.currentIndex) {
-      final from = _indicator.value;
-      final to = widget.currentIndex.toDouble();
-      if (widget.reduceMotion ||
-          MediaQuery.maybeOf(context)?.disableAnimations == true) {
+      final to = widget.currentIndex.clamp(0, 99).toDouble();
+      if (widget.reduceMotion || reduceMotionOf(context)) {
         _indicator.value = to;
       } else {
-        _indicator.animateWith(
-          SpringSimulation(
-            MotionTokens.spring,
-            from,
-            to,
-            (to - from) * 6, // a touch of directional velocity for life.
-          ),
-        );
+        final from = _indicator.value;
+        _indicator.animateWith(SpringSimulation(
+          MotionTokens.spring, from, to, (to - from) * 3,
+        ));
       }
     }
   }
@@ -136,102 +113,75 @@ class _BroGlassDockState extends State<BroGlassDock>
   }
 
   void _select(int index) {
+    if (widget.visibility == DockVisibility.collapsed) widget.onExpand?.call();
     if (index == widget.currentIndex) return;
-    if (!widget.reduceMotion) {
-      HapticFeedback.selectionClick();
-    }
+    if (!widget.reduceMotion && !reduceMotionOf(context)) HapticFeedback.selectionClick();
     widget.onDestinationSelected(index);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.destinations.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
-
-    // Glass palette: dark-first, but light theme gets its own tint.
-    final surfaceColor = isDark
-        ? const Color(0xFF14151B).withValues(alpha: highContrast ? .92 : .74)
-        : Colors.white.withValues(alpha: highContrast ? .95 : .78);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: highContrast ? .5 : .10)
-        : Colors.black.withValues(alpha: highContrast ? .4 : .08);
-    final shadowColor = Colors.black.withValues(alpha: isDark ? .45 : .16);
-
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final media = MediaQuery.of(context);
+    final reduced = widget.reduceMotion || reduceMotionOf(context);
+    final keyboard = media.viewInsets.bottom > 24;
+    final hidden = keyboard || widget.visibility == DockVisibility.hidden;
+    final collapsed = widget.visibility == DockVisibility.collapsed && !hidden;
+    final innerHeight = collapsed ? 52.0 : app_colors.BroAmbientTokens.dockHeight;
+    final height = hidden ? 0.0 : innerHeight;
 
-    // Keyboard-aware: while the keyboard is open the dock retreats so it
-    // never fights the composer for space.
-    final keyboardOpen = media.viewInsets.bottom > 24;
-    final visibleHeight = keyboardOpen ? 0.0 : null;
-
-    // SafeArea keeps the pill above the system navigation bar (gesture or
-    // three-button) so the translucent dock never sits under the OS chrome;
-    // Scaffold accounts for the reserved bar height so content never
-    // overlaps the dock.
     return SafeArea(
       top: false,
+      bottom: !hidden,
       child: AnimatedSlide(
-        duration: Duration(milliseconds: widget.reduceMotion ? 0 : 240),
-        curve: Curves.easeOutCubic,
-        offset: Offset(0, keyboardOpen ? 1.1 : 0),
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 220),
+        curve: MotionTokens.entranceEasing,
+        offset: hidden ? const Offset(0, 1.1) : Offset.zero,
         child: AnimatedOpacity(
-          duration: Duration(milliseconds: widget.reduceMotion ? 0 : 180),
-          opacity: keyboardOpen ? 0 : 1,
-          child: AnimatedContainer(
-              duration:
-                  Duration(milliseconds: widget.reduceMotion ? 0 : 200),
-              height: visibleHeight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: BackdropFilter(
-                  // Restrained blur: legible frosted glass without tanking
-                  // low-end GPU frame budgets.
-                  filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: surfaceColor,
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: borderColor, width: 1),
-                      boxShadow: [
-                        BoxShadow(
-                          color: shadowColor,
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                          spreadRadius: -6,
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+          opacity: hidden ? 0 : 1,
+          child: IgnorePointer(
+            ignoring: hidden,
+            child: ExcludeFocus(
+              excluding: hidden,
+              child: ExcludeSemantics(
+                excluding: hidden,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: 1,
+                  child: AnimatedContainer(
+                    duration: reduced ? Duration.zero : const Duration(milliseconds: 200),
+                    curve: MotionTokens.defaultEasing,
+                    height: height,
+                    child: ClipRect(child: OverflowBox(
+                      alignment: Alignment.topCenter,
+                      minHeight: innerHeight,
+                      maxHeight: innerHeight,
+                      child: BroGlassSurface(
+                      color: dark ? const Color(0xFF141821) : Colors.white,
+                      opacity: 0.82,
+                      blurSigma: app_colors.BroAmbientTokens.dockBlur,
+                      borderRadius: app_colors.BroAmbientTokens.dockRadius,
                       child: LayoutBuilder(builder: (context, constraints) {
-                        final itemWidth =
-                            constraints.maxWidth / widget.destinations.length;
+                        final itemWidth = constraints.maxWidth / widget.destinations.length;
                         return Stack(
                           children: [
-                            // Sliding active pill.
                             AnimatedBuilder(
                               animation: _indicator,
                               builder: (context, _) {
-                                final pos = _indicator.value.clamp(
-                                    0.0,
-                                    (widget.destinations.length - 1)
-                                        .toDouble());
+                                final position = _indicator.value.clamp(0.0, (widget.destinations.length - 1).toDouble());
                                 return Positioned(
-                                  left: pos * itemWidth + 6,
+                                  left: position * itemWidth + 6,
                                   top: 6,
                                   bottom: 6,
-                                  width: itemWidth - 12,
-                                  child: Container(
+                                  width: (itemWidth - 12).clamp(0.0, double.infinity),
+                                  child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: scheme.primary
-                                          .withValues(alpha: .14),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: scheme.primary
-                                            .withValues(alpha: .28),
-                                        width: 1,
-                                      ),
+                                      color: scheme.primary.withValues(alpha: dark ? 0.13 : 0.10),
+                                      borderRadius: BorderRadius.circular(21),
+                                      border: Border.all(color: scheme.primary.withValues(alpha: 0.30)),
                                     ),
                                   ),
                                 );
@@ -239,14 +189,13 @@ class _BroGlassDockState extends State<BroGlassDock>
                             ),
                             Row(
                               children: [
-                                for (var i = 0;
-                                    i < widget.destinations.length;
-                                    i++)
+                                for (var i = 0; i < widget.destinations.length; i++)
                                   _DockItem(
                                     destination: widget.destinations[i],
                                     selected: i == widget.currentIndex,
                                     itemWidth: itemWidth,
-                                    reduceMotion: widget.reduceMotion,
+                                    collapsed: collapsed,
+                                    reduceMotion: reduced,
                                     onTap: () => _select(i),
                                   ),
                               ],
@@ -255,10 +204,12 @@ class _BroGlassDockState extends State<BroGlassDock>
                         );
                       }),
                     ),
+                    )),
                   ),
                 ),
               ),
             ),
+          ),
         ),
       ),
     );
@@ -266,17 +217,14 @@ class _BroGlassDockState extends State<BroGlassDock>
 }
 
 class _DockItem extends StatefulWidget {
-  const _DockItem({
-    required this.destination,
-    required this.selected,
-    required this.itemWidth,
-    required this.reduceMotion,
-    required this.onTap,
-  });
+  const _DockItem({required this.destination, required this.selected,
+    required this.itemWidth, required this.collapsed, required this.reduceMotion,
+    required this.onTap});
 
   final BroDockDestination destination;
   final bool selected;
   final double itemWidth;
+  final bool collapsed;
   final bool reduceMotion;
   final VoidCallback onTap;
 
@@ -286,103 +234,81 @@ class _DockItem extends StatefulWidget {
 
 class _DockItemState extends State<_DockItem> {
   bool _pressed = false;
-
-  void _setPressed(bool v) {
-    if (widget.reduceMotion) return;
-    setState(() => _pressed = v);
-  }
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final labelColor = widget.selected
-        ? scheme.primary
-        : scheme.onSurfaceVariant.withValues(alpha: .85);
-    final pressScale = _pressed ? .94 : 1.0;
-
+    final color = widget.selected ? scheme.primary : scheme.onSurfaceVariant;
+    final badge = widget.destination.badgeCount;
     return Semantics(
       button: true,
+      enabled: true,
+      focusable: true,
       selected: widget.selected,
-      label: widget.destination.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _setPressed(true),
-        onTapUp: (_) => _setPressed(false),
-        onTapCancel: () => _setPressed(false),
-        onTap: widget.onTap,
-        child: SizedBox(
-          width: widget.itemWidth,
-          height: 62,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 62),
-              child: AnimatedScale(
-                scale: pressScale,
-                duration: Duration(
-                    milliseconds: widget.reduceMotion ? 0 : 120),
-                curve: Curves.easeOut,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Stack(
-                      clipBehavior: Clip.none,
+      label: badge > 0 ? '${widget.destination.label}, $badge unread' : widget.destination.label,
+      onTap: widget.onTap,
+      child: ExcludeSemantics(
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
+          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+          actions: <Type, Action<Intent>>{
+            ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+              widget.onTap();
+              return null;
+            }),
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) { if (!widget.reduceMotion) setState(() => _pressed = true); },
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTap: widget.onTap,
+            child: Tooltip(
+              message: widget.destination.label,
+              child: SizedBox(
+                width: widget.itemWidth,
+                height: widget.collapsed ? 52 : app_colors.BroAmbientTokens.dockHeight,
+                child: AnimatedScale(
+                  scale: _pressed ? 0.95 : 1,
+                  duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: MotionTokens.micro),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(21),
+                      border: _focused ? Border.all(color: scheme.primary, width: 2) : null,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Icon: animated swap between outlined/filled + tint.
-                        AnimatedSwitcher(
-                          duration: Duration(
-                              milliseconds: widget.reduceMotion ? 0 : 220),
-                          switchInCurve: Curves.easeOutBack,
-                          switchOutCurve: Curves.easeIn,
-                          transitionBuilder: (child, anim) => ScaleTransition(
-                            scale: Tween(begin: .7, end: 1.0).animate(anim),
-                            child: FadeTransition(opacity: anim, child: child),
-                          ),
-                          child: KeyedSubtree(
-                            key: ValueKey(widget.selected),
-                            child: IconTheme(
-                              data: IconThemeData(
-                                color: labelColor,
-                                size: 22,
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
+                              switchInCurve: MotionTokens.entranceEasing,
+                              child: KeyedSubtree(
+                                key: ValueKey(widget.selected),
+                                child: BroNavIcon(widget.selected ? widget.destination.selectedIcon : widget.destination.icon,
+                                  size: 23, color: color),
                               ),
-                              child: BroNavIcon(widget.selected
-                                  ? widget.destination.selectedIcon
-                                  : widget.destination.icon),
                             ),
-                          ),
+                            if (badge > 0)
+                              Positioned(right: -8, top: -4,
+                                child: _DockBadge(count: badge, reduceMotion: widget.reduceMotion)),
+                          ],
                         ),
-                        // Animated unread badge.
-                        if (widget.destination.badgeCount > 0)
-                          Positioned(
-                            right: -7,
-                            top: -3,
-                            child: _DockBadge(
-                              count: widget.destination.badgeCount,
-                              reduceMotion: widget.reduceMotion,
-                            ),
-                          ),
+                        if (!widget.collapsed) ...[
+                          const SizedBox(height: 3),
+                          Text(widget.destination.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10, height: 1.1,
+                              color: color, fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500)),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    AnimatedDefaultTextStyle(
-                      duration: Duration(
-                          milliseconds: widget.reduceMotion ? 0 : 180),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: widget.selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: labelColor,
-                        letterSpacing: .1,
-                        height: 1.1,
-                      ),
-                      child: Text(
-                        widget.destination.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -393,10 +319,8 @@ class _DockItemState extends State<_DockItem> {
   }
 }
 
-/// Animated unread-count pill. Scales in when it appears, hides when cleared.
 class _DockBadge extends StatelessWidget {
   const _DockBadge({required this.count, required this.reduceMotion});
-
   final int count;
   final bool reduceMotion;
 
@@ -404,39 +328,16 @@ class _DockBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AnimatedSwitcher(
-      duration: Duration(milliseconds: reduceMotion ? 0 : 260),
-      switchInCurve: Curves.easeOutBack,
-      transitionBuilder: (child, anim) => ScaleTransition(
-        scale: Tween(begin: .4, end: 1.0).animate(anim),
-        child: FadeTransition(opacity: anim, child: child),
-      ),
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
       child: Container(
         key: ValueKey(count),
-        padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.5),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         constraints: const BoxConstraints(minWidth: 16),
-        decoration: BoxDecoration(
-          color: scheme.primary,
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: [
-            BoxShadow(
-              color: scheme.primary.withValues(alpha: .4),
-              blurRadius: 6,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Text(
-          count > 99 ? '99+' : '$count',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: scheme.onPrimary,
-            fontSize: 9,
-            fontWeight: FontWeight.w800,
-            height: 1.1,
-          ),
-        ),
+        decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(8)),
+        child: Text(count > 99 ? '99+' : '$count', textAlign: TextAlign.center,
+          style: TextStyle(color: scheme.onPrimary, fontSize: 9,
+            fontWeight: FontWeight.w800, height: 1.1)),
       ),
     );
   }
 }
-

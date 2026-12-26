@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../services/nav_badges.dart';
 import '../../services/notification_events.dart';
 import '../../services/notification_policy.dart';
 import '../../services/supabase.dart';
@@ -51,12 +52,12 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
         _error = null;
       });
     } else {
-      setState(() => _loadingMore = false);
+      setState(() => _loadingMore = true);
     }
     try {
       final events = await NotificationEventsService.load(
-        limit: initial ? 50 : 50,
-        before: _cursor,
+        limit: 50,
+        before: initial ? null : _cursor,
       );
       if (!mounted) return;
       // Hydrate conversation titles for any referenced conversations.
@@ -67,10 +68,11 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
       if (referencedIds.isNotEmpty && _conversationTitles.isEmpty) {
         _conversationTitles = await _hydrateTitles(referencedIds);
       }
+      if (!mounted) return;
+      if (initial) unawaited(NavBadges.instance.refreshNotifications());
       setState(() {
         _events = initial ? events : [..._events, ...events];
-        _cursor =
-            events.isEmpty ? _cursor : events.last.occurredAt.toUtc();
+        _cursor = events.isEmpty ? (initial ? null : _cursor) : events.last.occurredAt.toUtc();
         _hasMore = events.length == 50;
         _loading = false;
         _loadingMore = false;
@@ -79,6 +81,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
+        _loadingMore = false;
         _error = e;
       });
     }
@@ -116,12 +119,14 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
   Future<void> _markAllRead() async {
     await NotificationEventsService.markAllRead();
+    unawaited(NavBadges.instance.refreshNotifications());
     await _load(initial: true);
   }
 
   Future<void> _openEvent(NotificationEvent event) async {
     // Record read state, then navigate.
     await NotificationEventsService.markRead(event.id);
+    unawaited(NavBadges.instance.refreshNotifications());
     if (!mounted) return;
     if ((event.kind == 'post_comment' ||
             event.kind == 'post_reply' ||
@@ -137,6 +142,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
   Future<void> _dismissEvent(NotificationEvent event) async {
     await NotificationEventsService.dismiss(event.id);
+    unawaited(NavBadges.instance.refreshNotifications());
+    if (!mounted) return;
     setState(() {
       _events = _events.where((e) => e.id != event.id).toList();
     });
@@ -200,6 +207,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
       title: 'Notifications',
       navIndex: 0,
       showBottomNavigation: false,
+      showNotifications: false,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         onPressed: () {
@@ -276,7 +284,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
             unread: event.isUnread,
             onTap: () => _openEvent(event),
             onDismiss: () => _dismissEvent(event),
-          ),        if (_hasMore && !_loadingMore)
+          ),
+        if (_hasMore && !_loadingMore)
           Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
