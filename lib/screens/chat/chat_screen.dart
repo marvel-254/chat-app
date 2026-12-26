@@ -2291,8 +2291,11 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Focus(
           autofocus: true,
           onKeyEvent: _onRootKeyEvent,
-          child: LayoutBuilder(builder: (context, _) {
-            if (MediaQuery.sizeOf(context).width >= app_colors.desktopWideBreakpoint) {
+          child: LayoutBuilder(builder: (context, constraints) {
+            final scope = AppNavigationScope.maybeOf(context);
+            final width = scope?.viewportWidth ?? (constraints.maxWidth.isFinite
+                ? constraints.maxWidth : MediaQuery.sizeOf(context).width);
+            if (width >= app_colors.desktopWideBreakpoint) {
               return Scaffold(
                 body: DesktopWorkspaceShell(
                   navIndex: 0,

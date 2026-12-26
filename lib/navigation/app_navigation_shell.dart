@@ -34,7 +34,7 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
   @override
   Widget build(BuildContext context) {
     final router = GoRouter.of(context);
-    return ListenableBuilder(
+    return LayoutBuilder(builder: (context, constraints) => ListenableBuilder(
       listenable: router.routerDelegate,
       builder: (context, _) {
         final location = NavigationController.locationOf(router);
@@ -47,8 +47,10 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
             if (mounted) _visibility.reset();
           });
         }
-        final compact = MediaQuery.sizeOf(context).width < app_colors.adaptiveBreakpoint;
-        final autoCompactRail = MediaQuery.sizeOf(context).width < 1360;
+        final viewportWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth : MediaQuery.sizeOf(context).width;
+        final compact = viewportWidth < app_colors.adaptiveBreakpoint;
+        final autoCompactRail = viewportWidth < 1360;
         final theme = Theme.of(context);
         final screenType = location.startsWith('/chat/')
             ? BroAmbientScreenType.conversation
@@ -58,6 +60,7 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
           shell: widget.navigationShell,
           location: location,
           visibility: _visibility,
+          viewportWidth: viewportWidth,
           child: Theme(
             data: theme.copyWith(
               scaffoldBackgroundColor: Colors.transparent,
@@ -99,6 +102,6 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
           ),
         );
       },
-    );
+    ));
   }
 }

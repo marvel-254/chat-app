@@ -8,11 +8,13 @@ import 'dock_visibility_controller.dart';
 /// duplicates destination/route state; GoRouter remains the sole source.
 class AppNavigationScope extends InheritedWidget {
   const AppNavigationScope({super.key, required super.child,
-    required this.shell, required this.location, required this.visibility});
+    required this.shell, required this.location, required this.visibility,
+    required this.viewportWidth});
 
   final StatefulNavigationShell shell;
   final String location;
   final DockVisibilityController visibility;
+  final double viewportWidth;
 
   int get index => shell.currentIndex;
   bool get primaryRoot => AppNav.isPrimaryRoot(location);
@@ -23,7 +25,8 @@ class AppNavigationScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AppNavigationScope oldWidget) =>
       shell != oldWidget.shell || index != oldWidget.index ||
-      location != oldWidget.location || visibility != oldWidget.visibility;
+      location != oldWidget.location || visibility != oldWidget.visibility ||
+      viewportWidth != oldWidget.viewportWidth;
 }
 
 abstract final class NavigationController {

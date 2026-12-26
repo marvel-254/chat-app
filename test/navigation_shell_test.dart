@@ -126,8 +126,9 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SwipeNavigationCoordinator(
       currentIndex: 1, count: 5, onDestinationSelected: selections.add,
-      child: const ColoredBox(color: Colors.black),
+      child: const SizedBox.expand(child: ColoredBox(color: Colors.black)),
     ))));
+    expect(tester.getSize(find.byType(SwipeNavigationCoordinator)), const Size(390, 844));
     await tester.dragFrom(const Offset(5, 400), const Offset(100, 0));
     await tester.dragFrom(const Offset(5, 810), const Offset(100, 0));
     expect(selections, isEmpty);
@@ -141,8 +142,9 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SwipeNavigationCoordinator(
       currentIndex: 1, count: 5, onDestinationSelected: selections.add,
-      child: const SwipeNavigationExclusion(child: ColoredBox(color: Colors.black)),
+      child: const SwipeNavigationExclusion(child: SizedBox.expand(child: ColoredBox(color: Colors.black))),
     ))));
+    expect(tester.getSize(find.byType(SwipeNavigationCoordinator)), const Size(390, 844));
     await tester.dragFrom(const Offset(380, 400), const Offset(-100, 0));
     expect(selections, isEmpty);
   });

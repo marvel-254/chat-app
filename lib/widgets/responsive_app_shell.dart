@@ -47,10 +47,16 @@ class ResponsiveAppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppNavigationScope.maybeOf(context);
+    return LayoutBuilder(builder: (context, constraints) => _build(
+      context, scope, scope?.viewportWidth ?? (constraints.maxWidth.isFinite
+        ? constraints.maxWidth : MediaQuery.sizeOf(context).width)));
+  }
+
+  Widget _build(BuildContext context, AppNavigationScope? scope, double width) {
     final standalone = scope == null;
     final route = NavigationController.locationOf(GoRouter.maybeOf(context));
     final selected = route.isEmpty ? navIndex : AppNav.indexForLocation(route) ?? navIndex;
-    final size = app_colors.screenSizeClassForWidth(MediaQuery.sizeOf(context).width);
+    final size = app_colors.screenSizeClassForWidth(width);
     final compact = size == app_colors.ScreenSizeClass.compact;
     final tablet = size == app_colors.ScreenSizeClass.tablet;
     final notifications = showNotifications ?? showBottomNavigation;
