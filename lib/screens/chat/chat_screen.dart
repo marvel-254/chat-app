@@ -13,6 +13,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'dart:math' as math;
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
@@ -53,17 +54,12 @@ import 'conversation_list_screen.dart';
 import '../lock_gate.dart';
 import '../../services/app_lock.dart';
 import '../../widgets/cached_image.dart';
+import '../../widgets/bro_glass_surface.dart';
 
 const _adaptiveBreakpoint = 600.0;
 
 BoxDecoration _chatCanvas(String name, {String? imageUrl}) =>
     app_colors.chatCanvas(name, imageUrl: imageUrl);
-
-/// Rounded bubble surface colours, derived from the active scheme so light
-/// mode, high contrast and the user's accent all apply without a second
-/// visual language. Lime is reserved for outgoing self messages.
-const Color _kBubbleLight = Color(0xFF292B32);
-const Color _kBubbleDark = Color(0xFF202127);
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -1363,7 +1359,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             trailing: IconButton(
                               tooltip: 'Cancel',
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const Icon(PhosphorIconsRegular.trash),
                               onPressed: () async {
                                 try {
                                   await scheduled.ScheduledMessages.cancel(
@@ -1421,8 +1417,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(
                           item.status == 'failed'
-                              ? Icons.error_outline
-                              : Icons.schedule_send_outlined,
+                              ? PhosphorIconsRegular.warningCircle
+                              : PhosphorIconsRegular.paperPlaneTilt,
                           color: item.status == 'failed'
                               ? Colors.orangeAccent
                               : Theme.of(context).colorScheme.primary,
@@ -1434,7 +1430,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             : 'Waiting for connection'),
                         trailing: IconButton(
                           tooltip: 'Retry now',
-                          icon: const Icon(Icons.refresh),
+                          icon: const Icon(PhosphorIconsRegular.arrowClockwise),
                           onPressed: () async {
                             if (Supa.currentUser?.id != senderId) return;
                             item.status = 'queued';
@@ -1506,21 +1502,21 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _showMuteOptions(BuildContext sheetContext) async {
     final options = <(String, DateTime?, IconData)>[
-      ('Unmute', null, Icons.notifications_active_outlined),
+      ('Unmute', null, PhosphorIconsRegular.bellRinging),
       (
         'Mute for 8 hours',
         DateTime.now().add(const Duration(hours: 8)),
-        Icons.timer_outlined
+        PhosphorIconsRegular.timer
       ),
       (
         'Mute for 1 week',
         DateTime.now().add(const Duration(days: 7)),
-        Icons.event_outlined
+        PhosphorIconsRegular.calendarBlank
       ),
       (
         'Mute always',
         DateTime(2099, 12, 31, 23, 59),
-        Icons.notifications_off_outlined
+        PhosphorIconsRegular.bellSlash
       ),
     ];
     await showModalBottomSheet<void>(
@@ -1609,7 +1605,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.volume_up_outlined),
+              secondary: const Icon(PhosphorIconsRegular.speakerHigh),
               title: const Text('Sound'),
               subtitle: Text(sound == prefs.soundEnabled
                   ? 'Using global setting'
@@ -1622,7 +1618,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.visibility_outlined),
+              secondary: const Icon(PhosphorIconsRegular.eye),
               title: const Text('Message previews'),
               subtitle: Text(previews == prefs.previewsEnabled
                   ? 'Using global setting'
@@ -1635,7 +1631,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.notifications_off_outlined),
+              leading: const Icon(PhosphorIconsRegular.bellSlash),
               title: const Text('Mute this conversation'),
               subtitle: const Text('Stop all alerts, even mentions'),
               onTap: () {
@@ -1667,7 +1663,7 @@ class _ChatScreenState extends State<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _MenuTile(
-              icon: Icons.search_rounded,
+              icon: PhosphorIconsRegular.magnifyingGlass,
               label: 'Search in conversation',
               onTap: () {
                 Navigator.pop(context);
@@ -1679,7 +1675,7 @@ class _ChatScreenState extends State<ChatScreen> {
             if (_pendingMessages.values.any(
                 (item) => item.status == 'failed' || item.status == 'queued'))
               _MenuTile(
-                icon: Icons.outbox_outlined,
+                icon: PhosphorIconsRegular.trayArrowUp,
                 label: 'Message outbox',
                 onTap: () {
                   Navigator.pop(context);
@@ -1687,7 +1683,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 },
               ),
             _MenuTile(
-              icon: Icons.notifications_off_outlined,
+              icon: PhosphorIconsRegular.bellSlash,
               label: mutedUntil == null
                   ? 'Mute notifications'
                   : 'Notifications muted${_muteLabel(mutedUntil)}',
@@ -1697,7 +1693,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             _MenuTile(
-              icon: Icons.tune_outlined,
+              icon: PhosphorIconsRegular.slidersHorizontal,
               label: 'Notification controls',
               onTap: () {
                 Navigator.pop(context);
@@ -1707,7 +1703,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             _MenuTile(
-              icon: Icons.schedule_send_outlined,
+              icon: PhosphorIconsRegular.paperPlaneTilt,
               label: 'Scheduled messages',
               onTap: () {
                 Navigator.pop(context);
@@ -1717,7 +1713,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             _MenuTile(
-              icon: Icons.timer_outlined,
+              icon: PhosphorIconsRegular.timer,
               label:
                   'Disappearing messages${_messageExpiry == null ? '' : ' · ${_expiryLabel(_messageExpiry!)}'}',
               onTap: () {
@@ -1726,7 +1722,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             _MenuTile(
-              icon: _group != null ? Icons.info_outline : Icons.person_outlined,
+              icon: _group != null ? PhosphorIconsRegular.info : PhosphorIconsRegular.user,
               label: _group != null ? 'Group info' : 'View profile',
               onTap: () {
                 Navigator.pop(context);
@@ -1749,7 +1745,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             if (_group == null)
               _MenuTile(
-                icon: Icons.auto_awesome_outlined,
+                icon: PhosphorIconsRegular.sparkle,
                 label: 'Friendship timeline',
                 onTap: () {
                   Navigator.pop(context);
@@ -1768,7 +1764,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             if (!_conversationLocked)
               _MenuTile(
-                icon: Icons.lock_outlined,
+                icon: PhosphorIconsRegular.lock,
                 label: 'Lock conversation',
                 onTap: () {
                   Navigator.pop(context);
@@ -1779,7 +1775,7 @@ class _ChatScreenState extends State<ChatScreen> {
               )
             else
               _MenuTile(
-                icon: Icons.lock_open_outlined,
+                icon: PhosphorIconsRegular.lockOpen,
                 label: 'Unlock conversation',
                 onTap: () {
                   Navigator.pop(context);
@@ -1790,7 +1786,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             if (_group == null) ...[
               _MenuTile(
-                icon: Icons.report_outlined,
+                icon: PhosphorIconsRegular.flag,
                 label: 'Report user',
                 onTap: () {
                   Navigator.pop(context);
@@ -1800,7 +1796,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 },
               ),
               _MenuTile(
-                icon: Icons.block_flipped,
+                icon: PhosphorIconsRegular.prohibit,
                 label: 'Block user',
                 onTap: () {
                   Navigator.pop(context);
@@ -2144,8 +2140,8 @@ class _ChatScreenState extends State<ChatScreen> {
         if (isMine)
           ListTile(
               leading: Icon(message.pinnedAt == null
-                  ? Icons.push_pin_outlined
-                  : Icons.push_pin),
+                  ? PhosphorIconsRegular.pushPin
+                  : PhosphorIconsFill.pushPin),
               title: Text(
                   message.pinnedAt == null ? 'Pin message' : 'Unpin message'),
               onTap: () {
@@ -2154,7 +2150,7 @@ class _ChatScreenState extends State<ChatScreen> {
               }),
         if (canDeleteForEveryone)
           ListTile(
-              leading: const Icon(Icons.delete_forever_outlined,
+              leading: const Icon(PhosphorIconsRegular.trash,
                   color: Colors.redAccent),
               title: const Text('Delete for everyone',
                   style: TextStyle(color: Colors.redAccent)),
@@ -2163,7 +2159,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 Navigator.pop(sheetContext, 'delete_for_everyone');
               }),
         ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+            leading: const Icon(PhosphorIconsRegular.trash, color: Colors.redAccent),
             title: const Text('Delete for me',
                 style: TextStyle(color: Colors.redAccent)),
             onTap: () {
@@ -2171,7 +2167,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Navigator.pop(sheetContext, 'delete');
             }),
         ListTile(
-            leading: const Icon(Icons.emoji_emotions_outlined),
+            leading: const Icon(PhosphorIconsRegular.smiley),
             title: const Text('Add reaction'),
             onTap: () {
               HapticFeedback.selectionClick();
@@ -2179,22 +2175,22 @@ class _ChatScreenState extends State<ChatScreen> {
             }),
         if (message.editedAt != null)
           ListTile(
-              leading: const Icon(Icons.history_outlined),
+              leading: const Icon(PhosphorIconsRegular.clockCounterClockwise),
               title: const Text('View edit history'),
               onTap: () => Navigator.pop(sheetContext, 'edit_history')),
         ListTile(
-            leading: const Icon(Icons.reply_outlined),
+            leading: const Icon(PhosphorIconsRegular.arrowCounterClockwise),
             title: const Text('Reply'),
             onTap: () {
               HapticFeedback.selectionClick();
               Navigator.pop(sheetContext, 'reply');
             }),
         ListTile(
-            leading: const Icon(Icons.forward_rounded),
+            leading: const Icon(PhosphorIconsRegular.arrowRight),
             title: const Text('Forward'),
             onTap: () => Navigator.pop(sheetContext, 'forward')),
         ListTile(
-            leading: const Icon(Icons.copy),
+            leading: const Icon(PhosphorIconsRegular.copy),
             title: const Text('Copy'),
             onTap: () => Navigator.pop(sheetContext, 'copy')),
         const SizedBox(height: 8),
@@ -2309,7 +2305,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _AttachActionItem(
-                    icon: Icons.photo_library_rounded,
+                    icon: PhosphorIconsRegular.images,
                     label: 'Gallery',
                     color: Theme.of(context).colorScheme.tertiary,
                     onTap: () {
@@ -2318,7 +2314,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     },
                   ),
                   _AttachActionItem(
-                    icon: Icons.camera_alt_rounded,
+                    icon: PhosphorIconsRegular.camera,
                     label: 'Camera',
                     color: Theme.of(context).colorScheme.secondary,
                     onTap: () {
@@ -2327,7 +2323,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     },
                   ),
                   _AttachActionItem(
-                    icon: Icons.insert_drive_file_rounded,
+                    icon: PhosphorIconsRegular.file,
                     label: 'Document',
                     color: Theme.of(context).colorScheme.primary,
                     onTap: () {
@@ -2336,7 +2332,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     },
                   ),
                   _AttachActionItem(
-                    icon: Icons.gif_box_rounded,
+                    icon: PhosphorIconsRegular.gif,
                     label: 'GIF',
                     color: Theme.of(context).colorScheme.tertiary,
                     onTap: () {
@@ -2345,7 +2341,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     },
                   ),
                   _AttachActionItem(
-                    icon: Icons.auto_awesome_rounded,
+                    icon: PhosphorIconsRegular.sparkle,
                     label: 'Stickers',
                     color: Theme.of(context).colorScheme.primary,
                     iconColor: Theme.of(context).colorScheme.onPrimary,
@@ -2355,7 +2351,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     },
                   ),
                   _AttachActionItem(
-                    icon: Icons.poll_rounded,
+                    icon: PhosphorIconsRegular.chartBar,
                     label: 'Poll',
                     color: Theme.of(context).colorScheme.primary,
                     onTap: () {
@@ -2364,7 +2360,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     },
                   ),
                   _AttachActionItem(
-                    icon: Icons.schedule_send_outlined,
+                    icon: PhosphorIconsRegular.paperPlaneTilt,
                     label: 'Schedule',
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     onTap: () {
@@ -2826,10 +2822,18 @@ class _ChatScreenState extends State<ChatScreen> {
   PreferredSizeWidget _buildChatAppBar({bool showBackButton = true}) {
     return AppBar(
       titleSpacing: 0,
+      backgroundColor: Colors.transparent,
+      flexibleSpace: const BroGlassSurface(
+        borderRadius: 0,
+        borderWidth: 0,
+        blurSigma: 18,
+        opacity: 0.72,
+        enableShadow: false,
+      ),
       automaticallyImplyLeading: showBackButton,
       leading: showBackButton
           ? IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+              icon: const Icon(PhosphorIconsRegular.arrowLeft, size: 20),
               tooltip: 'Back to chats',
               onPressed: () => NavigationController.backTo(context, '/conversations'),
             )
@@ -2912,14 +2916,17 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
       actions: [
+        _ActionBtn(PhosphorIconsRegular.magnifyingGlass,
+            tooltip: 'Search in conversation',
+            onTap: () => _showSearchSheet(context)),
         if (_callsSupported) ...[
-          _ActionBtn(Icons.videocam_rounded,
+          _ActionBtn(PhosphorIconsRegular.videoCamera,
               tooltip: 'Video call', onTap: () => _startCall(video: true)),
-          _ActionBtn(Icons.phone_rounded,
+          _ActionBtn(PhosphorIconsRegular.phoneCall,
               tooltip: 'Voice call', onTap: () => _startCall(video: false)),
         ],
         const NotificationAction(),
-        _ActionBtn(Icons.more_vert,
+        _ActionBtn(PhosphorIconsRegular.dotsThreeVertical,
             tooltip: 'More options', onTap: () => _showChatMenu(context)),
         const SizedBox(width: 6),
       ],
@@ -3209,7 +3216,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     ),
                                     child: Center(
                                       child: Icon(
-                                        Icons.keyboard_arrow_down_rounded,
+                                        PhosphorIconsRegular.caretDown,
                                         color: Theme.of(context)
                                             .colorScheme
                                             .primary,
@@ -3419,7 +3426,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     ),
                                     child: Center(
                                       child: Icon(
-                                        Icons.keyboard_arrow_down_rounded,
+                                        PhosphorIconsRegular.caretDown,
                                         color: Theme.of(context)
                                             .colorScheme
                                             .primary,
@@ -3495,7 +3502,7 @@ class _MessageRequestNotice extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
-                onRetry != null ? Icons.error_outline : Icons.mail_outline,
+                onRetry != null ? PhosphorIconsRegular.warningCircle : PhosphorIconsRegular.envelope,
                 color: onRetry != null ? scheme.error : scheme.primary,
                 size: 20,
               ),
@@ -3574,7 +3581,7 @@ class _EmptyState extends StatelessWidget {
                     Border.all(color: Theme.of(context).colorScheme.outline),
               ),
               child: Center(
-                child: Icon(Icons.waving_hand_outlined,
+                child: Icon(PhosphorIconsRegular.handWaving,
                     color: Theme.of(context).colorScheme.primary, size: 36),
               ),
             ),
@@ -3635,7 +3642,7 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined,
+            Icon(PhosphorIconsRegular.cloudSlash,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 size: 48),
             const SizedBox(height: 12),
@@ -3657,7 +3664,7 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(PhosphorIconsRegular.arrowClockwise),
               label: const Text('Try again'),
             ),
           ],
@@ -3899,16 +3906,18 @@ class _MessageStatusIndicatorState extends State<_MessageStatusIndicator>
         ),
       );
     } else if (isQueued) {
-      icon = Icon(Icons.schedule_rounded,
+      icon = Icon(PhosphorIconsRegular.clock,
           size: 13,
           color:
               Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7));
     } else if (isFailed) {
-      icon = Icon(Icons.error_outline_rounded,
+      icon = Icon(PhosphorIconsRegular.xCircle,
           size: 13, color: Colors.red.shade900);
     } else {
       icon = Icon(
-        widget.readByPeer ? Icons.done_all_rounded : Icons.done_rounded,
+        widget.readByPeer
+            ? PhosphorIconsRegular.checks
+            : PhosphorIconsRegular.check,
         size: 13,
         color: widget.readByPeer
             ? Theme.of(context).colorScheme.onPrimary
@@ -3939,7 +3948,7 @@ class _TypingIndicator extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.58),
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(16),
               topRight: Radius.circular(16),
@@ -4067,7 +4076,7 @@ class _MessageRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
         ),
         child: Icon(
-          Icons.reply_rounded,
+          PhosphorIconsRegular.arrowCounterClockwise,
           color: Theme.of(context).colorScheme.primary,
           size: 24,
         ),
@@ -4143,9 +4152,10 @@ class _DateLine extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
+            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.58),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Theme.of(context).colorScheme.outline),
+            border: Border.all(
+                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35)),
           ),
           child: Text(label,
               style: TextStyle(
@@ -4516,7 +4526,7 @@ class _VoiceMessageState extends State<_VoiceMessage> {
         children: [
           Row(
             children: [
-              Icon(Icons.audio_file_outlined,
+              Icon(PhosphorIconsRegular.fileAudio,
                   color: Theme.of(context).colorScheme.onPrimary, size: 18),
               const SizedBox(width: 6),
               Expanded(
@@ -4532,7 +4542,7 @@ class _VoiceMessageState extends State<_VoiceMessage> {
               ),
               IconButton(
                 icon: Icon(
-                  _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  _playing ? PhosphorIconsFill.pause : PhosphorIconsRegular.play,
                   size: 20,
                   color: widget.mine
                       ? Theme.of(context).colorScheme.onPrimary
@@ -4800,7 +4810,7 @@ class _PollContentState extends State<_PollContent> {
             Row(
               children: [
                 Icon(
-                  _poll.hasExpired ? Icons.lock_clock : Icons.schedule,
+                  _poll.hasExpired ? PhosphorIconsRegular.clockCountdown : PhosphorIconsRegular.clock,
                   size: 14,
                   color: mutedColor,
                 ),
@@ -5176,7 +5186,7 @@ class _VoiceNoteDialogState extends State<_VoiceNoteDialog>
                       )
                     : Center(
                         child: Icon(
-                          Icons.mic_outlined,
+                          PhosphorIconsRegular.microphone,
                           color: Theme.of(context).colorScheme.onSurface,
                           size: 44,
                         ),
@@ -5428,6 +5438,9 @@ class _Bubble extends StatelessWidget {
             ),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
+              color: mine
+                  ? null
+                  : Theme.of(context).colorScheme.surface.withValues(alpha: 0.62),
               gradient: mine
                   ? LinearGradient(
                       begin: Alignment.topLeft,
@@ -5440,16 +5453,12 @@ class _Bubble extends StatelessWidget {
                             .withValues(alpha: 0.85),
                       ],
                     )
-                  : const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [_kBubbleLight, _kBubbleDark],
-                    ),
+                  : null,
               borderRadius: adjusted,
               border: Border.all(
                 color: mine
                     ? Colors.white.withValues(alpha: 0.2)
-                    : Colors.white.withValues(alpha: 0.07),
+                    : Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
               ),
               boxShadow: [
                 BoxShadow(
@@ -5472,7 +5481,7 @@ class _Bubble extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.forward_rounded,
+                      Icon(PhosphorIconsRegular.arrowRight,
                           size: 14,
                           color: mine
                               ? Theme.of(context)
@@ -5548,7 +5557,7 @@ class _Bubble extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (msg.pinnedAt != null) ...[
-                      Icon(Icons.push_pin,
+                      Icon(PhosphorIconsFill.pushPin,
                           size: 11,
                           color: mine
                               ? Theme.of(context).colorScheme.onPrimary
@@ -5651,7 +5660,7 @@ Future<void> _showAttachmentActions(
           ),
           const SizedBox(height: 20),
           ListTile(
-            leading: Icon(Icons.download_outlined,
+            leading: Icon(PhosphorIconsRegular.downloadSimple,
                 color: Theme.of(context).colorScheme.primary),
             title: const Text('Download'),
             subtitle:
@@ -5663,7 +5672,7 @@ Future<void> _showAttachmentActions(
             },
           ),
           ListTile(
-            leading: Icon(Icons.share_outlined,
+            leading: Icon(PhosphorIconsRegular.shareNetwork,
                 color: Theme.of(context).colorScheme.primary),
             title: const Text('Share'),
             onTap: () async {
@@ -5790,7 +5799,7 @@ class _AttachmentContent extends StatelessWidget {
                   }
                 }
               },
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(PhosphorIconsRegular.arrowClockwise),
               label: const Text("Couldn't open this file"),
             ),
           );
@@ -5833,7 +5842,7 @@ class _AttachmentContent extends StatelessWidget {
                                 width: previewWidth,
                                 height: 100,
                                 child:
-                                    const Icon(Icons.broken_image_outlined))),
+                                    const Icon(PhosphorIconsRegular.imageBroken))),
                       )),
                 ),
                 const SizedBox(height: 5),
@@ -5848,43 +5857,85 @@ class _AttachmentContent extends StatelessWidget {
               ]);
         }
         return InkWell(
-            onTap: () => launchUrl(url, mode: LaunchMode.externalApplication),
-            onLongPress: () => _showAttachmentActions(
-                context, objectPath, name, attachment['kind'] as String?),
+          onTap: () => launchUrl(url, mode: LaunchMode.externalApplication),
+          onLongPress: () => _showAttachmentActions(
+              context, objectPath, name, attachment['kind'] as String?),
+          child: BroGlassSurface(
+            color: mine
+                ? Colors.white
+                : Theme.of(context).colorScheme.surface,
+            opacity: mine ? 0.16 : 0.42,
+            fallbackOpacity: 0.94,
+            borderRadius: 12,
+            enableShadow: false,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(
-                  attachment['kind'] == 'video'
-                      ? Icons.video_file_outlined
-                      : Icons.insert_drive_file_outlined,
-                  color: mine
-                      ? Theme.of(context).colorScheme.onPrimary
-                      : Theme.of(context).colorScheme.primary),
+                attachment['kind'] == 'video'
+                    ? PhosphorIconsRegular.fileVideo
+                    : PhosphorIconsRegular.file,
+                color: mine
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : Theme.of(context).colorScheme.primary,
+              ),
               const SizedBox(width: 8),
               Flexible(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: mine
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : Theme.of(context).colorScheme.onSurface,
-                            fontWeight: FontWeight.w600)),
-                    Text('Tap to open',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: mine
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .onPrimary
-                                    .withValues(alpha: 0.7)
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant)),
-                  ])),
-            ]));
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: mine
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Tap to open',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: mine
+                            ? Theme.of(context)
+                                .colorScheme
+                                .onPrimary
+                                .withValues(alpha: 0.7)
+                            : Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Download attachment',
+                onPressed: () => _downloadAttachment(
+                  context,
+                  objectPath,
+                  name,
+                  false,
+                  attachment['kind'] == 'video',
+                ),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: Icon(
+                  PhosphorIconsRegular.downloadSimple,
+                  size: 20,
+                  color: mine
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ]),
+          ),
+        );
       },
     );
   }
@@ -5943,7 +5994,7 @@ class _PendingAttachmentContent extends StatelessWidget {
                   height: 150,
                   child: Center(
                     child: failed
-                        ? Icon(Icons.broken_image_outlined, color: muted)
+                        ? Icon(PhosphorIconsRegular.imageBroken, color: muted)
                         : BroSpinner(size: 18),
                   ),
                 );
@@ -5964,8 +6015,8 @@ class _PendingAttachmentContent extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(
         kind == 'video'
-            ? Icons.video_file_outlined
-            : Icons.insert_drive_file_outlined,
+            ? PhosphorIconsRegular.fileVideo
+            : PhosphorIconsRegular.file,
         color: muted,
       ),
       const SizedBox(width: 8),
@@ -6015,7 +6066,7 @@ class _AttachmentImageViewer extends StatelessWidget {
             child: SafeArea(
               child: IconButton(
                 tooltip: 'Close image',
-                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                icon: const Icon(PhosphorIconsRegular.x, color: Colors.white, size: 28),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),
@@ -6083,61 +6134,26 @@ class _ComposerState extends State<_Composer> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
-              border: Border.all(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outline
-                      .withValues(alpha: 0.35)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.22),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
+          BroGlassSurface(
+            borderRadius: 18,
+            opacity: 0.68,
+            fallbackOpacity: 0.94,
+            enableShadow: false,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
               children: [
-                const SizedBox(width: 4),
-                // Mobile-first leading action: a single "+" that opens the full
-                // attachment menu (gallery, camera, document, GIF, sticker,
-                // poll). The Schedule action lives inside that sheet so the
-                // composer's leading edge stays uncluttered on small screens.
-                Tooltip(
-                  message: 'Attach a file',
-                  child: PressScale(
-                    scaleFactor: 0.88,
-                    onTap: widget.onAttach,
-                    child: Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.add_circle_outline_rounded,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          size: 24),
-                    ),
-                  ),
-                ),
-                Tooltip(
-                  message: 'Emoji and GIFs',
-                  child: PressScale(
-                    scaleFactor: 0.88,
-                    onTap: widget.onEmoji,
-                    child: Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.emoji_emotions_outlined,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          size: 22),
-                    ),
-                  ),
+                IconButton(
+                  tooltip: 'Attach a file',
+                  onPressed: widget.onAttach,
+                  icon: Icon(PhosphorIconsRegular.plus,
+                      color: scheme.onSurfaceVariant, size: 22),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -6149,92 +6165,70 @@ class _ComposerState extends State<_Composer> {
                     textInputAction:
                         kIsWeb ? TextInputAction.send : TextInputAction.newline,
                     onChanged: widget.onTypingChanged,
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 14,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Write a message…',
+                      hintStyle: TextStyle(
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                        fontSize: 14,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
+                    ),
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Emoji and GIFs',
+                  onPressed: widget.onEmoji,
+                  icon: Icon(PhosphorIconsRegular.smiley,
+                      color: scheme.onSurfaceVariant, size: 22),
+                ),
+                const SizedBox(width: 4),
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: widget.controller,
-                  builder: (_, v, __) {
-                    final hasText = v.text.trim().isNotEmpty;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6, left: 4),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        transitionBuilder: (child, anim) => ScaleTransition(
-                          scale: anim,
-                          child: FadeTransition(
-                            opacity: anim,
-                            child: child,
-                          ),
-                        ),
-                        child: hasText
-                            ? PressScale(
-                                key: const ValueKey('send-btn'),
-                                scaleFactor: 0.88,
-                                onTap: widget.onSend,
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withValues(alpha: 0.4),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.arrow_upward_rounded,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onPrimary,
-                                      size: 21,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : Tooltip(
-                                message: 'Record voice note',
-                                child: PressScale(
-                                  key: const ValueKey('mic-btn'),
-                                  scaleFactor: 0.88,
-                                  onTap: widget.onVoice,
-                                  child: Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: 0.14),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withValues(alpha: 0.4),
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.mic_none_rounded,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
+                  builder: (_, value, __) {
+                    final hasText = value.text.trim().isNotEmpty;
+                    return AnimatedSwitcher(
+                      duration: reduceMotionOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      child: hasText
+                          ? IconButton(
+                              key: const ValueKey('send-btn'),
+                              tooltip: 'Send message',
+                              onPressed: widget.onSend,
+                              style: IconButton.styleFrom(
+                                backgroundColor: scheme.primary,
+                                foregroundColor: scheme.onPrimary,
+                                minimumSize: const Size(48, 48),
+                                padding: EdgeInsets.zero,
+                              ),
+                              icon: Icon(PhosphorIconsFill.paperPlaneRight,
+                                  size: 20),
+                            )
+                          : IconButton(
+                              key: const ValueKey('mic-btn'),
+                              tooltip: 'Record voice note',
+                              onPressed: widget.onVoice,
+                              style: IconButton.styleFrom(
+                                backgroundColor:
+                                    scheme.primary.withValues(alpha: 0.14),
+                                foregroundColor: scheme.primary,
+                                minimumSize: const Size(48, 48),
+                                padding: EdgeInsets.zero,
+                                side: BorderSide(
+                                  color: scheme.primary.withValues(alpha: 0.40),
                                 ),
                               ),
-                      ),
+                              icon: Icon(PhosphorIconsRegular.microphone,
+                                  size: 20),
+                            ),
                     );
                   },
                 ),
@@ -6247,20 +6241,14 @@ class _ComposerState extends State<_Composer> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Icon(Icons.keyboard_return_rounded,
+                  Icon(PhosphorIconsRegular.paperPlaneRight,
                       size: 13,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurfaceVariant
-                          .withValues(alpha: 0.7)),
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.70)),
                   const SizedBox(width: 4),
                   Text(
-                    'Enter to send  -  Shift+Enter for new line',
+                    'Enter to send · Shift+Enter for a new line',
                     style: TextStyle(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurfaceVariant
-                          .withValues(alpha: 0.75),
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
                       fontSize: 11,
                     ),
                   ),
@@ -6499,7 +6487,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
           const SizedBox(height: 18),
           Row(
             children: [
-              Icon(Icons.poll_rounded,
+              Icon(PhosphorIconsRegular.chartBar,
                   color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
@@ -6513,7 +6501,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               const Spacer(),
               IconButton(
                 tooltip: 'Close',
-                icon: const Icon(Icons.close),
+                icon: const Icon(PhosphorIconsRegular.x),
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 onPressed: () => Navigator.pop(context),
               ),
@@ -6565,7 +6553,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                   if (_optionCtrls.length > 2)
                     IconButton(
                       tooltip: 'Remove option',
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(PhosphorIconsRegular.x),
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       onPressed: () => _removeOption(index),
                     ),
@@ -6576,7 +6564,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
           if (_optionCtrls.length < 10)
             TextButton.icon(
               onPressed: _addOption,
-              icon: const Icon(Icons.add),
+              icon: const Icon(PhosphorIconsRegular.plus),
               label: const Text('Add option'),
               style: TextButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.primary),
@@ -6618,7 +6606,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.schedule,
+                      Icon(PhosphorIconsRegular.clock,
                           size: 16,
                           color:
                               Theme.of(context).colorScheme.onSurfaceVariant),
@@ -6629,7 +6617,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
                             color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 13),
                       ),
-                      Icon(Icons.arrow_drop_down,
+                      Icon(PhosphorIconsRegular.caretDown,
                           size: 18,
                           color:
                               Theme.of(context).colorScheme.onSurfaceVariant),
@@ -6653,7 +6641,7 @@ class _PollComposerSheetState extends State<_PollComposerSheet> {
               icon: _sending
                   ? BroSpinner(
                       size: 16, color: Theme.of(context).colorScheme.onPrimary)
-                  : const Icon(Icons.send),
+                  : const Icon(PhosphorIconsFill.paperPlaneRight),
               label: const Text('Create poll',
                   style: TextStyle(fontWeight: FontWeight.w800)),
             ),
@@ -6757,7 +6745,7 @@ class _SearchSheetState extends State<_SearchSheet> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Search in this chat',
-                prefixIcon: Icon(Icons.search_rounded,
+                prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass,
                     color: Theme.of(context).colorScheme.onSurfaceVariant),
                 suffixIcon: _searching
                     ? const Padding(
@@ -6766,7 +6754,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                       )
                     : _searchCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: Icon(Icons.clear,
+                            icon: Icon(PhosphorIconsRegular.x,
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurfaceVariant),
@@ -6821,7 +6809,7 @@ class _SearchSheetState extends State<_SearchSheet> {
                         DateTime.tryParse(row['created_at'] as String? ?? '');
                     return ListTile(
                       dense: true,
-                      leading: Icon(Icons.chat_bubble_outline,
+                      leading: Icon(PhosphorIconsRegular.chatCircle,
                           size: 20,
                           color:
                               Theme.of(context).colorScheme.onSurfaceVariant),
@@ -7020,7 +7008,7 @@ class _ForwardSheetState extends State<_ForwardSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Icon(Icons.forward_rounded,
+                Icon(PhosphorIconsRegular.arrowRight,
                     color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
@@ -7034,7 +7022,7 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                 const Spacer(),
                 IconButton(
                   tooltip: 'Close',
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(PhosphorIconsRegular.x),
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -7047,7 +7035,7 @@ class _ForwardSheetState extends State<_ForwardSheet> {
               autofocus: true,
               decoration: InputDecoration(
                 hintText: 'Search conversations',
-                prefixIcon: Icon(Icons.search_rounded,
+                prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass,
                     color: Theme.of(context).colorScheme.onSurfaceVariant),
                 filled: true,
                 fillColor:
@@ -7182,7 +7170,7 @@ class _ReplyPreviewBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.reply_outlined,
+            Icon(PhosphorIconsRegular.arrowCounterClockwise,
                 size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Expanded(
@@ -7211,7 +7199,7 @@ class _ReplyPreviewBar extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             IconButton(
-              icon: Icon(Icons.close,
+              icon: Icon(PhosphorIconsRegular.x,
                   size: 18,
                   color: Theme.of(context).colorScheme.onSurfaceVariant),
               onPressed: onCancel,
@@ -7251,7 +7239,7 @@ class _ReplyPreviewInline extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.reply_outlined, size: 12, color: textColor),
+              Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 12, color: textColor),
               const SizedBox(width: 4),
               Text(
                 'Reply to${msg.senderId == (Supa.currentUser?.id ?? '') ? ' you' : ''}',
@@ -7872,11 +7860,11 @@ class _GifPickerState extends State<_GifPicker> {
               hintText: 'Search GIFs...',
               hintStyle: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant),
-              prefixIcon: Icon(Icons.search,
+              prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass,
                   color: Theme.of(context).colorScheme.onSurfaceVariant),
               suffixIcon: _search.text.isNotEmpty
                   ? IconButton(
-                      icon: Icon(Icons.clear,
+                      icon: Icon(PhosphorIconsRegular.x,
                           color:
                               Theme.of(context).colorScheme.onSurfaceVariant),
                       onPressed: () {
@@ -7938,7 +7926,7 @@ class _GifPickerState extends State<_GifPicker> {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .surfaceContainerHighest,
-                                  child: Icon(Icons.broken_image,
+                                  child: Icon(PhosphorIconsRegular.imageBroken,
                                       color: Theme.of(context)
                                           .colorScheme
                                           .onSurfaceVariant),
@@ -8778,7 +8766,7 @@ class _PinnedMessagesBanner extends StatelessWidget {
           child: Row(
             children: [
               // Pin icon
-              Icon(Icons.push_pin,
+              Icon(PhosphorIconsFill.pushPin,
                   size: 15, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 10),
               // Message preview
@@ -8846,7 +8834,7 @@ class _PinnedMessagesBanner extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: Icon(Icons.close,
+                  child: Icon(PhosphorIconsRegular.x,
                       size: 16,
                       color: Theme.of(context)
                           .colorScheme
@@ -8926,7 +8914,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: Row(
               children: [
-                Icon(Icons.push_pin,
+                Icon(PhosphorIconsFill.pushPin,
                     size: 18, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
@@ -9016,7 +9004,7 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                           size: 18,
                           color: Theme.of(context).colorScheme.onSurfaceVariant)
                       : IconButton(
-                          icon: Icon(Icons.push_pin,
+                          icon: Icon(PhosphorIconsRegular.pushPin,
                               size: 18,
                               color: Theme.of(context)
                                   .colorScheme

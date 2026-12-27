@@ -161,7 +161,7 @@ class _BroGlassDockState extends State<BroGlassDock> with SingleTickerProviderSt
                       maxHeight: innerHeight,
                       child: BroGlassSurface(
                       color: dark ? const Color(0xFF141821) : Colors.white,
-                      opacity: 0.82,
+                      opacity: 0.72,
                       blurSigma: app_colors.BroAmbientTokens.dockBlur,
                       borderRadius: app_colors.BroAmbientTokens.dockRadius,
                       child: LayoutBuilder(builder: (context, constraints) {
@@ -179,9 +179,9 @@ class _BroGlassDockState extends State<BroGlassDock> with SingleTickerProviderSt
                                   width: (itemWidth - 12).clamp(0.0, double.infinity),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: scheme.primary.withValues(alpha: dark ? 0.13 : 0.10),
+                                      color: scheme.primary.withValues(alpha: dark ? 0.90 : 0.88),
                                       borderRadius: BorderRadius.circular(21),
-                                      border: Border.all(color: scheme.primary.withValues(alpha: 0.30)),
+                                      border: Border.all(color: scheme.primary.withValues(alpha: 0.42)),
                                     ),
                                   ),
                                 );
@@ -239,7 +239,7 @@ class _DockItemState extends State<_DockItem> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = widget.selected ? scheme.primary : scheme.onSurfaceVariant;
+    final color = widget.selected ? scheme.onPrimary : scheme.onSurfaceVariant;
     final badge = widget.destination.badgeCount;
     return Semantics(
       button: true,

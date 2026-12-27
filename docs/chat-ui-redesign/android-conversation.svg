@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="915" viewBox="0 0 412 915">
+<defs>
+  <linearGradient id="bgGradient" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#17131F"/>
+    <stop offset="0.48" stop-color="#101115"/>
+    <stop offset="1" stop-color="#0B141B"/>
+  </linearGradient>
+  <radialGradient id="purpleGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.42"/>
+    <stop offset="0.46" stop-color="#4C1D95" stop-opacity="0.18"/>
+    <stop offset="1" stop-color="#4C1D95" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="blueGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#2563EB" stop-opacity="0.34"/>
+    <stop offset="0.5" stop-color="#0E7490" stop-opacity="0.14"/>
+    <stop offset="1" stop-color="#0E7490" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="limeGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#D4FF00" stop-opacity="0.16"/>
+    <stop offset="1" stop-color="#D4FF00" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="ambientBlur" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="21"/>
+  </filter>
+</defs>
+<rect width="412" height="915" fill="url(#bgGradient)"/>
+<circle cx="41.2" cy="18.3" r="177.2" fill="url(#purpleGlow)" filter="url(#ambientBlur)"/>
+<circle cx="387.3" cy="823.5" r="189.5" fill="url(#blueGlow)" filter="url(#ambientBlur)"/>
+<circle cx="304.9" cy="146.4" r="103.0" fill="url(#limeGlow)" filter="url(#ambientBlur)"/>
+<rect x="0" y="0" width="412" height="78" fill="#17181D" fill-opacity="0.66" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/>
+<line x1="0" y1="78" x2="412" y2="78" stroke="#303239" stroke-width="1"/>
+<g transform="translate(16 27) scale(0.093750)" fill="#E3E1E9"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></g>
+<circle cx="71.0" cy="39.0" r="19.0" fill="#1D4ED8"/><text x="71.0" y="43.18" font-family="DejaVu Sans, sans-serif" font-size="12.16" fill="#FFFFFF" font-weight="700" text-anchor="middle">AY</text>
+<text x="102" y="35" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#E3E1E9" font-weight="700" text-anchor="start">Amina Yusuf</text>
+<text x="102" y="54" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#22C55E" font-weight="400" text-anchor="start">online</text>
+<rect x="260" y="20" width="36" height="36" fill="transparent" rx="11"/><g transform="translate(269.0 29.0) scale(0.070312)" fill="#9CA3AF"><path d="M251.77,73a8,8,0,0,0-8.21.39L208,97.05V72a16,16,0,0,0-16-16H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V159l35.56,23.71A8,8,0,0,0,248,184a8,8,0,0,0,8-8V80A8,8,0,0,0,251.77,73ZM192,184H32V72H192V184Zm48-22.95-32-21.33V116.28L240,95Z"/></g>
+<rect x="304" y="20" width="36" height="36" fill="transparent" rx="11"/><g transform="translate(313.0 29.0) scale(0.070312)" fill="#9CA3AF"><path d="M144.27,45.93a8,8,0,0,1,9.8-5.66,86.22,86.22,0,0,1,61.66,61.66,8,8,0,0,1-5.66,9.8A8.23,8.23,0,0,1,208,112a8,8,0,0,1-7.73-5.94,70.35,70.35,0,0,0-50.33-50.33A8,8,0,0,1,144.27,45.93Zm-2.33,41.8c13.79,3.68,22.65,12.54,26.33,26.33A8,8,0,0,0,176,120a8.23,8.23,0,0,0,2.07-.27,8,8,0,0,0,5.66-9.8c-5.12-19.16-18.5-32.54-37.66-37.66a8,8,0,1,0-4.13,15.46Zm81.94,95.35A56.26,56.26,0,0,1,168,232C88.6,232,24,167.4,24,88A56.26,56.26,0,0,1,72.92,32.12a16,16,0,0,1,16.62,9.52l21.12,47.15,0,.12A16,16,0,0,1,109.39,104c-.18.27-.37.52-.57.77L88,129.45c7.49,15.22,23.41,31,38.83,38.51l24.34-20.71a8.12,8.12,0,0,1,.75-.56,16,16,0,0,1,15.17-1.4l.13.06,47.11,21.11A16,16,0,0,1,223.88,183.08Zm-15.88-2s-.07,0-.11,0h0l-47-21.05-24.35,20.71a8.44,8.44,0,0,1-.74.56,16,16,0,0,1-15.75,1.14c-18.73-9.05-37.4-27.58-46.46-46.11a16,16,0,0,1,1-15.7,6.13,6.13,0,0,1,.57-.77L96,95.15l-21-47a.61.61,0,0,1,0-.12A40.2,40.2,0,0,0,40,88,128.14,128.14,0,0,0,168,216,40.21,40.21,0,0,0,208,181.07Z"/></g>
+<rect x="348" y="20" width="36" height="36" fill="transparent" rx="11"/><g transform="translate(357.0 29.0) scale(0.070312)" fill="#9CA3AF"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128ZM128,72a12,12,0,1,0-12-12A12,12,0,0,0,128,72Zm0,112a12,12,0,1,0,12,12A12,12,0,0,0,128,184Z"/></g>
+<rect x="0" y="78" width="412" height="38" fill="#2A2514" fill-opacity="0.76" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/>
+<g transform="translate(16 89) scale(0.062500)" fill="#FBBF24"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L81.32,88.55l-.06.12A65,65,0,0,0,72,88a64,64,0,0,0,0,128h88a87.34,87.34,0,0,0,31.8-5.93l10.28,11.31a8,8,0,1,0,11.84-10.76ZM160,200H72a48,48,0,0,1,0-96c1.1,0,2.2,0,3.3.12A88.4,88.4,0,0,0,72,128a8,8,0,0,0,16,0,72.25,72.25,0,0,1,5.06-26.54l87,95.7A71.66,71.66,0,0,1,160,200Zm88-72a87.89,87.89,0,0,1-22.35,58.61A8,8,0,0,1,213.71,176,72,72,0,0,0,117.37,70a8,8,0,0,1-9.48-12.89A88,88,0,0,1,248,128Z"/></g>
+<text x="40" y="103" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#FBBF24" font-weight="500" text-anchor="start">Offline — messages will sync later</text>
+<line x1="20" y1="148" x2="164" y2="148" stroke="#303239" stroke-width="1"/>
+<line x1="248" y1="148" x2="392" y2="148" stroke="#303239" stroke-width="1"/>
+<text x="206" y="152" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#6F7482" font-weight="600" text-anchor="middle" letter-spacing="1.4">TODAY</text>
+<rect x="20" y="174" width="230" height="58" fill="#1E1F25" rx="16" fill-opacity="0.64" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/><line x1="36" y1="175" x2="234" y2="175" stroke="#FFFFFF" stroke-width="1" opacity="0.16"/>
+<text x="38" y="199" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#E3E1E9" font-weight="400" text-anchor="start">Hey! Are we still on</text>
+<text x="38" y="219" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#E3E1E9" font-weight="400" text-anchor="start">for today?</text>
+<text x="220" y="219" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#6F7482" font-weight="400" text-anchor="end">10:18</text>
+<rect x="132" y="258" width="260" height="64" fill="#D4FF00" rx="16"/>
+<text x="152" y="284" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#111217" font-weight="600" text-anchor="start">Perfect. I’ll bring</text>
+<text x="152" y="306" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#111217" font-weight="600" text-anchor="start">the notes.</text>
+<text x="354" y="309" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#111217" font-weight="500" text-anchor="end">10:42</text>
+<g transform="translate(374 296) scale(0.054688)" fill="#111217"><path d="M149.61,85.71l-89.6,88a8,8,0,0,1-11.22,0L10.39,136a8,8,0,1,1,11.22-11.41L54.4,156.79l84-82.5a8,8,0,1,1,11.22,11.42Zm96.1-11.32a8,8,0,0,0-11.32-.1l-84,82.5-18.83-18.5a8,8,0,0,0-11.21,11.42l24.43,24a8,8,0,0,0,11.22,0l89.6-88A8,8,0,0,0,245.71,74.39Z"/></g>
+<rect x="20" y="346" width="286" height="76" fill="#1E1F25" rx="16" fill-opacity="0.64" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/><line x1="36" y1="347" x2="290" y2="347" stroke="#FFFFFF" stroke-width="1" opacity="0.16"/>
+<text x="38" y="372" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#E3E1E9" font-weight="400" text-anchor="start">Great — see you there!</text>
+<text x="38" y="394" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#E3E1E9" font-weight="400" text-anchor="start">I’ll send the location.</text>
+<text x="276" y="404" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#6F7482" font-weight="400" text-anchor="end">10:43</text>
+<rect x="132" y="446" width="260" height="58" fill="#D4FF00" rx="16"/>
+<text x="152" y="481" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#111217" font-weight="600" text-anchor="start">Sounds good!</text>
+<text x="354" y="489" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#111217" font-weight="500" text-anchor="end">10:44</text>
+<g transform="translate(374 476) scale(0.054688)" fill="#111217"><path d="M149.61,85.71l-89.6,88a8,8,0,0,1-11.22,0L10.39,136a8,8,0,1,1,11.22-11.41L54.4,156.79l84-82.5a8,8,0,1,1,11.22,11.42Zm96.1-11.32a8,8,0,0,0-11.32-.1l-84,82.5-18.83-18.5a8,8,0,0,0-11.21,11.42l24.43,24a8,8,0,0,0,11.22,0l89.6-88A8,8,0,0,0,245.71,74.39Z"/></g>
+<rect x="20" y="530" width="250" height="82" fill="#1E1F25" rx="16" fill-opacity="0.64" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/><line x1="36" y1="531" x2="254" y2="531" stroke="#FFFFFF" stroke-width="1" opacity="0.16"/>
+<rect x="34" y="546" width="44" height="44" fill="#312E81" rx="12" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/><line x1="46" y1="547" x2="66" y2="547" stroke="#FFFFFF" stroke-width="1" opacity="0.16"/>
+<g transform="translate(46 557) scale(0.085938)" fill="#A5B4FC"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></g>
+<text x="92" y="561" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#E3E1E9" font-weight="600" text-anchor="start">Route-notes.pdf</text>
+<text x="92" y="582" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#9CA3AF" font-weight="400" text-anchor="start">2.4 MB · PDF</text>
+<g transform="translate(238 584) scale(0.058594)" fill="#9CA3AF"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></g>
+<text x="20" y="646" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#6F7482" font-weight="400" text-anchor="start">Messages are end-to-end encrypted</text>
+<g transform="translate(20 660) scale(0.054688)" fill="#6F7482"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z"/></g>
+<rect x="0" y="784" width="412" height="131" fill="#17181D" fill-opacity="0.66" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/>
+<line x1="0" y1="784" x2="412" y2="784" stroke="#303239" stroke-width="1"/>
+<rect x="16" y="804" width="40" height="40" fill="#1E1F25" rx="11" fill-opacity="0.64" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.16"/><line x1="27" y1="805" x2="45" y2="805" stroke="#FFFFFF" stroke-width="1" opacity="0.16"/><g transform="translate(25.0 813.0) scale(0.085938)" fill="#9CA3AF"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></g>
+<rect x="64" y="800" width="240" height="48" fill="#1E1F25" rx="24" fill-opacity="0.64" stroke="#303239" stroke-width="1" stroke-opacity="0.72"/><line x1="88" y1="801" x2="280" y2="801" stroke="#FFFFFF" stroke-width="1" opacity="0.16"/>
+<text x="82" y="829" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#E3E1E9" font-weight="400" text-anchor="start">See you at 4?</text>
+<g transform="translate(316 814) scale(0.078125)" fill="#9CA3AF"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216ZM80,108a12,12,0,1,1,12,12A12,12,0,0,1,80,108Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,176,108Zm-1.07,48c-10.29,17.79-27.4,28-46.93,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.07-20a8,8,0,0,1,13.86,8Z"/></g>
+<rect x="348" y="800" width="48" height="48" fill="#D4FF00" rx="16"/>
+<g transform="translate(361 813) scale(0.085938)" fill="#111217"><path d="M240,127.89a16,16,0,0,1-8.18,14L63.9,237.9A16.15,16.15,0,0,1,56,240a16,16,0,0,1-15-21.33l27-79.95A4,4,0,0,1,71.72,136H144a8,8,0,0,0,8-8.53,8.19,8.19,0,0,0-8.26-7.47h-72a4,4,0,0,1-3.79-2.72l-27-79.94A16,16,0,0,1,63.84,18.07l168,95.89A16,16,0,0,1,240,127.89Z"/></g>
+<text x="206" y="875" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#6F7482" font-weight="400" text-anchor="middle">Photo, file, or voice</text>
+<rect x="156" y="898" width="100" height="4" fill="#3A3D42" rx="2"/>
+</svg>

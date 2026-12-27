@@ -227,13 +227,19 @@ void main() {
   });
 
   group('BroNavIcons', () {
-    test('outlined and filled variants are distinct painters', () {
-      expect(BroNavIcons.chats.painter, isNot(BroNavIcons.chatsFilled.painter));
-      expect(
-          BroNavIcons.groups.painter, isNot(BroNavIcons.groupsFilled.painter));
-      expect(BroNavIcons.calls.painter, isNot(BroNavIcons.callsFilled.painter));
-      expect(
-          BroNavIcons.updates.painter, isNot(BroNavIcons.updatesFilled.painter));
+    test('outlined and filled variants use distinct Phosphor icons', () {
+      expect(BroNavIcons.chats.icon, isNot(BroNavIcons.chatsFilled.icon));
+      expect(BroNavIcons.groups.icon, isNot(BroNavIcons.groupsFilled.icon));
+      expect(BroNavIcons.calls.icon, isNot(BroNavIcons.callsFilled.icon));
+      expect(BroNavIcons.updates.icon, isNot(BroNavIcons.updatesFilled.icon));
+      expect(BroNavIcons.posts.icon, isNot(BroNavIcons.postsFilled.icon));
+      expect(BroNavIcons.settings.icon, isNot(BroNavIcons.settingsFilled.icon));
+      expect(BroNavIcons.chats.icon.fontFamily, 'PhosphorRegular');
+      expect(BroNavIcons.chatsFilled.icon.fontFamily, 'PhosphorFill');
+      for (final destination in AppNav.destinations) {
+        expect(destination.icon.icon.fontFamily, 'PhosphorRegular');
+        expect(destination.selectedIcon.icon.fontFamily, 'PhosphorFill');
+      }
     });
 
     testWidgets('icons paint without exceptions at common densities',

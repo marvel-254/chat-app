@@ -1765,7 +1765,7 @@ class Supa {
         if (!controller.isClosed) controller.add(value);
       } catch (e) {
         final emitted = await CachedReadFallback.emit<Conversation>(
-          () => LocalCache.loadConversations(cacheUserId),
+          load: () => LocalCache.loadConversations(cacheUserId),
           onCached: (cached) {
             if (!hasFreshConversations && !controller.isClosed) {
               controller.add(cached);
@@ -1788,7 +1788,7 @@ class Supa {
       if (listeners == 1) {
         triggers = _convRefreshController.stream.listen((_) => schedule());
         unawaited(CachedReadFallback.emit<Conversation>(
-          () => LocalCache.loadConversations(uid),
+          load: () => LocalCache.loadConversations(uid),
           onCached: (cached) {
             if (!hasFreshConversations && !controller.isClosed) {
               controller.add(cached);
@@ -1934,7 +1934,7 @@ class Supa {
   }) {
     var hasFreshMessages = false;
     Future<bool> emitCached() => CachedReadFallback.emit<Message>(
-          () => LocalCache.loadMessages(userId, conversationId),
+          load: () => LocalCache.loadMessages(userId, conversationId),
           onCached: (cached) {
             if (!hasFreshMessages && !controller.isClosed) {
               controller.add(cached);

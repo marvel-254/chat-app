@@ -86,7 +86,9 @@ BoxDecoration chatCanvas(String name, {String? imageUrl}) {
     gradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: colors,
+      colors: colors
+          .map((color) => color.withValues(alpha: 0.82))
+          .toList(),
     ),
   );
 }
@@ -122,18 +124,23 @@ abstract final class BroAmbientTokens {
   static const subtleGradientEnd = Color(0xFF15161A);
   static const textureOverlay = Color(0xFF000000);
 
-  static const double glassOpacity = 0.78;
-  static const double glassFallbackOpacity = 0.96;
-  static const double glassBlur = 12;
-  static const double dockBlur = 12;
-  static const double dockRadius = 28;
+  static const double glassOpacity = 0.68;
+  static const double glassFallbackOpacity = 0.94;
+  static const double glassBlur = 18;
+  static const double glassRadius = 18;
+  static const double glassBorderOpacity = 0.14;
+  static const double glassHighlightOpacity = 0.07;
+  static const double dockBlur = 18;
+  static const double dockRadius = 24;
   static const double dockHeight = 68;
   static const double dockMargin = 14;
   static const double sidebarWidth = 240;
   static const double railWidth = 76;
   static const double hairline = 1;
   static const double shadowIntensity = 0.30;
-  static const double textureOpacity = 0.12;
+  static const double textureOpacity = 0.10;
+  static const Color ambientPurple = Color(0xFF7C3AED);
+  static const Color ambientBlue = Color(0xFF2563EB);
 }
 
 const chatBackgroundOptions = <(String, String, List<Color>)>[
