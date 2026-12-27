@@ -174,12 +174,14 @@ class _MessageRequestTile extends StatelessWidget {
     required this.onAccept,
     required this.onDecline,
     required this.onOpen,
+    this.busy = false,
   });
 
   final Map<String, dynamic> request;
   final Future<void> Function() onAccept;
   final Future<void> Function() onDecline;
   final VoidCallback onOpen;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +193,7 @@ class _MessageRequestTile extends StatelessWidget {
     final avatarUrl = request['peer_avatar_url'] as String?;
     final initial = label.replaceFirst('@', '').trim();
     return ListTile(
-      onTap: onOpen,
+      onTap: busy ? null : onOpen,
       leading: Avatar(
         name: initial.isEmpty ? '?' : initial[0].toUpperCase(),
         url: avatarUrl,
@@ -213,24 +215,30 @@ class _MessageRequestTile extends StatelessWidget {
             color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 12),
       ),
-      trailing: Wrap(
-        spacing: 2,
-        children: [
-          IconButton(
-            tooltip: 'Decline',
-            onPressed: () => onDecline(),
-            icon: Icon(Icons.close,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                size: 20),
-          ),
-          IconButton(
-            tooltip: 'Accept',
-            onPressed: () => onAccept(),
-            icon: Icon(Icons.check_circle_outline,
-                color: Theme.of(context).colorScheme.primary, size: 22),
-          ),
-        ],
-      ),
+      trailing: busy
+          ? const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Wrap(
+              spacing: 2,
+              children: [
+                IconButton(
+                  tooltip: 'Decline',
+                  onPressed: () => onDecline(),
+                  icon: Icon(Icons.close,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      size: 20),
+                ),
+                IconButton(
+                  tooltip: 'Accept',
+                  onPressed: () => onAccept(),
+                  icon: Icon(Icons.check_circle_outline,
+                      color: Theme.of(context).colorScheme.primary, size: 22),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -244,6 +252,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
   List<Conversation> _visibleConversations = <Conversation>[];
   int _keyboardIndex = 0;
   late Stream<List<Conversation>> _conversations = Supa.watchConversations();
+  late Stream<List<Map<String, dynamic>>> _messageRequests =
+      Supa.watchMessageRequests();
+  final Set<String> _requestBusy = <String>{};
   StreamSubscription<List<StatusPost>>? _statusSub;
   Set<String> _statusUserIds = {};
 
@@ -417,12 +428,74 @@ class ConversationListPaneState extends State<ConversationListPane> {
     );
   }
 
+  Future<void> _respondToMessageRequest(
+      Map<String, dynamic> request, bool accept) async {
+    final conversationId = request['conversation_id'] as String?;
+    if (conversationId == null || _requestBusy.contains(conversationId)) return;
+    setState(() => _requestBusy.add(conversationId));
+    try {
+      if (accept) {
+        await Supa.acceptMessageRequest(conversationId);
+      } else {
+        await Supa.declineMessageRequest(conversationId);
+      }
+      Supa.triggerConversationRefresh();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(accept
+              ? "Couldn't accept that request. Please try again."
+              : "Couldn't decline that request. Please try again."),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _requestBusy.remove(conversationId));
+      }
+    }
+  }
+
   Widget _messageRequestsSection(BuildContext context) {
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: Supa.watchMessageRequests(),
+      stream: _messageRequests,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    "Couldn't load message requests",
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Supa.triggerConversationRefresh();
+                    setState(() {
+                      _messageRequests = Supa.watchMessageRequests();
+                    });
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
         final requests = snapshot.data ?? const <Map<String, dynamic>>[];
         if (requests.isEmpty) return const SizedBox.shrink();
+        for (final request in requests) {
+          final conversationId = request['conversation_id'] as String?;
+          if (conversationId != null) {
+            unawaited(NotificationChannels.ensureConversationChannel(
+                conversationId));
+          }
+        }
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: DecoratedBox(
@@ -440,7 +513,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
                   child: Text('Message requests',
                       style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurface,
@@ -450,21 +523,12 @@ class ConversationListPaneState extends State<ConversationListPane> {
                 for (final request in requests.take(5))
                   _MessageRequestTile(
                     request: request,
-                    onAccept: () async {
-                      final conversationId =
-                          request['conversation_id'] as String?;
-                      final peerId = request['peer_id'] as String?;
-                      if (conversationId == null || peerId == null) return;
-                      await Supa.acceptMessageRequest(conversationId, peerId);
-                      _reloadConversations();
-                    },
-                    onDecline: () async {
-                      final conversationId =
-                          request['conversation_id'] as String?;
-                      if (conversationId == null) return;
-                      await Supa.declineMessageRequest(conversationId);
-                      _reloadConversations();
-                    },
+                    busy: _requestBusy.contains(
+                        request['conversation_id'] as String?),
+                    onAccept: () =>
+                        _respondToMessageRequest(request, true),
+                    onDecline: () =>
+                        _respondToMessageRequest(request, false),
                     onOpen: () {
                       final conversationId =
                           request['conversation_id'] as String?;
@@ -1140,6 +1204,27 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                           CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
+                                        if (conv.isOutgoingMessageRequest)
+                                          Text(
+                                            'Request sent',
+                                            style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        if (conv.requestStatus == 'declined')
+                                          Text(
+                                            'Request declined',
+                                            style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .error,
+                                              fontSize: 12,
+                                            ),
+                                          ),
                                         ValueListenableBuilder<int>(
                                           valueListenable: Presence.epoch,
                                           builder: (_, __, ___) {
@@ -1398,7 +1483,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
   }
 
   void _reloadConversations() {
-    if (mounted) setState(() => _conversations = Supa.watchConversations());
+    Supa.triggerConversationRefresh();
+    if (mounted) {
+      setState(() {
+        _conversations = Supa.watchConversations();
+        _messageRequests = Supa.watchMessageRequests();
+      });
+    }
   }
 
   Future<void> _onRefresh() async {

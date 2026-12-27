@@ -238,7 +238,9 @@ class PushNotifications {
     if (!kIsWeb) {
       unawaited(() async {
         try {
-          final conversations = await Supa.fetchConversations();
+          // Requests live in their own section, but still need their Android
+          // channel before a background FCM delivery arrives.
+          final conversations = await Supa.fetchAllConversations();
           await NotificationChannels.precreateChannels(conversations);
         } catch (_) {
           // Channel pre-creation is best-effort; the foreground handler and

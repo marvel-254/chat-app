@@ -96,6 +96,16 @@ void main() {
       );
     });
 
+    test('maps request denials before generic RLS errors', () {
+      expect(
+        friendlyErrorMessage(PostgrestException(
+          message: 'message request is not accepted',
+          code: '42501',
+        )),
+        'Accept the message request before sending.',
+      );
+    });
+
     test('maps schema-cache writes to missing columns', () {
       expect(
         friendlyErrorMessage(PostgrestException(

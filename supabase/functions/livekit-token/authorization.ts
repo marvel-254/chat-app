@@ -4,6 +4,7 @@ export interface TokenRequest {
 
 export interface CallSessionAuthorizationRow {
   id: string;
+  conversation_id: string;
   caller_id: string;
   callee_id: string;
   video: boolean;

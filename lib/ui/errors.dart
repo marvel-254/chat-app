@@ -125,11 +125,21 @@ String _softenKnown(String raw, String fallback) {
   if (message.contains('rate limit')) {
     return "You're sending a bit fast. Take a breath and try again in a moment.";
   }
+  if (message.contains('encrypted message envelope too large') ||
+      message.contains('message is too large')) {
+    return 'That message is too large to send.';
+  }
   if (message.contains('message too long')) {
     return "That's a bit long — try shortening it to 4000 characters.";
   }
   if (message.contains('message cannot be empty')) {
     return 'Write a little something before sending.';
+  }
+  if (message.contains('message request is not accepted')) {
+    return 'Accept the message request before sending.';
+  }
+  if (message.contains('message request unavailable')) {
+    return 'This message request is no longer available.';
   }
   if (message.contains('suspicious')) {
     return "That message looks like it might be unsafe, so we held it back.";
