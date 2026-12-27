@@ -293,9 +293,12 @@ class PostComment {
             ? null
             : DateTime.parse(json['updated_at'] as String),
         parentId: json['parent_id'] as String?,
-        username: json['username'] as String?,
-        displayName: json['display_name'] as String?,
-        avatarUrl: json['avatar_url'] as String?,
+        username: json['username'] as String? ??
+            json['author_username'] as String?,
+        displayName: json['display_name'] as String? ??
+            json['author_display_name'] as String?,
+        avatarUrl: json['avatar_url'] as String? ??
+            json['author_avatar_url'] as String?,
         replyToUserId: json['reply_to_user_id'] as String?,
         replyToUsername: json['reply_to_username'] as String?,
         replyToContent: json['reply_to_content'] as String?,

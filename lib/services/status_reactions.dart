@@ -1,7 +1,6 @@
 // Status reactions service.
-// NOTE: The backend table 'status_reactions' does not exist yet.
-// This file provides the client-side interface; calls will fail until the
-// migration is applied. See GitHub issue #174.
+// The status_reactions table and its RLS policies are managed by Supabase
+// migrations; this service keeps the client contract in one place.
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase.dart';

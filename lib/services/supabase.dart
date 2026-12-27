@@ -888,7 +888,14 @@ class Supa {
       try {
         await client.from('statuses').insert(payload);
         return;
-      } catch (_) {
+      } on PostgrestException catch (e) {
+        // Only retry for a genuinely older schema without the optional alt-text
+        // column. RLS, lifetime-trigger, validation, and network failures must
+        // reach the caller instead of silently posting without the description.
+        final missingColumn =
+            (e.code == '42703' || e.code == 'PGRST204') &&
+            e.message.toLowerCase().contains('image_description');
+        if (!missingColumn) rethrow;
         payload.remove('image_description');
       }
     }
@@ -1039,8 +1046,8 @@ class Supa {
   }
 
   static Future<String> uploadStatusMedia(
-      Uint8List bytes, String filename) async {
-    final plan = StatusMediaPlan.forFilename(filename);
+      Uint8List bytes, String filename, {String? kind}) async {
+    final plan = StatusMediaPlan.forFilename(filename, kind: kind);
     if (bytes.length > plan.maxBytes) {
       throw ArgumentError(_tooLargeMessage(plan));
     }

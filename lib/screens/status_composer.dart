@@ -294,7 +294,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         mediaType = 'video';
       } else if (_voiceBytes != null) {
         mediaPath = await Supa.uploadStatusMedia(
-            _voiceBytes!, _voiceName ?? 'status.webm');
+            _voiceBytes!, _voiceName ?? 'status.webm', kind: 'audio');
         mediaType = 'audio';
       }
       final body = _photo != null ? _caption.text.trim() : _text.text.trim();

@@ -29,11 +29,21 @@ class StatusMediaPlan {
 
   /// Derives the storage plan from a picker-supplied file name.
   ///
-  /// Unknown extensions are treated as JPEG photos (the previous behaviour),
-  /// but video/audio extensions are recognized by both extension and — when
-  /// the name is absent — a `.webm` video is not confused with an audio note.
-  static StatusMediaPlan forFilename(String filename) {
+  /// Unknown extensions are treated as JPEG photos (the previous behaviour).
+  /// WebM is a container rather than a reliable media kind, so callers that
+  /// know the kind (the voice-note composer, for example) can pass [kind] to
+  /// disambiguate audio from video. Other extensions keep their explicit MIME
+  /// mapping.
+  static StatusMediaPlan forFilename(String filename, {String? kind}) {
     final extension = _extensionOf(filename);
+    if (kind == 'audio' && extension == '.webm') {
+      return const StatusMediaPlan._(
+        extension: '.webm',
+        contentType: 'audio/webm',
+        maxBytes: audioMaxBytes,
+        kind: 'audio',
+      );
+    }
     switch (extension) {
       case '.png':
         return const StatusMediaPlan._(
@@ -100,8 +110,8 @@ class StatusMediaPlan {
         );
       case '.webm':
         // A WebM is a video container, but voice notes are also WebM audio.
-        // Status composer always sends video, so default to video here; callers
-        // that know better pass an explicit kind via [forMime].
+        // Status composer video sends use this default; callers that know the
+        // kind can pass kind: 'audio' to select the audio plan instead.
         return const StatusMediaPlan._(
           extension: '.webm',
           contentType: 'video/webm',
