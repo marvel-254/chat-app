@@ -63,14 +63,19 @@ class MessageSafety {
   }
 
   /// Returns an error message if the content is invalid, or [null] if OK.
-  static String? validateContent(String content) {
+  /// Offline enqueue uses [checkRateLimit] false because delivery will perform
+  /// the authoritative rate-limit check again when connectivity returns.
+  static String? validateContent(
+    String content, {
+    bool checkRateLimit = true,
+  }) {
     if (content.trim().isEmpty) {
       return 'Write a little something before sending.';
     }
     if (content.length > _maxMessageLength) {
       return "That's a bit long — try shortening it to $_maxMessageLength characters.";
     }
-    if (!_checkRateLimit()) {
+    if (checkRateLimit && !_checkRateLimit()) {
       return "You're sending a bit fast. Take a breath and try again in a moment.";
     }
     if (_containsSuspiciousLinks(content)) {

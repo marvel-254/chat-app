@@ -21,6 +21,7 @@ import '../../services/chat_mime_type.dart';
 import '../../services/presence.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/message_outbox.dart';
+import '../../services/offline_message_delivery.dart';
 import '../../services/local_cache.dart';
 import '../../services/offline_blob_store.dart';
 import '../../chat/widgets.dart';
@@ -31,6 +32,7 @@ import '../../services/voice_note_send.dart';
 import '../../services/scheduled_messages.dart' as scheduled;
 import '../../services/notification_preferences.dart';
 import '../../services/legacy_message_codec.dart';
+import '../../services/message_safety.dart';
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
 import '../../models/group.dart';
@@ -80,6 +82,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _sendingMessage = false;
   Timer? _typingTimer;
   late Profile? _peer = widget.initialPeer;
+  Conversation? _cachedDirectConversation;
+  String? _cachedDirectConversationAccountId;
   ChatGroup? _group;
   Map<String, ChatGroupMember> _groupMembers = {};
   StreamSubscription<void>? _groupChangesSub;
@@ -97,6 +101,7 @@ class _ChatScreenState extends State<ChatScreen> {
   int _pinnedBannerIndex = 0;
   Message? _replyTo;
   final _pendingMessages = <String, PendingMessage>{}; // keyed by localId
+  final _offlineDelivery = OfflineMessageDelivery();
   Timer? _draftSaveTimer;
   int _lastMarkedMessageCount = 0;
   String? _lastMarkedMessageId;
@@ -117,92 +122,141 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onOutboxAuthChanged(AuthState _) {
     final senderId = Supa.currentUser?.id;
     if (!mounted || _outboxSenderId == senderId) return;
+    _groupChangesSub?.cancel();
+    _groupChangesSub = null;
     setState(() {
       _outboxSenderId = senderId;
       _pendingMessages.clear();
+      _cachedDirectConversation = null;
+      _cachedDirectConversationAccountId = null;
+      _cachedMetadataActive = false;
+      _isTwoPersonDm = false;
+      _group = null;
+      _groupMembers = {};
+      _peer = widget.initialPeer;
+      _conversationShapeLoaded = false;
+      _conversationShapeError = null;
+      _requestStatus = null;
+      _requestDirection = null;
+      _requestStateLoaded = false;
+      _requestStateError = null;
+      _callsSupported = false;
+      _conversationLocked = false;
+      _conversationUnlocked = false;
+      _lockReady = false;
     });
+    unawaited(_requestChangesSub?.cancel());
+    _requestChangesSub = Supa.watchConversation(widget.conversationId).listen(
+      _onConversationRequestChange,
+      onError: _onConversationRequestError,
+    );
     unawaited(_restorePendingMessages());
+    unawaited(_loadPeer());
+    unawaited(_checkConversationLock());
+  }
+
+  void _onOutboxRevision() {
+    if (!mounted) return;
+    final previous = Map<String, PendingMessage>.from(_pendingMessages);
+    // The app-level coordinator may flush this chat while its screen is open.
+    // Reconcile optimistic rows and any matching draft from that revision.
+    unawaited(_reconcileOutboxRevision(previous));
+  }
+
+  Future<void> _reconcileOutboxRevision(
+    Map<String, PendingMessage> previous,
+  ) async {
+    await _restorePendingMessages(flush: false);
+    if (!mounted) return;
+    final senderId = Supa.currentUser?.id;
+    if (senderId == null) return;
+    final remaining = _outboxFor(senderId)
+        .map((item) => item.localId)
+        .toSet();
+    for (final entry in previous.entries) {
+      final item = entry.value;
+      if (item.senderId != senderId ||
+          item.status != 'sending' ||
+          remaining.contains(entry.key) ||
+          item.content.startsWith('offline_attachment:')) {
+        continue;
+      }
+      await _clearDraftAfterDelivery(item);
+    }
   }
 
   void _onConnectivityChanged() {
-    if (!ConnectionMonitor.isOnline.value) return;
+    if (!mounted || !ConnectionMonitor.isOnline.value) return;
     unawaited(_flushOutbox());
     unawaited(Supa.refreshMessages(widget.conversationId));
     Supa.triggerConversationRefresh();
+    final senderId = Supa.currentUser?.id;
+    if (mounted && senderId != null) {
+      // Local drafts are authoritative while offline. Publish the current
+      // value once the connection is available; queued-message cleanup uses
+      // the same conditional comparison to avoid erasing a newer draft.
+      unawaited(Supa.saveDraft(widget.conversationId, _ctrl.text)
+          .catchError((_) {}));
+    }
   }
 
   List<PendingMessage> _outboxFor(String senderId) =>
       MessageOutbox.forConversation(widget.conversationId, senderId: senderId);
 
-  Future<void> _restorePendingMessages() async {
+  Future<void> _restorePendingMessages({bool flush = true}) async {
     final senderId = Supa.currentUser?.id;
-    if (senderId == null) return;
+    if (senderId == null) {
+      if (mounted) setState(() => _pendingMessages.clear());
+      return;
+    }
     await MessageOutbox.load();
     if (!mounted || Supa.currentUser?.id != senderId) return;
     final restored = _outboxFor(senderId);
-    if (restored.isEmpty) return;
+    final restoredIds = restored.map((item) => item.localId).toSet();
     setState(() {
+      // Remove rows acknowledged by an app-level flush as well as rows removed
+      // by this screen. Never leave a sent optimistic bubble on screen.
+      _pendingMessages.removeWhere((localId, item) =>
+          item.senderId == senderId && !restoredIds.contains(localId));
       for (final item in restored) {
         _pendingMessages[item.localId] = item;
       }
     });
-    if (ConnectionMonitor.isOnline.value) unawaited(_flushOutbox());
+    if (flush && ConnectionMonitor.isOnline.value) {
+      unawaited(_flushOutbox());
+    }
   }
 
-  Future<void> _deliverPending(PendingMessage item) async {
-    const offlinePrefix = 'offline_attachment:';
-    if (item.content.startsWith(offlinePrefix)) {
-      final bytes = await OfflineBlobStore.read(item.localId);
-      if (bytes == null) {
-        throw StateError('The saved attachment is no longer available.');
-      }
-      final meta = jsonDecode(item.content.substring(offlinePrefix.length))
-          as Map<String, dynamic>;
-      final name = meta['name'] as String? ?? 'attachment';
-      final mime = meta['mime_type'] as String? ?? 'application/octet-stream';
-      final uploaded = await Supa.uploadAttachment(
-        item.conversationId,
-        bytes,
-        name,
-        mime,
-      );
-      try {
-        final content = 'attachment:${jsonEncode(uploaded)}';
-        final now = DateTime.now();
-        Duration? expiry;
-        if (item.expiresAt != null && item.expiresAt!.isAfter(now)) {
-          expiry = item.expiresAt!.difference(now);
-        }
-        await Supa.sendMessage(
-          item.conversationId,
-          content,
-          expiry: expiry,
-          replyToId: item.replyToId,
-          expectedSenderId: item.senderId,
-          messageId: item.localId,
-        );
-      } catch (e) {
-        try {
-          await Supa.deleteAttachment(uploaded['path'] as String);
-        } catch (_) {}
-        rethrow;
-      }
+  Future<void> _deliverPending(PendingMessage item) =>
+      _offlineDelivery.deliver(item);
+
+  Future<void> _clearDraftAfterDelivery(PendingMessage item) async {
+    if (item.content.startsWith('offline_attachment:') ||
+        !mounted ||
+        Supa.currentUser?.id != item.senderId ||
+        item.conversationId != widget.conversationId) {
       return;
     }
-
-    final now = DateTime.now();
-    Duration? expiry;
-    if (item.expiresAt != null && item.expiresAt!.isAfter(now)) {
-      expiry = item.expiresAt!.difference(now);
+    // If the user has started a different draft, leave both local and cloud
+    // copies untouched. An empty composer is safe to reconcile as well.
+    if (_ctrl.text.isNotEmpty && _ctrl.text.trim() != item.content.trim()) {
+      return;
     }
-    await Supa.sendMessage(
+    if (_ctrl.text.isNotEmpty) _ctrl.clear();
+    setState(() => _replyTo = null);
+    await LocalCache.clearDraftIfMatches(
+      item.senderId,
       item.conversationId,
       item.content,
-      expiry: expiry,
-      replyToId: item.replyToId,
-      expectedSenderId: item.senderId,
-      messageId: item.localId,
     );
+    if (!mounted ||
+        Supa.currentUser?.id != item.senderId ||
+        item.conversationId != widget.conversationId) {
+      return;
+    }
+    try {
+      await Supa.clearDraftIfMatches(item.conversationId, item.content);
+    } catch (_) {}
   }
 
   Future<void> _flushOutbox() async {
@@ -210,10 +264,12 @@ class _ChatScreenState extends State<ChatScreen> {
     if (senderId == null || !ConnectionMonitor.isOnline.value) {
       return;
     }
-    bool isSenderActive() => Supa.currentUser?.id == senderId;
+    bool isSenderActive() =>
+        ConnectionMonitor.isOnline.value && Supa.currentUser?.id == senderId;
     await MessageOutbox.flush(
       (item) async {
         await _deliverPending(item);
+        await _clearDraftAfterDelivery(item);
         if (mounted &&
             isSenderActive() &&
             item.conversationId == widget.conversationId) {
@@ -281,6 +337,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _ctrl.addListener(_onDraftChanged);
     _scroll.addListener(_onScroll);
     ConnectionMonitor.isOnline.addListener(_outboxConnectivityListener);
+    MessageOutbox.revision.addListener(_onOutboxRevision);
     _outboxSenderId = Supa.currentUser?.id;
     _outboxAuthSubscription =
         Supa.authStateChanges.listen(_onOutboxAuthChanged);
@@ -333,11 +390,19 @@ class _ChatScreenState extends State<ChatScreen> {
         _selfTyping = false;
         unawaited(Supa.broadcastTyping(widget.conversationId, false));
       }
-      unawaited(Supa.saveDraft(widget.conversationId, ''));
+      if (ConnectionMonitor.isOnline.value) {
+        unawaited(
+          Supa.saveDraft(widget.conversationId, '').catchError((_) {}),
+        );
+      }
       return;
     }
     _draftSaveTimer = Timer(const Duration(seconds: 1), () {
-      if (senderId == null || Supa.currentUser?.id != senderId) return;
+      if (senderId == null ||
+          Supa.currentUser?.id != senderId ||
+          !ConnectionMonitor.isOnline.value) {
+        return;
+      }
       Supa.saveDraft(widget.conversationId, text).catchError((_) {});
     });
   }
@@ -527,6 +592,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   bool _callsSupported = false;
   bool _isTwoPersonDm = false;
+  bool _cachedMetadataActive = false;
   bool _conversationShapeLoaded = false;
   String? _conversationShapeError;
   String? _requestStatus;
@@ -575,6 +641,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _onConversationRequestError(Object _) {
     if (!mounted || _group != null) return;
+    final cached = _cachedDirectConversation;
+    if (cached != null) {
+      _applyCachedDirectConversation(cached);
+      return;
+    }
     setState(() {
       _requestStateError = "Couldn't check this message request. Try again.";
       _requestStateLoaded = true;
@@ -582,8 +653,56 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  /// Direct chats have durable peer/request metadata in [LocalCache]. Group
+  /// metadata does not yet have an equivalent account-scoped durable cache.
+  Future<Conversation?> _loadCachedDirectConversation() async {
+    final accountId = Supa.currentUser?.id;
+    if (accountId == null) return null;
+    final conversations = await LocalCache.loadConversations(accountId);
+    if (!mounted || Supa.currentUser?.id != accountId) return null;
+    final cached = conversations
+        ?.where((conversation) =>
+            conversation.id == widget.conversationId && !conversation.isGroup)
+        .firstOrNull;
+    if (cached != null) _cachedDirectConversationAccountId = accountId;
+    return cached;
+  }
+
+  void _applyCachedDirectConversation(Conversation conversation) {
+    if (!mounted || conversation.isGroup) return;
+    final accountId = Supa.currentUser?.id;
+    final cachedAccountId = _cachedDirectConversationAccountId;
+    if (accountId == null ||
+        cachedAccountId == null ||
+        accountId != cachedAccountId) {
+      return;
+    }
+    setState(() {
+      _cachedDirectConversation = conversation;
+      _cachedMetadataActive = true;
+      _peer = conversation.toPeerProfile() ?? _peer;
+      _requestStatus = conversation.requestStatus;
+      _requestDirection = conversation.requestDirection;
+      _requestStateError = null;
+      _requestStateLoaded = true;
+      _conversationShapeLoaded = true;
+      _conversationShapeError = null;
+      _conversationLocked = conversation.isLocked;
+      _conversationUnlocked = false;
+      _lockReady = true;
+      // Calls still require a fresh cloud check; cached metadata must never
+      // make an offline call appear available.
+      _callsSupported = false;
+    });
+  }
+
   Future<void> _loadRequestState() async {
     if (!mounted) return;
+    final cached = _cachedDirectConversation;
+    if (!ConnectionMonitor.isOnline.value && cached != null) {
+      _applyCachedDirectConversation(cached);
+      return;
+    }
     setState(() {
       _requestStatus = null;
       _requestDirection = null;
@@ -600,10 +719,16 @@ class _ChatScreenState extends State<ChatScreen> {
         _requestDirection = state['request_direction'] as String?;
         _requestStateError = null;
         _requestStateLoaded = true;
+        _cachedMetadataActive = false;
         _callsSupported = _isTwoPersonDm && _canStartRequestCall;
       });
     } catch (e) {
       if (!mounted) return;
+      final cached = _cachedDirectConversation;
+      if (cached != null) {
+        _applyCachedDirectConversation(cached);
+        return;
+      }
       final missingRpc = e is PostgrestException &&
           (e.code == 'PGRST202' ||
               e.message.toLowerCase().contains('could not find the function'));
@@ -661,6 +786,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _loadPeer() async {
     var shapeLoaded = false;
+    _cachedDirectConversation = null;
+    _cachedDirectConversationAccountId = null;
+    _cachedMetadataActive = false;
     if (mounted) {
       setState(() {
         _conversationShapeLoaded = false;
@@ -671,6 +799,8 @@ class _ChatScreenState extends State<ChatScreen> {
       _conversationShapeLoaded = false;
       _conversationShapeError = null;
     }
+    final cached = await _loadCachedDirectConversation();
+    if (cached != null) _applyCachedDirectConversation(cached);
     try {
       final group = await Groups.getGroupForConversation(widget.conversationId);
       if (!mounted) return;
@@ -750,18 +880,23 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     } catch (_) {
       if (mounted && !shapeLoaded) {
-        setState(() {
-          _conversationShapeLoaded = false;
-          _conversationShapeError =
-              "Couldn't load this conversation. Try again.";
-          _callsSupported = false;
-        });
+        final cached = _cachedDirectConversation;
+        if (cached != null) {
+          _applyCachedDirectConversation(cached);
+        } else {
+          setState(() {
+            _conversationShapeLoaded = false;
+            _conversationShapeError =
+                "Couldn't load this conversation. Try again.";
+            _callsSupported = false;
+          });
+        }
       }
     } finally {
       if (mounted && _group == null) {
         await _loadRequestState();
         if (mounted) {
-          final canCall = _canStartRequestCall;
+          final canCall = !_cachedMetadataActive && _canStartRequestCall;
           if (_callsSupported != canCall) {
             setState(() => _callsSupported = canCall);
           }
@@ -830,6 +965,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _draftSaveTimer?.cancel();
     _searchHighlightTimer?.cancel();
     ConnectionMonitor.isOnline.removeListener(_outboxConnectivityListener);
+    MessageOutbox.revision.removeListener(_onOutboxRevision);
     unawaited(_outboxAuthSubscription?.cancel());
     Supa.chatBackgroundChanged.removeListener(_chatBackgroundListener);
     super.dispose();
@@ -906,6 +1042,14 @@ class _ChatScreenState extends State<ChatScreen> {
         Supa.currentUser?.id != senderId) {
       return;
     }
+    if (!ConnectionMonitor.isOnline.value) {
+      final validationError = MessageSafety.validateEnvelope(content) ??
+          MessageSafety.validateContent(content, checkRateLimit: false);
+      if (validationError != null) {
+        _unsupported(validationError);
+        return;
+      }
+    }
 
     setState(() => _sendingMessage = true);
     _typingTimer?.cancel();
@@ -926,6 +1070,24 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     try {
       await _addPending(pending);
+      if (!ConnectionMonitor.isOnline.value) {
+        // Persist first, then acknowledge the optimistic bubble locally. The
+        // app-level coordinator will deliver it when connectivity returns.
+        pending.status = 'queued';
+        await MessageOutbox.update(pending);
+        if (mounted && Supa.currentUser?.id == senderId) {
+          if (_ctrl.text == draft) _ctrl.clear();
+          setState(() => _replyTo = null);
+        }
+        unawaited(LocalCache.clearDraftIfMatches(
+          senderId,
+          widget.conversationId,
+          content,
+        ));
+        _unsupported(
+            'No connection. Your message is saved and will send when you are back online.');
+        return;
+      }
       await Supa.sendMessage(
         widget.conversationId,
         content,
@@ -942,11 +1104,31 @@ class _ChatScreenState extends State<ChatScreen> {
       if (_ctrl.text == draft) _ctrl.clear();
       unawaited(LocalCache.saveDraft(senderId, widget.conversationId, ''));
       setState(() => _replyTo = null);
-      unawaited(Supa.saveDraft(widget.conversationId, ''));
+      unawaited(Supa.saveDraft(widget.conversationId, '').catchError((_) {}));
       _rollToBottom();
     } catch (e) {
+      if (!ConnectionMonitor.isOnline.value) {
+        final validationError = MessageSafety.validateEnvelope(content) ??
+            MessageSafety.validateContent(content, checkRateLimit: false);
+        if (validationError != null) {
+          _removePending(localId);
+          if (mounted && Supa.currentUser?.id == senderId) {
+            _unsupported(validationError);
+          }
+          return;
+        }
+      }
       _markPendingFailed(pending);
-      if (mounted && Supa.currentUser?.id == senderId) {
+      if (!ConnectionMonitor.isOnline.value) {
+        // A connection can drop during the initial attempt. Keep the durable
+        // entry retryable; reconnect synchronization will try it again.
+        pending.status = 'queued';
+        unawaited(MessageOutbox.update(pending));
+        if (mounted && Supa.currentUser?.id == senderId) {
+          _unsupported(
+              'No connection. Your message is saved and will send when you are back online.');
+        }
+      } else if (mounted && Supa.currentUser?.id == senderId) {
         _unsupported(friendlyErrorMessage(e,
             fallback:
                 "That message didn't go through. It's still in the box if you want to retry."));
@@ -2373,6 +2555,11 @@ class _ChatScreenState extends State<ChatScreen> {
     final localId = const Uuid().v4();
     final staged = await OfflineBlobStore.write(localId, bytes);
     if (!staged) {
+      if (!ConnectionMonitor.isOnline.value) {
+        _unsupported(
+            "We couldn't save that file on this device. Please try again when you have storage available.");
+        return;
+      }
       await _uploadAndSendAttachmentDirect(bytes, name, mimeType);
       return;
     }

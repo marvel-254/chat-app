@@ -28,6 +28,8 @@ import 'services/appearance_settings.dart';
 import 'services/push_notifications.dart';
 import 'services/notification_channels.dart';
 import 'services/connection_monitor.dart';
+import 'services/offline_message_delivery.dart';
+import 'services/offline_sync.dart';
 import 'services/push_navigation.dart';
 import 'services/incoming_call_poller.dart';
 import 'models/profile.dart';
@@ -497,12 +499,38 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   bool _foreground = true;
   StreamSubscription<AuthState>? _authSub;
   Timer? _updateCheckTimer;
+  OfflineSyncCoordinator? _offlineSync;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ConnectionMonitor.start();
+    final offlineDelivery = OfflineMessageDelivery(
+      onDelivered: (item) async {
+        if (item.content.startsWith('offline_attachment:') ||
+            Supa.currentUser?.id != item.senderId) {
+          return;
+        }
+        await Supa.clearDraftIfMatches(
+          item.conversationId,
+          item.content,
+        );
+      },
+    );
+    _offlineSync = OfflineSyncCoordinator(
+      currentAccountId: () => Supa.currentUser?.id,
+      online: ConnectionMonitor.isOnline,
+      accountChanges: Supa.authStateChanges.map(
+        (_) => Supa.currentUser?.id,
+      ),
+      send: offlineDelivery.deliver,
+      onSynchronized: () async {
+        Supa.triggerConversationRefresh();
+        await Supa.refreshActiveMessages();
+      },
+    );
+    unawaited(_offlineSync!.start());
     Presence.bind();
     IncomingCallPoller.start(
       navigatorKey: _rootNav,
@@ -613,6 +641,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
     Presence.unbind();
     WidgetsBinding.instance.removeObserver(this);
     AppLockController.instance.dispose();
+    unawaited(_offlineSync?.dispose());
     unawaited(ConnectionMonitor.dispose());
     super.dispose();
   }
@@ -627,6 +656,7 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
       IncomingCallPoller.onForeground();
       Presence.resume();
       PushNotifications.refresh();
+      unawaited(_offlineSync?.synchronize());
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {

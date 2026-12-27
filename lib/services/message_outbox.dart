@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,7 @@ class MessageOutbox {
   static final revision = ValueNotifier<int>(0);
   static bool _loaded = false;
   static final _flushingSenders = <String>{};
+  static Future<void> _persistTail = Future<void>.value();
 
   static Future<void> load() async {
     if (_loaded) return;
@@ -133,11 +135,19 @@ class MessageOutbox {
     }
   }
 
-  static Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = jsonEncode(_items.values.map((e) => e.toJson()).toList());
-    final encrypted = await EncryptedStore.encryptString(raw, aad: _storageKey);
-    await prefs.setString(_storageKey, encrypted);
+  static Future<void> _persist() {
+    // Flushes for different accounts can overlap during a session switch.
+    // Serialize the writes and take the snapshot inside the queued action so
+    // an older write cannot overwrite a newer queue on disk.
+    final action = _persistTail.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = jsonEncode(_items.values.map((e) => e.toJson()).toList());
+      final encrypted =
+          await EncryptedStore.encryptString(raw, aad: _storageKey);
+      await prefs.setString(_storageKey, encrypted);
+    });
+    _persistTail = action.catchError((_) {});
+    return action;
   }
 
   static void _notify() => revision.value++;
