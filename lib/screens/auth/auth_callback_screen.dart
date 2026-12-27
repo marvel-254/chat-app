@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/supabase.dart';
+import '../../services/profile_setup.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../ui/errors.dart';
 import '../../ui/states.dart' show BroSpinner;
@@ -58,7 +59,9 @@ class _AuthCallbackScreenState extends State<AuthCallbackScreen> {
         if (widget.onCallbackComplete != null) {
           widget.onCallbackComplete!();
         }
-        context.go('/conversations');
+        final destination = await postAuthDestination('/conversations');
+        if (!mounted) return;
+        context.go(destination);
       } else if (mounted) {
         // No session - the callback processing didn't result in a session
         // This can happen if the token was expired or invalid

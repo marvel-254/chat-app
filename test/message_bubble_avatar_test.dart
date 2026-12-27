@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bro_chat/chat/widgets.dart';
 import 'package:bro_chat/widgets/cached_image.dart';
+import 'package:bro_chat/widgets/digital_avatar.dart';
 
 void main() {
   group('bubble avatar visibility', () {
@@ -47,12 +48,14 @@ void main() {
       );
     });
 
-    testWidgets('falls back to initials without a URL', (tester) async {
+    testWidgets('uses a digital avatar instead of initials without a URL',
+        (tester) async {
       await tester.pumpWidget(const MaterialApp(
         home: Scaffold(body: MessageBubbleAvatar(name: 'A')),
       ));
 
-      expect(find.text('A'), findsOneWidget);
+      expect(find.byType(DigitalAvatar), findsOneWidget);
+      expect(find.text('A'), findsNothing);
     });
   });
 }

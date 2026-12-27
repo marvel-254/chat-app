@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart' as app_colors;
+import '../theme/app_colors.dart' as app_colors;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
@@ -15,6 +15,7 @@ import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../ui/motion.dart';
 import '../widgets/cached_image.dart';
+import 'chat/widgets/avatar.dart';
 
 const _statusViewDuration = Duration(minutes: 2, seconds: 30);
 const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -538,23 +539,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                   ),
                                 ),
                                 ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundImage:
-                                        (post.userAvatarUrl ?? '').isEmpty
-                                            ? null
-                                            : cachedImageProvider(
-                                                post.userAvatarUrl!),
-                                    backgroundColor: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    child: (post.userAvatarUrl ?? '').isEmpty
-                                        ? Text(post.userInitial,
-                                            style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurface,
-                                                fontWeight: FontWeight.w700))
-                                        : null,
+                                  leading: Avatar(
+                                    name: post.userInitial,
+                                    url: post.userAvatarUrl,
+                                    size: 40,
                                   ),
                                   title: Text(post.userLabel,
                                       style: TextStyle(

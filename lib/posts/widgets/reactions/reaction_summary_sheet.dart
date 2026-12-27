@@ -6,7 +6,7 @@ import '../../../models/post.dart';
 import '../../../services/posts.dart';
 import '../../../ui/errors.dart';
 import '../../../ui/states.dart';
-import '../../../widgets/cached_image.dart';
+import '../../../screens/chat/widgets/avatar.dart';
 import '../../posts_theme.dart';
 import 'emoji_reactions.dart';
 
@@ -157,23 +157,11 @@ class _ReactionRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          if (avatar != null && avatar.isNotEmpty)
-            CachedImage(
-              url: avatar,
-              width: 40,
-              height: 40,
-              fit: BoxFit.cover,
-              semanticLabel: '$label profile photo',
-            )
-          else
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: Text(
-                label.isNotEmpty ? label[0].toUpperCase() : '?',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
+          Avatar(
+            name: label,
+            url: avatar,
+            size: 40,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

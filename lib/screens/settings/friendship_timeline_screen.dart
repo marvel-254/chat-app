@@ -328,6 +328,7 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                     Avatar(
                       name: peer?.peerInitial ?? '?',
                       url: peer?.avatarUrl,
+                      digitalConfig: peer?.avatarConfig,
                       size: 40,
                     ),
                     const SizedBox(width: 12),

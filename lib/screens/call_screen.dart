@@ -24,7 +24,7 @@ import '../services/calls.dart';
 import '../services/supabase.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/motion.dart';
-import '../widgets/cached_image.dart';
+import 'chat/widgets/avatar.dart';
 
 /// One-to-one WebRTC call. Supabase Realtime carries only the SDP/ICE setup;
 /// audio and video stay peer-to-peer.
@@ -1436,21 +1436,11 @@ class _CallScreenState extends State<CallScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircleAvatar(
-                          radius: 58,
-                          backgroundColor: const Color(0xFF292A2F),
-                          backgroundImage: widget.peer.avatarUrl == null
-                              ? null
-                              : cachedImageProvider(widget.peer.avatarUrl!),
-                          child: widget.peer.avatarUrl == null
-                              ? Text(
-                                  widget.peer.peerInitial,
-                                  style: const TextStyle(
-                                    fontSize: 42,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : null,
+                        Avatar(
+                          name: widget.peer.peerInitial,
+                          url: widget.peer.avatarUrl,
+                          digitalConfig: widget.peer.avatarConfig,
+                          size: 116,
                         ),
                         const SizedBox(height: 20),
                         Text(

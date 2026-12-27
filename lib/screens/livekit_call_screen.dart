@@ -12,6 +12,7 @@ import '../services/calls.dart';
 import '../services/livekit_call_policy.dart';
 import '../services/livekit_calls.dart';
 import '../services/supabase.dart';
+import 'chat/widgets/avatar.dart';
 
 /// LiveKit-backed call screen. Mirrors CallScreen UX but uses LiveKit SFU.
 class LiveKitCallScreen extends StatefulWidget {
@@ -728,15 +729,11 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircleAvatar(
-                          radius: 48,
-                          backgroundColor: theme.colorScheme.primaryContainer,
-                          child: Text(
-                            widget.peer.peerInitial,
-                            style: theme.textTheme.displaySmall?.copyWith(
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
-                          ),
+                        Avatar(
+                          name: widget.peer.peerInitial,
+                          url: widget.peer.avatarUrl,
+                          digitalConfig: widget.peer.avatarConfig,
+                          size: 96,
                         ),
                         const SizedBox(height: 16),
                         Text(widget.peer.label,

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Presence;
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
+import '../../services/profile_setup.dart';
 import '../../services/linked_devices.dart';
 import '../../services/app_boot_bridge.dart';
 import '../../ui/errors.dart';
@@ -66,9 +67,9 @@ class _AuthGateState extends State<AuthGate> {
           // Ensure last_seen is recorded on cold start
           unawaited(Supa.recordLastSeen());
           unawaited(LinkedDevices.registerCurrentDeviceSilently());
-          // Navigate to conversations; the router will handle the redirect.
-          return _RedirectPlaceholder(
-            route: '/conversations',
+          // Resolve required profile setup before entering the app.
+          return _ProfileSetupRedirect(
+            key: ValueKey(session.user.id),
             onReady: _markReady,
           );
         }
@@ -77,6 +78,35 @@ class _AuthGateState extends State<AuthGate> {
       },
     );
   }
+}
+
+class _ProfileSetupRedirect extends StatefulWidget {
+  const _ProfileSetupRedirect({required this.onReady});
+
+  final VoidCallback? onReady;
+
+  @override
+  State<_ProfileSetupRedirect> createState() => _ProfileSetupRedirectState();
+}
+
+class _ProfileSetupRedirectState extends State<_ProfileSetupRedirect> {
+  @override
+  void initState() {
+    super.initState();
+    _resolveDestination();
+  }
+
+  Future<void> _resolveDestination() async {
+    final destination = await postAuthDestination('/conversations');
+    if (!mounted) return;
+    context.go(destination);
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onReady?.call());
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+        body: SizedBox.expand(),
+      );
 }
 
 /// Placeholder that navigates to [route] when auth state settles.

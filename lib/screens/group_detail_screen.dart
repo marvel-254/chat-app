@@ -17,6 +17,7 @@ import '../theme/app_colors.dart' as app_colors;
 import '../ui/errors.dart';
 import '../widgets/cached_image.dart';
 import '../widgets/notification_action.dart';
+import 'chat/widgets/avatar.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   final String groupId;
@@ -1559,13 +1560,12 @@ class _MemberPulseTile extends StatelessWidget {
     final theme = Theme.of(context);
     return ListTile(
       dense: true,
-      leading: CircleAvatar(
-        backgroundColor: theme.colorScheme.primaryContainer,
-        child: Text(
-          member.displayName.isNotEmpty
-              ? member.displayName.substring(0, 1).toUpperCase()
-              : '?',
-        ),
+      leading: Avatar(
+        name: member.displayName.isNotEmpty
+            ? member.displayName.substring(0, 1).toUpperCase()
+            : '?',
+        url: member.avatarUrl,
+        size: 40,
       ),
       title: Text(member.displayName),
       subtitle: Text('@${member.username} · ${member.role}'),
@@ -1856,10 +1856,13 @@ class _UserPickerDialogState extends State<_UserPickerDialog> {
                   children: [
                     for (final p in _results)
                       ListTile(
-                        leading: CircleAvatar(
-                          child: Text(
-                            p.label.isNotEmpty ? p.label.substring(0, 1).toUpperCase() : '?',
-                          ),
+                        leading: Avatar(
+                          name: p.label.isNotEmpty
+                              ? p.label.substring(0, 1).toUpperCase()
+                              : '?',
+                          url: p.avatarUrl,
+                          digitalConfig: p.avatarConfig,
+                          size: 40,
                         ),
                         title: Text(p.label),
                         subtitle: Text('@${p.username}'),

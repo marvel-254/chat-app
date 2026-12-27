@@ -137,6 +137,7 @@ class _CloseFriendsScreenState extends State<CloseFriendsScreen> {
                                 leading: Avatar(
                                   name: person.peerInitial,
                                   url: person.avatarUrl,
+                                  digitalConfig: person.avatarConfig,
                                   size: 44,
                                 ),
                                 title: Text(person.label),

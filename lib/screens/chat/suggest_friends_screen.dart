@@ -871,6 +871,7 @@ class _SuggestionTile extends StatelessWidget {
                         Avatar(
                           name: user.peerInitial,
                           url: user.avatarUrl,
+                          digitalConfig: user.avatarConfig,
                           size: 52,
                         ),
                         if (isOnline)

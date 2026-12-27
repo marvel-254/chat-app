@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart' as app_colors;
+import '../theme/app_colors.dart' as app_colors;
 
 import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +13,7 @@ import '../ui/motion.dart';
 import '../widgets/responsive_app_shell.dart';
 import '../widgets/status_ring_avatar.dart';
 import '../ui/feature_nudge.dart';
-import '../widgets/cached_image.dart';
+import 'chat/widgets/avatar.dart';
 
 String? _statusCurrentUserId() => Supa.currentUser?.id;
 
@@ -308,33 +308,9 @@ class _MiniAvatar extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        shape: BoxShape.circle,
-      ),
-      child: url == null || url!.isEmpty
-          ? Text(name.toUpperCase(),
-              style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: size * 0.36,
-                  fontWeight: FontWeight.w700))
-          : ClipOval(
-              child: CachedImage(
-                  url: url!,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  errorWidget: Center(
-                      child: Text(name.toUpperCase(),
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurface,
-                              fontSize: size * 0.36,
-                              fontWeight: FontWeight.w700))))),
-    );
-  }
+  Widget build(BuildContext context) => Avatar(
+        name: name,
+        url: url,
+        size: size,
+      );
 }

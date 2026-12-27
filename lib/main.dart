@@ -21,6 +21,7 @@ import 'screens/status_screen.dart';
 import 'screens/status_viewer.dart';
 import 'screens/status_insights.dart';
 import 'services/supabase.dart';
+import 'services/profile_setup.dart';
 import 'services/presence.dart';
 import 'services/theme_mode.dart';
 import 'services/appearance_settings.dart';
@@ -39,6 +40,7 @@ import 'screens/auth/auth_gate.dart' as auth_gate;
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/mfa_challenge_screen.dart';
 import 'screens/auth/onboarding_screen.dart' as onboarding;
+import 'screens/auth/profile_setup_screen.dart';
 import 'screens/auth/confirmation_screen.dart';
 import 'screens/auth/reset_password_screen.dart';
 import 'screens/auth/auth_callback_screen.dart';
@@ -90,6 +92,7 @@ void main() async {
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
   reportBootStage('init');
   await onboarding.loadOnboardingStatus();
+  await refreshProfileSetupStatus();
   await ThemeModeService.init();
   await AppearanceSettingsService.init();
   _setupAuthGateCallback();
@@ -294,6 +297,10 @@ final _router = GoRouter(
       path: '/onboarding',
       builder: (_, __) => const onboarding.OnboardingScreen(),
     ),
+    GoRoute(
+      path: '/profile-setup',
+      builder: (_, __) => const ProfileSetupScreen(),
+    ),
     GoRoute(path: '/circles', redirect: (_, __) => AppNav.groupsRoute),
     GoRoute(path: '/bestie', redirect: (_, __) => AppNav.chatsRoute),
     GoRoute(path: '/explore', redirect: (_, __) => AppNav.chatsRoute),
@@ -430,12 +437,17 @@ final _router = GoRouter(
     final resettingPassword = location == '/reset-password';
     final mfaChallenge = location == '/mfa-challenge';
     final authCallback = location == '/auth/callback';
+    final confirmation = location == '/confirm';
+    final isProfileSetup = location == '/profile-setup';
     if (!authed) {
       if (!onboarding.onboardingCompleted) {
         return isOnboarding ? null : '/onboarding';
       }
       if (isOnboarding) return '/login';
-      if (!loggingIn && !resettingPassword && !authCallback) {
+      if (!loggingIn &&
+          !resettingPassword &&
+          !authCallback &&
+          !confirmation) {
         final redirect = Uri.encodeComponent(state.uri.toString());
         return '/login?redirect=$redirect';
       }
@@ -447,9 +459,23 @@ final _router = GoRouter(
     if (Supa.needsMfaChallenge()) {
       return mfaChallenge ? null : '/mfa-challenge';
     }
+    // Do not let a restored session or a deep link bypass required profile
+    // setup. The setup screen resolves a null status and routes back here when
+    // the persisted profile is already complete.
+    final setupRequired = profileSetupRequired.value;
+    if (setupRequired == null && !isProfileSetup) {
+      return '/profile-setup';
+    }
+    if (setupRequired == true && !isProfileSetup) {
+      return '/profile-setup';
+    }
+    if (setupRequired == false && isProfileSetup) {
+      return '/conversations';
+    }
     if (isOnboarding ||
         loggingIn ||
         mfaChallenge ||
+        confirmation ||
         (location.startsWith('/call/') &&
             (state.extra is! Profile ||
                 !PushMessageTarget.isId(state.uri.queryParameters['id'])))) {
@@ -492,7 +518,9 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         unawaited(
           AppLockController.instance.onAccountChanged(signedIn: true),
         );
+        unawaited(_syncProfileSetup());
       } else {
+        resetProfileSetupStatus();
         Supa.passwordRecoveryPending.value = false;
         Presence.unbind();
         IncomingCallPoller.closeIncoming();
@@ -506,6 +534,14 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
     AppLockController.instance.locked.addListener(_onLockedChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpdate());
     _startBackgroundUpdateChecks();
+  }
+
+  Future<void> _syncProfileSetup() async {
+    if (Supa.passwordRecoveryPending.value || Supa.needsMfaChallenge()) return;
+    final required = await refreshProfileSetupStatus();
+    if (!mounted || !required) return;
+    final path = _router.routeInformationProvider.value.uri.path;
+    if (path != '/profile-setup') _router.go('/profile-setup');
   }
 
   void _onLockedChanged() {

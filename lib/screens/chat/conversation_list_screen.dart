@@ -1699,6 +1699,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         Avatar(
                           name: user.peerInitial,
                           url: user.avatarUrl,
+                          digitalConfig: user.avatarConfig,
                           size: 48,
                         ),
                         if (isOnline)
@@ -1858,6 +1859,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   child: Avatar(
                     name: user.peerInitial,
                     url: user.avatarUrl,
+                    digitalConfig: user.avatarConfig,
                     size: 42,
                   ),
                 ),

@@ -115,6 +115,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       final url = await Supa.uploadAvatar(bytes);
       if (!mounted || Supa.currentUser?.id != owner) return;
       setState(() => _avatarUrlOverride = url);
+      final digital = _digitalAvatar;
+      if (digital?.enabled == true) {
+        final disabled = digital!.copyWith(enabled: false);
+        await Supa.setDigitalAvatarConfig(disabled);
+        if (!mounted || Supa.currentUser?.id != owner) return;
+        _digitalAvatar = disabled;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile picture updated.')),
       );

@@ -8,7 +8,7 @@ import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../navigation/app_destinations.dart';
 import '../widgets/responsive_app_shell.dart';
-import '../widgets/cached_image.dart';
+import 'chat/widgets/avatar.dart';
 
 class StatusInsightsScreen extends StatefulWidget {
   const StatusInsightsScreen({
@@ -306,19 +306,11 @@ class _StatusInsightsScreenState extends State<StatusInsightsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                leading: CircleAvatar(
-                  radius: 18,
-                  backgroundImage: (viewer.avatarUrl ?? '').isEmpty
-                      ? null
-                      : cachedImageProvider(viewer.avatarUrl!),
-                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                  child: (viewer.avatarUrl ?? '').isEmpty
-                      ? Text(viewer.peerInitial,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14))
-                      : null,
+                leading: Avatar(
+                  name: viewer.peerInitial,
+                  url: viewer.avatarUrl,
+                  digitalConfig: viewer.avatarConfig,
+                  size: 36,
                 ),
                 title: Text(viewer.label,
                     style: TextStyle(

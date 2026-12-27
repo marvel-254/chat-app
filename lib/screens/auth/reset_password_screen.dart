@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/hibp_password_check.dart';
 import '../../services/supabase.dart';
+import '../../services/profile_setup.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
 import '../../ui/auth_backdrop.dart';
@@ -101,7 +102,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Password updated. Welcome back!')),
         );
-        context.go('/conversations');
+        final destination = await postAuthDestination('/conversations');
+        if (!mounted) return;
+        context.go(destination);
       }
     } catch (e) {
       if (mounted) {
