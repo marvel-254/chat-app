@@ -1,6 +1,5 @@
 import 'package:bro_chat/models/post.dart';
 import 'package:bro_chat/posts/posts_theme.dart';
-import 'package:bro_chat/services/posts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -78,18 +77,6 @@ void main() {
       expect(reacted.replyToUsername, 'alice');
       expect(reacted.replyToContent, 'Parent');
       expect(reacted.myReaction, '❤️');
-    });
-  });
-
-  group('upload cancellation', () {
-    test('cancellation is idempotent and rejects subsequent work', () {
-      final controller = StorageRetryController();
-      expect(controller.isCancelled, isFalse);
-      controller.cancel();
-      controller.cancel();
-
-      expect(controller.isCancelled, isTrue);
-      expect(() => controller.throwIfCancelled(), throwsStateError);
     });
   });
 

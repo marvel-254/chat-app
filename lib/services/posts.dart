@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,26 +5,6 @@ import 'package:uuid/uuid.dart';
 
 import '../models/post.dart';
 import 'supabase.dart';
-
-/// Coordinates cancellation of a post-media upload.
-///
-/// Supabase's upload future cannot be aborted directly. Cancelling therefore
-/// stops the composer immediately; when the network request eventually
-/// finishes, [PostsApi.uploadPostImage] removes the orphaned object.
-class StorageRetryController {
-  final Completer<void> _cancelled = Completer<void>();
-
-  bool get isCancelled => _cancelled.isCompleted;
-  Future<void> get cancellation => _cancelled.future;
-
-  void cancel() {
-    if (!_cancelled.isCompleted) _cancelled.complete();
-  }
-
-  void throwIfCancelled() {
-    if (isCancelled) throw StateError('Upload cancelled.');
-  }
-}
 
 /// BRO Posts data service.
 ///
@@ -244,55 +222,16 @@ abstract final class PostsApi {
       _ => throw ArgumentError('Choose a JPEG, PNG, or WebP photo.'),
     };
     final objectPath = '$me/${const Uuid().v4()}$extension';
-    retryController?.throwIfCancelled();
-    final bucket = _client.storage.from('post-media');
-    final upload = bucket.uploadBinary(
-      objectPath,
-      bytes,
-      fileOptions: FileOptions(
-        upsert: false,
-        cacheControl: '3600',
-        contentType: contentType,
-      ),
-    );
-    if (retryController == null) {
-      await upload;
-      return objectPath;
-    }
-
-    Future<void> removeOrphan() async {
-      try {
-        await bucket.remove([objectPath]);
-      } catch (_) {
-        // Best effort only; never mask the upload result or cancellation.
-      }
-    }
-
-    Future<void> removeAfterUpload() async {
-      try {
-        await upload;
-      } catch (_) {
-        // A failed request can still leave a partially written object.
-      }
-      await removeOrphan();
-    }
-
-    var cancelled = false;
-    try {
-      cancelled = await Future.any(<Future<bool>>[
-        upload.then((_) => false),
-        retryController.cancellation.then((_) => true),
-      ]);
-    } catch (_) {
-      unawaited(removeAfterUpload());
-      rethrow;
-    }
-    if (cancelled || retryController.isCancelled) {
-      // The network request cannot be aborted through this Supabase API. Wait
-      // for it to settle before removing the object it may have created.
-      unawaited(removeAfterUpload());
-      throw StateError('Upload cancelled.');
-    }
+    await _client.storage.from('post-media').uploadBinary(
+          objectPath,
+          bytes,
+          fileOptions: FileOptions(
+            upsert: false,
+            cacheControl: '3600',
+            contentType: contentType,
+          ),
+          retryController: retryController,
+        );
     return objectPath;
   }
 
