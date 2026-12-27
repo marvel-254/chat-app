@@ -7,7 +7,7 @@ import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
-import '../../widgets/cached_image.dart';
+import '../../screens/chat/widgets/avatar.dart';
 import '../posts_theme.dart';
 import '../widgets/reactions/reaction_selector.dart';
 
@@ -753,27 +753,11 @@ class _CommentTile extends StatelessWidget {
         children: [
           GestureDetector(
             onTap: () => onOpenProfile?.call(comment.userId),
-            child: avatarUrl != null && avatarUrl.isNotEmpty
-                ? CachedImage(
-                    url: avatarUrl,
-                    width: isReply ? 28 : 36,
-                    height: isReply ? 28 : 36,
-                    fit: BoxFit.cover,
-                    semanticLabel: '${comment.authorLabel} profile photo',
-                  )
-                : CircleAvatar(
-                    radius: isReply ? 14 : 18,
-                    backgroundColor:
-                        Theme.of(context).colorScheme.surfaceContainerHighest,
-                    child: Text(
-                      comment.authorLabel.isEmpty
-                          ? '?'
-                          : comment.authorLabel[0].toUpperCase(),
-                      style: TextStyle(
-                          fontSize: isReply ? 11 : 14,
-                          fontWeight: FontWeight.w600),
-                    ),
-                  ),
+            child: Avatar(
+              name: comment.authorLabel,
+              url: avatarUrl,
+              size: isReply ? 28.0 : 36.0,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(

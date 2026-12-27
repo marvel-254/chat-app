@@ -363,6 +363,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   Avatar(
                     name: profile.peerInitial,
                     url: avatarUrl,
+                    digitalConfig: _digitalAvatar ?? profile.avatarConfig,
                     size: 92,
                   ),
                 // Subtle glow ring

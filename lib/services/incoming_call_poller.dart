@@ -10,7 +10,7 @@ import '../models/call_record.dart';
 import '../services/calls.dart';
 import '../services/connection_monitor.dart';
 import '../services/supabase.dart';
-import '../widgets/cached_image.dart';
+import '../screens/chat/widgets/avatar.dart';
 
 /// Handles periodic polling for incoming calls as a fallback when push
 /// notifications are unavailable or delayed. This is a focused navigation seam
@@ -169,22 +169,11 @@ class IncomingCallPoller {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    CircleAvatar(
-                      radius: 44,
-                      backgroundColor: const Color(0xFF343640),
-                      backgroundImage: peer.avatarUrl == null
-                          ? null
-                          : cachedImageProvider(peer.avatarUrl!),
-                      child: peer.avatarUrl == null
-                          ? Text(
-                              peer.peerInitial,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            )
-                          : null,
+                    Avatar(
+                      name: peer.peerInitial,
+                      url: peer.avatarUrl,
+                      digitalConfig: peer.avatarConfig,
+                      size: 88,
                     ),
                     const SizedBox(height: 14),
                     Text(

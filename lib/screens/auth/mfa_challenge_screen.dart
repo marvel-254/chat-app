@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../services/supabase.dart';
+import '../../services/profile_setup.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
 import '../../ui/auth_backdrop.dart';
@@ -80,7 +81,9 @@ class _MfaChallengeScreenState extends State<MfaChallengeScreen> {
       if (widget.onVerified != null) {
         widget.onVerified!();
       } else {
-        context.go('/conversations');
+        final destination = await postAuthDestination('/conversations');
+        if (!mounted) return;
+        context.go(destination);
       }
     } catch (e) {
       if (mounted) {

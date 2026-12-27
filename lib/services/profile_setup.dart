@@ -1,0 +1,100 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/avatar_config.dart';
+import '../models/profile.dart';
+import '../screens/auth/auth_validation.dart';
+import 'supabase.dart';
+
+/// Whether the authenticated user still needs to finish profile setup.
+///
+/// Null means that the status has not been loaded yet. A failed/missing auth
+/// session is handled by the auth gate rather than treated as completed.
+final ValueNotifier<bool?> profileSetupRequired = ValueNotifier<bool?>(null);
+
+/// Returns the current user id without making widget tests require Supabase to
+/// have been initialized.
+String? currentAuthenticatedUserId() {
+  try {
+    return Supa.currentUser?.id;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// A profile is complete when it has a usable username and either an uploaded
+/// photo or an enabled Digital Avatar. The check is deliberately based on
+/// server-backed profile data, never the local pre-auth onboarding flag.
+bool profileNeedsSetup(Profile? profile, AvatarConfig? digitalConfig) {
+  if (profile == null) return true;
+  if (validateUsername(profile.username) != null) return true;
+  final hasPhoto = profile.avatarUrl?.trim().isNotEmpty ?? false;
+  return !hasPhoto && digitalConfig?.enabled != true;
+}
+
+/// Refresh the setup state from the persisted profile and avatar configuration.
+///
+/// Loading failures fail closed: the user is sent to setup, where the screen
+/// can show a retryable error, rather than being allowed into the app.
+Future<bool> refreshProfileSetupStatus() async {
+  final uid = currentAuthenticatedUserId();
+  if (uid == null) {
+    profileSetupRequired.value = null;
+    return false;
+  }
+
+  try {
+    final profile = await Supa.getProfile(uid);
+    if (currentAuthenticatedUserId() != uid) return true;
+    if (profile == null) {
+      profileSetupRequired.value = true;
+      return true;
+    }
+    final hasPhoto = profile.avatarUrl?.trim().isNotEmpty ?? false;
+    // A persisted photo is sufficient on its own. Avoid making an unrelated
+    // Digital Avatar RPC a hard dependency for established photo accounts.
+    final digitalConfig = hasPhoto
+        ? profile.avatarConfig
+        : await Supa.getDigitalAvatarConfig(uid);
+    if (currentAuthenticatedUserId() != uid) return true;
+    final required = profileNeedsSetup(profile, digitalConfig);
+    profileSetupRequired.value = required;
+    return required;
+  } catch (_) {
+    if (currentAuthenticatedUserId() == uid) {
+      profileSetupRequired.value = true;
+    }
+    return true;
+  }
+}
+
+/// Verify that the server now contains a complete profile after setup saves.
+Future<void> ensureProfileSetupComplete() async {
+  if (currentAuthenticatedUserId() == null) {
+    throw StateError('Sign in again to finish setting up your profile.');
+  }
+  final required = await refreshProfileSetupStatus();
+  if (required) {
+    throw StateError(
+      'Your profile was saved, but setup could not be confirmed. Please try again.',
+    );
+  }
+}
+
+/// Resolve the destination after an authentication event.
+///
+/// Callers without a Supa session retain their existing destination. This also
+/// keeps isolated widget tests independent of a live Supabase session.
+Future<String> postAuthDestination(String fallback) async {
+  if (currentAuthenticatedUserId() == null) return fallback;
+  // Authentication challenges always take precedence over profile onboarding.
+  if (Supa.passwordRecoveryPending.value) return '/reset-password';
+  if (Supa.needsMfaChallenge()) return '/mfa-challenge';
+  final required = await refreshProfileSetupStatus();
+  return required ? '/profile-setup' : fallback;
+}
+
+/// Reset the in-memory gate, primarily for account changes.
+void resetProfileSetupStatus() => profileSetupRequired.value = null;
+
+/// Clear the gate for isolated tests.
+void resetProfileSetupStatusForTests() => profileSetupRequired.value = null;

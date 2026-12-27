@@ -20,45 +20,45 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = name.trim().isEmpty ? '?' : name.trim().toUpperCase();
-    final fallback = Center(
-      child: Text(initials,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-              color: Colors.white,
-              fontSize: size * 0.4,
-              fontWeight: FontWeight.w600)),
-    );
     final photo = url?.trim();
-    final useDigital =
-        digitalConfig?.enabled == true && (photo == null || photo.isEmpty);
-    final avatar = Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            colors: [app_colors.bg, app_colors.surfaceHigh],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white24),
+    final hasPhoto = photo != null && photo.isNotEmpty;
+    // An enabled digital avatar is an explicit choice and takes precedence
+    // over a photo. If neither exists, use a static illustrated fallback rather
+    // than assigning a letter/initial as the user's profile picture.
+    final useDigital = digitalConfig?.enabled == true || !hasPhoto;
+    final digital = DigitalAvatar(
+      config: digitalConfig?.enabled == true
+          ? digitalConfig!
+          : const AvatarConfig(enabled: true, animationsEnabled: false),
+      size: size,
+      interactive: false,
+    );
+    final avatar = Semantics(
+      label: name.trim().isEmpty ? 'Profile avatar' : name,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              colors: [app_colors.bg, app_colors.surfaceHigh],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white24),
+        ),
+        child: useDigital
+            ? digital
+            : CachedImage(
+                url: photo!,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                placeholder: digital,
+                errorWidget: digital,
+              ),
       ),
-      child: useDigital
-          ? DigitalAvatar(
-              config: digitalConfig!, size: size, interactive: false)
-          : photo == null || photo.isEmpty
-              ? fallback
-              : CachedImage(
-                  url: photo,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  placeholder: fallback,
-                  errorWidget: fallback,
-                ),
     );
 
     if (!showOnlineDot) return avatar;

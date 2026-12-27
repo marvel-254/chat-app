@@ -213,6 +213,7 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
                               Avatar(
                                 name: peer?.peerInitial ?? label,
                                 url: peer?.avatarUrl,
+                                digitalConfig: peer?.avatarConfig,
                                 size: 48,
                               ),
                               const SizedBox(width: 12),
@@ -403,6 +404,7 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
                                 name:
                                     peer?.peerInitial ?? r.cachedContact ?? '?',
                                 url: avatarUrl,
+                                digitalConfig: peer?.avatarConfig,
                                 size: 44,
                               ),
                               title: Row(

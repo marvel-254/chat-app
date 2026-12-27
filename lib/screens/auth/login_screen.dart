@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../services/supabase.dart';
+import '../../services/profile_setup.dart';
 import '../../services/connection_monitor.dart';
 import '../../services/hibp_password_check.dart';
 import '../../ui/errors.dart';
@@ -209,9 +210,10 @@ class _LoginScreenState extends State<LoginScreen> {
           return;
         }
       }
-      if (mounted) {
-        context.go(_redirectDestination(context));
-      }
+      final destination = await postAuthDestination(
+        _redirectDestination(context),
+      );
+      if (mounted) context.go(destination);
     } catch (e) {
       // Handle special cases that should NOT show a generic error banner
       if (e is AuthApiException && e.code == 'email_not_confirmed') {
