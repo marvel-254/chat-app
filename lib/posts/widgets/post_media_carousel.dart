@@ -21,6 +21,7 @@ class PostMediaCarousel extends StatefulWidget {
     required this.media,
     required this.displayUrls,
     this.failed = false,
+    this.failedIndexes = const <int>{},
     this.aspectTarget,
     this.height,
     this.onDoubleTapLove,
@@ -36,6 +37,10 @@ class PostMediaCarousel extends StatefulWidget {
   /// set, the placeholder is a distinct "image unavailable" tile instead of a
   /// transient skeleton, so a broken post is never mistaken for a slow one.
   final bool failed;
+
+  /// Indexes whose signed URL could not be resolved. Other images remain
+  /// usable when only part of a carousel fails.
+  final Set<int> failedIndexes;
 
   /// Preferred aspect ratio (width/height) for the carousel box when no
   /// intrinsic size is known. Defaults to the posts portrait target.
@@ -63,10 +68,32 @@ class _PostMediaCarouselState extends State<PostMediaCarousel>
 
   bool get _multi => widget.media.length > 1;
 
+  double get _aspectRatio {
+    if (widget.aspectTarget != null) return widget.aspectTarget!;
+    if (widget.media.length == 1) {
+      final media = widget.media.single;
+      if (media.width != null && media.height != null &&
+          media.width! > 0 && media.height! > 0) {
+        return (media.width! / media.height!).clamp(0.5, 2.0).toDouble();
+      }
+    }
+    return PostsTokens.carouselAspectTarget;
+  }
+
   @override
   void initState() {
     super.initState();
     _controller = PageController(viewportFraction: _multi ? 0.92 : 1.0);
+  }
+
+  @override
+  void didUpdateWidget(covariant PostMediaCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.postId != widget.postId) {
+      _index = 0;
+    } else if (_index >= widget.media.length) {
+      _index = widget.media.isEmpty ? 0 : widget.media.length - 1;
+    }
   }
 
   @override
@@ -97,14 +124,12 @@ class _PostMediaCarouselState extends State<PostMediaCarousel>
   Widget build(BuildContext context) {
     final n = widget.media.length;
     if (n == 0) return const SizedBox.shrink();
-    final urlsReady = widget.displayUrls.length == n &&
-        widget.displayUrls.every((u) => u != null && u.isNotEmpty);
 
     final child = Stack(
       fit: StackFit.passthrough,
       children: [
         AspectRatio(
-          aspectRatio: widget.aspectTarget ?? PostsTokens.carouselAspectTarget,
+          aspectRatio: _aspectRatio,
           child: PageView.builder(
             controller: _controller,
             itemCount: n,
@@ -119,15 +144,15 @@ class _PostMediaCarouselState extends State<PostMediaCarousel>
                 onDoubleTap: widget.onDoubleTapLove == null
                     ? null
                     : () => _love(i),
-                child: urlsReady
+                child: url != null && url.isNotEmpty
                     ? CachedImage(
-                        url: url!,
+                        url: url,
                         fit: BoxFit.cover,
                         maxWidthDiskCache: 720,
                         semanticLabel:
                             '${widget.semanticBase ?? 'Post'} image ${i + 1} of $n',
                       )
-                    : widget.failed
+                    : widget.failed || widget.failedIndexes.contains(i)
                         ? const _MediaUnavailable()
                         : const _MediaSkeleton(),
               );

@@ -25,6 +25,7 @@ class ProfilePostsGrid extends StatefulWidget {
   final Future<PostsPage> Function({
     int limit,
     DateTime? before,
+    String? beforeId,
     String? forUserId,
     String mode,
   }) fetchPosts;
@@ -41,6 +42,8 @@ class _ProfilePostsGridState extends State<ProfilePostsGrid> {
   bool _loadingMore = false;
   bool _hasMore = true;
   DateTime? _cursor;
+  String? _cursorId;
+  int _generation = 0;
   Object? _error;
 
   static const int _pageSize = 18;
@@ -51,9 +54,32 @@ class _ProfilePostsGridState extends State<ProfilePostsGrid> {
     _loadFirst();
   }
 
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfilePostsGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId) {
+      setState(() {
+        _posts.clear();
+        _urls.clear();
+        _cursor = null;
+        _cursorId = null;
+      });
+      _loadFirst();
+    }
+  }
+
   Future<void> _loadFirst() async {
+    if (!mounted) return;
+    final generation = ++_generation;
     setState(() {
       _loading = true;
+      _loadingMore = false;
       _error = null;
     });
     try {
@@ -61,19 +87,19 @@ class _ProfilePostsGridState extends State<ProfilePostsGrid> {
         limit: _pageSize,
         forUserId: widget.userId,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _posts
           ..clear()
           ..addAll(page.posts);
         _urls.clear();
-        _cursor = page.posts.isNotEmpty ? page.posts.last.createdAt : null;
+        _updateCursor(page.posts);
         _hasMore = page.hasMore;
         _loading = false;
       });
-      await _resolve(page.posts);
+      await _resolve(page.posts, generation);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -81,28 +107,43 @@ class _ProfilePostsGridState extends State<ProfilePostsGrid> {
     }
   }
 
+  void _updateCursor(List<BroPost> posts) {
+    final last = posts.isEmpty ? null : posts.last;
+    _cursor = last?.createdAt;
+    _cursorId = last?.id;
+  }
+
   Future<void> _loadMore() async {
-    if (_loadingMore || !_hasMore || _cursor == null) return;
+    if (!mounted || _loadingMore || !_hasMore || _cursor == null ||
+        _cursorId == null) return;
+    final generation = _generation;
+    final before = _cursor;
+    final beforeId = _cursorId;
     setState(() => _loadingMore = true);
     try {
       final page = await widget.fetchPosts(
         limit: _pageSize,
-        before: _cursor,
+        before: before,
+        beforeId: beforeId,
         forUserId: widget.userId,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
+      var added = 0;
       setState(() {
         final seen = _posts.map((p) => p.id).toSet();
         for (final p in page.posts) {
-          if (!seen.contains(p.id)) _posts.add(p);
+          if (seen.add(p.id)) {
+            _posts.add(p);
+            added++;
+          }
         }
-        _cursor = page.posts.isNotEmpty ? page.posts.last.createdAt : null;
-        _hasMore = page.hasMore && page.posts.isNotEmpty;
+        if (page.posts.isNotEmpty) _updateCursor(page.posts);
+        _hasMore = page.hasMore && page.posts.isNotEmpty && added > 0;
         _loadingMore = false;
       });
-      await _resolve(page.posts);
+      await _resolve(page.posts, generation);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() => _loadingMore = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
@@ -113,15 +154,24 @@ class _ProfilePostsGridState extends State<ProfilePostsGrid> {
     }
   }
 
-  Future<void> _resolve(List<BroPost> posts) async {
-    for (final p in posts) {
-      if (_urls[p.id]?.isNotEmpty ?? false) continue;
+  Future<void> _resolve(List<BroPost> posts, int generation) async {
+    final pending = posts
+        .where((p) => p.media.isNotEmpty && !(_urls[p.id]?.isNotEmpty ?? false))
+        .toList();
+    if (pending.isEmpty) return;
+    final results = await Future.wait(pending.map((p) async {
       try {
-        final urls = await PostsApi.postMediaUrls(p.media);
-        if (!mounted || !_posts.any((x) => x.id == p.id)) return;
-        setState(() => _urls[p.id] = urls);
-      } catch (_) {}
-    }
+        return await PostsApi.postMediaUrls(p.media);
+      } catch (_) {
+        return List<String?>.filled(p.media.length, null);
+      }
+    }));
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      for (var i = 0; i < pending.length; i++) {
+        _urls[pending[i].id] = results[i];
+      }
+    });
   }
 
   void _open(BroPost post) {

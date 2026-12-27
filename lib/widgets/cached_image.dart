@@ -74,10 +74,10 @@ class CachedImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
-    final cacheW =
-        memCacheWidth ?? (width == null ? null : (width! * dpr).round());
-    final cacheH =
-        memCacheHeight ?? (height == null ? null : (height! * dpr).round());
+    final cacheW = memCacheWidth ??
+        (width == null ? maxWidthDiskCache : (width! * dpr).round());
+    final cacheH = memCacheHeight ??
+        (height == null ? maxHeightDiskCache : (height! * dpr).round());
     final scheme = Theme.of(context).colorScheme;
 
     final image = CachedNetworkImage(

@@ -31,6 +31,14 @@ enum PostsInitialTab { feed, saved }
 
 enum _FeedTab { all, following, forYou, saved }
 
+class _MediaResolution {
+  const _MediaResolution(this.postId, this.urls, this.failedIndexes);
+
+  final String postId;
+  final List<String?> urls;
+  final Set<int> failedIndexes;
+}
+
 class PostsFeedScreen extends StatefulWidget {
   const PostsFeedScreen({super.key, this.initialTab = PostsInitialTab.feed, this.embedded = false});
 
@@ -44,10 +52,12 @@ class PostsFeedScreen extends StatefulWidget {
 class _PostsFeedScreenState extends State<PostsFeedScreen> {
   final List<BroPost> _posts = [];
   final Map<String, List<String?>> _urls = {};
-  /// Posts whose media resolution definitively failed (vs still loading).
-  final Set<String> _failedPosts = <String>{};
+  /// Media indexes whose signed URL resolution definitively failed.
+  final Map<String, Set<int>> _failedMedia = <String, Set<int>>{};
   final ScrollController _scroll = ScrollController();
   DateTime? _cursor;
+  BroPost? _cursorPost;
+  int? _cursorScore;
   bool _loading = false;
   bool _hasMore = true;
   Object? _error;
@@ -74,7 +84,12 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   void didUpdateWidget(covariant PostsFeedScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTab != widget.initialTab) {
-      _tab = widget.initialTab == PostsInitialTab.saved ? _FeedTab.saved : _FeedTab.all;
+      setState(() {
+        _tab = widget.initialTab == PostsInitialTab.saved
+            ? _FeedTab.saved
+            : _FeedTab.all;
+        _clearFeed();
+      });
       _loadFirst();
     }
   }
@@ -115,18 +130,48 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         _FeedTab.saved => 'all',
       };
 
-  Future<PostsPage> _fetchPage({DateTime? before}) => switch (_tab) {
-        _FeedTab.saved => PostsApi.fetchSaved(limit: _pageSize, before: before),
+  DateTime? _cursorFor(BroPost post) => _tab == _FeedTab.saved
+      ? (post.savedAt ?? post.createdAt)
+      : post.createdAt;
+
+  int? _scoreFor(BroPost post) => _tab == _FeedTab.forYou
+      ? post.reactionCount * 2 + post.commentCount * 3
+      : 0;
+
+  Future<PostsPage> _fetchPage({
+    DateTime? before,
+    String? beforeId,
+    int? beforeScore,
+  }) =>
+      switch (_tab) {
+        _FeedTab.saved => PostsApi.fetchSaved(
+            limit: _pageSize, before: before, beforeId: beforeId),
         _ => PostsApi.fetchFeed(
             limit: _pageSize,
             before: before,
+            beforeId: beforeId,
+            beforeScore: beforeScore,
             mode: _mode,
           ),
       };
 
+  void _clearFeed() {
+    _posts.clear();
+    _urls.clear();
+    _failedMedia.clear();
+    _cursor = null;
+    _cursorPost = null;
+    _cursorScore = null;
+    _hasMore = true;
+    _error = null;
+  }
+
   void _selectTab(_FeedTab tab) {
     if (tab == _tab) return;
-    setState(() => _tab = tab);
+    setState(() {
+      _tab = tab;
+      _clearFeed();
+    });
     if (_scroll.hasClients) {
       _scroll.jumpTo(0);
     }
@@ -134,6 +179,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 
   Future<void> _loadFirst() async {
+    if (!mounted) return;
     PostsApi.ensureCacheUser(_meId());
     final generation = ++_feedGeneration;
     setState(() {
@@ -151,8 +197,10 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
           ..clear()
           ..addEntries(
               page.posts.map((p) => MapEntry(p.id, const <String?>[])));
-        _failedPosts.clear();
-        _cursor = page.posts.isNotEmpty ? page.posts.last.createdAt : null;
+        _failedMedia.clear();
+        _cursorPost = page.posts.isNotEmpty ? page.posts.last : null;
+        _cursor = _cursorPost == null ? null : _cursorFor(_cursorPost!);
+        _cursorScore = _cursorPost == null ? null : _scoreFor(_cursorPost!);
         _hasMore = page.hasMore;
         _loading = false;
       });
@@ -167,22 +215,35 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
   }
 
   Future<void> _loadMore() async {
-    if (_loading || !_hasMore || _cursor == null) return;
+    if (!mounted || _loading || !_hasMore || _cursor == null) return;
     final generation = _feedGeneration;
+    final before = _cursor;
+    final beforeId = _cursorPost?.id;
+    final beforeScore = _cursorScore;
     setState(() => _loading = true);
     try {
-      final page = await _fetchPage(before: _cursor);
+      final page = await _fetchPage(
+        before: before,
+        beforeId: beforeId,
+        beforeScore: beforeScore,
+      );
       if (!mounted || generation != _feedGeneration) return;
+      var added = 0;
       setState(() {
         final seen = _posts.map((p) => p.id).toSet();
         for (final p in page.posts) {
-          if (!seen.contains(p.id)) _posts.add(p);
+          if (seen.add(p.id)) {
+            _posts.add(p);
+            added++;
+          }
         }
         for (final p in page.posts) {
           _urls.putIfAbsent(p.id, () => const <String?>[]);
         }
-        _cursor = page.posts.isNotEmpty ? page.posts.last.createdAt : null;
-        _hasMore = page.hasMore && page.posts.isNotEmpty;
+        _cursorPost = page.posts.isNotEmpty ? page.posts.last : _cursorPost;
+        _cursor = _cursorPost == null ? null : _cursorFor(_cursorPost!);
+        if (page.posts.isNotEmpty) _cursorScore = _scoreFor(page.posts.last);
+        _hasMore = page.hasMore && page.posts.isNotEmpty && added > 0;
         _loading = false;
       });
       await _resolveUrls(page.posts, generation);
@@ -193,29 +254,58 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
     }
   }
 
-  /// Resolves signed URLs for a page and stores them per post id. Writes are
-  /// skipped when the feed has since been replaced (generation mismatch).
+  /// Resolves signed URLs for a page concurrently and commits the results in
+  /// one frame. Stale completions are ignored after a feed replacement.
   Future<void> _resolveUrls(List<BroPost> posts, int generation) async {
-    for (final p in posts) {
-      if (_urls[p.id]?.isNotEmpty ?? false) continue;
+    final pending = posts
+        .where((p) => p.media.isNotEmpty && !(_urls[p.id]?.isNotEmpty ?? false))
+        .toList();
+    if (pending.isEmpty) return;
+    final results = await Future.wait(pending.map((p) async {
       try {
-        final urls = await PostsApi.postMediaUrls(p.media);
-        if (!mounted || generation != _feedGeneration) return;
-        setState(() => _urls[p.id] = urls);
+        final resolved = await PostsApi.postMediaUrls(p.media);
+        final urls = List<String?>.generate(
+          p.media.length,
+          (i) => i < resolved.length ? resolved[i] : null,
+        );
+        final failed = <int>{
+          for (var i = 0; i < urls.length; i++)
+            if (urls[i] == null || urls[i]!.isEmpty) i,
+        };
+        return _MediaResolution(p.id, urls, failed);
       } catch (e) {
-        if (!mounted || generation != _feedGeneration) return;
-        setState(() {
-          _urls[p.id] = const <String?>[];
-          _failedPosts.add(p.id);
-        });
+        return _MediaResolution(
+          p.id,
+          List<String?>.filled(p.media.length, null),
+          {for (var i = 0; i < p.media.length; i++) i},
+        );
       }
-    }
+    }));
+    if (!mounted || generation != _feedGeneration) return;
+    setState(() {
+      for (final result in results) {
+        _urls[result.postId] = result.urls;
+        _failedMedia[result.postId] = result.failedIndexes;
+      }
+    });
   }
 
   void _openPost(BroPost post) {
-    context.push(PostsRoutePaths.post(post.id), extra: post).then((_) {
-      // Returning from detail may have changed reactions/counts/deletion.
-      if (mounted) _loadFirst();
+    context.push(PostsRoutePaths.post(post.id), extra: post).then((result) {
+      if (!mounted) return;
+      if (result is BroPost) {
+        final index = _posts.indexWhere((p) => p.id == result.id);
+        if (index >= 0) {
+          setState(() => _posts[index] = result);
+        }
+        return;
+      }
+      if (result == 'deleted' || result == 'hidden') {
+        _removePost(post.id);
+        return;
+      }
+      // A system-back/deep-link pop has no result; retain the old safe refresh.
+      _loadFirst();
     });
   }
 
@@ -236,7 +326,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
     setState(() {
       _posts.removeWhere((p) => p.id == postId);
       _urls.remove(postId);
-      _failedPosts.remove(postId);
+      _failedMedia.remove(postId);
     });
   }
 
@@ -294,7 +384,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
                     controller: _scroll,
                     posts: _posts,
                     urls: _urls,
-                    failedPosts: _failedPosts,
+                    failedMedia: _failedMedia,
                     loading: _loading,
                     hasMore: _hasMore,
                     onLoadMore: _loadMore,
@@ -364,6 +454,7 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
         currentUserId: _meId(),
         postOwnerId: post.userId,
         onOpenProfile: _openProfile,
+        fetchPost: PostsApi.fetchPost,
         onCommentCountChanged: (count) {
           final i = _posts.indexWhere((p) => p.id == post.id);
           if (i < 0 || !mounted) return;
@@ -542,7 +633,7 @@ class _FeedList extends StatelessWidget {
     required this.controller,
     required this.posts,
     required this.urls,
-    required this.failedPosts,
+    required this.failedMedia,
     required this.loading,
     required this.hasMore,
     required this.onLoadMore,
@@ -558,7 +649,7 @@ class _FeedList extends StatelessWidget {
   final ScrollController controller;
   final List<BroPost> posts;
   final Map<String, List<String?>> urls;
-  final Set<String> failedPosts;
+  final Map<String, Set<int>> failedMedia;
   final bool loading;
   final bool hasMore;
   final VoidCallback onLoadMore;
@@ -598,7 +689,7 @@ class _FeedList extends StatelessWidget {
               key: ValueKey(post.id),
               post: post,
               displayUrls: displayUrls,
-              mediaFailed: failedPosts.contains(post.id),
+              failedMediaIndexes: failedMedia[post.id] ?? const <int>{},
               currentUserId: _meId(),
               onOpenComments: () => onOpenComments(post),
               onReactionSettled: onReactionSettled,

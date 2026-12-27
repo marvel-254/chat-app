@@ -31,6 +31,7 @@ class CommentsSheet extends StatefulWidget {
     this.onCommentCountChanged,
     this.onOpenProfile,
     this.embedded = false,
+    this.fetchPost,
     this.loadComments,
     this.loadPage = PostsApi.fetchCommentsPage,
     this.submitComment = PostsApi.addComment,
@@ -53,6 +54,9 @@ class CommentsSheet extends StatefulWidget {
   final bool embedded;
 
   /// Legacy injectable loader (returns the full list).
+  /// Optional authoritative count refresh after deleting a comment and its
+  /// replies. Tests and legacy hosts can omit it and use the local fallback.
+  final Future<BroPost?> Function(String postId)? fetchPost;
   final Future<List<PostComment>> Function(String postId, {int limit})?
       loadComments;
   final Future<PostCommentsPage> Function(String postId,
@@ -90,6 +94,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
   String? _cursorId;
   DateTime? _cursorCreated;
   bool _disposed = false;
+  int _generation = 0;
+  int _submitOperation = 0;
+  final Set<String> _reactionPending = <String>{};
 
   static const int _pageSize = 30;
 
@@ -102,8 +109,29 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   @override
+  void didUpdateWidget(covariant CommentsSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.postId != widget.postId) {
+      _generation++;
+      _submitOperation++;
+      _submitting = false;
+      _comments.clear();
+      _replyingTo = null;
+      _replyingToLabel = null;
+      _editingId = null;
+      _composer.clear();
+      _count = widget.initialCount;
+      _loadFirst();
+    } else if (oldWidget.initialCount != widget.initialCount && !_submitting) {
+      _count = widget.initialCount;
+    }
+  }
+
+  @override
   void dispose() {
     _disposed = true;
+    _generation++;
+    _submitOperation++;
     _scroll.removeListener(_onScroll);
     _composer.dispose();
     _scroll.dispose();
@@ -118,24 +146,29 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   Future<void> _loadFirst() async {
+    if (_disposed || !mounted) return;
+    final generation = ++_generation;
     setState(() {
       _loading = true;
+      _loadingMore = false;
       _error = null;
       _hasMore = true;
     });
     try {
       final page = await _fetchPage();
-      if (_disposed || !mounted) return;
+      if (_disposed || !mounted || generation != _generation) return;
       setState(() {
         _comments
           ..clear()
           ..addAll(page.comments);
+        _cursorCreated = null;
+        _cursorId = null;
         _updateCursor(page.comments);
-        _hasMore = page.hasMore;
+        _hasMore = page.hasMore && page.comments.isNotEmpty;
         _loading = false;
       });
     } catch (e) {
-      if (_disposed || !mounted) return;
+      if (_disposed || !mounted || generation != _generation) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -170,32 +203,37 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   Future<void> _loadMore() async {
-    if (_loadingMore || !_hasMore || _cursorCreated == null) return;
+    if (_disposed || !mounted || _loadingMore || !_hasMore ||
+        _cursorCreated == null || _cursorId == null) return;
+    final generation = _generation;
+    final before = _cursorCreated;
+    final beforeId = _cursorId;
     setState(() => _loadingMore = true);
     try {
-      final page = await _fetchPage(
-        before: _cursorCreated,
-        beforeId: _cursorId,
-      );
-      if (_disposed || !mounted) return;
+      final page = await _fetchPage(before: before, beforeId: beforeId);
+      if (_disposed || !mounted || generation != _generation) return;
+      var added = 0;
       setState(() {
         final seen = _comments.map((c) => c.id).toSet();
         for (final c in page.comments) {
-          if (!seen.contains(c.id)) _comments.add(c);
+          if (seen.add(c.id)) {
+            _comments.add(c);
+            added++;
+          }
         }
         _updateCursor(page.comments);
-        _hasMore = page.hasMore && page.comments.isNotEmpty;
+        _hasMore = page.hasMore && page.comments.isNotEmpty && added > 0;
         _loadingMore = false;
       });
     } catch (e) {
-      if (_disposed || !mounted) return;
+      if (_disposed || !mounted || generation != _generation) return;
       setState(() => _loadingMore = false);
       _snack(friendlyErrorMessage(e, fallback: "Couldn't load more comments."));
     }
   }
 
   void _updateCount(int delta) {
-    _count = (_count + delta).clamp(0, 1000000);
+    _count = (_count + delta).clamp(0, 1000000).toInt();
     widget.onCommentCountChanged?.call(_count);
   }
 
@@ -203,20 +241,27 @@ class _CommentsSheetState extends State<CommentsSheet> {
     if (_submitting) return;
     final text = _composer.text.trim();
     if (text.isEmpty) return;
-    if (!ConnectionMonitor.isOnline.value) {
-      _snack("You're offline — comment will sync when you're back.");
+    if (text.length > 1000) {
+      setState(() => _composeError = 'Comments are limited to 1000 characters.');
       return;
     }
+    if (!ConnectionMonitor.isOnline.value) {
+      _snack("You're offline — reconnect to post your comment.");
+      return;
+    }
+    final operation = ++_submitOperation;
+    final postId = widget.postId;
     setState(() {
       _submitting = true;
-      _error = null;
+      _composeError = null;
     });
     final parent = _replyingTo;
     final editing = _editingId;
     if (editing != null) {
       try {
         final updated = await widget.editComment(editing, text);
-        if (_disposed || !mounted) return;
+        if (_disposed || !mounted || operation != _submitOperation ||
+            widget.postId != postId) return;
         setState(() {
           final i = _comments.indexWhere((c) => c.id == editing);
           if (i >= 0) _comments[i] = updated;
@@ -224,12 +269,15 @@ class _CommentsSheetState extends State<CommentsSheet> {
           _composer.clear();
         });
       } catch (e) {
-        if (!_disposed && mounted) {
+        if (!_disposed && mounted && operation == _submitOperation &&
+            widget.postId == postId) {
           setState(() => _composeError = friendlyErrorMessage(e,
               fallback: "Couldn't edit your comment. Try again."));
         }
       } finally {
-        if (mounted) setState(() => _submitting = false);
+        if (mounted && operation == _submitOperation) {
+          setState(() => _submitting = false);
+        }
       }
       return;
     }
@@ -240,19 +288,27 @@ class _CommentsSheetState extends State<CommentsSheet> {
     _composeError = null;
     try {
       final created = await widget.submitComment(
-        postId: widget.postId,
+        postId: postId,
         content: text,
         parentId: parent,
       );
-      if (!_disposed && mounted) {
+      if (!_disposed && mounted && operation == _submitOperation &&
+          widget.postId == postId) {
+        var added = false;
         setState(() {
-          _comments.add(created);
+          if (_comments.every((c) => c.id != created.id)) {
+            _comments.add(created);
+            added = true;
+          }
         });
-        _updateCount(1);
-        _scrollToBottom();
+        if (added) {
+          _updateCount(1);
+          _scrollToBottom();
+        }
       }
     } catch (e) {
-      if (!_disposed && mounted) {
+      if (!_disposed && mounted && operation == _submitOperation &&
+          widget.postId == postId) {
         setState(() => _composeError = friendlyErrorMessage(e,
             fallback: "Couldn't post your comment. Try again."));
         // Restore the composer text AND the reply target so a retry re-sends
@@ -261,7 +317,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
         _replyingTo = parent;
       }
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted && operation == _submitOperation) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -294,6 +352,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   Future<void> _delete(PostComment comment) async {
+    final generation = _generation;
+    final postId = widget.postId;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -315,26 +375,48 @@ class _CommentsSheetState extends State<CommentsSheet> {
         ],
       ),
     );
-    if (ok != true || _disposed || !mounted) return;
+    if (ok != true || !_isCurrent(generation, postId)) return;
     try {
       await widget.deleteComment(comment.id);
-      if (_disposed || !mounted) return;
+      if (!_isCurrent(generation, postId)) return;
+      var removed = 0;
       setState(() {
+        final before = _comments.length;
         _comments.removeWhere(
             (c) => c.id == comment.id || c.parentId == comment.id);
+        removed = before - _comments.length;
       });
-      _updateCount(-1);
+      if (removed > 0) _updateCount(-removed);
+      final fetchPost = widget.fetchPost;
+      if (fetchPost != null) {
+        try {
+          final post = await fetchPost(comment.postId);
+          if (!_isCurrent(generation, postId)) return;
+          if (post != null) {
+            _count = post.commentCount.clamp(0, 1000000).toInt();
+            widget.onCommentCountChanged?.call(_count);
+          }
+        } catch (_) {
+          // The local decrement remains a safe fallback if the refresh fails.
+        }
+      }
+      if (!_isCurrent(generation, postId)) return;
       _snack('Comment deleted');
     } catch (e) {
+      if (!_isCurrent(generation, postId)) return;
       _snack(friendlyErrorMessage(e, fallback: "Couldn't delete comment."));
     }
   }
 
   Future<void> _react(PostComment comment, String? emoji) async {
     if (!ConnectionMonitor.isOnline.value) {
-      _snack("You're offline — reactions will work when you're back.");
+      _snack("You're offline — reconnect to react.");
       return;
     }
+    if (_reactionPending.contains(comment.id)) return;
+    final generation = _generation;
+    final postId = widget.postId;
+    _reactionPending.add(comment.id);
     final previous = comment.myReaction;
     final previousCount = comment.reactionCount;
     final nextCount = (previous == null ? 1 : 0) +
@@ -347,26 +429,39 @@ class _CommentsSheetState extends State<CommentsSheet> {
     ));
     try {
       final resolved = await widget.reactComment(comment.id, emoji);
-      if (_disposed || !mounted) return;
-      _replaceComment(comment.copyWith(
+      if (!_isCurrent(generation, postId)) return;
+      final index = _comments.indexWhere((c) => c.id == comment.id);
+      if (index < 0) return;
+      final current = _comments[index];
+      // Do not overwrite a newer edit or a newer reaction with this response.
+      if (current.myReaction != emoji) return;
+      final settledCount = resolved == null
+          ? (previous == null ? previousCount : (previousCount > 0 ? previousCount - 1 : 0))
+          : (nextCount < 0 ? 0 : nextCount);
+      _replaceComment(current.copyWith(
         myReaction: resolved,
         clearMyReaction: resolved == null,
-        reactionCount: (emoji == null && resolved == null)
-            ? (previous == null ? previousCount : previousCount - 1)
-            : nextCount < 0 ? 0 : nextCount,
+        reactionCount: settledCount,
       ));
     } catch (e) {
-      if (_disposed || !mounted) return;
-      _replaceComment(comment.copyWith(
-        myReaction: previous,
-        clearMyReaction: previous == null,
-        reactionCount: previousCount,
-      ));
+      if (!_isCurrent(generation, postId)) return;
+      final index = _comments.indexWhere((c) => c.id == comment.id);
+      if (index >= 0 && _comments[index].myReaction == emoji) {
+        _replaceComment(_comments[index].copyWith(
+          myReaction: previous,
+          clearMyReaction: previous == null,
+          reactionCount: previousCount,
+        ));
+      }
       _snack(friendlyErrorMessage(e, fallback: "Couldn't add reaction."));
+    } finally {
+      _reactionPending.remove(comment.id);
     }
   }
 
   Future<void> _pickReaction(PostComment comment) async {
+    final generation = _generation;
+    final postId = widget.postId;
     final picked = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -383,8 +478,13 @@ class _CommentsSheetState extends State<CommentsSheet> {
         ],
       ),
     );
+    if (!_isCurrent(generation, postId)) return;
     if (picked != null) await _react(comment, picked);
   }
+
+  bool _isCurrent(int generation, String postId) =>
+      !_disposed && mounted && generation == _generation &&
+      widget.postId == postId;
 
   void _replaceComment(PostComment updated) {
     setState(() {
@@ -395,7 +495,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scroll.hasClients) return;
+      if (_disposed || !_scroll.hasClients) return;
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
         duration: const Duration(milliseconds: 250),
@@ -405,6 +505,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   void _snack(String msg) {
+    if (_disposed || !mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );

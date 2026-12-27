@@ -77,9 +77,13 @@ abstract final class PostsApi {
   /// account's session. Entries store their expiry so long-lived sessions
   /// re-sign before the 1-hour signature lapses.
   static final Map<String, _CachedUrl> _mediaUrlCache = <String, _CachedUrl>{};
+  static final Map<String, Future<String?>> _pendingMediaUrls =
+      <String, Future<String?>>{};
   static String? _cacheUserId;
+  static int _mediaUrlCacheGeneration = 0;
 
   static const int _mediaUrlTtlSeconds = 3600;
+  static const int _failedMediaUrlTtlSeconds = 60;
 
   /// Feed thumbnails use Supabase Storage image transformation (resized and
   /// compressed server-side) to avoid shipping full-resolution originals.
@@ -91,53 +95,96 @@ abstract final class PostsApi {
 
   static void clearMediaUrlCache() {
     _mediaUrlCache.clear();
+    _pendingMediaUrls.clear();
     _cacheUserId = null;
+    _mediaUrlCacheGeneration++;
   }
 
   static void ensureCacheUser(String? userId) {
     if (_cacheUserId != userId) {
       _mediaUrlCache.clear();
+      _pendingMediaUrls.clear();
       _cacheUserId = userId;
+      _mediaUrlCacheGeneration++;
     }
   }
 
   /// Resolves media paths to signed display URLs in order.
-  /// Set [thumbnail] for feed/profile grids; detail views use full resolution.
+  ///
+  /// Requests for different images run concurrently and duplicate paths share
+  /// one in-flight request. A failed image resolves to null instead of
+  /// preventing the other images in the post from rendering. Set [thumbnail]
+  /// for feed/profile grids; detail views use full resolution.
   static Future<List<String?>> postMediaUrls(
     List<PostMedia> media, {
     bool thumbnail = true,
   }) async {
     final user = _currentUserId();
     ensureCacheUser(user);
-    final out = <String?>[];
-    for (final m in media) {
+    final generation = _mediaUrlCacheGeneration;
+    return Future.wait(media.map((m) async {
       final key = '${thumbnail ? 'thumb' : 'full'}:${m.path}';
       final cached = _mediaUrlCache[key];
-      final expired = cached == null ||
-          DateTime.now().isAfter(cached.expiresAt) ||
-          _cacheUserId != user;
-      if (!expired) {
-        out.add(cached.url);
-        continue;
+      if (cached != null &&
+          generation == _mediaUrlCacheGeneration &&
+          _cacheUserId == user &&
+          DateTime.now().isBefore(cached.expiresAt)) {
+        return cached.url;
       }
-      final url = await postMediaUrl(m.path, thumbnail: thumbnail);
-      if (url == null) {
-        out.add(null);
-        continue;
+
+      // Include the identity in the pending key as well as checking the
+      // generation below; an old account's request can never populate the new
+      // account's cache.
+      final pendingKey = '$user|$key';
+      final existing = _pendingMediaUrls[pendingKey];
+      if (existing != null) {
+        final url = await existing;
+        return _currentUserId() == user && generation == _mediaUrlCacheGeneration
+            ? url
+            : null;
       }
-      // If the signed-in user changed while this request was in flight, drop
-      // the result instead of caching it under the new identity.
-      if (_currentUserId() != user) {
-        out.add(url);
-        continue;
-      }
-      _mediaUrlCache[key] = _CachedUrl(
-        url,
-        DateTime.now().add(const Duration(seconds: _mediaUrlTtlSeconds)),
-      );
-      out.add(url);
-    }
-    return out;
+
+      late Future<String?> request;
+      request = Future<String?>.value().then((_) async {
+        try {
+          final url = await postMediaUrl(m.path, thumbnail: thumbnail);
+          if (generation == _mediaUrlCacheGeneration &&
+              _cacheUserId == user &&
+              _currentUserId() == user) {
+            _mediaUrlCache[key] = _CachedUrl(
+              url,
+              DateTime.now().add(Duration(
+                seconds: url == null
+                    ? _failedMediaUrlTtlSeconds
+                    : _mediaUrlTtlSeconds,
+              )),
+            );
+          }
+          return url;
+        } catch (e) {
+          debugPrint('postMediaUrls failed for ${m.path}: $e');
+          if (generation == _mediaUrlCacheGeneration &&
+              _cacheUserId == user &&
+              _currentUserId() == user) {
+            _mediaUrlCache[key] = _CachedUrl(
+              null,
+              DateTime.now().add(
+                  const Duration(seconds: _failedMediaUrlTtlSeconds)),
+            );
+          }
+          return null;
+        }
+      }).whenComplete(() {
+        if (identical(_pendingMediaUrls[pendingKey], request)) {
+          _pendingMediaUrls.remove(pendingKey);
+        }
+      });
+      _pendingMediaUrls[pendingKey] = request;
+      final url = await request;
+      return _currentUserId() == user && generation == _mediaUrlCacheGeneration
+          ? url
+          : null;
+    }));
   }
 
   static String? _currentUserId() {
@@ -362,23 +409,44 @@ abstract final class PostsApi {
   static Future<PostsPage> fetchFeed({
     int limit = 20,
     DateTime? before,
+    String? beforeId,
+    int? beforeScore,
     String? forUserId,
     String mode = 'all',
   }) async {
     final viewer = _currentUserId();
     if (viewer == null) throw StateError('Not authenticated');
-    final res = await _client.rpc('get_posts_feed', params: {
-      'p_viewer': viewer,
-      'p_limit': limit.clamp(1, 100),
-      'p_before': before?.toUtc().toIso8601String(),
-      'p_for_user': forUserId,
-      'p_mode': mode,
-    });
+    dynamic res;
+    try {
+      res = await _client.rpc('get_posts_feed_page', params: {
+        'p_viewer': viewer,
+        'p_limit': limit.clamp(1, 100),
+        'p_before': before?.toUtc().toIso8601String(),
+        'p_for_user': forUserId,
+        'p_mode': mode,
+        'p_before_score': beforeScore,
+        'p_before_id': beforeId,
+      });
+    } on PostgrestException catch (e) {
+      // Keep older backends usable during a rolling migration. New clients
+      // always supply the composite cursor when the page RPC is available.
+      if (e.code != 'PGRST202') rethrow;
+      res = await _client.rpc('get_posts_feed', params: {
+        'p_viewer': viewer,
+        'p_limit': limit.clamp(1, 100),
+        'p_before': before?.toUtc().toIso8601String(),
+        'p_for_user': forUserId,
+        'p_mode': mode,
+      });
+    }
     final rows = (res as List? ?? []);
     final posts = rows
         .map((r) => BroPost.fromJson(Map<String, dynamic>.from(r as Map)))
         .toList();
-    return PostsPage(posts: posts, hasMore: posts.length == limit);
+    return PostsPage(
+      posts: posts,
+      hasMore: posts.length == limit.clamp(1, 100),
+    );
   }
 
   /// Single post (detail view / deep link).
@@ -400,19 +468,34 @@ abstract final class PostsApi {
   static Future<PostsPage> fetchSaved({
     int limit = 20,
     DateTime? before,
+    String? beforeId,
   }) async {
     final viewer = _currentUserId();
     if (viewer == null) throw StateError('Not authenticated');
-    final res = await _client.rpc('get_saved_posts', params: {
-      'p_viewer': viewer,
-      'p_limit': limit.clamp(1, 100),
-      'p_before': before?.toUtc().toIso8601String(),
-    });
+    dynamic res;
+    try {
+      res = await _client.rpc('get_saved_posts_page', params: {
+        'p_viewer': viewer,
+        'p_limit': limit.clamp(1, 100),
+        'p_before': before?.toUtc().toIso8601String(),
+        'p_before_id': beforeId,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      res = await _client.rpc('get_saved_posts', params: {
+        'p_viewer': viewer,
+        'p_limit': limit.clamp(1, 100),
+        'p_before': before?.toUtc().toIso8601String(),
+      });
+    }
     final rows = (res as List? ?? []);
     final posts = rows
         .map((r) => BroPost.fromJson(Map<String, dynamic>.from(r as Map)))
         .toList();
-    return PostsPage(posts: posts, hasMore: posts.length == limit);
+    return PostsPage(
+      posts: posts,
+      hasMore: posts.length == limit.clamp(1, 100),
+    );
   }
 
   /// Trending public posts for the desktop discovery rail.
@@ -544,7 +627,7 @@ abstract final class PostsApi {
             .toList();
     return PostCommentsPage(
       comments: comments,
-      hasMore: comments.length == limit,
+      hasMore: comments.length == limit.clamp(1, 100),
     );
   }
 
@@ -673,6 +756,6 @@ abstract final class PostsApi {
 class _CachedUrl {
   const _CachedUrl(this.url, this.expiresAt);
 
-  final String url;
+  final String? url;
   final DateTime expiresAt;
 }

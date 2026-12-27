@@ -82,6 +82,7 @@ class ReactionButtonState extends State<ReactionButton>
   final GlobalKey _buttonKey = GlobalKey();
   bool _selectorOpen = false;
   bool _disposed = false;
+  int _operation = 0;
 
   AnimationController? _burstController;
   String? _burstEmoji;
@@ -103,18 +104,28 @@ class ReactionButtonState extends State<ReactionButton>
   @override
   void didUpdateWidget(covariant ReactionButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Reconcile against server truth when the parent refreshes the post.
-    if (!oldWidget.sameState(widget)) {
-      if (_phase == _ReactionPhase.idle) {
-        _emoji = widget.initial;
-        _count = widget.count;
-      }
+    if (oldWidget.postId != widget.postId) {
+      // A keyed list normally replaces the card, but detail/embedded hosts can
+      // reuse this widget. Invalidate the old request before resetting state.
+      _operation++;
+      _emoji = widget.initial;
+      _count = widget.count;
+      _phase = _ReactionPhase.idle;
+      _selectorOpen = false;
+      _burstController?.dispose();
+      _burstController = null;
+      _burstEmoji = null;
+    } else if (!oldWidget.sameState(widget) &&
+        _phase == _ReactionPhase.idle) {
+      _emoji = widget.initial;
+      _count = widget.count;
     }
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _operation++;
     _burstController?.dispose();
     super.dispose();
   }
@@ -126,10 +137,12 @@ class ReactionButtonState extends State<ReactionButton>
   /// Optimistically set [emoji] (null removes) and fire the API.
   Future<void> _apply(String? emoji) async {
     if (_offline) {
-      _toast("You're offline — that reaction will sync when you're back.");
+      _toast("You're offline — reconnect to react.");
       return;
     }
-    if (_phase == _ReactionPhase.pending) return;
+    if (_phase == _ReactionPhase.pending || !mounted || _disposed) return;
+    final operation = ++_operation;
+    final postId = widget.postId;
     final previous = _emoji;
     final previousCount = _count;
 
@@ -151,18 +164,23 @@ class ReactionButtonState extends State<ReactionButton>
 
     try {
       final setter = widget.setReaction ?? PostsApi.setReaction;
-      final resolved = await setter(widget.postId, emoji);
-      if (_disposed || !mounted) return;
+      final resolved = await setter(postId, emoji);
+      if (_disposed || !mounted || operation != _operation ||
+          widget.postId != postId) return;
       setState(() {
         _phase = _ReactionPhase.idle;
         // Server truth wins: keep only what the DB confirmed.
-        final server = resolved ?? emoji;
+        // Null is authoritative removal, not a request to reuse the optimistic
+        // emoji. The RPC contract uses null for both add rejection and removal.
+        final server = resolved;
         final had = previous != null;
         if (server == null) {
-          // Removal: the optimistic decrement above already reflected it, so
-          // only clamp (never decrement again — that double-subtracts).
+          // Recompute from the pre-request value. In particular, an unexpected
+          // null response to an add must not leave an optimistic +1 behind.
           _emoji = null;
-          _count = math.max(0, _count);
+          _count = had
+              ? math.max(0, previousCount - 1)
+              : previousCount;
         } else if (server != _emoji || had) {
           _emoji = server;
           _count = _reconcileCount(previous, server, previousCount);
@@ -171,7 +189,8 @@ class ReactionButtonState extends State<ReactionButton>
       _emit();
       widget.onSettled?.call(_emoji, _count);
     } catch (e) {
-      if (_disposed || !mounted) return;
+      if (_disposed || !mounted || operation != _operation ||
+          widget.postId != postId) return;
       // Rollback.
       setState(() {
         _emoji = previous;
@@ -187,11 +206,12 @@ class ReactionButtonState extends State<ReactionButton>
 
   /// Recompute the displayed count from server truth after an API call.
   int _reconcileCount(String? hadEmoji, String? serverEmoji, int hadCount) {
-    // We cannot know the absolute server count without a refetch; keep the
-    // local count consistent with the known local transition.
-    if (hadEmoji == null) return hadCount + 1; // added
-    if (serverEmoji == null) return math.max(0, hadCount - 1); // removed
-    return hadCount; // changed or same
+    // The RPC returns the resulting emoji, not an absolute aggregate. Preserve
+    // the known local transition, including an unexpected null response.
+    if (serverEmoji == null) {
+      return hadEmoji == null ? hadCount : math.max(0, hadCount - 1);
+    }
+    return hadEmoji == null ? hadCount + 1 : hadCount;
   }
 
   void _fireBurst(String? emoji) {
@@ -204,7 +224,7 @@ class ReactionButtonState extends State<ReactionButton>
     _burstController = controller;
     _burstEmoji = emoji;
     controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && _disposed == false) {
+      if (status == AnimationStatus.completed && mounted && !_disposed) {
         setState(() {});
       }
     });
@@ -213,7 +233,7 @@ class ReactionButtonState extends State<ReactionButton>
 
   Future<void> _openSelector({required bool fromLongPress}) async {
     if (_offline) {
-      _toast("You're offline — reactions will be available when you're back.");
+      _toast("You're offline — reconnect to react.");
       return;
     }
     if (_selectorOpen) return;
@@ -230,13 +250,15 @@ class ReactionButtonState extends State<ReactionButton>
         anchor: rect,
         selected: _emoji,
       );
+      if (!mounted || _disposed) return;
       if (picked != null) await _apply(picked);
       return;
     }
 
     setState(() => _selectorOpen = true);
     final picked = await _showSelector(rect);
-    if (mounted) setState(() => _selectorOpen = false);
+    if (!mounted || _disposed) return;
+    setState(() => _selectorOpen = false);
     if (picked != null) {
       await _apply(widget.alwaysShowSelectorOnTap && picked == _emoji ? null : picked);
     }
@@ -282,6 +304,7 @@ class ReactionButtonState extends State<ReactionButton>
   }
 
   void _toast(String message) {
+    if (!mounted || _disposed) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       content: Text(message),
       behavior: SnackBarBehavior.floating,

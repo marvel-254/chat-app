@@ -45,6 +45,8 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   final _caption = TextEditingController();
   final _altText = TextEditingController();
   Timer? _draftDebounce;
+  Timer? _linkPreviewDebounce;
+  int _linkPreviewGeneration = 0;
 
   final List<_DraftImage> _images = [];
   /// Uploaded paths retained across a failed publish so retry resumes rather
@@ -60,6 +62,8 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   /// Fingerprint of the submitted media set for duplicate-guard.
   String? _submittedFingerprint;
   bool _disposed = false;
+  int _publishGeneration = 0;
+  int _draftRevision = 0;
   StorageRetryController? _cancelController;
 
   String? _meId() {
@@ -98,6 +102,9 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   void dispose() {
     _disposed = true;
     _draftDebounce?.cancel();
+    _linkPreviewDebounce?.cancel();
+    _linkPreviewGeneration++;
+    _publishGeneration++;
     _cancelController?.cancel();
     _caption.dispose();
     _altText.dispose();
@@ -114,8 +121,10 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   }
 
   Future<void> _restoreDraft() async {
+    final revision = _draftRevision;
     final draft = await PostsDraftStore.load();
-    if (_disposed || !mounted || draft == null) return;
+    if (_disposed || !mounted || draft == null ||
+        revision != _draftRevision) return;
     if (_images.isNotEmpty || _caption.text.isNotEmpty) return;
     setState(() {
       _caption.text = draft.caption;
@@ -132,6 +141,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
 
   void _scheduleDraftSave() {
     if (_isEdit) return;
+    _draftRevision++;
     _draftDebounce?.cancel();
     _draftDebounce = Timer(const Duration(milliseconds: 800), () {
       unawaited(PostsDraftStore.save(
@@ -145,6 +155,8 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   }
 
   Future<void> _discardDraft() async {
+    if (_posting) return;
+    _draftRevision++;
     _draftDebounce?.cancel();
     await PostsDraftStore.clear();
     if (!mounted || _disposed) return;
@@ -159,23 +171,54 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     });
   }
 
-  Future<void> _fetchLinkPreview() async {
+  void _scheduleLinkPreview() {
+    _linkPreviewDebounce?.cancel();
+    final generation = ++_linkPreviewGeneration;
     final text = _caption.text.trim();
-    if (text.isEmpty) return;
+    final match = RegExp(r'https?://[^\s]+').firstMatch(text);
+    if (match == null) {
+      if (!mounted || _disposed) return;
+      setState(() {
+        _urlPreview = null;
+        _isFetchingPreview = false;
+      });
+      return;
+    }
+    _linkPreviewDebounce = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_fetchLinkPreview(generation: generation));
+    });
+  }
 
-    // Find first URL in caption
-    final uriRegExp = RegExp(r'https?://[^\s]+');
-    final match = uriRegExp.firstMatch(text);
-    if (match == null) return;
-
+  Future<void> _fetchLinkPreview({int? generation}) async {
+    _linkPreviewDebounce?.cancel();
+    final request = generation ?? ++_linkPreviewGeneration;
+    if (request != _linkPreviewGeneration || !mounted || _disposed) return;
+    final text = _caption.text.trim();
+    final match = RegExp(r'https?://[^\s]+').firstMatch(text);
+    if (match == null) {
+      setState(() {
+        _urlPreview = null;
+        _isFetchingPreview = false;
+      });
+      return;
+    }
     setState(() => _isFetchingPreview = true);
     final url = match.group(0) ?? '';
-    final preview = await LinkPreviewService.instance.fetch(url, userId: _meId());
-    if (!mounted || _disposed) return;
-    setState(() {
-      _urlPreview = preview;
-      _isFetchingPreview = false;
-    });
+    try {
+      final preview =
+          await LinkPreviewService.instance.fetch(url, userId: _meId());
+      if (!mounted || _disposed || request != _linkPreviewGeneration) return;
+      setState(() {
+        _urlPreview = preview;
+        _isFetchingPreview = false;
+      });
+    } catch (_) {
+      if (!mounted || _disposed || request != _linkPreviewGeneration) return;
+      setState(() {
+        _urlPreview = null;
+        _isFetchingPreview = false;
+      });
+    }
   }
 
   String get _fingerprint =>
@@ -183,28 +226,42 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
 
   Future<void> _pick() async {
     if (_posting) return;
+    _draftRevision++;
+    final remaining =
+        (PostsApi.maxImagesPerPost - _images.length).clamp(0, 10).toInt();
+    if (remaining <= 0) return;
     try {
       final files = await _picker.pickMultiImage(
         maxWidth: 1600,
         imageQuality: 85,
-        limit: (PostsApi.maxImagesPerPost - _images.length).clamp(0, 10),
+        limit: remaining,
       );
-      if (files.isEmpty) return;
-      for (final f in files) {
-        final bytes = await f.readAsBytes();
-        _images.add(_DraftImage(bytes, f.name));
-      }
+      if (!mounted || _disposed || files.isEmpty) return;
+      final available =
+          (PostsApi.maxImagesPerPost - _images.length).clamp(0, 10).toInt();
+      if (available <= 0) return;
+      final selected = files.take(available).toList();
+      final contents = await Future.wait(
+        selected.map((file) => file.readAsBytes()),
+      );
+      if (!mounted || _disposed) return;
       setState(() {
+        for (var i = 0; i < selected.length; i++) {
+          _images.add(_DraftImage(contents[i], selected[i].name));
+        }
         _uploaded.clear();
+        _submittedFingerprint = null;
         _error = null;
       });
       _scheduleDraftSave();
     } catch (e) {
+      if (!mounted || _disposed) return;
       _snack(friendlyErrorMessage(e, fallback: 'Could not open that photo.'));
     }
   }
 
   void _remove(int index) {
+    if (_posting || index < 0 || index >= _images.length) return;
     setState(() {
       _images.removeAt(index);
       _uploaded.clear();
@@ -213,7 +270,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   }
 
   void _move(int from, int to) {
-    if (from == to || from < 0 || to < 0 ||
+    if (_posting || from == to || from < 0 || to < 0 ||
         from >= _images.length || to >= _images.length) {
       return;
     }
@@ -228,6 +285,8 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   /// Crop + aspect-ratio editing powered by the app's existing image editor.
   Future<void> _crop(int index, {double? ratio}) async {
     if (_posting || index < 0 || index >= _images.length) return;
+    _draftRevision++;
+    final original = _images[index];
     final ratios = ratio == null
         ? const <AspectRatioItem>[]
         : [
@@ -238,7 +297,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => ProImageEditor.memory(
-          _images[index].bytes,
+          original.bytes,
           configs: ProImageEditorConfigs(
             cropRotateEditor: CropRotateEditorConfigs(
               aspectRatios: ratios.isEmpty
@@ -262,8 +321,11 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
       ),
     );
     if (_disposed || !mounted || edited == null) return;
+    final currentIndex = _images.indexOf(original);
+    if (currentIndex < 0) return;
     setState(() {
-      _images[index] = _DraftImage(edited, 'photo_${index + 1}.jpg');
+      _images[currentIndex] =
+          _DraftImage(edited, 'photo_${currentIndex + 1}.jpg');
       _uploaded.clear();
       _submittedFingerprint = null; // media changed: allow a fresh publish
     });
@@ -271,8 +333,12 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   }
 
   Future<void> _cancelUpload() async {
+    final controller = _cancelController;
+    if (controller == null) return;
     _cancelled = true;
-    _cancelController?.cancel();
+    _publishGeneration++;
+    controller.cancel();
+    _cancelController = null;
     if (!mounted || _disposed) return;
     setState(() {
       _posting = false;
@@ -282,6 +348,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   }
 
   Future<void> _post() async {
+    if (!mounted || _disposed || _posting) return;
     if (_canPost && _submittedFingerprint == _fingerprint) {
       _snack('This post is already being published.');
       return;
@@ -299,11 +366,14 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
       _snack("You're offline — connect to publish.");
       return;
     }
+    final generation = ++_publishGeneration;
     setState(() {
       _posting = true;
       _cancelled = false;
       _error = null;
-      _progress = _uploaded.length / _images.length;
+      _progress = _isEdit || _images.isEmpty
+          ? 0
+          : _uploaded.length / _images.length;
     });
 
     final controller = StorageRetryController();
@@ -321,7 +391,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
           clearImageDescription: _altText.text.trim().isEmpty,
           visibility: _visibility,
         );
-        if (!mounted || _disposed) return;
+        if (generation != _publishGeneration || !mounted || _disposed) return;
         Navigator.of(context).pop(widget.editPost!.id);
         return;
       }
@@ -329,17 +399,25 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
       // Resume from already-uploaded images on retry so we never duplicate
       // storage objects when one later upload or the DB insert fails.
       for (var i = _uploaded.length; i < _images.length; i++) {
+        if (generation != _publishGeneration || _cancelled || _disposed) return;
         final img = _images[i];
         final objectPath = await PostsApi.uploadPostImage(
           img.bytes,
           img.name,
           retryController: controller,
         );
-        _uploaded.add(PostMedia(path: objectPath, width: null, height: null));
-        if (!_disposed && mounted) {
-          setState(() => _progress = (i + 1) / _images.length);
+        if (generation != _publishGeneration || _cancelled || _disposed) {
+          // This object belongs to a stale operation and was not added to the
+          // retry list, so remove it rather than leaking storage.
+          unawaited(PostsApi.deletePostMedia([PostMedia(path: objectPath)]));
+          return;
         }
+        _uploaded.add(PostMedia(path: objectPath, width: null, height: null));
+        if (mounted) setState(() => _progress = (i + 1) / _images.length);
       }
+      if (generation != _publishGeneration || _cancelled || _disposed) return;
+      // From this point the insert cannot be cancelled halfway through.
+      _cancelController = null;
       final newId = await PostsApi.createPost(
         media: _uploaded,
         caption: _caption.text.trim().isEmpty ? null : _caption.text.trim(),
@@ -347,25 +425,32 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
             _altText.text.trim().isEmpty ? null : _altText.text.trim(),
         visibility: _visibility,
       );
-      if (!mounted || _disposed) return;
+      if (generation != _publishGeneration || !mounted || _disposed) return;
       _submittedFingerprint = _fingerprint;
       _draftDebounce?.cancel();
-      await PostsDraftStore.clear();
-      if (!mounted || _disposed) return;
+      try {
+        await PostsDraftStore.clear();
+      } catch (_) {
+        // The post is already created; a draft cleanup failure must not cause
+        // a retry that could publish a duplicate.
+      }
+      if (generation != _publishGeneration || !mounted || _disposed) return;
       Navigator.of(context).pop(newId);
     } catch (e) {
-      if (!mounted || _disposed || _cancelled) return;
+      if (generation != _publishGeneration || !mounted || _disposed ||
+          _cancelled) return;
       setState(() {
         _error = friendlyErrorMessage(e,
             fallback: "Couldn't publish. Your photos are still here — try again.");
         _posting = false;
       });
     } finally {
-      _cancelController = null;
+      if (identical(_cancelController, controller)) _cancelController = null;
     }
   }
 
   void _snack(String msg) {
+    if (!mounted || _disposed) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );
@@ -378,7 +463,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
       appBar: AppBar(
         title: Text(edit == null ? 'New post' : 'Edit post'),
         actions: [
-          if (_posting)
+          if (_posting && !_isEdit && _cancelController != null)
             IconButton(
               tooltip: 'Cancel upload',
               onPressed: _cancelUpload,
@@ -457,7 +542,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                     onChanged: (_) {
                       setState(() {});
                       _scheduleDraftSave();
-                      _fetchLinkPreview();
+                      _scheduleLinkPreview();
                     },
                     decoration: InputDecoration(
                       hintText: 'Write a caption…',
@@ -547,7 +632,8 @@ class _CharCounter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Text(
-        '',
+        '$remaining',
+        semanticsLabel: '$remaining of $max characters remaining',
         style: TextStyle(
           color: remaining <= 100 ? Colors.red : color,
           fontSize: 11,

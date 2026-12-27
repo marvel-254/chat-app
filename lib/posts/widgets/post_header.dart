@@ -39,6 +39,7 @@ class _PostHeaderState extends State<PostHeader> {
   bool _following = false;
   bool _resolved = false;
   bool _busy = false;
+  int _followOperation = 0;
 
   @override
   void initState() {
@@ -53,6 +54,8 @@ class _PostHeaderState extends State<PostHeader> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.author.id != widget.author.id ||
         oldWidget.following != widget.following) {
+      _followOperation++;
+      _busy = false;
       _following = widget.following ?? false;
       _resolved = widget.following != null;
       if (!_resolved && widget.showFollow) _resolveFollow();
@@ -60,35 +63,46 @@ class _PostHeaderState extends State<PostHeader> {
   }
 
   Future<void> _resolveFollow() async {
+    final operation = ++_followOperation;
+    final authorId = widget.author.id;
     try {
-      final value = await Supa.isFollowing(widget.author.id);
-      if (mounted && !_busy) {
-        setState(() {
-          _following = value;
-          _resolved = true;
-        });
-      }
+      final value = await Supa.isFollowing(authorId);
+      if (!mounted || operation != _followOperation || _busy ||
+          widget.author.id != authorId) return;
+      setState(() {
+        _following = value;
+        _resolved = true;
+      });
     } catch (_) {
-      if (mounted) setState(() => _resolved = true);
+      if (!mounted || operation != _followOperation ||
+          widget.author.id != authorId) return;
+      setState(() => _resolved = true);
     }
   }
 
   Future<void> _toggleFollow() async {
     if (_busy) return;
+    final operation = ++_followOperation;
+    final authorId = widget.author.id;
     setState(() => _busy = true);
     final next = !_following;
     setState(() => _following = next);
     try {
-      await Supa.setFollowing(widget.author.id, next);
+      await Supa.setFollowing(authorId, next);
     } catch (e) {
-      if (mounted) setState(() => _following = !next);
+      if (!mounted || operation != _followOperation ||
+          widget.author.id != authorId) return;
+      setState(() => _following = !next);
       _snack("Couldn't update follow. Try again.");
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && operation == _followOperation) {
+        setState(() => _busy = false);
+      }
     }
   }
 
   void _snack(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );
@@ -158,15 +172,7 @@ class _PostHeaderState extends State<PostHeader> {
     );
   }
 
-  static String _relative(DateTime dt) {
-    final now = DateTime.now();
-    final d = now.difference(dt.toLocal());
-    if (d.inSeconds < 60) return 'now';
-    if (d.inMinutes < 60) return '${d.inMinutes}m';
-    if (d.inHours < 24) return '${d.inHours}h';
-    if (d.inDays < 7) return '${d.inDays}d';
-    return '${dt.toLocal().day}/${dt.toLocal().month}/${dt.toLocal().year}';
-  }
+  static String _relative(DateTime dt) => postTimeAgo(dt, DateTime.now());
 }
 
 class _FollowPill extends StatelessWidget {

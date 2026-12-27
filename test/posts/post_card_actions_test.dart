@@ -103,4 +103,21 @@ void main() {
     expect(find.textContaining('❤️ 2'), findsOneWidget);
     expect(find.textContaining('🔥 1'), findsOneWidget);
   });
+
+  testWidgets('same-id refresh updates author and media without replacing state',
+      (tester) async {
+    final original = _post();
+    await _pumpCard(tester, post: original, me: 'u2');
+    final updated = original.copyWith(
+      caption: 'Updated caption',
+      author: const PostAuthor(id: 'u1', username: 'bob', displayName: 'Bob'),
+      media: const [PostMedia(path: 'u1/new.jpg')],
+    );
+    await _pumpCard(tester, post: updated, me: 'u2');
+
+    expect(find.text('Updated caption'), findsOneWidget);
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Hello'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

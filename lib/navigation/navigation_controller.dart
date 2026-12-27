@@ -80,11 +80,12 @@ abstract final class NavigationController {
     }
   }
 
-  static void backTo(BuildContext context, String fallback) {
+  static void backTo(BuildContext context, String fallback,
+      {Object? result}) {
     final router = GoRouter.maybeOf(context);
     if (router == null) return;
     if (router.canPop()) {
-      router.pop();
+      router.pop(result);
     } else {
       router.go(fallback);
     }

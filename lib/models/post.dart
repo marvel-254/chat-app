@@ -6,6 +6,22 @@ import 'package:flutter/foundation.dart';
 /// consistent across Android and web.
 const List<String> kPostReactionEmojis = ['❤️', '😂', '🔥', '😮', '😢', '👏'];
 
+int _parsePostCount(Object? value) {
+  final number = value is num
+      ? value
+      : num.tryParse(value?.toString() ?? '');
+  if (number == null || !number.isFinite) return 0;
+  return number.clamp(0, 1000000000).toInt();
+}
+
+int? _parseDimension(Object? value) {
+  final number = value is num
+      ? value
+      : num.tryParse(value?.toString() ?? '');
+  if (number == null || !number.isFinite) return null;
+  return number.clamp(0, 1000000).toInt();
+}
+
 /// Author snapshot embedded in feed rows (denormalised by the feed RPC).
 @immutable
 class PostAuthor {
@@ -54,8 +70,10 @@ class PostMedia {
 
   factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
         path: json['path'] as String,
-        width: json['width'] as int?,
-        height: json['height'] as int?,
+        // PostgREST can decode JSON numbers as either int or double depending
+        // on the payload. Accept both instead of dropping the whole post.
+        width: _parseDimension(json['width']),
+        height: _parseDimension(json['height']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -137,9 +155,9 @@ class BroPost {
       updatedAt: json['updated_at'] == null
           ? DateTime.parse(json['created_at'] as String)
           : DateTime.parse(json['updated_at'] as String),
-      reactionCount: (json['reaction_count'] as num?)?.toInt() ?? 0,
+      reactionCount: _parsePostCount(json['reaction_count']),
       myReaction: json['my_reaction'] as String?,
-      commentCount: (json['comment_count'] as num?)?.toInt() ?? 0,
+      commentCount: _parsePostCount(json['comment_count']),
       viewerHasSaved: json['viewer_has_saved'] as bool? ?? false,
       isFollowing: json['is_following'] as bool? ?? false,
       isHidden: json['is_hidden'] as bool? ?? false,
@@ -155,14 +173,21 @@ class BroPost {
     return {
       for (final e in raw.entries)
         if (e.key is String && e.value != null)
-          e.key as String: (e.value as num).toInt(),
+          e.key as String: _parsePostCount(e.value),
     };
   }
 
   BroPost copyWith({
+    String? userId,
+    PostAuthor? author,
+    List<PostMedia>? media,
     String? caption,
+    bool clearCaption = false,
     String? imageDescription,
+    bool clearImageDescription = false,
     String? visibility,
+    DateTime? createdAt,
+    DateTime? updatedAt,
     int? reactionCount,
     String? myReaction,
     bool clearMyReaction = false,
@@ -171,17 +196,21 @@ class BroPost {
     bool? isFollowing,
     bool? isHidden,
     Map<String, int>? reactionBreakdown,
+    DateTime? savedAt,
+    bool clearSavedAt = false,
   }) {
     return BroPost(
       id: id,
-      userId: userId,
-      author: author,
-      media: media,
-      caption: caption ?? this.caption,
-      imageDescription: imageDescription ?? this.imageDescription,
+      userId: userId ?? this.userId,
+      author: author ?? this.author,
+      media: media ?? this.media,
+      caption: clearCaption ? null : (caption ?? this.caption),
+      imageDescription: clearImageDescription
+          ? null
+          : (imageDescription ?? this.imageDescription),
       visibility: visibility ?? this.visibility,
-      createdAt: createdAt,
-      updatedAt: updatedAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
       reactionCount: reactionCount ?? this.reactionCount,
       myReaction: clearMyReaction ? null : (myReaction ?? this.myReaction),
       commentCount: commentCount ?? this.commentCount,
@@ -189,7 +218,7 @@ class BroPost {
       isFollowing: isFollowing ?? this.isFollowing,
       isHidden: isHidden ?? this.isHidden,
       reactionBreakdown: reactionBreakdown ?? this.reactionBreakdown,
-      savedAt: savedAt,
+      savedAt: clearSavedAt ? null : (savedAt ?? this.savedAt),
     );
   }
 }
@@ -302,18 +331,21 @@ class PostComment {
         replyToUserId: json['reply_to_user_id'] as String?,
         replyToUsername: json['reply_to_username'] as String?,
         replyToContent: json['reply_to_content'] as String?,
-        reactionCount: (json['reaction_count'] as num?)?.toInt() ?? 0,
+        reactionCount: _parsePostCount(json['reaction_count']),
         myReaction: json['my_reaction'] as String?,
       );
 
   PostComment copyWith({
     String? content,
+    DateTime? updatedAt,
+    bool clearUpdatedAt = false,
     int? reactionCount,
     String? myReaction,
     bool clearMyReaction = false,
     String? replyToUserId,
     String? replyToUsername,
     String? replyToContent,
+    bool clearReplyContext = false,
   }) =>
       PostComment(
         id: id,
@@ -321,14 +353,18 @@ class PostComment {
         userId: userId,
         content: content ?? this.content,
         createdAt: createdAt,
-        updatedAt: updatedAt,
+        updatedAt: clearUpdatedAt ? null : (updatedAt ?? this.updatedAt),
         parentId: parentId,
         username: username,
         displayName: displayName,
         avatarUrl: avatarUrl,
-        replyToUserId: replyToUserId,
-        replyToUsername: replyToUsername,
-        replyToContent: replyToContent,
+        replyToUserId: clearReplyContext ? null : (replyToUserId ?? this.replyToUserId),
+        replyToUsername: clearReplyContext
+            ? null
+            : (replyToUsername ?? this.replyToUsername),
+        replyToContent: clearReplyContext
+            ? null
+            : (replyToContent ?? this.replyToContent),
         reactionCount: reactionCount ?? this.reactionCount,
         myReaction: clearMyReaction ? null : (myReaction ?? this.myReaction),
       );
