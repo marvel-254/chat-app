@@ -33,6 +33,9 @@ class PostDetailScreen extends StatefulWidget {
 class _PostDetailScreenState extends State<PostDetailScreen> {
   BroPost? _post;
   List<String?> _urls = const [];
+  Set<int> _failedMedia = <int>{};
+  int _mediaGeneration = 0;
+  int _postGeneration = 0;
   Object? _error;
   bool _loading = true;
 
@@ -48,36 +51,58 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
-  Future<void> _resolveInitial() async {
-    final post = _post;
-    if (post == null) return;
+  Future<void> _resolveMedia(BroPost post) async {
+    final generation = ++_mediaGeneration;
     try {
-      final urls = await PostsApi.postMediaUrls(post.media, thumbnail: false);
-      if (!mounted) return;
-      setState(() => _urls = urls);
+      final resolved =
+          await PostsApi.postMediaUrls(post.media, thumbnail: false);
+      final urls = List<String?>.generate(
+        post.media.length,
+        (i) => i < resolved.length ? resolved[i] : null,
+      );
+      final failed = <int>{
+        for (var i = 0; i < urls.length; i++)
+          if (urls[i] == null || urls[i]!.isEmpty) i,
+      };
+      if (!mounted || generation != _mediaGeneration ||
+          _post?.id != post.id) return;
+      setState(() {
+        _urls = urls;
+        _failedMedia = failed;
+      });
     } catch (_) {
-      // Media URL resolution is best-effort: the carousel falls back to a
-      // skeleton per item, so never crash the detail screen.
+      if (!mounted || generation != _mediaGeneration ||
+          _post?.id != post.id) return;
+      setState(() {
+        _urls = List<String?>.filled(post.media.length, null);
+        _failedMedia = {for (var i = 0; i < post.media.length; i++) i};
+      });
     }
   }
 
+  Future<void> _resolveInitial() => _post == null
+      ? Future<void>.value()
+      : _resolveMedia(_post!);
+
   Future<void> _load() async {
+    final generation = ++_postGeneration;
+    _mediaGeneration++;
     setState(() => _loading = true);
     try {
       final post = await PostsApi.fetchPost(widget.postId);
-      if (!mounted) return;
-      final urls = post == null
-          ? const <String?>[]
-          : await PostsApi.postMediaUrls(post.media, thumbnail: false);
-      if (!mounted) return;
+      if (!mounted || generation != _postGeneration) return;
       setState(() {
         _post = post;
-        _urls = urls;
+        _urls = post == null
+            ? const <String?>[]
+            : List<String?>.filled(post.media.length, null);
+        _failedMedia = <int>{};
         _loading = false;
         _error = post == null ? 'Post not found' : null;
       });
+      if (post != null) await _resolveMedia(post);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _postGeneration) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -86,24 +111,48 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Future<void> _refresh() async {
-    final post = await PostsApi.fetchPost(widget.postId);
-    if (!mounted) return;
-    List<String?> urls;
-    if (post == null) {
-      urls = const <String?>[];
-    } else {
-      try {
-        urls = await PostsApi.postMediaUrls(post.media, thumbnail: false);
-      } catch (_) {
-        urls = _urls;
+    final generation = ++_postGeneration;
+    _mediaGeneration++;
+    try {
+      final post = await PostsApi.fetchPost(widget.postId);
+      if (!mounted || generation != _postGeneration) return;
+      setState(() {
+        _post = post;
+        _urls = post == null
+            ? const <String?>[]
+            : List<String?>.filled(post.media.length, null);
+        _failedMedia = <int>{};
+        _error = post == null ? 'Post not found' : null;
+      });
+      if (post != null) await _resolveMedia(post);
+    } catch (e) {
+      if (!mounted || generation != _postGeneration) return;
+      if (_post == null) {
+        setState(() => _error = e);
+      } else {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(friendlyErrorMessage(e,
+                fallback: "Couldn't refresh this post.")),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _mediaGeneration++;
+    _postGeneration++;
+    super.dispose();
+  }
+
+  void _updatePost(BroPost Function(BroPost current) update) {
     if (!mounted) return;
-    setState(() {
-      _post = post;
-      _urls = urls;
-      _error = post == null ? 'Post not found' : null;
-    });
+    final current = _post;
+    if (current == null) return;
+    setState(() => _post = update(current));
   }
 
   String? _meId() {
@@ -127,6 +176,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         currentUserId: _meId(),
         postOwnerId: post.userId,
         onOpenProfile: _openProfile,
+        fetchPost: PostsApi.fetchPost,
         onCommentCountChanged: (count) {
           final current = _post;
           if (current == null || !mounted) return;
@@ -142,19 +192,23 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       post: post,
       currentUserId: _meId(),
       isSaved: post.viewerHasSaved,
-      onSaveChanged: (saved) => setState(
-          () => _post = post.copyWith(viewerHasSaved: saved)),
+      onSaveChanged: (saved) => _updatePost(
+          (current) => current.copyWith(viewerHasSaved: saved)),
       onDeleted: () => Navigator.of(context).pop('deleted'),
       onHidden: () => Navigator.of(context).pop('hidden'),
-      onChanged: () => setState(() {}),
+      onChanged: () => _updatePost((current) => current),
     );
   }
 
   void _share(BroPost post) => PostShareSheet.show(context, post);
 
   void _onReactionSettled(BroPost post) {
-    if (!mounted) return;
-    setState(() => _post = post);
+    _updatePost((current) => current.copyWith(
+          reactionCount: post.reactionCount,
+          myReaction: post.myReaction,
+          clearMyReaction: post.myReaction == null,
+          reactionBreakdown: post.reactionBreakdown,
+        ));
   }
 
   @override
@@ -180,7 +234,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           IconButton(
             icon: const Icon(Icons.arrow_back_ios),
             tooltip: 'Back to Posts',
-            onPressed: () => NavigationController.backTo(context, '/posts'),
+            onPressed: () =>
+                NavigationController.backTo(context, '/posts', result: _post),
           ),
         ],
       ),
@@ -210,6 +265,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     final card = PostCard(
       post: post,
       displayUrls: _urls,
+      failedMediaIndexes: _failedMedia,
       currentUserId: _meId(),
       showFollow: true,
       onReactionSettled: _onReactionSettled,
@@ -217,8 +273,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       onOpenProfile: _openProfile,
       onMore: () => _showMenu(post),
       onShare: () => _share(post),
-      onSaveChanged: (saved) =>
-          setState(() => _post = post.copyWith(viewerHasSaved: saved)),
+      onSaveChanged: (saved) => _updatePost(
+          (current) => current.copyWith(viewerHasSaved: saved)),
     );
     if (!wide) {
       return Center(
@@ -288,6 +344,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         postOwnerId: post.userId,
                         embedded: true,
                         onOpenProfile: _openProfile,
+                        fetchPost: PostsApi.fetchPost,
                         onCommentCountChanged: (count) {
                           final current = _post;
                           if (current == null || !mounted) return;

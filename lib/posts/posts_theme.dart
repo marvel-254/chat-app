@@ -39,17 +39,23 @@ abstract final class PostsTokens {
       Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.6);
 }
 
-/// Compact relative-time label ("just now", "5m", "3h", "2d").
+/// Compact relative-time label ("now", "5m", "3h", "2d").
+///
+/// Future timestamps are clock skew, not negative ages. Round the first
+/// partial minute up and never emit a zero-valued month/year label.
 String postTimeAgo(DateTime dt, DateTime now) {
-  final delta = now.difference(dt.toLocal());
-  if (delta.inSeconds < 45) return 'now';
+  final delta = now.difference(dt);
+  if (delta.isNegative || delta.inSeconds < 45) return 'now';
+  if (delta.inMinutes < 1) return '1m';
   if (delta.inMinutes < 60) return '${delta.inMinutes}m';
   if (delta.inHours < 24) return '${delta.inHours}h';
   if (delta.inDays < 7) return '${delta.inDays}d';
   final weeks = delta.inDays ~/ 7;
   if (weeks < 5) return '${weeks}w';
-  final months = delta.inDays ~/ 30;
-  if (months < 12) return '${months}mo';
+  if (delta.inDays < 365) {
+    final months = (delta.inDays ~/ 30).clamp(1, 12);
+    return '${months}mo';
+  }
   return '${delta.inDays ~/ 365}y';
 }
 

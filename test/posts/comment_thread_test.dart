@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bro_chat/models/post.dart';
 import 'package:bro_chat/posts/screens/comments_sheet.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +22,16 @@ PostComment _comment({
       displayName: 'User $userId',
     );
 
+BroPost _postWithCount(int count) => BroPost(
+      id: 'p1',
+      userId: 'u2',
+      author: const PostAuthor(id: 'u2', username: 'user_u2'),
+      media: const [],
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+      commentCount: count,
+    );
+
 Future<void> _pump(WidgetTester tester,
     {required List<PostComment> comments,
     required Future<PostComment> Function({
@@ -31,7 +43,8 @@ Future<void> _pump(WidgetTester tester,
             {int limit, DateTime? before, String? beforeId})?
         loadPage,
     ValueChanged<int>? onCount,
-    ValueChanged<String>? onProfile}) async {
+    ValueChanged<String>? onProfile,
+    Future<BroPost?> Function(String postId)? fetchPost}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -50,6 +63,7 @@ Future<void> _pump(WidgetTester tester,
           reactComment: (_, emoji) async => emoji,
           onCommentCountChanged: onCount,
           onOpenProfile: onProfile,
+          fetchPost: fetchPost,
         ),
       ),
     ),
@@ -92,6 +106,73 @@ void main() {
     expect(capturedParent, 'c1');
     expect(find.text('Nice one!'), findsOneWidget);
     expect(count, 2);
+  });
+
+  testWidgets('delete refreshes the total when replies were not loaded',
+      (tester) async {
+    int? count;
+    await _pump(
+      tester,
+      comments: [_comment(id: 'c1', content: 'First comment', userId: 'u1')],
+      onCount: (c) => count = c,
+      fetchPost: (_) async => _postWithCount(7),
+      submit: ({required postId, required content, parentId}) async =>
+          throw UnimplementedError(),
+    );
+
+    await tester.tap(find.text('Delete').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+
+    expect(count, 7);
+    expect(find.text('First comment'), findsNothing);
+  });
+
+  testWidgets('stale submit cannot append to a newly opened post',
+      (tester) async {
+    final pending = Completer<PostComment>();
+    Future<PostCommentsPage> loadPage(String postId,
+            {int limit = 30, DateTime? before, String? beforeId}) async =>
+        PostCommentsPage(
+          comments: postId == 'p1'
+              ? [_comment(id: 'c1', content: 'First comment')]
+              : const [],
+          hasMore: false,
+        );
+    Future<PostComment> submit({
+      required String postId,
+      required String content,
+      String? parentId,
+    }) =>
+        pending.future;
+    Widget sheet(String postId, int initialCount) => MaterialApp(
+          home: Scaffold(
+            body: CommentsSheet(
+              postId: postId,
+              initialCount: initialCount,
+              currentUserId: 'u1',
+              loadPage: loadPage,
+              submitComment: submit,
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(sheet('p1', 1));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Stale comment');
+    await tester.tap(find.byTooltip('Post comment'));
+    await tester.pump();
+    await tester.pumpWidget(sheet('p2', 0));
+    await tester.pumpAndSettle();
+
+    pending.complete(
+        _comment(id: 'c2', content: 'Stale comment', userId: 'u1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stale comment'), findsNothing);
+    expect(find.text('0 comments'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('author avatar tap opens profile', (tester) async {

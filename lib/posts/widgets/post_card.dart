@@ -19,6 +19,7 @@ class PostCard extends StatefulWidget {
     required this.post,
     required this.displayUrls,
     this.mediaFailed = false,
+    this.failedMediaIndexes = const <int>{},
     this.currentUserId,
     this.allowComments = true,
     this.showFollow = true,
@@ -41,6 +42,7 @@ class PostCard extends StatefulWidget {
   /// the carousel so it shows a distinct "image unavailable" tile rather than
   /// a transient skeleton.
   final bool mediaFailed;
+  final Set<int> failedMediaIndexes;
   final String? currentUserId;
   final bool allowComments;
   final bool showFollow;
@@ -59,6 +61,7 @@ class PostCard extends StatefulWidget {
 class _PostCardState extends State<PostCard> {
   late BroPost _post;
   bool _saveBusy = false;
+  bool _reactionInFlight = false;
   final GlobalKey<_EngagementState> _engagementKey = GlobalKey();
 
   @override
@@ -70,46 +73,80 @@ class _PostCardState extends State<PostCard> {
   @override
   void didUpdateWidget(covariant PostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Reconcile when the feed's post changes materially; do not clobber local
-    // optimistic reactions while an RPC is in flight.
-    if (oldWidget.post.id != widget.post.id ||
-        oldWidget.post.reactionCount != widget.post.reactionCount ||
-        oldWidget.post.myReaction != widget.post.myReaction ||
-        oldWidget.post.commentCount != widget.post.commentCount ||
-        oldWidget.post.viewerHasSaved != widget.post.viewerHasSaved ||
-        oldWidget.post.caption != widget.post.caption ||
-        oldWidget.displayUrls.length != widget.displayUrls.length) {
+    if (oldWidget.post.id != widget.post.id) {
       _post = widget.post;
+      _saveBusy = false;
+      _reactionInFlight = false;
+      return;
+    }
+    if (!identical(oldWidget.post, widget.post)) {
+      var incoming = widget.post;
+      // A refresh can carry stale aggregates while an optimistic request is
+      // running. Merge the fresh non-reaction fields, but keep the local
+      // transition until ReactionButton reports its settled value.
+      if (_reactionInFlight) {
+        incoming = incoming.copyWith(
+          reactionCount: _post.reactionCount,
+          myReaction: _post.myReaction,
+          clearMyReaction: _post.myReaction == null,
+          reactionBreakdown: _post.reactionBreakdown,
+        );
+      }
+      if (_saveBusy) {
+        incoming = incoming.copyWith(
+          viewerHasSaved: _post.viewerHasSaved,
+        );
+      }
+      _post = incoming;
     }
   }
 
-  void _onReactionChanged(String? emoji, int count) {
+  void _applyReaction(String? emoji, int count) {
+    final previous = _post.myReaction;
+    final breakdown = Map<String, int>.from(_post.reactionBreakdown);
+    if (previous != emoji) {
+      if (previous != null) {
+        final oldCount = (breakdown[previous] ?? 1) - 1;
+        if (oldCount > 0) {
+          breakdown[previous] = oldCount;
+        } else {
+          breakdown.remove(previous);
+        }
+      }
+      if (emoji != null) {
+        breakdown[emoji] = (breakdown[emoji] ?? 0) + 1;
+      }
+    }
     setState(() {
       _post = _post.copyWith(
         reactionCount: count,
         myReaction: emoji,
         clearMyReaction: emoji == null,
+        reactionBreakdown: breakdown,
       );
     });
   }
 
+  void _onReactionChanged(String? emoji, int count) {
+    if (!mounted) return;
+    if (emoji != _post.myReaction) _reactionInFlight = true;
+    _applyReaction(emoji, count);
+  }
+
   void _onReactionSettled(String? emoji, int count) {
-    setState(() {
-      _post = _post.copyWith(
-        reactionCount: count,
-        myReaction: emoji,
-        clearMyReaction: emoji == null,
-      );
-    });
+    if (!mounted) return;
+    _applyReaction(emoji, count);
+    _reactionInFlight = false;
     widget.onReactionSettled?.call(_post);
   }
 
   Future<void> _toggleSave() async {
     if (_saveBusy) return;
     if (!ConnectionMonitor.isOnline.value) {
-      _snack("You're offline — saves will work when you're back.");
+      _snack("You're offline — reconnect to save posts.");
       return;
     }
+    final postId = _post.id;
     final next = !_post.viewerHasSaved;
     setState(() {
       _saveBusy = true;
@@ -117,18 +154,23 @@ class _PostCardState extends State<PostCard> {
     });
     widget.onSaveChanged?.call(next);
     try {
-      await PostsApi.toggleSave(_post.id, next);
+      await PostsApi.toggleSave(postId, next);
+      if (!mounted || _post.id != postId) return;
       _snack(next ? 'Saved to your bookmarks' : 'Removed from saved');
     } catch (e) {
+      if (!mounted || _post.id != postId) return;
       setState(() => _post = _post.copyWith(viewerHasSaved: !next));
       widget.onSaveChanged?.call(!next);
       _snack(friendlyErrorMessage(e, fallback: "Couldn't update bookmark."));
     } finally {
-      if (mounted) setState(() => _saveBusy = false);
+      if (mounted && _post.id == postId) {
+        setState(() => _saveBusy = false);
+      }
     }
   }
 
   void _snack(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );
@@ -173,6 +215,7 @@ class _PostCardState extends State<PostCard> {
               media: _post.media,
               displayUrls: widget.displayUrls,
               failed: widget.mediaFailed,
+              failedIndexes: widget.failedMediaIndexes,
               onDoubleTapLove: () => _reactLove(),
               onTap: widget.onOpenPost,
               semanticBase: 'Post by ${_post.author.label}',

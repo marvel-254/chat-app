@@ -72,6 +72,7 @@ abstract final class PostActionMenu {
                   if (ok != true || !context.mounted) return;
                   try {
                     await PostsApi.deletePost(post);
+                    if (!context.mounted) return;
                     onDeleted?.call();
                     if (!context.mounted) return;
                     _toast(context, 'Post deleted');
@@ -91,10 +92,15 @@ abstract final class PostActionMenu {
               label: isSaved ? 'Remove from saved' : 'Save post',
               onTap: () async {
                 Navigator.of(sheetContext).pop();
+                if (!ConnectionMonitor.isOnline.value) {
+                  _toast(context, "You're offline — reconnect to save posts.");
+                  return;
+                }
                 final next = !isSaved;
                 onSaveChanged?.call(next);
                 try {
                   await PostsApi.toggleSave(post.id, next);
+                  if (!context.mounted) return;
                   onChanged?.call();
                   if (!context.mounted) return;
                   _toast(context, next ? 'Saved' : 'Removed from saved');
@@ -167,6 +173,7 @@ abstract final class PostActionMenu {
                   Navigator.of(sheetContext).pop();
                   try {
                     await PostsApi.hidePost(post.id);
+                    if (!context.mounted) return;
                     onHidden?.call();
                     if (!context.mounted) return;
                     _toast(context, 'Post hidden');
@@ -203,6 +210,7 @@ abstract final class PostActionMenu {
                   try {
                     await Supa.blockUser(post.userId);
                     await PostsApi.hidePost(post.id);
+                    if (!context.mounted) return;
                     onHidden?.call();
                     if (!context.mounted) return;
                     _toast(context, 'User blocked');
@@ -261,6 +269,7 @@ abstract final class PostActionMenu {
         reason: choice,
       );
       await PostsApi.hidePost(post.id);
+      if (!context.mounted) return;
       onHidden?.call();
       if (!context.mounted) return;
       _toast(context, 'Report submitted. Thanks for keeping BRO safe.');

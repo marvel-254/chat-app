@@ -40,8 +40,8 @@ abstract final class PostsDraftStore {
       if (manifest == null) return null;
       final images = <Uint8List>[];
       final names = <String>[];
-      for (final blobId in manifest.blobIds) {
-        final bytes = await OfflineBlobStore.read(blobId);
+      for (var i = 0; i < manifest.blobIds.length; i++) {
+        final bytes = await OfflineBlobStore.read(manifest.blobIds[i]);
         if (bytes == null) {
           // A missing blob means a truncated draft: drop the whole draft rather
           // than restoring a post with missing photos.
@@ -49,7 +49,7 @@ abstract final class PostsDraftStore {
           return null;
         }
         images.add(bytes);
-        names.add('photo.jpg');
+        names.add(i < manifest.names.length ? manifest.names[i] : 'photo.jpg');
       }
       return PostsDraft(
         caption: manifest.caption,
@@ -102,9 +102,12 @@ abstract final class PostsDraftStore {
     if (me == null) return;
     final hasContent = caption.trim().isNotEmpty ||
         imageDescription.trim().isNotEmpty ||
-        images.isNotEmpty;
+        images.isNotEmpty ||
+        visibility != 'everyone';
     if (!hasContent) {
-      await clear();
+      // save() already holds the serialization lock. Calling clear() here
+      // would enqueue behind this same operation and deadlock the draft chain.
+      await _clear();
       return;
     }
     try {

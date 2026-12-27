@@ -52,6 +52,7 @@ class _PostShareSheetState extends State<PostShareSheet> {
   String get _link => PostsApi.shareLink(widget.post.id);
 
   void _snack(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
@@ -59,10 +60,9 @@ class _PostShareSheetState extends State<PostShareSheet> {
 
   Future<void> _copyLink() async {
     await Clipboard.setData(ClipboardData(text: _link));
-    if (mounted) {
-      Navigator.of(context).pop();
-      _snack('Post link copied');
-    }
+    if (!mounted) return;
+    _snack('Post link copied');
+    Navigator.of(context).pop();
   }
 
   Future<void> _nativeShare() async {
@@ -74,7 +74,10 @@ class _PostShareSheetState extends State<PostShareSheet> {
         ),
       );
     } catch (e) {
-      _snack(friendlyErrorMessage(e, fallback: "Couldn't share this post."));
+      if (mounted) {
+        _snack(friendlyErrorMessage(e,
+            fallback: "Couldn't share this post."));
+      }
     }
   }
 
@@ -94,8 +97,8 @@ class _PostShareSheetState extends State<PostShareSheet> {
         'Shared a post by ${widget.post.author.label}: $_link',
       );
       if (!mounted) return;
-      Navigator.of(context).pop();
       _snack('Sent to $label');
+      Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
       setState(() {

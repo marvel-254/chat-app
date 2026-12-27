@@ -135,4 +135,21 @@ void main() {
     expect(settledEmoji, isNull);
     expect(settledCount, 1); // 2 - 1
   });
+
+  testWidgets('a null server response does not leave an optimistic add',
+      (tester) async {
+    final r = await tapLoveAndCapture(
+      tester,
+      postId: 'p1',
+      initial: null,
+      count: 3,
+      setter: (postId, emoji) async => null,
+    );
+
+    expect(r.emoji, '❤️');
+    expect(r.count, 4);
+    expect(r.settledEmoji, isNull);
+    expect(r.settledCount, 3);
+    expect(tester.takeException(), isNull);
+  });
 }
