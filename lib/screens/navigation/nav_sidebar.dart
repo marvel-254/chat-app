@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../navigation/app_destinations.dart';
 import '../../navigation/navigation_controller.dart';
@@ -55,8 +56,8 @@ class _NavSidebarState extends State<NavSidebar> {
       child: BroGlassSurface(
         borderRadius: 0,
         borderWidth: 0,
-        enableBlur: false,
-        fallbackOpacity: 0.86,
+        enableBlur: true,
+        fallbackOpacity: 0.94,
         enableShadow: false,
         color: dark ? const Color(0xFF141821) : scheme.surface,
         child: DecoratedBox(
@@ -75,7 +76,7 @@ class _NavSidebarState extends State<NavSidebar> {
                         decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
                         child: Image.asset('assets/images/bro_logo.png', width: 28, height: 28,
                           gaplessPlayback: true,
-                          errorBuilder: (_, __, ___) => Icon(Icons.flash_on, color: scheme.primary, size: 22)),
+                          errorBuilder: (_, __, ___) => Icon(PhosphorIconsRegular.chats, color: scheme.primary, size: 22)),
                       ),
                       if (!compact) ...[
                         const SizedBox(width: 10),
@@ -95,7 +96,7 @@ class _NavSidebarState extends State<NavSidebar> {
                         mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
                         children: [
                           if (!compact) const SizedBox(width: 16),
-                          Icon(compact ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+                          Icon(compact ? PhosphorIconsRegular.caretRight : PhosphorIconsRegular.caretLeft,
                             size: 18, color: scheme.onSurfaceVariant),
                           if (!compact) ...[
                             const SizedBox(width: 8),
@@ -146,7 +147,7 @@ class _NavSidebarState extends State<NavSidebar> {
                   padding: EdgeInsets.all(compact ? 10 : 12),
                   child: Container(
                     padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 10, vertical: 8),
-                    decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                    decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.38),
                       borderRadius: BorderRadius.circular(10), border: Border.all(color: scheme.outline.withValues(alpha: 0.2))),
                     child: Row(
                       mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
@@ -189,7 +190,7 @@ class NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final color = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
     final iconWidget = BroNavIcon(selected ? selectedIcon : icon, size: 21, color: color);
     return Semantics(
       button: true,
@@ -210,9 +211,15 @@ class NavItem extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 12, vertical: compact ? 8 : 10),
                 constraints: const BoxConstraints(minHeight: 48),
                 decoration: BoxDecoration(
-                  color: selected ? scheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+                  color: selected
+                      ? scheme.primary.withValues(alpha: 0.90)
+                      : scheme.surface.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: selected ? scheme.primary.withValues(alpha: 0.28) : Colors.transparent),
+                  border: Border.all(
+                    color: selected
+                        ? scheme.primary.withValues(alpha: 0.42)
+                        : scheme.outline.withValues(alpha: 0.10),
+                  ),
                 ),
                 child: compact
                     ? Column(mainAxisSize: MainAxisSize.min, children: [

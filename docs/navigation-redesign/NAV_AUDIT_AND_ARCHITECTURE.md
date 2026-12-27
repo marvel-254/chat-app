@@ -1,4 +1,7 @@
 # BRO — Android Immersive Navigation & Icon System Redesign
+
+> Historical navigation audit. The current icon implementation uses native Phosphor Regular/Fill `IconData` through `BroNavIcon`; see `../chat-ui-redesign/icons/README.md` for the synchronized mapping.
+
 ## Phase 1: Existing Application Audit + Recommended Destination Architecture
 
 Date: 2026-12-21 · Branch: `feat/android-immersive-nav` · Base: `main` (c6aab9b)
@@ -101,7 +104,7 @@ Destination → badge mapping (new, live data, zero new backend work):
 
 | File | Role |
 |------|------|
-| `lib/widgets/bro_nav_icons.dart` | **New.** Custom vector icon language (Chats/Groups/Calls/Updates + Settings, outlined + filled), 24-grid, 1.7 stroke, `CustomPainter`-backed `BroNavIcon` (density-crisp, no new deps) |
+| `lib/widgets/bro_nav_icons.dart` | **Current:** Phosphor Regular/Fill `IconData` values rendered by native Flutter `Icon` through the compatibility `BroNavIcon` adapter; see `../chat-ui-redesign/icons/README.md` |
 | `lib/widgets/bro_glass_dock.dart` | **New.** Floating glass dock: 28px frosted `BackdropFilter`, 1px hairline, ambient shadow, spring sliding active pill, animated badges, press pop, haptic tick, keyboard-aware retreat, reduced-motion parity |
 | `lib/services/nav_badges.dart` | **New.** `NavBadges` (singleton + `forStreams` test factory) aggregates real unread/missed-call/invite counts from existing streams |
 | `lib/widgets/home_nav_bar.dart` | **Rewritten (same name, same API).** Now hosts `BroGlassDock` + live badges; `index` contract preserved |

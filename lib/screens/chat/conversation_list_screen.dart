@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:intl/intl.dart';
 import '../../ui/errors.dart';
 import '../../services/search_safety.dart';
@@ -19,6 +20,7 @@ import 'widgets/avatar.dart';
 import '../../widgets/status_ring_avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../widgets/desktop_workspace_shell.dart';
+import '../../widgets/bro_glass_surface.dart';
 import '../../widgets/recent_people_searches.dart';
 import '../../services/push_notifications.dart';
 import '../../ui/motion.dart';
@@ -41,7 +43,7 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined,
+            Icon(PhosphorIconsRegular.cloudSlash,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 size: 48),
             SizedBox(height: 12),
@@ -63,7 +65,7 @@ class _ErrorState extends StatelessWidget {
             SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: onRetry,
-              icon: Icon(Icons.refresh),
+              icon: Icon(PhosphorIconsRegular.arrowClockwise),
               label: Text('Try again'),
             ),
           ],
@@ -100,12 +102,12 @@ class ConversationListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final actions = <Widget>[
       IconButton(
-        icon: Icon(Icons.settings_outlined),
+        icon: Icon(PhosphorIconsRegular.slidersHorizontal),
         tooltip: 'Settings',
         onPressed: () => context.push('/settings'),
       ),
       IconButton(
-        icon: Icon(Icons.logout),
+        icon: Icon(PhosphorIconsRegular.signOut),
         tooltip: 'Sign out',
         onPressed: () => _signOutFromShell(context),
       ),
@@ -143,7 +145,7 @@ class ConversationListScreen extends StatelessWidget {
           // and the "/" shortcut, so we intentionally no longer call
           // focusSearch() here.
           onPressed: () => context.push('/suggest-friends'),
-          child: Icon(Icons.edit_outlined, size: 22),
+          child: Icon(PhosphorIconsRegular.pencilSimple, size: 22),
         ),
       );
     });
@@ -227,14 +229,14 @@ class _MessageRequestTile extends StatelessWidget {
                 IconButton(
                   tooltip: 'Decline',
                   onPressed: () => onDecline(),
-                  icon: Icon(Icons.close,
+                  icon: Icon(PhosphorIconsRegular.x,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       size: 20),
                 ),
                 IconButton(
                   tooltip: 'Accept',
                   onPressed: () => onAccept(),
-                  icon: Icon(Icons.check_circle_outline,
+                  icon: Icon(PhosphorIconsRegular.checkCircle,
                       color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
               ],
@@ -547,10 +549,18 @@ class ConversationListPaneState extends State<ConversationListPane> {
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
+    final content = Focus(
       focusNode: _listFocusNode,
       onKeyEvent: _onListKeyEvent,
       child: _buildSmallScreenLayout(context),
+    );
+    if (widget.embedded) return content;
+    return BroGlassSurface(
+      borderRadius: 20,
+      opacity: 0.52,
+      fallbackOpacity: 0.94,
+      enableShadow: false,
+      child: content,
     );
   }
 
@@ -730,14 +740,15 @@ class ConversationListPaneState extends State<ConversationListPane> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: PressScale(
         scaleFactor: 0.98,
-        child: ListTile(
-          leading: conversation != null
+        child: BroGlassStyles.conversationCard(
+          child: ListTile(
+            leading: conversation != null
               ? _conversationAvatar(context, conversation)
               : CircleAvatar(
                   backgroundColor:
                       Theme.of(context).colorScheme.surfaceContainerHighest,
                   child: Icon(
-                    Icons.chat_bubble_outline,
+                    PhosphorIconsRegular.chatCircle,
                     color: Theme.of(context).colorScheme.primary,
                     size: 20,
                   ),
@@ -786,6 +797,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
               NavigationController.openChat(context, conversationId);
             }
           },
+          ),
         ),
       ),
     );
@@ -802,7 +814,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.58),
                   borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
                   border: Border.all(
                     color: _searchFocusNode.hasFocus
@@ -838,7 +850,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                             .onSurfaceVariant
                             .withValues(alpha: 0.7),
                         fontSize: 14),
-                    prefixIcon: Icon(Icons.search_rounded,
+                    prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass,
                         color: Theme.of(context).colorScheme.primary, size: 22),
                     filled: false,
                     border: InputBorder.none,
@@ -846,7 +858,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         horizontal: 16, vertical: 13),
                     suffixIcon: _search.text.isNotEmpty
                         ? IconButton(
-                            icon: Icon(Icons.clear_rounded,
+                            icon: Icon(PhosphorIconsRegular.x,
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurfaceVariant,
@@ -898,7 +910,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                 ),
                               ),
                               SizedBox(width: 8),
-                              Icon(Icons.psychology_outlined,
+                              Icon(PhosphorIconsRegular.users,
                                   size: 13,
                                   color: Theme.of(context)
                                       .colorScheme
@@ -908,7 +920,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                               TextButton.icon(
                                 onPressed: () =>
                                     context.push('/suggest-friends'),
-                                icon: Icon(Icons.chevron_right,
+                                icon: Icon(PhosphorIconsRegular.caretRight,
                                     size: 16,
                                     color:
                                         Theme.of(context).colorScheme.primary),
@@ -970,7 +982,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       'Groups, status, voice & video calls, and social discovery — all in one app.',
                   actionLabel: 'Find people',
                   actionRoute: '/suggest-friends',
-                  icon: Icons.explore_outlined,
+                  icon: PhosphorIconsRegular.compass,
                 ),
               ),
             const SizedBox(height: 4),
@@ -1030,7 +1042,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.search_off_rounded,
+                              Icon(PhosphorIconsRegular.magnifyingGlass,
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSurfaceVariant,
@@ -1083,7 +1095,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                           .outline),
                                 ),
                                 child: Center(
-                                  child: Icon(Icons.forum_outlined,
+                                  child: Icon(PhosphorIconsRegular.chats,
                                       color:
                                           Theme.of(context).colorScheme.primary,
                                       size: 36),
@@ -1117,7 +1129,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                   foregroundColor:
                                       Theme.of(context).colorScheme.primary,
                                 ),
-                                icon: Icon(Icons.person_search_outlined,
+                                icon: Icon(PhosphorIconsRegular.userPlus,
                                     size: 18),
                                 label: Text('Find someone',
                                     style:
@@ -1151,8 +1163,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                     horizontal: 10, vertical: 3),
                                 child: PressScale(
                                   scaleFactor: 0.98,
-                                  child: ListTile(
-                                    leading: _conversationAvatar(context, conv),
+                                  child: BroGlassStyles.conversationCard(
+                                    child: ListTile(
+                                      leading: _conversationAvatar(context, conv),
                                     title: Row(
                                       children: [
                                         Expanded(
@@ -1325,7 +1338,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                             padding: const EdgeInsets.only(
                                                 bottom: 4),
                                             child: Icon(
-                                                Icons.lock_outline_rounded,
+                                                PhosphorIconsRegular.shieldCheck,
                                                 size: 15,
                                                 color: Theme.of(context)
                                                     .colorScheme
@@ -1335,7 +1348,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                           Padding(
                                             padding: const EdgeInsets.only(
                                                 bottom: 4),
-                                            child: Icon(Icons.call_missed,
+                                            child: Icon(PhosphorIconsRegular.phoneX,
                                                 size: 16,
                                                 color: Theme.of(context)
                                                     .colorScheme
@@ -1436,13 +1449,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                       ],
                                     ),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
                                     tileColor: unread
                                         ? Theme.of(context)
                                             .colorScheme
                                             .primary
-                                            .withValues(alpha: 0.04)
+                                            .withValues(alpha: 0.10)
                                         : Colors.transparent,
                                     contentPadding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 4),
@@ -1450,20 +1463,21 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                     hoverColor: Theme.of(context)
                                         .colorScheme
                                         .surfaceContainerHighest
-                                        .withValues(alpha: 0.7),
+                                        .withValues(alpha: 0.28),
                                     focusColor: Theme.of(context)
                                         .colorScheme
                                         .surfaceContainerHighest
-                                        .withValues(alpha: 0.7),
+                                        .withValues(alpha: 0.28),
                                     selected: widget.selectedId == conv.id,
                                     selectedTileColor: Theme.of(context)
                                         .colorScheme
                                         .primary
-                                        .withValues(alpha: 0.08),
-                                    onLongPress: conv.peerId != null
-                                        ? () => context
-                                            .push('/profile/${conv.peerId}')
-                                        : null,
+                                        .withValues(alpha: 0.18),
+                                      onLongPress: conv.peerId != null
+                                          ? () => context
+                                              .push('/profile/${conv.peerId}')
+                                          : null,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1568,7 +1582,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_rounded,
+          Icon(PhosphorIconsRegular.cloudSlash,
               color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
           SizedBox(width: 10),
           Expanded(
@@ -1612,7 +1626,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       .outline
                       .withValues(alpha: 0.3)),
             ),
-            child: Icon(Icons.person_search_rounded,
+            child: Icon(PhosphorIconsRegular.userPlus,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 size: 32),
           ),
@@ -1639,7 +1653,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
           SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onClear,
-            icon: Icon(Icons.clear_rounded, size: 18),
+            icon: Icon(PhosphorIconsRegular.x, size: 18),
             label: Text('Clear search',
                 style: TextStyle(fontWeight: FontWeight.w600)),
             style: OutlinedButton.styleFrom(
@@ -1672,16 +1686,8 @@ class ConversationListPaneState extends State<ConversationListPane> {
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: Theme.of(context)
-                  .colorScheme
-                  .outline
-                  .withValues(alpha: 0.25)),
-        ),
-        child: Material(
+        child: BroGlassStyles.conversationCard(
+          child: Material(
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -1800,7 +1806,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.chat_bubble_outline_rounded,
+                          Icon(PhosphorIconsRegular.chatCircle,
                               size: 16,
                               color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 6),
@@ -1819,6 +1825,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                 ],
               ),
             ),
+          ),
           ),
         ),
       ),
@@ -1924,7 +1931,7 @@ class _DetailEmptyState extends StatelessWidget {
                       Border.all(color: Theme.of(context).colorScheme.outline),
                 ),
                 child: Center(
-                  child: Icon(Icons.forum_outlined,
+                  child: Icon(PhosphorIconsRegular.chats,
                       color: Theme.of(context).colorScheme.primary, size: 44),
                 ),
               ),
@@ -1960,7 +1967,7 @@ class _DetailEmptyState extends StatelessWidget {
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     shape: const StadiumBorder(),
                   ),
-                  icon: Icon(Icons.person_search_outlined, size: 20),
+                  icon: Icon(PhosphorIconsRegular.userPlus, size: 20),
                   label: Text('Find people',
                       style: TextStyle(fontWeight: FontWeight.w600)),
                 ),

@@ -68,6 +68,7 @@ dependencies:
   pro_image_editor: ^13.5.0
   dartastic_opentelemetry: ^0.12.0
   cached_network_image: ^3.4.1
+  phosphor_flutter: ^2.1.0
 
 dev_dependencies:
   flutter_test:

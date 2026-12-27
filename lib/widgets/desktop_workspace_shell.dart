@@ -4,6 +4,7 @@ import '../navigation/navigation_controller.dart';
 import '../screens/navigation/nav_sidebar.dart';
 import '../ui/motion.dart';
 import 'bro_ambient_background.dart';
+import 'bro_glass_surface.dart';
 import 'responsive_app_shell.dart';
 
 /// Wide workspace: one navigation rail, an adaptive list, and detail pane.
@@ -44,19 +45,25 @@ class DesktopWorkspaceShell extends StatelessWidget {
             if (standalone) NavSidebar(compact: autoCompactRail, collapsible: true),
             SizedBox(
               width: listWidth,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.surface.withValues(alpha: 0.78),
-                  border: Border(right: BorderSide(color: scheme.outline.withValues(alpha: 0.35))),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (listTitle != null)
-                      WorkspaceHeader(title: listTitle!, subtitle: null, actions: listActions,
-                        horizontalPadding: 16, showNotifications: true),
-                    Expanded(child: listPane),
-                  ],
+              child: BroGlassSurface(
+                color: scheme.surface,
+                opacity: 0.58,
+                borderRadius: 0,
+                borderWidth: 0,
+                enableShadow: false,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(right: BorderSide(color: scheme.outline.withValues(alpha: 0.35))),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (listTitle != null)
+                        WorkspaceHeader(title: listTitle!, subtitle: null, actions: listActions,
+                          horizontalPadding: 16, showNotifications: true),
+                      Expanded(child: listPane),
+                    ],
+                  ),
                 ),
               ),
             ),

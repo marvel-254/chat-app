@@ -1,5 +1,7 @@
 # BRO — Floating Glass Dock Design Spec
 
+> Historical design spec. Current glass tokens and the Phosphor icon adapter are implemented in `lib/theme/app_colors.dart` and `lib/widgets/bro_nav_icons.dart`; see `../chat-ui-redesign/PROPOSAL.md` and `../chat-ui-redesign/icons/README.md`.
+
 ## 2.1 Visual design system
 
 Surface (dark-first, light-adaptive):

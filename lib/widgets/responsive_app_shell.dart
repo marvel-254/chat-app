@@ -79,7 +79,8 @@ class ResponsiveAppShell extends StatelessWidget {
               flexibleSpace: const BroGlassSurface(
                 borderRadius: 0,
                 borderWidth: 0,
-                blurSigma: 8,
+                blurSigma: 18,
+                opacity: 0.72,
                 enableShadow: false,
               ),
             ),
@@ -165,7 +166,8 @@ class WorkspaceHeader extends StatelessWidget {
       borderRadius: 0,
       borderWidth: 0,
       enableShadow: false,
-      blurSigma: 8,
+      blurSigma: 18,
+      opacity: 0.64,
       child: Container(
         constraints: const BoxConstraints(minHeight: 68),
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
@@ -181,7 +183,11 @@ class WorkspaceHeader extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    )),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis,

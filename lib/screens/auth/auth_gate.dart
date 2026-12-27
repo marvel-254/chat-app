@@ -81,7 +81,7 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 class _ProfileSetupRedirect extends StatefulWidget {
-  const _ProfileSetupRedirect({required this.onReady});
+  const _ProfileSetupRedirect({super.key, required this.onReady});
 
   final VoidCallback? onReady;
 

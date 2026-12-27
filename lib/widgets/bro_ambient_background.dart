@@ -64,7 +64,8 @@ class BroAmbientBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final low = performanceMode || lowPerformanceOf(context);
+    final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
+    final low = performanceMode || lowPerformanceOf(context) || highContrast;
     final reduced = reducedMotion || reduceMotionOf(context) ||
         AppearanceSettingsService.current.reduceMotion;
     final backdrop = _AmbientLayers(
@@ -125,6 +126,8 @@ class _AmbientLayers extends StatelessWidget {
     final cool = dark ? app_colors.BroAmbientTokens.atmosphericCool : const Color(0xFFCBD8E6);
     final charcoal = dark ? app_colors.BroAmbientTokens.atmosphericCharcoal : const Color(0xFFE5EAF1);
     final accent = dark ? app_colors.BroAmbientTokens.ambientLime : const Color(0xFF728A18);
+    final purple = dark ? app_colors.BroAmbientTokens.ambientPurple : const Color(0xFFC4B5FD);
+    final blue = dark ? app_colors.BroAmbientTokens.ambientBlue : const Color(0xFFBFDBFE);
 
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 800.0;
@@ -164,6 +167,38 @@ class _AmbientLayers extends StatelessWidget {
                       accent.withValues(alpha: 0),
                     ],
                     stops: const [0, 0.42, 1],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -glow * 0.38,
+              top: -glow * 0.42,
+              width: glow,
+              height: glow,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      purple.withValues(alpha: dark ? 0.20 : 0.16),
+                      purple.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: -glow * 0.42,
+              bottom: -glow * 0.38,
+              width: glow,
+              height: glow,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      blue.withValues(alpha: dark ? 0.18 : 0.14),
+                      blue.withValues(alpha: 0),
+                    ],
                   ),
                 ),
               ),

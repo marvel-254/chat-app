@@ -5,15 +5,15 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart' as app_colors;
 import 'bro_ambient_background.dart';
 
-/// Bounded glass for chrome and overlays, never for ordinary message content.
-/// The fallback is opaque, not invisible, when blur is disabled or unavailable.
+/// Bounded glass for chrome, cards, overlays, and composer surfaces.
+/// The fallback remains readable and opaque enough when blur is unavailable.
 class BroGlassSurface extends StatelessWidget {
   const BroGlassSurface({
     super.key,
     this.child,
     this.color,
     this.blurSigma = app_colors.BroAmbientTokens.glassBlur,
-    this.borderRadius = 20,
+    this.borderRadius = app_colors.BroAmbientTokens.glassRadius,
     this.borderWidth = 1,
     this.borderColor,
     this.borderOpacity = 1,
@@ -51,8 +51,10 @@ class BroGlassSurface extends StatelessWidget {
     final low = performanceMode || BroAmbientBackground.lowPerformanceOf(context);
     final blur = enableBlur && !low && !highContrast && blurSigma > 0;
     final base = color ?? (useThemeTint ? theme.colorScheme.surface : Colors.transparent);
+    // Keep the fallback readable without abandoning the glass treatment.
+    final readableFallback = fallbackOpacity.clamp(0.90, 1.0);
     final effectiveOpacity = !blur || highContrast
-        ? (highContrast ? 0.98 : fallbackOpacity.clamp(0.82, 1.0))
+        ? (highContrast ? 0.98 : readableFallback)
         : opacity.clamp(0.0, 1.0);
     final edge = borderColor ?? (dark ? Colors.white : Colors.black);
     final edgeOpacity = borderColor == null
@@ -62,6 +64,18 @@ class BroGlassSurface extends StatelessWidget {
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         color: base.withValues(alpha: effectiveOpacity),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(
+              alpha: highContrast
+                  ? 0.02
+                  : app_colors.BroAmbientTokens.glassHighlightOpacity,
+            ),
+            Colors.transparent,
+          ],
+        ),
         borderRadius: radius,
         border: borderWidth > 0
             ? Border.all(color: edge.withValues(alpha: edgeOpacity), width: borderWidth)
@@ -99,8 +113,8 @@ class BroGlassSurface extends StatelessWidget {
   }
 }
 
-/// Presets for opt-in glass chrome. Ordinary cards and chat bubbles remain
-/// opaque Material surfaces, as required for readability.
+/// Presets for the shared glass language. Low-performance mode automatically
+/// retains the translucent surface and readable fallback without blur.
 abstract final class BroGlassStyles {
   static BroGlassSurface navBar({double opacity = 0.78, BorderSide? border, Widget? child}) =>
       BroGlassSurface(
@@ -114,10 +128,10 @@ abstract final class BroGlassStyles {
   static BroGlassSurface overlay({Widget? child, double opacity = 0.82}) =>
       BroGlassSurface(opacity: opacity, child: child);
 
-  /// Compatibility preset: ordinary conversation cards stay opaque and unblurred.
-  static BroGlassSurface conversationCard({double opacity = 0.4,
+  /// Conversation cards use the same glass treatment as other surfaces.
+  static BroGlassSurface conversationCard({double opacity = 0.58,
     Color? backgroundColor, Widget? child}) => BroGlassSurface(
-      color: backgroundColor, opacity: opacity, enableBlur: false,
+      color: backgroundColor, opacity: opacity, borderRadius: 16,
       enableShadow: false, child: child);
 
   static BroGlassSurface profile({double opacity = 0.78, BorderSide? border, Widget? child}) =>
@@ -128,6 +142,7 @@ abstract final class BroGlassStyles {
         child: child,
       );
 
-  static BroGlassSurface messageInput({double opacity = 0.84, Widget? child}) =>
-      BroGlassSurface(opacity: opacity, enableShadow: false, child: child);
+  static BroGlassSurface messageInput({double opacity = 0.72, Widget? child}) =>
+      BroGlassSurface(opacity: opacity, borderRadius: 18,
+        enableShadow: false, child: child);
 }

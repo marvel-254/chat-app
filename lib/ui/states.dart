@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../services/connection_monitor.dart';
+import '../widgets/bro_glass_surface.dart';
 import 'motion.dart';
 
 /// Shared empty/loading/error skeleton widgets.
@@ -177,7 +179,7 @@ class AppErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined,
+            Icon(PhosphorIconsRegular.cloudSlash,
                 color: scheme.onSurface.withValues(alpha: 0.55), size: 48),
             const SizedBox(height: 12),
             Text(
@@ -205,7 +207,7 @@ class AppErrorState extends StatelessWidget {
               const SizedBox(height: 20),
               OutlinedButton.icon(
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(PhosphorIconsRegular.arrowClockwise),
                 label: const Text('Try again'),
               ),
             ],
@@ -540,7 +542,9 @@ class OfflineBanner extends StatelessWidget {
         return IgnorePointer(
           ignoring: online,
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
+            duration: reduceMotionOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 250),
             switchInCurve: Curves.easeOut,
             switchOutCurve: Curves.easeIn,
             child: online
@@ -548,9 +552,13 @@ class OfflineBanner extends StatelessWidget {
                 : SizedBox(
                     key: const ValueKey('offline-banner-visible'),
                     width: double.infinity,
-                    child: Material(
+                    child: BroGlassSurface(
                       color: scheme.errorContainer,
-                      elevation: 0,
+                      opacity: 0.82,
+                      fallbackOpacity: 0.94,
+                      borderRadius: 0,
+                      borderWidth: 0,
+                      enableShadow: false,
                       child: SafeArea(
                         top: true,
                         bottom: false,
@@ -561,13 +569,13 @@ class OfflineBanner extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.cloud_off,
+                                PhosphorIconsRegular.cloudSlash,
                                 size: 16,
                                 color: scheme.onErrorContainer,
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                "You're offline right now.",
+                                'Offline — messages will sync later.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,

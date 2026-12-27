@@ -438,6 +438,7 @@ class FriendSuggestion {
   final String username;
   final String? displayName;
   final String? avatarUrl;
+  final AvatarConfig? avatarConfig;
   final DateTime? lastSeenAt;
   final bool isOnline;
   final int mutualCount;
@@ -453,6 +454,7 @@ class FriendSuggestion {
     required this.username,
     this.displayName,
     this.avatarUrl,
+    this.avatarConfig,
     this.lastSeenAt,
     required this.isOnline,
     required this.mutualCount,
@@ -469,6 +471,7 @@ class FriendSuggestion {
         username: username,
         displayName: displayName,
         avatarUrl: avatarUrl,
+        avatarConfig: avatarConfig,
         lastSeenAt: lastSeenAt,
         isOnline: isOnline,
         mutualCount: mutualCount,
@@ -487,6 +490,9 @@ class FriendSuggestion {
       username: json['username'] as String,
       displayName: json['display_name'] as String?,
       avatarUrl: json['avatar_url'] as String?,
+      avatarConfig: json['avatar_config'] == null
+          ? null
+          : AvatarConfig.fromStorage(json['avatar_config']),
       lastSeenAt: json['last_seen_at'] == null
           ? null
           : DateTime.parse(json['last_seen_at'] as String),
