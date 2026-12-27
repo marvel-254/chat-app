@@ -35,6 +35,14 @@ void main() {
       expect(plan.maxBytes, StatusMediaPlan.videoMaxBytes);
     });
 
+    test('voice notes can explicitly disambiguate WebM audio', () {
+      final plan = StatusMediaPlan.forFilename('status-12.webm', kind: 'audio');
+      expect(plan.kind, 'audio');
+      expect(plan.contentType, 'audio/webm');
+      expect(plan.extension, '.webm');
+      expect(plan.maxBytes, StatusMediaPlan.audioMaxBytes);
+    });
+
     test('voice-note extensions map to audio MIME types with a 5 MB cap', () {
       expect(StatusMediaPlan.forFilename('note.m4a').contentType, 'audio/mp4');
       expect(StatusMediaPlan.forFilename('note.m4a').kind, 'audio');

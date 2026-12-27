@@ -22,6 +22,7 @@ try {
   await run(`
     create role anon;
     create role authenticated;
+    create role service_role;
     create schema auth;
     create schema storage;
     create table auth.users(id uuid primary key);
@@ -97,6 +98,8 @@ try {
   await run(read('../migrations/20270104000000_posts_upgrade.sql'));
   // Supabase grants table privileges to authenticated by default.
   await run(`grant all on all tables in schema public to authenticated;`);
+  await run(read('../migrations/20270129000001_posts_contract_hardening.sql'));
+  await run(read('../migrations/20270129000001_posts_contract_hardening.sql'));
 
   // Seed a public post owned by Alice with one image.
   await as(alice);
@@ -112,6 +115,27 @@ try {
   assert.equal(feed.length, 1);
   assert.equal(feed[0].is_following, false);
   assert.deepEqual(feed[0].reaction_breakdown, {});
+
+  // A caller cannot borrow another user's viewer identity. The public post is
+  // still visible with Bob's own id, but Alice's viewer state is never returned.
+  const spoofedFeed = await rows(
+    `select * from public.get_posts_feed('${alice}', 20)`,
+  );
+  assert.equal(spoofedFeed.length, 0);
+  const ownFeed = await rows(
+    `select * from public.get_posts_feed('${bob}', 20)`,
+  );
+  assert.equal(ownFeed.length, 1);
+  const helperSpoof = await rows(`
+    select public.posts_visible_to(p, '${alice}') as allowed
+    from public.posts p where p.id = '${postA}'
+  `);
+  assert.equal(helperSpoof[0].allowed, false);
+  const helperOwn = await rows(`
+    select public.posts_visible_to(p, '${bob}') as allowed
+    from public.posts p where p.id = '${postA}'
+  `);
+  assert.equal(helperOwn[0].allowed, true);
 
   // 2. Follow -> is_following true, 'following' mode returns the post.
   await run(`insert into public.user_follows values ('${bob}', '${alice}')`);
@@ -186,6 +210,12 @@ try {
   assert.equal(comments[0].my_reaction, '👏');
   assert.equal(comments[1].reply_to_content, 'First edited');
   assert.equal(comments[1].reply_to_username, 'bob');
+  const commentHelperSpoof = await rows(`
+    select public.post_comment_visible_to(cr, '${alice}') as allowed
+    from public.post_comment_reactions cr
+    where cr.comment_id = '${commentA}' and cr.user_id = '${bob}'
+  `);
+  assert.equal(commentHelperSpoof[0].allowed, false);
   const commentNotifs = await rows(`select * from public.bro_notification_events where kind = 'post_comment'`);
   assert.equal(commentNotifs.length, 1);
   assert.equal(commentNotifs[0].user_id, alice);
@@ -203,6 +233,60 @@ try {
   );
   assert.equal(next.length, 1);
   assert.equal(next[0].id, replyA);
+
+  // Every viewer-bound read rejects a mismatched p_viewer, while the normal
+  // client signature continues to work.
+  assert.equal(
+    (await rows(`select * from public.get_post('${postA}', '${alice}')`)).length,
+    0,
+  );
+  assert.equal(
+    (await rows(`select * from public.get_post('${postA}', '${bob}')`)).length,
+    1,
+  );
+  assert.equal(
+    (await rows(`select * from public.get_post_comments('${postA}', '${alice}', 30)`)).length,
+    0,
+  );
+  assert.equal(
+    (await rows(`select * from public.get_post_comments('${postA}', '${bob}', 30)`)).length,
+    2,
+  );
+  assert.equal(
+    (await rows(`select * from public.get_trending_posts('${alice}', 6)`)).length,
+    0,
+  );
+  assert.equal(
+    (await rows(`select * from public.get_trending_posts('${bob}', 6)`)).length,
+    1,
+  );
+
+  // Merge-duplicates save upsert is supported by the new UPDATE policy.
+  await run(`
+    insert into public.post_saves(post_id, user_id) values ('${postA}', '${bob}')
+    on conflict (post_id, user_id) do update
+      set post_id = excluded.post_id, user_id = excluded.user_id;
+  `);
+  assert.equal(
+    (await rows(`select * from public.get_saved_posts('${bob}', 20)`)).length,
+    1,
+  );
+  assert.equal(
+    (await rows(`select * from public.get_saved_posts('${alice}', 20)`)).length,
+    0,
+  );
+
+  // PUBLIC's default function execute grant and anonymous table grants are not
+  // left behind as a bypass around the authenticated RLS policies.
+  await run(`reset role; set role anon; select set_config('request.jwt.claim.sub','',false);`);
+  await assert.rejects(
+    () => rows(`select * from public.get_posts_feed('${alice}', 20)`),
+    /permission denied/,
+  );
+  await assert.rejects(
+    () => rows(`select * from public.posts`),
+    /permission denied/,
+  );
 
   console.log('bro_posts_upgrade: all migration & RLS assertions passed');
 } finally {
