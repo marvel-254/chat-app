@@ -26,6 +26,7 @@ jobs:
       - run: node supabase/tests/scheduled_and_search.mjs
       - run: node supabase/tests/chat_integrity.mjs
       - run: node supabase/tests/conversation_participants_rls.mjs
+      - run: node supabase/tests/message_requests.mjs
       - run: node supabase/tests/circle_invites.mjs
       - run: node supabase/tests/auth_guard_remediation.mjs
       - run: node supabase/tests/groups_replacement.mjs

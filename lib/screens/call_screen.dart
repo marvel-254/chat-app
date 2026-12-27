@@ -1245,12 +1245,7 @@ class _CallScreenState extends State<CallScreen>
   /// Send a quick reply message to the conversation.
   Future<void> _sendQuickReplyMessage(String text) async {
     try {
-      await Supa.client.from('messages').insert({
-        'conversation_id': widget.conversationId,
-        'sender_id': Supa.currentUser!.id,
-        'content': text,
-        'type': 'text',
-      });
+      await Supa.sendMessage(widget.conversationId, text);
     } catch (e) {
       debugPrint('Quick reply send failed: $e');
     }

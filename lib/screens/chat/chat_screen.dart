@@ -83,6 +83,8 @@ class _ChatScreenState extends State<ChatScreen> {
   ChatGroup? _group;
   Map<String, ChatGroupMember> _groupMembers = {};
   StreamSubscription<void>? _groupChangesSub;
+  StreamSubscription<Conversation?>? _requestChangesSub;
+  DateTime? _requestStreamUpdatedAt;
   bool _conversationLocked = false;
   bool _conversationUnlocked = false;
   bool _lockReady = false;
@@ -267,6 +269,10 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     Presence.focus(widget.initialPeer?.id);
     _loadPeer();
+    _requestChangesSub = Supa.watchConversation(widget.conversationId).listen(
+      _onConversationRequestChange,
+      onError: _onConversationRequestError,
+    );
     _loadChatBackground();
     _loadMessageExpiry();
     _loadDraft();
@@ -469,8 +475,22 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _startCall({required bool video}) {
+    if (_conversationShapeError != null) {
+      _unsupported(_conversationShapeError!);
+      return;
+    }
+    if (!_conversationShapeLoaded) {
+      _unsupported('The conversation is still loading. Try again in a moment.');
+      return;
+    }
     if (_group != null) {
       _unsupported('Calls are currently available in direct chats only.');
+      return;
+    }
+    if (!_canStartRequestCall) {
+      _unsupported(_requestStatus == 'declined'
+          ? 'This message request was declined.'
+          : 'Accept the message request before starting a call.');
       return;
     }
     final peer = _peer;
@@ -506,27 +526,190 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   bool _callsSupported = false;
+  bool _isTwoPersonDm = false;
+  bool _conversationShapeLoaded = false;
+  String? _conversationShapeError;
+  String? _requestStatus;
+  String? _requestDirection;
+  String? _requestStateError;
+  bool _requestStateLoaded = false;
+  bool _requestActionBusy = false;
+
+  bool get _isIncomingRequest =>
+      _requestStatus == 'pending' && _requestDirection == 'incoming';
+
+  bool get _isOutgoingRequest =>
+      _requestStatus == 'pending' && _requestDirection == 'outgoing';
+
+  bool get _canParticipateInRequest =>
+      _conversationShapeLoaded &&
+      _conversationShapeError == null &&
+      (_group != null ||
+          (_requestStatus == null ||
+              _requestStatus == 'accepted' ||
+              _isOutgoingRequest));
+
+  bool get _canStartRequestCall =>
+      _group == null &&
+      _isTwoPersonDm &&
+      _conversationShapeLoaded &&
+      _conversationShapeError == null &&
+      _requestStateLoaded &&
+      _requestStateError == null &&
+      (_requestStatus == null || _requestStatus == 'accepted');
+
+  void _onConversationRequestChange(Conversation? conversation) {
+    if (!mounted || _group != null) return;
+    final updatedAt = conversation?.updatedAt;
+    if (updatedAt == _requestStreamUpdatedAt &&
+        conversation?.requestStatus == _requestStatus &&
+        conversation?.requestDirection == _requestDirection) {
+      return;
+    }
+    _requestStreamUpdatedAt = updatedAt;
+    // A declined incoming request disappears from the conversation view. The
+    // RPC still has its state, so reload when the row vanishes as well.
+    if (conversation == null && !_requestStateLoaded) return;
+    unawaited(_loadRequestState());
+  }
+
+  void _onConversationRequestError(Object _) {
+    if (!mounted || _group != null) return;
+    setState(() {
+      _requestStateError = "Couldn't check this message request. Try again.";
+      _requestStateLoaded = true;
+      _callsSupported = false;
+    });
+  }
+
+  Future<void> _loadRequestState() async {
+    if (!mounted) return;
+    setState(() {
+      _requestStatus = null;
+      _requestDirection = null;
+      _requestStateError = null;
+      _requestStateLoaded = false;
+      _callsSupported = false;
+    });
+    try {
+      final state =
+          await Supa.getConversationRequestState(widget.conversationId);
+      if (!mounted) return;
+      setState(() {
+        _requestStatus = state['request_status'] as String?;
+        _requestDirection = state['request_direction'] as String?;
+        _requestStateError = null;
+        _requestStateLoaded = true;
+        _callsSupported = _isTwoPersonDm && _canStartRequestCall;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final missingRpc = e is PostgrestException &&
+          (e.code == 'PGRST202' ||
+              e.message.toLowerCase().contains('could not find the function'));
+      setState(() {
+        // During a rolling deploy, an older server has no request state and
+        // retains the legacy behavior. Other failures remain visible/retryable.
+        _requestStateError = missingRpc
+            ? null
+            : "Couldn't check this message request. Try again.";
+        _requestStateLoaded = true;
+      });
+    }
+  }
+
+  Future<void> _acceptRequest() async => _respondToRequest(accept: true);
+
+  Future<void> _declineRequest() async => _respondToRequest(accept: false);
+
+  Future<void> _respondToRequest({required bool accept}) async {
+    if (_requestActionBusy) return;
+    setState(() => _requestActionBusy = true);
+    try {
+      if (accept) {
+        await Supa.acceptMessageRequest(widget.conversationId);
+      } else {
+        await Supa.declineMessageRequest(widget.conversationId);
+      }
+      Supa.triggerConversationRefresh();
+      await _loadRequestState();
+    } catch (e) {
+      _unsupported(friendlyErrorMessage(e,
+          fallback: accept
+              ? "Couldn't accept that request. Please try again."
+              : "Couldn't decline that request. Please try again."));
+    } finally {
+      if (mounted) setState(() => _requestActionBusy = false);
+    }
+  }
+
+  Future<void> _retryDeclinedRequest() async {
+    final peerId = _peer?.id;
+    if (peerId == null || _requestActionBusy) return;
+    setState(() => _requestActionBusy = true);
+    try {
+      await Supa.getOrCreateDM(peerId);
+      Supa.triggerConversationRefresh();
+      await _loadRequestState();
+    } catch (e) {
+      _unsupported(friendlyErrorMessage(e,
+          fallback: "Couldn't retry that message request. Please try again."));
+    } finally {
+      if (mounted) setState(() => _requestActionBusy = false);
+    }
+  }
 
   Future<void> _loadPeer() async {
+    var shapeLoaded = false;
+    if (mounted) {
+      setState(() {
+        _conversationShapeLoaded = false;
+        _conversationShapeError = null;
+        _callsSupported = false;
+      });
+    } else {
+      _conversationShapeLoaded = false;
+      _conversationShapeError = null;
+    }
     try {
       final group = await Groups.getGroupForConversation(widget.conversationId);
       if (!mounted) return;
       if (group != null) {
         final members = await Groups.getGroupMembers(group.id);
         if (!mounted) return;
+        shapeLoaded = true;
         setState(() {
           _group = group;
           _groupMembers = {for (final m in members) m.userId: m};
           _peer = null;
+          _isTwoPersonDm = false;
+          _conversationShapeLoaded = true;
+          _conversationShapeError = null;
           _callsSupported = false;
+          _requestStatus = null;
+          _requestDirection = null;
+          _requestStateError = null;
+          _requestStateLoaded = true;
         });
         _groupChangesSub ??= Groups.watchGroupChanges(group.id).listen((_) {
           if (mounted) unawaited(_loadPeer());
         });
         return;
       }
+      // The conversation may have stopped being a group. Do not let the old
+      // group shape bypass the direct-message request gate on this reload.
+      _group = null;
+      _groupMembers = {};
+      _groupChangesSub?.cancel();
+      _groupChangesSub = null;
       final me = Supa.currentUser?.id;
-      if (me == null) return;
+      if (me == null) {
+        if (mounted) {
+          setState(() =>
+              _conversationShapeError = 'Sign in to open this conversation.');
+        }
+        return;
+      }
       final ids = await Supa.client
           .from('conversation_participants')
           .select('user_id')
@@ -536,7 +719,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted) return;
       final otherIds = (ids as List).cast<Map<String, dynamic>>();
       final uid = otherIds.firstOrNull?['user_id'] as String?;
-      bool isTwoPersonDm = otherIds.length == 1 && uid != null;
+      var isTwoPersonDm = otherIds.length == 1 && uid != null;
       if (isTwoPersonDm) {
         final circleRows = await Supa.client
             .from('conversation_participants_extra')
@@ -547,16 +730,44 @@ class _ChatScreenState extends State<ChatScreen> {
         if (!mounted) return;
         isTwoPersonDm = (circleRows as List).isEmpty;
       }
-      if (mounted && _callsSupported != isTwoPersonDm) {
-        setState(() => _callsSupported = isTwoPersonDm);
+      shapeLoaded = true;
+      setState(() {
+        _isTwoPersonDm = isTwoPersonDm;
+        _conversationShapeLoaded = true;
+        _conversationShapeError = null;
+      });
+      if (uid != null) {
+        Presence.focus(uid);
+        try {
+          final profile = await Supa.getProfile(uid);
+          if (mounted) {
+            setState(() => _peer = profile ?? _peer);
+          }
+        } catch (_) {
+          // The initial peer remains usable for rendering. A profile failure
+          // does not make an otherwise known conversation's composer unsafe.
+        }
       }
-      if (uid == null) return;
-      Presence.focus(uid);
-      final profile = await Supa.getProfile(uid);
-      if (mounted) {
-        setState(() => _peer = profile ?? _peer);
+    } catch (_) {
+      if (mounted && !shapeLoaded) {
+        setState(() {
+          _conversationShapeLoaded = false;
+          _conversationShapeError =
+              "Couldn't load this conversation. Try again.";
+          _callsSupported = false;
+        });
       }
-    } catch (_) {}
+    } finally {
+      if (mounted && _group == null) {
+        await _loadRequestState();
+        if (mounted) {
+          final canCall = _canStartRequestCall;
+          if (_callsSupported != canCall) {
+            setState(() => _callsSupported = canCall);
+          }
+        }
+      }
+    }
   }
 
   _MessageRow _messageRowFor(
@@ -609,6 +820,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     Supa.unsubscribeTyping(widget.conversationId);
     _groupChangesSub?.cancel();
+    unawaited(_requestChangesSub?.cancel());
     Presence.unfocus(_group == null ? _peer?.id : null);
     _ctrl.dispose();
     _scroll.removeListener(_onScroll);
@@ -667,6 +879,22 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _send() async {
+    if (!_conversationShapeLoaded || _conversationShapeError != null) {
+      _unsupported(_conversationShapeError ??
+          'The conversation is still loading. Please try again.');
+      return;
+    }
+    if (_group == null &&
+        (!_requestStateLoaded ||
+            _requestStateError != null ||
+            !_canParticipateInRequest)) {
+      _unsupported(_requestStatus == 'declined'
+          ? 'This message request was declined.'
+          : _isIncomingRequest
+              ? 'Accept the message request before replying.'
+              : 'The message request state is still loading.');
+      return;
+    }
     HapticFeedback.lightImpact();
     final draft = _ctrl.text;
     final content = draft.trim();
@@ -2556,6 +2784,68 @@ class _ChatScreenState extends State<ChatScreen> {
     ]);
   }
 
+  Widget _buildComposer() {
+    if (_conversationShapeError != null) {
+      return _MessageRequestNotice(
+        message: _conversationShapeError!,
+        onRetry: _loadPeer,
+      );
+    }
+    if (!_conversationShapeLoaded) {
+      return const _MessageRequestNotice(
+          message: 'Checking conversation…');
+    }
+    if (_group == null) {
+      if (_requestStateError != null) {
+        return _MessageRequestNotice(
+          message: _requestStateError!,
+          onRetry: _loadRequestState,
+        );
+      }
+      if (!_requestStateLoaded) {
+        return const _MessageRequestNotice(
+            message: 'Checking message request…');
+      }
+      if (_isIncomingRequest) {
+        return _MessageRequestNotice(
+          message:
+              '${_peer?.label ?? 'This person'} wants to start a conversation.',
+          onAccept: _acceptRequest,
+          onDecline: _declineRequest,
+          busy: _requestActionBusy,
+        );
+      }
+      if (_requestStatus == 'declined') {
+        return _MessageRequestNotice(
+          message: _requestDirection == 'outgoing' && _peer?.id != null
+              ? 'This message request was declined. You can send a new request.'
+              : 'This message request was declined.',
+          onRetry: _requestDirection == 'outgoing' && _peer?.id != null
+              ? _retryDeclinedRequest
+              : null,
+          busy: _requestActionBusy,
+        );
+      }
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_isOutgoingRequest)
+          const _MessageRequestNotice(
+              message: 'Request sent. You can send the first message.'),
+        _Composer(
+          focusNode: _focusNode,
+          controller: _ctrl,
+          onSend: _send,
+          onTypingChanged: _onTypingChanged,
+          onAttach: () => _showAttachSheet(context),
+          onVoice: () => _openVoiceNote(),
+          onEmoji: _showEmojiPicker,
+        ),
+      ],
+    );
+  }
+
   Widget _buildSmallScreenChat(BuildContext context) {
     return StreamBuilder<List<Message>>(
       stream: Supa.watchMessages(widget.conversationId),
@@ -2757,15 +3047,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 message: _replyTo!,
                 onCancel: () => setState(() => _replyTo = null),
               ),
-            _Composer(
-              focusNode: _focusNode,
-              controller: _ctrl,
-              onSend: _send,
-              onTypingChanged: _onTypingChanged,
-              onAttach: () => _showAttachSheet(context),
-              onVoice: () => _openVoiceNote(),
-              onEmoji: _showEmojiPicker,
-            ),
+            _buildComposer(),
           ],
         );
       },
@@ -2975,15 +3257,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 message: _replyTo!,
                 onCancel: () => setState(() => _replyTo = null),
               ),
-            _Composer(
-              focusNode: _focusNode,
-              controller: _ctrl,
-              onSend: _send,
-              onTypingChanged: _onTypingChanged,
-              onAttach: () => _showAttachSheet(context),
-              onVoice: () => _openVoiceNote(),
-              onEmoji: _showEmojiPicker,
-            ),
+            _buildComposer(),
           ],
         );
       },
@@ -2994,6 +3268,97 @@ class _ChatScreenState extends State<ChatScreen> {
         NavSidebar(compact: compactRail, collapsible: !compactRail),
         Expanded(child: content),
       ],
+    );
+  }
+}
+
+class _MessageRequestNotice extends StatelessWidget {
+  const _MessageRequestNotice({
+    required this.message,
+    this.onRetry,
+    this.onAccept,
+    this.onDecline,
+    this.busy = false,
+  });
+
+  final String message;
+  final Future<void> Function()? onRetry;
+  final Future<void> Function()? onAccept;
+  final Future<void> Function()? onDecline;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasActions = onRetry != null || onAccept != null || onDecline != null;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                onRetry != null ? Icons.error_outline : Icons.mail_outline,
+                color: onRetry != null ? scheme.error : scheme.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    color: onRetry != null ? scheme.error : scheme.onSurface,
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              if (busy) ...[
+                const SizedBox(width: 8),
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ],
+            ],
+          ),
+          if (hasActions) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (onDecline != null)
+                  TextButton(
+                    onPressed: busy ? null : () => onDecline!(),
+                    child: const Text('Decline'),
+                  ),
+                if (onAccept != null)
+                  FilledButton.tonal(
+                    onPressed: busy ? null : () => onAccept!(),
+                    child: const Text('Accept'),
+                  ),
+                if (onRetry != null)
+                  TextButton(
+                    onPressed: () => onRetry!(),
+                    child: const Text('Retry'),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -6374,11 +6739,16 @@ class _ForwardSheetState extends State<_ForwardSheet> {
     setState(() => _loading = true);
     try {
       final raw = await Supa.fetchConversationPreviews();
-      var conversations = raw
+      final all = Supa.conversationsFromRows(raw
           .whereType<Map<String, dynamic>>()
-          .map(Conversation.fromJson)
+          .where((r) => !(r['is_circle'] as bool? ?? false))
+          .toList());
+      var conversations = all
           .where((c) =>
               (c.peerId != null || c.isGroup) &&
+              !c.isIncomingMessageRequest &&
+              !c.isHiddenMessageRequest &&
+              c.requestStatus != 'declined' &&
               c.id != widget.sourceMessage.conversationId)
           .toList();
       if (query.isNotEmpty) {

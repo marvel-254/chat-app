@@ -137,6 +137,11 @@ class Conversation {
   final String? groupName;
   final String? groupAvatarPath;
 
+  /// Direct-message request state returned by the conversation RPC. `null`
+  /// means that this is a group or a legacy conversation without request state.
+  final String? requestStatus;
+  final String? requestDirection;
+
   /// Per-user state: this chat is hidden in the Archived section for the
   /// current account. Each participant has their own value.
   final bool isArchived;
@@ -160,7 +165,30 @@ class Conversation {
     this.groupName,
     this.groupAvatarPath,
     this.isArchived = false,
+    this.requestStatus,
+    this.requestDirection,
   });
+
+  bool get isIncomingMessageRequest =>
+      requestStatus == 'pending' && requestDirection == 'incoming';
+
+  bool get isOutgoingMessageRequest =>
+      requestStatus == 'pending' && requestDirection == 'outgoing';
+
+  /// Declined incoming requests are hidden only for their recipient.
+  bool get isHiddenMessageRequest =>
+      requestStatus == 'declined' && requestDirection == 'incoming';
+
+  /// The requester can send the first message, but the recipient must accept
+  /// before replying. Legacy conversations and groups remain unrestricted.
+  bool get canParticipateInMessages =>
+      isGroup ||
+      requestStatus == null ||
+      requestStatus == 'accepted' ||
+      isOutgoingMessageRequest;
+
+  bool get canStartCall =>
+      !isGroup && (requestStatus == null || requestStatus == 'accepted');
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
         id: json['id'] as String,
@@ -185,6 +213,8 @@ class Conversation {
         groupName: json['group_name'] as String?,
         groupAvatarPath: json['group_avatar_path'] as String?,
         isArchived: json['is_archived'] as bool? ?? false,
+        requestStatus: json['request_status'] as String?,
+        requestDirection: json['request_direction'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -207,6 +237,8 @@ class Conversation {
         'group_name': groupName,
         'group_avatar_path': groupAvatarPath,
         'is_archived': isArchived,
+        'request_status': requestStatus,
+        'request_direction': requestDirection,
       };
 
   /// The display name for the other participant, or the group name.

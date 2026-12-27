@@ -22,5 +22,11 @@ void main() {
       expect(MessageSafety.validateContent('read this: https://bit.ly/abc'),
           contains('unsafe'));
     });
+
+    test('validates the stored envelope independently of plaintext', () {
+      expect(MessageSafety.validateEnvelope('a' * 4001), isNull);
+      expect(MessageSafety.validateEnvelope('a' * 1000001),
+          contains('too large'));
+    });
   });
 }

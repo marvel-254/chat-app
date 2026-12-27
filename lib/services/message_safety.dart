@@ -20,6 +20,7 @@ class MessageSafety {
   static int _messageCountInWindow = 0;
   static const int _maxMessagesPerMinute = 30;
   static const int _maxMessageLength = 4000;
+  static const int _maxMessageEnvelopeLength = 1000000;
 
   static bool _checkRateLimit() {
     final now = DateTime.now();
@@ -78,6 +79,16 @@ class MessageSafety {
     return null;
   }
 
+  /// Validate the stored payload separately from its plaintext validation
+  /// input. Encrypted envelopes can be larger than the plaintext message while
+  /// remaining within the database's 1,000,000-character envelope limit.
+  static String? validateEnvelope(String content) {
+    if (content.runes.length > _maxMessageEnvelopeLength) {
+      return 'That message is too large to send.';
+    }
+    return null;
+  }
+
   /// Send a message with optional reply-to and expiry.
   /// Throws [StateError] if content fails validation.
   /// Messages are stored as server-readable plaintext rows.
@@ -94,6 +105,10 @@ class MessageSafety {
     final me = _currentUser;
     if (me == null || (expectedSenderId != null && me.id != expectedSenderId)) {
       throw StateError('The sender is no longer signed in.');
+    }
+    final envelopeError = validateEnvelope(content);
+    if (envelopeError != null) {
+      throw StateError(envelopeError);
     }
     final validationError = validateContent(validationContent ?? content);
     if (validationError != null) {
@@ -115,13 +130,9 @@ class MessageSafety {
 
     final res = await _client.from('messages').insert(insert).select().single();
 
-    // conversations.last_message_at is not on older schemas; a DB trigger
-    // now maintains it. Never fail the send if the bump 400s.
-    try {
-      await _client.from('conversations').update(
-          {'updated_at': now.toIso8601String()}).eq('id', conversationId);
-    } catch (_) {}
-
+    // Conversation activity is maintained by the database trigger. Avoid a
+    // second client write so request state and conversation settings have one
+    // authoritative write path.
     return Message.fromJson(res);
   }
 

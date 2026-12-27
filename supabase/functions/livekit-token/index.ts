@@ -64,7 +64,9 @@ Deno.serve(async (request) => {
 
     const { data: callData, error: callError } = await admin
       .from("call_sessions")
-      .select("id, caller_id, callee_id, video, status, expires_at, ended_at")
+      .select(
+        "id, conversation_id, caller_id, callee_id, video, status, expires_at, ended_at",
+      )
       .eq("id", body.callId)
       .maybeSingle();
     if (callError) return reply(500, { error: "Could not verify call" });
@@ -90,6 +92,36 @@ Deno.serve(async (request) => {
       (calleeBlocked.data?.length ?? 0) > 0
     ) {
       // Same generic response as "no such call": no existence signal.
+      return reply(403, { error: "Call unavailable" });
+    }
+
+    // A call id is not a capability by itself. Re-check the authoritative
+    // conversation shape and request state immediately before issuing media
+    // credentials, including for calls created before this migration.
+    const [directResult, requestResult, participantResult] = await Promise.all([
+      admin.rpc("is_direct_message_conversation", {
+        p_conversation_id: call.conversation_id,
+      }),
+      admin.from("dm_message_requests").select("status")
+        .eq("conversation_id", call.conversation_id)
+        .maybeSingle(),
+      admin.from("conversation_participants").select("user_id")
+        .eq("conversation_id", call.conversation_id)
+        .in("user_id", [call.caller_id, call.callee_id]),
+    ]);
+    if (directResult.error || requestResult.error || participantResult.error) {
+      return reply(500, { error: "Could not verify call" });
+    }
+    const participantIds = (participantResult.data ?? []).map((row) =>
+      row.user_id
+    );
+    if (
+      directResult.data !== true ||
+      (requestResult.data != null && requestResult.data.status !== "accepted") ||
+      participantIds.length !== 2 ||
+      !participantIds.includes(call.caller_id) ||
+      !participantIds.includes(call.callee_id)
+    ) {
       return reply(403, { error: "Call unavailable" });
     }
 

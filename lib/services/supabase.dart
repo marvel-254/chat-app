@@ -1446,6 +1446,26 @@ class Supa {
     final existing = await client
         .rpc('get_or_create_dm', params: {'my_id': me, 'other_id': otherUid});
     final convId = existing as String;
+    String? requestStatus;
+    String? requestDirection;
+
+    try {
+      final state = await getConversationRequestState(convId);
+      requestStatus = state['request_status'] as String?;
+      requestDirection = state['request_direction'] as String?;
+    } catch (e) {
+      final missingRpc = e is PostgrestException &&
+          (e.code == 'PGRST202' ||
+              e.message.toLowerCase().contains('could not find the function'));
+      if (!missingRpc) {
+        // An unexpected failure must not turn an unknown request into a legacy
+        // conversation with send/call privileges. The DM row is already
+        // persisted; retrying getOrCreateDM will return it safely.
+        _logUnexpected('getOrCreateDM request state', e);
+        rethrow;
+      }
+      // A missing RPC is the expected pre-migration fallback.
+    }
 
     try {
       final myProfile = await getProfile(me);
@@ -1462,73 +1482,76 @@ class Supa {
     }
 
     return Conversation(
-        id: convId, createdAt: DateTime.now(), updatedAt: DateTime.now());
+      id: convId,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      peerId: otherUid,
+      requestStatus: requestStatus,
+      requestDirection: requestDirection,
+    );
   }
 
-  // Message Requests — "contacts" means we already share a conversation.
-  // There is no `contacts` table; privacy uses shares_conversation() the same way.
+  /// Returns the authoritative request state for a conversation. RPC table
+  /// functions normally return a one-element list; accept a map as well for
+  /// PostgREST configurations that unwrap scalar results.
+  static Future<Map<String, dynamic>> getConversationRequestState(
+      String conversationId) async {
+    final dynamic result = await client.rpc('get_conversation_request_state',
+        params: {'p_conversation_id': conversationId});
+    final dynamic row = result is List
+        ? (result.isEmpty ? null : result.first)
+        : result;
+    if (row is! Map) {
+      throw StateError('Conversation request state was not returned');
+    }
+    return Map<String, dynamic>.from(row);
+  }
+
+  /// Compatibility helper for older callers. Contact status now means an
+  /// accepted/shared conversation, never merely the existence of a pending DM.
+  @Deprecated('Use getConversationRequestState for request-aware UI.')
   static Future<bool> areContacts(String userId1, String userId2) async {
     if (userId1 == userId2) return true;
+    final me = currentUser?.id;
+    if (me == null || userId1 != me) return false;
     try {
-      final mine = await client
-          .from('conversation_participants')
-          .select('conversation_id')
-          .eq('user_id', userId1);
-      final ids = (mine as List)
-          .map((row) => row['conversation_id'] as String)
-          .toList();
-      if (ids.isEmpty) return false;
-      final theirs = await client
-          .from('conversation_participants')
-          .select('conversation_id')
-          .eq('user_id', userId2)
-          .inFilter('conversation_id', ids)
-          .limit(1);
-      return (theirs as List).isNotEmpty;
+      final result = await client.rpc('shares_conversation',
+          params: {'a': userId1, 'b': userId2});
+      return result == true;
     } catch (_) {
       return false;
     }
   }
 
+  @Deprecated('Requests are persisted by the server; no contact row is needed.')
   static Future<void> addContact(String contactId) async {
-    // Accepting a request already shares a conversation row; nothing to upsert.
-    // contactId is kept so callers (acceptMessageRequest) stay unchanged.
     assert(contactId.isNotEmpty);
   }
 
-  static Future<List<Map<String, dynamic>>> _messageRequests() async {
-    final me = currentUser?.id;
-    if (me == null) return [];
-    final rows = await fetchConversationRows();
-    final requests = <Map<String, dynamic>>[];
-    for (final r in rows) {
-      final peerId = r['peer_id'] as String?;
-      if (peerId != null && !await areContacts(me, peerId)) {
-        requests.add(r);
-      }
-    }
-    return requests;
-  }
-
-  static Stream<List<Map<String, dynamic>>> watchMessageRequests() async* {
-    yield await _messageRequests();
-    yield* Stream.periodic(const Duration(seconds: 30))
-        .asyncMap((_) => _messageRequests());
-  }
-
   static Future<void> acceptMessageRequest(
-      String conversationId, String peerId) async {
-    await addContact(peerId);
+      String conversationId, [String? _peerId]) async {
+    await client.rpc('accept_message_request',
+        params: {'p_conversation_id': conversationId});
+    triggerConversationRefresh();
   }
 
   static Future<void> declineMessageRequest(String conversationId) async {
-    final me = currentUser?.id;
-    if (me == null) return;
-    await client
-        .from('conversation_participants')
-        .delete()
-        .eq('conversation_id', conversationId)
-        .eq('user_id', me);
+    await client.rpc('decline_message_request',
+        params: {'p_conversation_id': conversationId});
+    triggerConversationRefresh();
+  }
+
+  static Stream<List<Map<String, dynamic>>> watchMessageRequests() {
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return const Stream<List<Map<String, dynamic>>>.empty();
+    return _watchAllConversations(uid).map((conversations) => [
+          for (final conversation
+              in conversations.where((c) => c.isIncomingMessageRequest))
+            <String, dynamic>{
+              ...conversation.toJson(),
+              'conversation_id': conversation.id,
+            },
+        ]);
   }
 
   static Future<List<Map<String, dynamic>>> fetchConversationRows() async {
@@ -1598,6 +1621,8 @@ class Supa {
               groupName: r['group_name'] as String?,
               groupAvatarPath: r['group_avatar_path'] as String?,
               isArchived: r['is_archived'] as bool? ?? false,
+              requestStatus: r['request_status'] as String?,
+              requestDirection: r['request_direction'] as String?,
             ))
         .toList());
   }
@@ -1613,38 +1638,24 @@ class Supa {
     _convRefreshController.add(null);
   }
 
-  // For backward compatibility
+  /// Fetch all rows, including incoming requests, for the shared realtime
+  /// stream. Normal conversation consumers use [fetchConversations] below.
+  static Future<List<Conversation>> fetchAllConversations() async {
+    final rows = await fetchConversationRows();
+    final formatted = formatConversationPreviews(rows);
+    return conversationsFromRows(formatted
+        .whereType<Map<String, dynamic>>()
+        .where((r) => !(r['is_circle'] as bool? ?? false))
+        .toList());
+  }
+
+  // For backward compatibility. Incoming pending requests have their own
+  // section; outgoing pending requests remain visible with their state.
   static Future<List<Conversation>> fetchConversations() async {
-    // Parse the union result into separate lists
-    final dynamic result = await fetchConversationPreviews();
-    if (result is List) {
-      return sortConversationsByRecent(result
-          .whereType<Map<String, dynamic>>()
-          .where((r) => !(r['is_circle'] as bool? ?? false))
-          .map((r) => Conversation(
-                id: r['conversation_id'] as String,
-                createdAt: DateTime.parse(r['created_at'] as String),
-                updatedAt: DateTime.parse(r['updated_at'] as String),
-                peerId: r['peer_id'] as String?,
-                peerUsername: r['peer_username'] as String?,
-                peerDisplayName: r['peer_display_name'] as String?,
-                peerAvatarUrl: r['peer_avatar_url'] as String?,
-                lastMessage: r['last_message'] as String?,
-                lastMessageAt: r['last_message_at'] == null
-                    ? null
-                    : DateTime.parse(r['last_message_at'] as String),
-                unreadCount: (r['unread_count'] as num?)?.toInt() ?? 0,
-                isLocked: (r['is_locked'] as bool?) ?? false,
-                missedCallCount: (r['missed_call_count'] as num?)?.toInt() ?? 0,
-                isGroup: r['is_group'] as bool? ?? false,
-                groupId: r['group_id'] as String?,
-                groupName: r['group_name'] as String?,
-                groupAvatarPath: r['group_avatar_path'] as String?,
-                isArchived: r['is_archived'] as bool? ?? false,
-              ))
-          .toList());
-    }
-    return [];
+    final all = await fetchAllConversations();
+    return all
+        .where((c) => !c.isIncomingMessageRequest && !c.isHiddenMessageRequest)
+        .toList();
   }
 
   // ===== Conversation list actions (archive / delete for me) =====
@@ -1688,10 +1699,30 @@ class Supa {
       // attaching a user-less channel.
       return const Stream<List<Conversation>>.empty();
     }
-    return _conversationStreamCache
-        .getOrCreate(uid, _buildConversationsStream)
-        .stream;
+    return _watchAllConversations(uid).map((conversations) => conversations
+        .where((c) => !c.isIncomingMessageRequest && !c.isHiddenMessageRequest)
+        .toList());
   }
+
+  /// Watches one conversation without hiding incoming requests. The open chat
+  /// uses this to refresh its composer when another device accepts or declines.
+  static Stream<Conversation?> watchConversation(String conversationId) {
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return const Stream<Conversation?>.empty();
+    return _watchAllConversations(uid).map((conversations) {
+      for (final conversation in conversations) {
+        if (conversation.id == conversationId) return conversation;
+      }
+      return null;
+    });
+  }
+
+  /// Raw shared stream used by both normal chats and the request section.
+  /// Keeping one upstream avoids duplicate realtime channels and pollers.
+  static Stream<List<Conversation>> _watchAllConversations(String uid) =>
+      _conversationStreamCache
+          .getOrCreate(uid, _buildConversationsStream)
+          .stream;
 
   /// Builds (but does not cache) the live conversation stream for [uid].
   /// Used as the first listener's upstream; subsequent listeners reuse it.
@@ -1708,7 +1739,7 @@ class Supa {
       if (controller.isClosed) return;
       final cacheUserId = client.auth.currentUser?.id;
       try {
-        final value = await fetchConversations();
+        final value = await fetchAllConversations();
         if (cacheUserId != null && client.auth.currentUser?.id == cacheUserId) {
           unawaited(LocalCache.saveConversations(cacheUserId, value));
         }
@@ -2217,11 +2248,12 @@ class Supa {
       }
     }
 
-    await client.from('conversations').update({
-      'message_expiry': expiry == null || expiry == Duration.zero
+    await client.rpc('set_conversation_message_expiry', params: {
+      'p_conversation_id': conversationId,
+      'p_message_expiry': expiry == null || expiry == Duration.zero
           ? '0 seconds'
           : '${expiry.inSeconds} seconds',
-    }).eq('id', conversationId);
+    });
   }
 
   static Future<Duration?> getMessageExpiry(String conversationId) async {
@@ -2256,13 +2288,10 @@ class Supa {
   static Future<void> saveDraft(String conversationId, String text) async {
     final me = currentUser;
     if (me == null) return;
-    // Drafts only update an existing participation row. Inserting a row here
-    // is forbidden by RLS and produced recurring 42501 errors in production.
-    await client
-        .from('conversation_participants')
-        .update({'draft': text.isEmpty ? null : text})
-        .eq('conversation_id', conversationId)
-        .eq('user_id', me.id);
+    await client.rpc('set_conversation_draft', params: {
+      'p_conversation_id': conversationId,
+      'p_draft': text.isEmpty ? null : text,
+    });
   }
 
   /// Load the saved draft for the current user in a conversation.

@@ -30,6 +30,7 @@ function call(
 ): CallSessionAuthorizationRow {
   return {
     id: callId,
+    conversation_id: "20000000-0000-4000-8000-000000000010",
     caller_id: caller,
     callee_id: callee,
     video: true,
