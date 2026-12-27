@@ -142,6 +142,19 @@ class LocalCache {
     await saveDraft(userId, conversationId, '');
   }
 
+  /// Clears a sent draft only when it still contains the delivered text. A
+  /// newer draft typed while the message was in flight must be preserved.
+  static Future<void> clearDraftIfMatches(
+    String userId,
+    String conversationId,
+    String text,
+  ) async {
+    final current = await loadDraft(userId, conversationId);
+    if (current != null && current.trim() == text.trim()) {
+      await clearDraft(userId, conversationId);
+    }
+  }
+
   static Future<void> clearUser(String userId) async {
     try {
       final prefs = await SharedPreferences.getInstance();

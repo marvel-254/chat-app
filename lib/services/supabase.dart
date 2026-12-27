@@ -23,6 +23,7 @@ import 'block_report.dart' as block_report;
 import 'social_connections.dart';
 import 'legacy_message_codec.dart';
 import 'local_cache.dart';
+import 'cached_read_fallback.dart';
 
 /// Represents the result of an operation that can succeed with a value or fail with an error.
 sealed class Result<T> {
@@ -1578,10 +1579,16 @@ class Supa {
           }
           return [];
         } catch (fb) {
-          final fbMsg = fb.toString().toLowerCase();
-          if (!fbMsg.contains('not found') && !fbMsg.contains('pgrst202')) {
+          final missingRpc = fb is PostgrestException &&
+              (fb.code == 'PGRST202' ||
+                  fb.message.toLowerCase().contains('not found') ||
+                  fb.message.toLowerCase().contains('pgrst202'));
+          if (!missingRpc) {
+            // An empty successful response is meaningful; a network or server
+            // failure is not. Let the stream emit its account-scoped cache.
             Sentry.captureException(Exception(
                 'fetchConversationRows fallback also failed: $fb'));
+            rethrow;
           }
           return [];
         }
@@ -1741,18 +1748,36 @@ class Supa {
     StreamSubscription<void>? poll;
     RealtimeChannel? channel;
     var listeners = 0;
+    var hasFreshConversations = false;
 
     Future<void> refresh() async {
       if (controller.isClosed) return;
-      final cacheUserId = client.auth.currentUser?.id;
+      // This stream belongs to [uid]. Never use the currently signed-in user
+      // here: an old realtime callback must not write or emit under a new
+      // account after a session switch.
+      final cacheUserId = uid;
       try {
+        if (client.auth.currentUser?.id != cacheUserId) return;
         final value = await fetchAllConversations();
-        if (cacheUserId != null && client.auth.currentUser?.id == cacheUserId) {
-          unawaited(LocalCache.saveConversations(cacheUserId, value));
-        }
+        if (client.auth.currentUser?.id != cacheUserId) return;
+        unawaited(LocalCache.saveConversations(cacheUserId, value));
+        hasFreshConversations = true;
         if (!controller.isClosed) controller.add(value);
       } catch (e) {
-        if (!controller.isClosed) controller.addError(e);
+        final emitted = await CachedReadFallback.emit<Conversation>(
+          () => LocalCache.loadConversations(cacheUserId),
+          onCached: (cached) {
+            if (!hasFreshConversations && !controller.isClosed) {
+              controller.add(cached);
+            }
+          },
+          isActive: () =>
+              !controller.isClosed &&
+              client.auth.currentUser?.id == cacheUserId,
+        );
+        final isActive = !controller.isClosed &&
+            client.auth.currentUser?.id == cacheUserId;
+        if (!emitted && isActive) controller.addError(e);
       }
     }
 
@@ -1762,11 +1787,16 @@ class Supa {
       listeners++;
       if (listeners == 1) {
         triggers = _convRefreshController.stream.listen((_) => schedule());
-        unawaited(LocalCache.loadConversations(uid).then((cached) {
-          if (!controller.isClosed && cached != null && cached.isNotEmpty) {
-            controller.add(cached);
-          }
-        }));
+        unawaited(CachedReadFallback.emit<Conversation>(
+          () => LocalCache.loadConversations(uid),
+          onCached: (cached) {
+            if (!hasFreshConversations && !controller.isClosed) {
+              controller.add(cached);
+            }
+          },
+          isActive: () =>
+              !controller.isClosed && client.auth.currentUser?.id == uid,
+        ));
         try {
           RealtimeChannel built = client.channel('bro-conversations-$uid');
           for (final table in const <String>[
@@ -1819,11 +1849,14 @@ class Supa {
   }
 
   // Messages
-  /// Cache of broadcast controllers per conversation so that repeated
-  /// [watchMessages] calls for the same conversation share one underlying
-  /// Supabase stream subscription and do not hit "already listened to".
+  /// Broadcast controllers are scoped by both account and conversation. The
+  /// account component prevents a stream from a previous session being reused
+  /// after an account switch, even when sign-out was not explicitly called.
   static final _messageStreams = <String, StreamController<List<Message>>>{};
   static final _messageRefreshHandlers = <String, Future<void> Function()>{};
+
+  static String _messageStreamKey(String userId, String conversationId) =>
+      '$userId|$conversationId';
 
   /// Shared per-user conversation streams.
   ///
@@ -1851,35 +1884,78 @@ class Supa {
   /// Force an immediate refetch of an active conversation stream. Used when
   /// connectivity returns so missed messages arrive even if Realtime dropped.
   static Future<void> refreshMessages(String conversationId) async {
-    final handler = _messageRefreshHandlers[conversationId];
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+    final handler =
+        _messageRefreshHandlers[_messageStreamKey(userId, conversationId)];
     if (handler == null) return;
     await handler();
   }
 
+  /// Refreshes every message stream currently owned by the active account.
+  /// This lets the app-level reconnect coordinator update open chats even when
+  /// their individual screens are not initiating a retry.
+  static Future<void> refreshActiveMessages() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+    final prefix = '$userId|';
+    final handlers = _messageRefreshHandlers.entries
+        .where((entry) => entry.key.startsWith(prefix))
+        .map((entry) => entry.value)
+        .toList();
+    await Future.wait(handlers.map((handler) => handler()));
+  }
+
   static Stream<List<Message>> watchMessages(String conversationId) {
-    final controller = _messageStreams.putIfAbsent(conversationId, () {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return const Stream<List<Message>>.empty();
+    final String accountId = userId;
+    final key = _messageStreamKey(accountId, conversationId);
+    final controller = _messageStreams.putIfAbsent(key, () {
       final controller = StreamController<List<Message>>.broadcast();
-      _initMessageController(controller, conversationId);
+      _initMessageController(
+        controller,
+        conversationId,
+        userId: accountId,
+        streamKey: key,
+      );
       return controller;
     });
     return controller.stream;
   }
 
   /// Initializes a [controller] for [conversationId] with Supabase stream
-  /// subscriptions. Called once per conversation.
+  /// subscriptions. Called once per account/conversation pair.
   static void _initMessageController(
     StreamController<List<Message>> controller,
-    String conversationId,
-  ) {
+    String conversationId, {
+    required String userId,
+    required String streamKey,
+  }) {
+    var hasFreshMessages = false;
+    Future<bool> emitCached() => CachedReadFallback.emit<Message>(
+          () => LocalCache.loadMessages(userId, conversationId),
+          onCached: (cached) {
+            if (!hasFreshMessages && !controller.isClosed) {
+              controller.add(cached);
+            }
+          },
+          isActive: () =>
+              !controller.isClosed && client.auth.currentUser?.id == userId,
+        );
+
     Future<void> enrichAndEmit(
       List<Map<String, dynamic>> rows, {
       String? cacheUserId,
       bool allowDedupe = true,
     }) async {
       if (controller.isClosed) return;
+      if (cacheUserId != null && client.auth.currentUser?.id != cacheUserId) {
+        return;
+      }
       try {
         if (allowDedupe) {
-          final lastRows = _messageLastRows[conversationId];
+          final lastRows = _messageLastRows[streamKey];
           if (lastRows != null && messagesRowsEqual(lastRows, rows)) {
             // Same rows as last time: nothing to re-enrich or re-emit. This is
             // the common case when a subscription re-delivers a stable window.
@@ -1948,17 +2024,27 @@ class Supa {
           unawaited(
               LocalCache.saveMessages(cacheUserId, conversationId, enriched));
         }
+        // Enrichment performs several awaits; the session may have changed
+        // while those requests were in flight.
+        if (cacheUserId != null && client.auth.currentUser?.id != cacheUserId) {
+          return;
+        }
+        hasFreshMessages = true;
         if (!controller.isClosed) controller.add(enriched);
         if (allowDedupe) {
-          _messageLastRows[conversationId] = rows;
+          _messageLastRows[streamKey] = rows;
         }
       } catch (e) {
-        if (!controller.isClosed) controller.addError(e);
+        final emitted = cacheUserId != null ? await emitCached() : false;
+        final isActive = !controller.isClosed &&
+            (cacheUserId == null ||
+                client.auth.currentUser?.id == cacheUserId);
+        if (!emitted && isActive) controller.addError(e);
       }
     }
 
     Future<void> fetchAndEmit({bool force = true}) async {
-      final cacheUserId = client.auth.currentUser?.id;
+      if (client.auth.currentUser?.id != userId) return;
       try {
         final rows = await client
             .from('messages')
@@ -1966,13 +2052,14 @@ class Supa {
             .eq('conversation_id', conversationId)
             .order('created_at', ascending: true);
         await enrichAndEmit(rows,
-            cacheUserId: cacheUserId, allowDedupe: !force);
+            cacheUserId: userId, allowDedupe: !force);
       } catch (e) {
-        if (!controller.isClosed) controller.addError(e);
+        final emitted = await emitCached();
+        final isActive = !controller.isClosed &&
+            client.auth.currentUser?.id == userId;
+        if (!emitted && isActive) controller.addError(e);
       }
     }
-
-    _messageRefreshHandlers[conversationId] = fetchAndEmit;
 
     StreamSubscription? messagesSub;
     StreamSubscription? readsSub;
@@ -1983,8 +2070,9 @@ class Supa {
 
     controller.onListen = () {
       listeners++;
+      _messageRefreshHandlers[streamKey] = fetchAndEmit;
       if (listeners == 1) {
-        final cacheUserId = client.auth.currentUser?.id;
+        hasFreshMessages = false;
         final messagesStream = client
             .from('messages')
             .stream(primaryKey: ['id'])
@@ -1996,22 +2084,18 @@ class Supa {
             .from('message_reads')
             .stream(primaryKey: ['message_id', 'user_id'])
             .asBroadcastStream();
-        if (cacheUserId != null) {
-          unawaited(LocalCache.loadMessages(cacheUserId, conversationId)
-              .then((cached) {
-            if (!controller.isClosed && cached != null && cached.isNotEmpty) {
-              controller.add(cached);
-            }
-          }));
-        }
+        unawaited(emitCached());
         // Initial load + messages stream
         messagesSub = messagesStream.listen(
           (rows) => enrichAndEmit(
             rows,
-            cacheUserId: client.auth.currentUser?.id,
+            cacheUserId: userId,
           ),
-          onError: (e) {
-            if (!controller.isClosed) controller.addError(e);
+          onError: (e) async {
+            final emitted = await emitCached();
+            final isActive = !controller.isClosed &&
+                client.auth.currentUser?.id == userId;
+            if (!emitted && isActive) controller.addError(e);
           },
         );
         // Re-enrich when any read receipt changes (triggers re-fetch of messages)
@@ -2034,6 +2118,7 @@ class Supa {
     controller.onCancel = () {
       listeners--;
       if (listeners == 0) {
+        _messageRefreshHandlers.remove(streamKey);
         unawaited(messagesSub?.cancel());
         unawaited(readsSub?.cancel());
         messagesSub = null;
@@ -2312,6 +2397,18 @@ class Supa {
         .eq('user_id', me.id)
         .maybeSingle();
     return row?['draft'] as String?;
+  }
+
+  /// Clears a cloud draft only if it still matches the message just delivered.
+  /// This avoids erasing text typed while an offline message was syncing.
+  static Future<void> clearDraftIfMatches(
+    String conversationId,
+    String text,
+  ) async {
+    final current = await loadDraft(conversationId);
+    if (current != null && current.trim() == text.trim()) {
+      await saveDraft(conversationId, '');
+    }
   }
 
   // Realtime typing broadcast on the conversation's private channel.
