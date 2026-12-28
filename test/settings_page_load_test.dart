@@ -98,7 +98,7 @@ void main() {
       MaterialApp(
         home: ChatsSettingsScreen(
           loadProfile: () async => _chatProfile(
-            defaultMessageExpiry: const Duration(days: 1),
+            defaultMessageExpiry: const Duration(hours: 48),
             chatBackground: 'ocean',
           ),
         ),
@@ -107,14 +107,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    final dropdown = tester.widget<DropdownButtonFormField<Duration?>>(
-      find.byType(DropdownButtonFormField<Duration?>),
-    );
-    expect(dropdown.initialValue, const Duration(days: 1));
-    expect(
-      dropdown.items!.map((item) => item.value),
-      contains(const Duration(days: 1)),
-    );
+    expect(find.text('2 days'), findsOneWidget);
     expect(find.text('Ocean'), findsOneWidget);
     expect(find.text('Could not load your chat settings'), findsNothing);
     expect(tester.takeException(), isNull);
