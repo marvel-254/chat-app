@@ -158,15 +158,17 @@ Future<String> postAuthDestination(String fallback) async {
   return required ? '/profile-setup' : fallback;
 }
 
-/// Update the status after a screen-level profile read.
+/// Update the status after a screen-level profile read for [uid].
 ///
-/// This also invalidates older requests and records the account that produced
-/// the value, keeping the cache metadata aligned with the notifier.
-void setProfileSetupStatus(bool? required) {
+/// This invalidates older requests. The value is cached for the live account
+/// only when [uid] is still authenticated; an injected screen user ID must not
+/// seed the cache for a different session.
+void setProfileSetupStatus(String uid, bool? required) {
   _profileSetupRevision += 1;
   _profileSetupRefresh = null;
   _profileSetupRefreshUserId = null;
-  _profileSetupStatusUserId = currentAuthenticatedUserId();
+  _profileSetupStatusUserId =
+      currentAuthenticatedUserId() == uid ? uid : null;
   profileSetupRequired.value = required;
 }
 
