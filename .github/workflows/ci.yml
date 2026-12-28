@@ -55,17 +55,10 @@ jobs:
           if [[ "$result" != 0 ]]; then
             if [[ "$CHECK" == test ]]; then
               awk '
-                /\[E\]/ {
+                /\[E\]|Test failed:|Expected:|Actual:|Which:|FlutterError|setState\(\)|Exception|Error:|overflowed/ {
                   if (details != "") details = details " || ";
                   details = details $0;
-                  capture = 1;
-                  next;
                 }
-                capture && /Expected:|Actual:|Test failed:|Which:/ {
-                  details = details " | " $0;
-                  next;
-                }
-                /^[0-9][0-9]:[0-9][0-9]/ { capture = 0; }
                 END {
                   if (details != "") {
                     gsub(/%/, "%25", details);
