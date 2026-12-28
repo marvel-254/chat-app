@@ -95,19 +95,20 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
-  <script src="js/app-splash.js" defer></script>
+  <script src="js/service-worker-registration.js"></script>
   <script>
-    // Register PWA service worker for offline caching.
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('service-worker.js').then(function (reg) {
-          console.log('BRO service worker registered:', reg.scope);
-        }).catch(function (err) {
-          console.warn('BRO service worker registration failed:', err);
-        });
+    // Register before Flutter's asynchronous bootstrap so a returning browser
+    // replaces Flutter's legacy cleanup worker first. The helper uses the base
+    // href, so deep links keep the same /app/ worker scope.
+    if (window.registerBroServiceWorker) {
+      window.registerBroServiceWorker(document.baseURI).then(function (reg) {
+        if (reg) console.log('BRO service worker registered:', reg.scope);
+      }).catch(function (err) {
+        console.warn('BRO service worker registration failed:', err);
       });
     }
   </script>
+  <script src="flutter_bootstrap.js" async></script>
+  <script src="js/app-splash.js" defer></script>
 </body>
 </html>

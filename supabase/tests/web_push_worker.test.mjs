@@ -3,14 +3,14 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const script = readFileSync(new URL('../../web/service-worker.js', import.meta.url), 'utf8');
+const scriptTemplate = readFileSync(new URL('../../web/service-worker.js', import.meta.url), 'utf8');
 const id = '5bb13d21-611a-4693-8618-a308434174a3';
 const scope = 'https://bro.example/chat-app/app/';
 
-function worker(existing, appVersion = 'dev') {
+function worker(existing, appVersion = 'dev', buildId = appVersion) {
   const listeners = {}, shown = [], navigation = [];
   const openedCaches = [], deletedCaches = [];
-  const currentCache = `bro-pwa-${appVersion}`;
+  const currentCache = `bro-pwa-${buildId}`;
   let handler;
   const self = {
     BRO_APP_VERSION: appVersion,
@@ -40,7 +40,7 @@ function worker(existing, appVersion = 'dev') {
       return true;
     },
   };
-  vm.runInNewContext(script, { self, caches, URL, URLSearchParams, importScripts: () => {
+  vm.runInNewContext(scriptTemplate.replaceAll('__BRO_BUILD_ID__', buildId), { self, caches, URL, URLSearchParams, importScripts: () => {
     self.BRO_FIREBASE_CONFIG = {};
   }, firebase: { initializeApp() {}, messaging: () => ({ onBackgroundMessage(fn) { handler = fn; } }) } });
   const data = { kind: 'missed_call', call_id: id, recipient_user_id: id, conversation_id: id,
@@ -73,6 +73,18 @@ test('bad, unknown and expired push payloads do not display', async () => {
   await handler({ data: { ...data, kind: 'invitation' } });
   await handler({ data: { ...data, expires_at: '2020-01-01' } });
   assert.equal(shown.length, 0);
+});
+
+test('deployment ID changes the cache even when the display version is unchanged', async () => {
+  const first = worker(false, '2.0.7+1', 'commit-a');
+  const second = worker(false, '2.0.7+1', 'commit-b');
+  for (const { listeners } of [first, second]) {
+    let task;
+    listeners.install({ waitUntil(promise) { task = promise; } });
+    await task;
+  }
+  assert.deepEqual(first.openedCaches, ['bro-pwa-commit-a']);
+  assert.deepEqual(second.openedCaches, ['bro-pwa-commit-b']);
 });
 
 test('release version creates a new cache and activation removes older BRO caches', async () => {
