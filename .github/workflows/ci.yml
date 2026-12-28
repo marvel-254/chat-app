@@ -62,23 +62,11 @@ jobs:
                   "Onboarding", "Login", "Auth", "Welcome", "Survey",
                   "TextButton", "Text(", "Padding", "Container", "SizedBox",
                   "Semantics", "InkWell", "package:bro_chat")
-          dump = 0
-          for index, line in enumerate(lines):
-              if "BRO OVERFLOW RENDER TREE" not in line:
-                  continue
-              dump += 1
-              section = []
-              for following in lines[index + 1:]:
-                  if "BRO OVERFLOW RENDER TREE" in following:
-                      break
-                  section.append(following)
-              hits = [i for i, item in enumerate(section)
-                      if "OVERFLOWED" in item or "overflowed by" in item]
-              context = []
-              for hit in hits[:2]:
-                  context.extend(section[max(0, hit - 5):hit + 36])
-              context = [item for item in context
-                         if any(key in item for key in keys)]
+          hits = [i for i, line in enumerate(lines) if "OVERFLOWED" in line]
+          if not hits:
+              hits = [i for i, line in enumerate(lines) if "RenderFlex#" in line]
+          for dump, hit in enumerate(hits[:6], 1):
+              context = lines[max(0, hit - 12):hit + 50]
               message = " | ".join(context)[:3500]
               message = message.replace("%", "%25").replace("\\r", "")
               print("::error::Overflow render tree " + str(dump) + ": " + message)
