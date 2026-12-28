@@ -64,10 +64,13 @@ class _ThrowingSharedPreferencesStore extends InMemorySharedPreferencesStore {
 Future<void> _walkThroughPages(WidgetTester tester) async {
   await tester.tap(find.text('Next'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
+  _dumpCaughtException(tester);
   await tester.tap(find.text('Next'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
+  _dumpCaughtException(tester);
   await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
+  _dumpCaughtException(tester);
 }
 
 void main() {
@@ -216,6 +219,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    _dumpCaughtException(tester);
 
     expect(find.text('For the people who feel like home.'), findsOneWidget);
     await _walkThroughPages(tester);
