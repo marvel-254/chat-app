@@ -6,7 +6,7 @@ import sys
 path = sys.argv[1]
 names = {}
 errors = {}
-failures = []
+failures = set()
 
 with open(path, encoding="utf-8", errors="replace") as stream:
     for line in stream:
@@ -14,19 +14,25 @@ with open(path, encoding="utf-8", errors="replace") as stream:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
+        event_type = event.get("type")
         test_id = event.get("testID")
-        if event.get("type") == "start":
+        if event_type == "testStart":
+            test = event.get("test") or {}
+            names[test.get("id")] = test.get("name", str(test.get("id")))
+        elif event_type == "start":
             names[test_id] = event.get("name", str(test_id))
-        elif event.get("type") == "error":
+        elif event_type == "error":
             errors.setdefault(test_id, []).append(
                 str(event.get("error") or "Test error")
             )
             if event.get("stackTrace"):
                 errors[test_id].append(str(event["stackTrace"]))
-        elif event.get("type") == "done" and event.get("result") == "failure":
-            failures.append(test_id)
+            failures.add(test_id)
+        elif event_type == "testDone" or event_type == "done":
+            if event.get("result") == "failure":
+                failures.add(test_id)
 
-for test_id in failures:
+for test_id in sorted(failures, key=lambda value: str(value)):
     name = names.get(test_id, str(test_id))
     details = "\n".join(errors.get(test_id, [])) or "No error event was emitted"
     details = " | ".join(details.splitlines())
