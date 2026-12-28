@@ -58,11 +58,13 @@ jobs:
               python3 -c '
           import sys
           lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
-          context = []
-          for index, line in enumerate(lines):
-            if "overflowed by" in line:
-              context.extend(lines[max(0, index - 2):index + 81])
-          message = " | ".join(context)
+          keys = ("RenderFlex", "overflowing widget", "Which:", "which:",
+                  "Row", "Column", "Flex", "onboarding_", "login_screen",
+                  "auth_controls", "welcome_hero", "SurveyOption", "Text(",
+                  "Padding(", "Container(", "InkWell", "Semantics(",
+                  "SizedBox(", "Expanded(", "package:bro_chat")
+          context = [line for line in lines if any(key in line for key in keys)]
+          message = " | ".join(context)[-3500:]
           message = message.replace("%", "%25").replace("\\r", "")
           print("::error::Overflow context: " + message)
           ' "$RUNNER_TEMP/flutter-$CHECK.txt"
