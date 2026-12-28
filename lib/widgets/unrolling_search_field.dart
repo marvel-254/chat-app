@@ -99,7 +99,7 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
     final expanded = _focusNode.hasFocus || widget.controller.text.isNotEmpty;
     final radius = expanded ? 18.0 : 14.0;
 
-    return AnimatedContainer(
+    final field = AnimatedContainer(
       duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
       curve: reduced ? Curves.linear : Curves.easeOutCubic,
       height: expanded ? 54 : 48,
@@ -198,6 +198,14 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
           ),
         ),
       ),
+    );
+    return Listener(
+      onPointerDown: (_) {
+        if (widget.enabled && !_focusNode.hasFocus) {
+          _focusNode.requestFocus();
+        }
+      },
+      child: field,
     );
   }
 }

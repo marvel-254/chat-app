@@ -92,6 +92,15 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
     _progress.value = 0;
   }
 
+  void _release() {
+    if (_busy || !_holding) return;
+    if (_progress.value >= 1) {
+      _confirm();
+    } else {
+      _cancel();
+    }
+  }
+
   Future<void> _confirm() async {
     if (!widget.enabled || _busy) return;
     setState(() {
@@ -144,7 +153,7 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: widget.enabled ? (_) => _start() : null,
-          onTapUp: widget.enabled ? (_) => _cancel() : null,
+          onTapUp: widget.enabled ? (_) => _release() : null,
           onTapCancel: widget.enabled ? _cancel : null,
           onHorizontalDragStart: widget.enabled ? (_) => _cancel() : null,
           onVerticalDragStart: widget.enabled ? (_) => _cancel() : null,
@@ -252,7 +261,10 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
         ),
       ),
     );
-    return content;
+    return Listener(
+      onPointerDown: (_) => _start(),
+      child: content,
+    );
   }
 }
 
