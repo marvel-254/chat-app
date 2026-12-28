@@ -54,18 +54,18 @@ jobs:
           result=${PIPESTATUS[0]}
           if [[ "$result" != 0 ]]; then
             if [[ "$CHECK" == test ]]; then
-              # Temporary diagnostics: include the widget stack around overflows.
-              awk '
-                /overflowed by/ {
-                  print "::error::Overflow context:";
-                  for (i = 0; i < 60; i++) {
-                    if ((getline line) <= 0) break;
-                    gsub(/%/, "%25", line);
-                    gsub(/\r/, "", line);
-                    print "::error::" line;
-                  }
-                }
-              ' "$RUNNER_TEMP/flutter-$CHECK.txt"
+              # Temporary diagnostics: one annotation with overflow context.
+              python3 -c '
+          import sys
+          lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          context = []
+          for index, line in enumerate(lines):
+            if "overflowed by" in line:
+              context.extend(lines[max(0, index - 2):index + 81])
+          message = " | ".join(context)
+          message = message.replace("%", "%25").replace("\\r", "")
+          print("::error::Overflow context: " + message)
+          ' "$RUNNER_TEMP/flutter-$CHECK.txt"
             fi
             if [[ "$CHECK" == test ]]; then
               awk '
