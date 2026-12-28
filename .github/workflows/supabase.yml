@@ -66,7 +66,7 @@ jobs:
           MIGRATION_LIST="$RUNNER_TEMP/migration-list.json"
           MIGRATION_LIST_ERROR="$RUNNER_TEMP/migration-list-error.txt"
           if ! supabase migration list --remote="$SUPABASE_PROJECT_REF" --output-format json >"$MIGRATION_LIST" 2>"$MIGRATION_LIST_ERROR"; then
-            echo "::error::Supabase migration list failed: $(cat "$MIGRATION_LIST_ERROR")"
+            sed 's/^/::error::/' "$MIGRATION_LIST_ERROR"
             exit 1
           fi
           PENDING_LIST="$RUNNER_TEMP/migration-pending.txt"
