@@ -54,6 +54,20 @@ jobs:
           result=${PIPESTATUS[0]}
           if [[ "$result" != 0 ]]; then
             if [[ "$CHECK" == test ]]; then
+              # Temporary diagnostics: include the widget stack around overflows.
+              awk '
+                /overflowed by/ {
+                  print "::error::Overflow context:";
+                  for (i = 0; i < 60; i++) {
+                    if ((getline line) <= 0) break;
+                    gsub(/%/, "%25", line);
+                    gsub(/\r/, "", line);
+                    print "::error::" line;
+                  }
+                }
+              ' "$RUNNER_TEMP/flutter-$CHECK.txt"
+            fi
+            if [[ "$CHECK" == test ]]; then
               awk '
                 /\[E\]|Test failed:|Expected:|Actual:|Which:|FlutterError|setState\(\)|overflowed/ {
                   if (details != "") details = details " || ";
