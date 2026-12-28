@@ -62,10 +62,17 @@ jobs:
           # Install Supabase CLI
           npm install --prefix "/tmp/supabase-cli" --no-save --ignore-scripts supabase@3.2.0
           export PATH="/tmp/supabase-cli/node_modules/.bin:$PATH"
+          LINK_LOG="$RUNNER_TEMP/supabase-link.log"
+          if ! supabase link --project-ref="$SUPABASE_PROJECT_REF" --agent=no >"$LINK_LOG" 2>&1; then
+            echo "::error::supabase link failed; see the CLI error below"
+            sed 's/^/::error::/' "$LINK_LOG"
+            exit 1
+          fi
+          echo "Supabase project linked for the IPv4 pooler fallback"
           # Get migration diff (CLI 3.2.0: --output-format json, --remote=<ref>)
           MIGRATION_LIST="$RUNNER_TEMP/migration-list.json"
           MIGRATION_LIST_ERROR="$RUNNER_TEMP/migration-list-error.txt"
-          if ! supabase migration list --remote="$SUPABASE_PROJECT_REF" --output-format json >"$MIGRATION_LIST" 2>"$MIGRATION_LIST_ERROR"; then
+          if ! supabase migration list --remote --output-format json >"$MIGRATION_LIST" 2>"$MIGRATION_LIST_ERROR"; then
             echo "::error::Supabase migration list stdout:"
             sed 's/^/::error::/' "$MIGRATION_LIST"
             echo "::error::Supabase migration list stderr:"
@@ -78,7 +85,7 @@ jobs:
           # Temporary PR-only preflight: never apply migrations from this branch.
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             DRY_RUN_LOG="$RUNNER_TEMP/supabase-db-push-dry-run.log"
-            if ! supabase db push --remote="$SUPABASE_PROJECT_REF" --include-all --skip-vault --dry-run --agent=no >"$DRY_RUN_LOG" 2>&1; then
+            if ! supabase db push --remote --include-all --skip-vault --dry-run --agent=no >"$DRY_RUN_LOG" 2>&1; then
               sed 's/^/::error::/' "$DRY_RUN_LOG"
               exit 1
             fi
