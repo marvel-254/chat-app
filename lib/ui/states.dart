@@ -327,6 +327,53 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   }
 }
 
+/// Crossfades a shape-matched skeleton into its loaded content.
+///
+/// Both sides stay mounted during the transition, so a list does not jump to a
+/// different height while the first real rows arrive. Reduced-motion mode uses
+/// an immediate swap while preserving the same layout.
+class SkeletonHandoff extends StatelessWidget {
+  const SkeletonHandoff({
+    super.key,
+    required this.loading,
+    required this.skeleton,
+    required this.child,
+    this.duration = const Duration(milliseconds: 240),
+  });
+
+  final bool loading;
+  final Widget skeleton;
+  final Widget child;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: reduceMotionOf(context) ? Duration.zero : duration,
+      switchInCurve: MotionTokens.entranceEasing,
+      switchOutCurve: MotionTokens.exitEasing,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.center,
+        children: <Widget>[...previous, if (current != null) current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.025),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey<bool>(loading),
+        child: loading ? skeleton : child,
+      ),
+    );
+  }
+}
+
 /// Simple list skeleton: circular avatars with two placeholder text bars.
 class ListSkeleton extends StatelessWidget {
   /// Creates a list skeleton with the given semantic description.

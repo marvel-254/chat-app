@@ -130,6 +130,11 @@ abstract final class BroAmbientTokens {
   static const double glassRadius = 18;
   static const double glassBorderOpacity = 0.14;
   static const double glassHighlightOpacity = 0.07;
+  static const double desktopGlassOpacity = 0.56;
+  static const double desktopGlassBlur = 28;
+  static const double desktopGlassHighlightOpacity = 0.11;
+  static const double desktopGlassBorderOpacity = 0.20;
+  static const double desktopGlassShadowIntensity = 0.38;
   static const double dockBlur = 18;
   static const double dockRadius = 24;
   static const double dockHeight = 68;

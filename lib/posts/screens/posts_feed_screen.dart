@@ -343,11 +343,11 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
           const OfflineBanner(),
           _TabBar(tab: _tab, onChanged: _selectTab),
           Expanded(
-            child: Builder(
-              builder: (context) {
-                if (_loading && _posts.isEmpty) {
-                  return const _FeedSkeleton();
-                }
+            child: SkeletonHandoff(
+              loading: _loading && _posts.isEmpty,
+              skeleton: const _FeedSkeleton(),
+              child: Builder(
+                builder: (context) {
                 if (_error != null && _posts.isEmpty) {
                   return AppErrorState(
                     title: "Posts didn't load",
@@ -397,7 +397,8 @@ class _PostsFeedScreenState extends State<PostsFeedScreen> {
                     onSaveChanged: _onSaveChanged,
                   ),
                 );
-              },
+                },
+              ),
             ),
           ),
         ],
@@ -670,7 +671,7 @@ class _FeedList extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: ListView.separated(
           controller: controller,
-          physics: const AlwaysScrollableScrollPhysics(),
+          physics: elasticScrollPhysics(context),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           itemCount: posts.length + 1,
           separatorBuilder: (_, __) => const SizedBox(height: 2),

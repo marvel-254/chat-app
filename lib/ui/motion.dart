@@ -415,6 +415,42 @@ class AnimatedSlideItem extends StatefulWidget {
   State<AnimatedSlideItem> createState() => _AnimatedSlideItemState();
 }
 
+/// Springy overscroll used by feeds and pull-to-refresh lists.
+///
+/// [BouncingScrollPhysics] supplies the drag boundary behavior; this variant
+/// uses a softer, lower-damping spring for a visible elastic settle. The helper
+/// below removes the spring entirely when reduced motion is requested.
+class ElasticScrollPhysics extends BouncingScrollPhysics {
+  const ElasticScrollPhysics({super.parent});
+
+  @override
+  ElasticScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return ElasticScrollPhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  SpringDescription get spring => const SpringDescription(
+        mass: 0.72,
+        stiffness: 170,
+        damping: 12,
+      );
+}
+
+/// Returns the appropriate physics for a scrollable surface.
+ScrollPhysics elasticScrollPhysics(
+  BuildContext context, {
+  bool alwaysScrollable = true,
+}) {
+  if (reduceMotionOf(context)) {
+    return alwaysScrollable
+        ? const AlwaysScrollableScrollPhysics()
+        : const ScrollPhysics();
+  }
+  return ElasticScrollPhysics(
+    parent: alwaysScrollable ? const AlwaysScrollableScrollPhysics() : null,
+  );
+}
+
 class _AnimatedSlideItemState extends State<AnimatedSlideItem>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;

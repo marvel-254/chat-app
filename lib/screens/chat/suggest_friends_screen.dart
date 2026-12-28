@@ -10,7 +10,7 @@ import '../../ui/motion.dart';
 import 'widgets/avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../widgets/recent_people_searches.dart';
-import '../../theme/app_colors.dart' as app_colors;
+import '../../widgets/unrolling_search_field.dart';
 import '../../navigation/navigation_controller.dart';
 
 class SuggestFriendsScreen extends StatefulWidget {
@@ -48,6 +48,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
   bool _searchLoading = false;
   List<FriendSuggestion> _searchResults = [];
   bool _searchCompleted = false;
+  bool _searchResultsMounted = false;
   String? _searchError;
   bool _searchFollowReady = false;
   bool _searchFollowFailed = false;
@@ -117,7 +118,10 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
     final requestId = ++_searchRequestId;
     final query = value.trim();
     setState(() {
-      _searchResults = [];
+      if (query.isNotEmpty) {
+        _searchResultsMounted = true;
+        _searchResults = [];
+      }
       _searchError = null;
       _searchFollowReady = false;
       _searchFollowFailed = false;
@@ -211,6 +215,11 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
     _searchFocusNode.requestFocus();
   }
 
+  void _onSearchUnrollCollapsed() {
+    if (!mounted || _search.text.trim().isNotEmpty) return;
+    setState(() => _searchResultsMounted = false);
+  }
+
   Future<void> _startDM(FriendSuggestion user) async {
     try {
       final conv = await Supa.getOrCreateDM(user.userId);
@@ -300,53 +309,14 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
         // Search bar
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
-              border: Border.all(
-                color: _searchFocusNode.hasFocus
-                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
-                    : Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: TextField(
-              controller: _search,
-              focusNode: _searchFocusNode,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Search people or @username...',
-                hintStyle: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 14),
-                prefixIcon: Icon(Icons.search_rounded,
-                    color: Theme.of(context).colorScheme.primary, size: 22),
-                filled: false,
-                border: InputBorder.none,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                suffixIcon: _search.text.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(Icons.clear_rounded,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
-                        onPressed: _clearSearch,
-                        tooltip: 'Clear search',
-                      )
-                    : null,
-              ),
-              textInputAction: TextInputAction.search,
-              onSubmitted: _rememberSearch,
-              onChanged: _onSearchChanged,
-              onTapOutside: (_) => _searchFocusNode.unfocus(),
-            ),
+          child: UnrollingSearchField(
+            controller: _search,
+            focusNode: _searchFocusNode,
+            hintText: 'Search people or @username...',
+            onSubmitted: _rememberSearch,
+            onChanged: _onSearchChanged,
+            onClear: _clearSearch,
+            onTapOutside: () => _searchFocusNode.unfocus(),
           ),
         ),
 
@@ -356,8 +326,8 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
           accountId: widget.recentSearchAccountId,
           onSelected: _selectRecentSearch,
         ),
-        // Category tabs (hidden during search)
-        if (_search.text.trim().isEmpty)
+        // Category tabs (hidden during search and its exit transition)
+        if (_search.text.trim().isEmpty && !_searchResultsMounted)
           SizedBox(
             height: 48,
             child: ListView.separated(
@@ -401,9 +371,28 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
 
         // Content
         Expanded(
-          child: _search.text.trim().isEmpty
-              ? _buildCategoryView()
-              : _buildSearchView(),
+          child: Stack(
+            children: [
+              if (_search.text.trim().isEmpty && !_searchResultsMounted)
+                Positioned.fill(child: _buildCategoryView()),
+              if (_search.text.trim().isNotEmpty || _searchResultsMounted)
+                Positioned.fill(
+                  child: SearchUnroll(
+                    key: const ValueKey('people-search'),
+                    expanded: _search.text.trim().isNotEmpty,
+                    onCollapsed: _onSearchUnrollCollapsed,
+                    child: SkeletonHandoff(
+                      loading: _searchLoading,
+                      skeleton: ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [_buildSearchSkeleton()],
+                      ),
+                      child: _buildSearchView(),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -415,10 +404,6 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
     final failed = _failedCategories.contains(category);
     Future<void> refresh() => _loadCategory(category, refresh: true);
 
-    if (suggestions == null && _loadingCategories.contains(category)) {
-      return _buildSkeleton();
-    }
-
     final errorBanner = failed
         ? Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
@@ -429,12 +414,15 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
           )
         : null;
 
-    return RefreshIndicator(
-      onRefresh: refresh,
-      color: Theme.of(context).colorScheme.primary,
-      child: CustomScrollView(
-        key: PageStorageKey('suggestions-$category'),
-        physics: const AlwaysScrollableScrollPhysics(),
+    return SkeletonHandoff(
+      loading: suggestions == null && _loadingCategories.contains(category),
+      skeleton: _buildSkeleton(),
+      child: RefreshIndicator(
+        onRefresh: refresh,
+        color: Theme.of(context).colorScheme.primary,
+        child: CustomScrollView(
+          key: PageStorageKey('suggestions-$category'),
+          physics: elasticScrollPhysics(context),
         slivers: [
           if (errorBanner != null) SliverToBoxAdapter(child: errorBanner),
           if (suggestions == null || suggestions.isEmpty)
@@ -455,7 +443,8 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
             ),
             SliverToBoxAdapter(child: _buildFooter()),
           ],
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -485,12 +474,6 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
       );
 
   Widget _buildSearchView() {
-    if (_searchLoading) {
-      return ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: [_buildSearchSkeleton()],
-      );
-    }
     if (_searchError != null) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
@@ -513,6 +496,7 @@ class _SuggestFriendsScreenState extends State<SuggestFriendsScreen> {
 
     return ListView.builder(
       key: const ValueKey('people-search-results'),
+      physics: elasticScrollPhysics(context),
       itemCount: _searchResults.length + 1,
       padding: const EdgeInsets.only(bottom: 8),
       itemBuilder: (context, index) {

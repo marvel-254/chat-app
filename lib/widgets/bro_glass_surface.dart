@@ -49,17 +49,20 @@ class BroGlassSurface extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
     final low = performanceMode || BroAmbientBackground.lowPerformanceOf(context);
+    final desktop = (MediaQuery.maybeOf(context)?.size.width ?? 0) >=
+        app_colors.desktopBreakpoint;
     final blur = enableBlur && !low && !highContrast && blurSigma > 0;
+    final effectiveBlur = desktop && blur ? blurSigma + 6 : blurSigma;
     final base = color ?? (useThemeTint ? theme.colorScheme.surface : Colors.transparent);
     // Keep the fallback readable without abandoning the glass treatment.
-    final readableFallback = fallbackOpacity.clamp(0.90, 1.0);
+    final readableFallback = fallbackOpacity.clamp(0.90, 1.0).toDouble();
     final effectiveOpacity = !blur || highContrast
         ? (highContrast ? 0.98 : readableFallback)
-        : opacity.clamp(0.0, 1.0);
+        : opacity.clamp(0.0, 1.0).toDouble();
     final edge = borderColor ?? (dark ? Colors.white : Colors.black);
     final edgeOpacity = borderColor == null
         ? (highContrast ? 0.70 : (dark ? 0.13 : 0.16))
-        : (edge.a * borderOpacity).clamp(0.0, 1.0);
+        : (edge.a * borderOpacity).clamp(0.0, 1.0).toDouble();
     final radius = BorderRadius.circular(borderRadius);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
@@ -71,10 +74,16 @@ class BroGlassSurface extends StatelessWidget {
             Colors.white.withValues(
               alpha: highContrast
                   ? 0.02
-                  : app_colors.BroAmbientTokens.glassHighlightOpacity,
+                  : desktop
+                      ? app_colors.BroAmbientTokens.desktopGlassHighlightOpacity
+                      : app_colors.BroAmbientTokens.glassHighlightOpacity,
             ),
             Colors.transparent,
+            theme.colorScheme.primary.withValues(
+              alpha: highContrast ? 0 : (dark ? 0.025 : 0.018),
+            ),
           ],
+          stops: const [0, 0.52, 1],
         ),
         borderRadius: radius,
         border: borderWidth > 0
@@ -88,7 +97,10 @@ class BroGlassSurface extends StatelessWidget {
       borderRadius: radius,
       child: blur
           ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              filter: ImageFilter.blur(
+                sigmaX: effectiveBlur,
+                sigmaY: effectiveBlur,
+              ),
               child: surface,
             )
           : surface,
@@ -99,10 +111,18 @@ class BroGlassSurface extends StatelessWidget {
           borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: shadowIntensity * (dark ? 1 : 0.42)),
-              blurRadius: 22,
+              color: Colors.black.withValues(
+                alpha: shadowIntensity * (dark ? 1 : 0.42),
+              ),
+              blurRadius: desktop ? 30 : 22,
               spreadRadius: -5,
-              offset: const Offset(0, 9),
+              offset: desktop ? const Offset(0, 12) : const Offset(0, 9),
+            ),
+            BoxShadow(
+              color: edge.withValues(alpha: edgeOpacity * 0.32),
+              blurRadius: 1,
+              spreadRadius: 0,
+              offset: const Offset(0, -1),
             ),
           ],
         ),
@@ -133,6 +153,18 @@ abstract final class BroGlassStyles {
     Color? backgroundColor, Widget? child}) => BroGlassSurface(
       color: backgroundColor, opacity: opacity, borderRadius: 24,
       enableShadow: false, child: child);
+
+  /// A floating desktop workspace panel with a softer, deeper glass edge.
+  static BroGlassSurface workspace({Widget? child, double opacity = 0.56}) =>
+      BroGlassSurface(
+        opacity: opacity,
+        blurSigma: app_colors.BroAmbientTokens.desktopGlassBlur,
+        borderRadius: 24,
+        fallbackOpacity: 0.96,
+        shadowIntensity:
+            app_colors.BroAmbientTokens.desktopGlassShadowIntensity,
+        child: child,
+      );
 
   static BroGlassSurface profile({double opacity = 0.78, BorderSide? border, Widget? child}) =>
       BroGlassSurface(

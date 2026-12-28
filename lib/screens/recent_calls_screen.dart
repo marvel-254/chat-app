@@ -16,6 +16,7 @@ import '../services/supabase.dart';
 import '../widgets/responsive_app_shell.dart';
 import '../ui/feature_nudge.dart';
 import '../ui/states.dart';
+import '../ui/motion.dart';
 import 'chat/widgets/avatar.dart';
 
 class RecentCallsScreen extends StatefulWidget {
@@ -385,7 +386,7 @@ class _RecentCallsScreenState extends State<RecentCallsScreen> {
                     : RefreshIndicator(
                         onRefresh: _load,
                         child: ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
+                          physics: elasticScrollPhysics(context),
                           itemCount: visible.length,
                           itemBuilder: (context, index) {
                             final r = visible[index];

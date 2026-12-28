@@ -9,6 +9,7 @@ import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
+import '../../widgets/hold_to_delete_button.dart';
 import '../posts_theme.dart';
 import '../screens/post_share_sheet.dart';
 import 'reactions/reaction_summary_sheet.dart';
@@ -296,13 +297,10 @@ abstract final class PostActionMenu {
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('Cancel'),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(confirmLabel),
+            HoldToDeleteButton(
+              label: confirmLabel,
+              semanticsLabel: 'Hold to $confirmLabel',
+              onConfirm: () => Navigator.of(dialogContext).pop(true),
             ),
           ],
         ),

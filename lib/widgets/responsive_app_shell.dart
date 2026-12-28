@@ -119,7 +119,18 @@ class ResponsiveAppShell extends StatelessWidget {
                               padding: contentPadding ?? (tablet
                                   ? const EdgeInsets.fromLTRB(16, 0, 16, 16)
                                   : const EdgeInsets.fromLTRB(24, 0, 24, 24)),
-                              child: body,
+                              child: tablet
+                                  ? body
+                                  : BroGlassSurface(
+                                      opacity: 0.38,
+                                      blurSigma:
+                                          app_colors.BroAmbientTokens.desktopGlassBlur,
+                                      borderRadius: 24,
+                                      fallbackOpacity: 0.96,
+                                      enableShadow: false,
+                                      padding: const EdgeInsets.all(12),
+                                      child: body,
+                                    ),
                             ),
                           ),
                         ),
@@ -173,8 +184,8 @@ class WorkspaceHeader extends StatelessWidget {
       borderRadius: 0,
       borderWidth: 0,
       enableShadow: false,
-      blurSigma: 18,
-      opacity: 0.64,
+      blurSigma: app_colors.BroAmbientTokens.desktopGlassBlur,
+      opacity: 0.52,
       child: Container(
         constraints: const BoxConstraints(minHeight: 68),
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),

@@ -356,9 +356,11 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                 child: FutureBuilder<List<FriendshipTimelineEntry>>(
                   future: _entries,
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const ListSkeleton(label: 'Loading your timeline');
-                    }
+                    return SkeletonHandoff(
+                      loading: snapshot.connectionState == ConnectionState.waiting,
+                      skeleton: const ListSkeleton(label: 'Loading your timeline'),
+                      child: Builder(
+                        builder: (context) {
                     if (snapshot.hasError) {
                       return AppErrorState(
                         title: "Your timeline didn't load",
@@ -398,6 +400,7 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                             const Duration(milliseconds: 400));
                       },
                       child: ListView.builder(
+                        physics: elasticScrollPhysics(context),
                         padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
                         itemCount: entries.length,
                         itemBuilder: (context, index) => FadeSlideIn(
@@ -410,6 +413,9 @@ class _FriendshipTimelineScreenState extends State<FriendshipTimelineScreen> {
                         ),
                       ),
                     );
+                    },
+                  ),
+                );
                   },
                 ),
               ),

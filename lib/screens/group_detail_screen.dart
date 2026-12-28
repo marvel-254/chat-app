@@ -16,6 +16,8 @@ import '../services/supabase.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/errors.dart';
 import '../widgets/cached_image.dart';
+import '../widgets/button_anchor_menu.dart';
+import '../widgets/hold_to_delete_button.dart';
 import '../widgets/notification_action.dart';
 import 'chat/widgets/avatar.dart';
 
@@ -226,13 +228,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: destructive
-                ? FilledButton.styleFrom(backgroundColor: Colors.red)
-                : null,
-            child: Text(confirmLabel),
-          ),
+          destructive
+              ? HoldToDeleteButton(
+                  label: confirmLabel,
+                  semanticsLabel: 'Hold to $confirmLabel',
+                  onConfirm: () => Navigator.pop(context, true),
+                )
+              : FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(confirmLabel),
+                ),
         ],
       ),
     );
@@ -1068,8 +1073,29 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               onPressed: _publishAnnouncement,
             ),
           ],
-          PopupMenuButton<String>(
-            tooltip: 'More',
+          ButtonAnchorMenu<String>(
+            tooltip: 'More group options',
+            items: [
+              if (!wide) ...[
+                AnchoredMenuItem<String>(
+                  value: 'event', label: 'Create event', icon: Icons.event_outlined),
+                AnchoredMenuItem<String>(
+                  value: 'topic', label: 'Create topic', icon: Icons.topic_outlined),
+                AnchoredMenuItem<String>(
+                  value: 'announcement', label: 'Publish announcement', icon: Icons.campaign_outlined),
+              ],
+              AnchoredMenuItem<String>(
+                value: 'edit', label: 'Edit group', icon: Icons.edit_outlined),
+              AnchoredMenuItem<String>(
+                value: 'settings', label: 'Group settings', icon: Icons.settings_outlined),
+              if (group.myRole == 'owner' || group.myRole == 'admin')
+                AnchoredMenuItem<String>(
+                  value: 'leave', label: 'Leave group', icon: Icons.logout),
+              if (group.myRole == 'owner')
+                AnchoredMenuItem<String>(
+                  value: 'delete', label: 'Delete group', icon: Icons.delete_outline,
+                  destructive: true),
+            ],
             onSelected: (v) {
               switch (v) {
                 case 'event':
@@ -1095,22 +1121,6 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   break;
               }
             },
-            itemBuilder: (context) => [
-              if (!wide) ...[
-                const PopupMenuItem(value: 'event', child: Text('Create event')),
-                const PopupMenuItem(value: 'topic', child: Text('Create topic')),
-                const PopupMenuItem(value: 'announcement', child: Text('Publish announcement')),
-              ],
-              const PopupMenuItem(value: 'edit', child: Text('Edit group')),
-              const PopupMenuItem(value: 'settings', child: Text('Group settings')),
-              if (group.myRole == 'owner' || group.myRole == 'admin')
-                const PopupMenuItem(value: 'leave', child: Text('Leave group')),
-              if (group.myRole == 'owner')
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete group', style: TextStyle(color: Colors.red)),
-                ),
-            ],
           ),
         ],
       ),
@@ -1574,26 +1584,29 @@ class _MemberPulseTile extends StatelessWidget {
               height: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : PopupMenuButton<String>(
+          : ButtonAnchorMenu<String>(
+              tooltip: 'Member options',
+              items: [
+                if (member.role != 'admin')
+                  AnchoredMenuItem<String>(
+                    value: 'admin', label: 'Make admin', icon: Icons.admin_panel_settings_outlined),
+                if (member.role != 'member')
+                  AnchoredMenuItem<String>(
+                    value: 'member', label: 'Make member', icon: Icons.person_outline),
+                if (member.userId != group.ownerId)
+                  AnchoredMenuItem<String>(
+                    value: 'transfer', label: 'Transfer ownership', icon: Icons.swap_horiz),
+                if (member.userId != group.ownerId)
+                  AnchoredMenuItem<String>(
+                    value: 'remove', label: 'Remove', icon: Icons.remove_circle_outline,
+                    destructive: true),
+              ],
               onSelected: (v) {
                 if (v == 'remove') onRemove();
                 if (v == 'admin') onSetRole('admin');
                 if (v == 'member') onSetRole('member');
                 if (v == 'transfer') onTransfer();
               },
-              itemBuilder: (context) => [
-                if (member.role != 'admin')
-                  const PopupMenuItem(value: 'admin', child: Text('Make admin')),
-                if (member.role != 'member')
-                  const PopupMenuItem(value: 'member', child: Text('Make member')),
-                if (member.userId != group.ownerId)
-                  const PopupMenuItem(value: 'transfer', child: Text('Transfer ownership')),
-                if (member.userId != group.ownerId)
-                  PopupMenuItem(
-                    value: 'remove',
-                    child: Text('Remove', style: TextStyle(color: Colors.red)),
-                  ),
-              ],
             ),
     );
   }

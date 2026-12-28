@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../navigation/navigation_controller.dart';
 import '../screens/navigation/nav_sidebar.dart';
+import '../theme/app_colors.dart' as app_colors;
 import '../ui/motion.dart';
 import 'bro_ambient_background.dart';
 import 'bro_glass_surface.dart';
@@ -52,7 +53,8 @@ class DesktopWorkspaceShell extends StatelessWidget {
               width: listWidth,
               child: BroGlassSurface(
                 color: scheme.surface,
-                opacity: 0.58,
+                opacity: 0.66,
+                blurSigma: app_colors.BroAmbientTokens.desktopGlassBlur,
                 borderRadius: 0,
                 borderWidth: 0,
                 enableShadow: false,
@@ -89,7 +91,21 @@ class DesktopWorkspaceShell extends StatelessWidget {
                         child: SlideTransition(position: animation.drive(Tween<Offset>(
                           begin: const Offset(0.02, 0), end: Offset.zero)), child: child),
                       ),
-                      child: KeyedSubtree(key: detailPaneKey, child: detailPane),
+                      child: KeyedSubtree(
+                        key: detailPaneKey,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: BroGlassSurface(
+                            opacity: 0.34,
+                            blurSigma:
+                                app_colors.BroAmbientTokens.desktopGlassBlur,
+                            borderRadius: 24,
+                            fallbackOpacity: 0.96,
+                            enableShadow: false,
+                            child: detailPane,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
