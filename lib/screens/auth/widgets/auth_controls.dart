@@ -294,10 +294,10 @@ class _AuthTextFieldState extends State<AuthTextField> {
             ),
           ),
           Container(
-            height: broVisual ? 56 : 54,
+            height: widget.broVisual ? 56 : 54,
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(broVisual ? BroSpacing.lg : 28),
+              borderRadius: BorderRadius.circular(widget.broVisual ? BroSpacing.lg : 28),
               border: Border.all(
                 color: highlight ? accent : Theme.of(context).colorScheme.outline,
                 width: highlight ? 1.5 : 1,
@@ -323,7 +323,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
               textCapitalization: widget.textCapitalization,
               autocorrect: widget.autocorrect,
               enableSuggestions: false,
-              style: broVisual
+              style: widget.broVisual
                   ? BroType.body(Theme.of(context)).copyWith(
                       color: Theme.of(context).colorScheme.onSurface,
                     )
@@ -333,7 +333,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
                     ),
               decoration: InputDecoration(
                 isDense: true,
-                contentPadding: broVisual
+                contentPadding: widget.broVisual
                     ? const EdgeInsets.symmetric(
                         horizontal: BroSpacing.lg,
                         vertical: BroSpacing.sm,
@@ -349,7 +349,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(broVisual ? BroSpacing.lg : 28),
+                  borderRadius: BorderRadius.circular(widget.broVisual ? BroSpacing.lg : 28),
                   borderSide: BorderSide(color: accent, width: 1.5),
                 ),
                 // We render inline error/helper text below manually for design

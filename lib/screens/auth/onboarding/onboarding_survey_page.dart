@@ -138,7 +138,10 @@ final class OnboardingSurveyPage extends StatelessWidget {
         final maxWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : 460.0;
-        final tileWidth = (maxWidth - gap) / 2;
+        // Narrow screens need the full tile width for the icon, copy, and
+        // selection affordance. Two columns squeeze those controls together.
+        final singleColumn = maxWidth < 420;
+        final tileWidth = singleColumn ? maxWidth : (maxWidth - gap) / 2;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
