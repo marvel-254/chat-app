@@ -61,6 +61,10 @@ const _adaptiveBreakpoint = 600.0;
 BoxDecoration _chatCanvas(String name, {String? imageUrl}) =>
     app_colors.chatCanvas(name, imageUrl: imageUrl);
 
+/// Rounded bubble surface colours shared by voice notes and poll messages.
+const Color _kBubbleLight = Color(0xFF292B32);
+const Color _kBubbleDark = Color(0xFF202127);
+
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final Profile? initialPeer;

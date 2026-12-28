@@ -121,6 +121,6 @@ void main() {
       (tester) async {
     await _pumpInsights(tester, currentUserId: null);
 
-    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 }

@@ -51,7 +51,7 @@ class Avatar extends StatelessWidget {
         child: useDigital
             ? digital
             : CachedImage(
-                url: photo!,
+                url: photo,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,

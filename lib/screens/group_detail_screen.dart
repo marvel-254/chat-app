@@ -1557,7 +1557,6 @@ class _MemberPulseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ListTile(
       dense: true,
       leading: Avatar(
