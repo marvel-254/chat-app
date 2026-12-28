@@ -36,6 +36,7 @@ async function runRegistration(registration) {
     },
   };
   if (registration) {
+    registration.scope = registration.scope || 'https://bro.example/app/';
     registration.unregister = async () => {
       calls.unregister += 1;
       return true;
@@ -60,6 +61,17 @@ test('BRO registration replaces a legacy Flutter worker at the app scope', async
 test('BRO registration updates its own worker without unregistering it', async () => {
   const calls = await runRegistration({
     active: { scriptURL: 'https://bro.example/app/service-worker.js' },
+    waiting: null,
+    installing: null,
+  });
+  assert.deepEqual(calls.register, ['https://bro.example/app/service-worker.js']);
+  assert.equal(calls.unregister, 0);
+});
+
+test('BRO registration leaves a parent-scope worker untouched', async () => {
+  const calls = await runRegistration({
+    scope: 'https://bro.example/',
+    active: { scriptURL: 'https://bro.example/flutter_service_worker.js?v=123' },
     waiting: null,
     installing: null,
   });

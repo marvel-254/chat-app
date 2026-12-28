@@ -9,11 +9,14 @@
     if (!nav || !('serviceWorker' in nav)) return Promise.resolve(null);
 
     var workerUrl = new URL('service-worker.js', baseUrl || global.document.baseURI).href;
+    var appScope = new URL('./', workerUrl).href;
     return nav.serviceWorker.getRegistration(workerUrl).then(function (registration) {
       function register() {
         return nav.serviceWorker.register(workerUrl);
       }
-      if (!registration) return register();
+      // getRegistration can return a parent-scope registration. Never remove
+      // that registration; only replace a worker in BRO's own /app/ scope.
+      if (!registration || registration.scope !== appScope) return register();
 
       var workers = [registration.active, registration.waiting, registration.installing]
         .filter(Boolean);

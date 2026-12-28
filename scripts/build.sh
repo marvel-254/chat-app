@@ -121,6 +121,10 @@ case "$TARGET" in
     test -s build/web/app/index.html
     test -s build/web/app/manifest.json
     test -s build/web/app/icons/Icon-192.png
+    test -s build/web/app/js/service-worker-registration.js
+    grep -q 'serviceWorkerSettings: null' build/web/app/flutter_bootstrap.js
+    grep -q 'const BUILD_ID = ' build/web/app/service-worker.js
+    ! grep -q '__BRO_BUILD_ID__' build/web/app/service-worker.js
     # Landing page links to the PWA under /app/ and contains no private-only design docs.
     ;;
   --help|-h)
