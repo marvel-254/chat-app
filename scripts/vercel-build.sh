@@ -79,6 +79,7 @@ if ! prepare_flutter; then
   prepare_flutter
 fi
 
+export WEB_BUILD_ID="${VERCEL_GIT_COMMIT_SHA:-$(git rev-parse HEAD)}"
 ./scripts/build.sh web
 
 test -s build/web/index.html

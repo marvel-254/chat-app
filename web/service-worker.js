@@ -15,8 +15,11 @@ try {
  *  - Supabase/API calls → never cached (network-only, pass-through).
  */
 
-// scripts/build.sh writes BRO_APP_VERSION into the imported push-config.js.
-const VERSION = `bro-pwa-${self.BRO_APP_VERSION || 'v4'}`;
+// scripts/build.sh stamps this worker with the immutable source revision.
+// Keep the cache key in the worker itself so a cached push-config.js cannot
+// override it. The revision changes even when the display version does not.
+const BUILD_ID = '__BRO_BUILD_ID__';
+const VERSION = `bro-pwa-${BUILD_ID}`;
 const APP_SHELL = [
   'index.html',
   'main.dart.js',

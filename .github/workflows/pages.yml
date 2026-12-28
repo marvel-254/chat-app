@@ -48,6 +48,7 @@ jobs:
         run: |
           test "$SUPABASE_URL" = 'https://dbfgyehzgrmsajpwydps.supabase.co'
           test -n "$SUPABASE_ANON_KEY"
+          export WEB_BUILD_ID="${GITHUB_SHA}"
           ./scripts/build.sh web
 
       - name: Upload source maps to Sentry

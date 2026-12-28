@@ -98,8 +98,15 @@ case "$TARGET" in
     cp web/manifest.json web/robots.txt web/sitemap.xml web/llms.txt web/favicon.png web/favicon-32.png web/favicon.ico web/apple-touch-icon.png build/web/ 2>/dev/null || true
     cp web/manifest.json web/favicon.png web/favicon-32.png web/favicon.ico web/apple-touch-icon.png build/web/app/ 2>/dev/null || true
     cp web/release.json build/web/release.json 2>/dev/null || true
-    cp web/service-worker.js build/web/app/service-worker.js
-    # This generated config supplies the service worker's release-specific cache key.
+    # Stamp the worker with the immutable source revision and generate its config.
+    # Flutter's deprecated worker loader is disabled by web/flutter_bootstrap.js;
+    # BRO alone owns this scope and its cache is invalidated on every deployment.
+    if [[ -z "${WEB_BUILD_ID:-}" ]]; then
+      WEB_BUILD_ID="${VERCEL_GIT_COMMIT_SHA:-$(git rev-parse HEAD)}"
+    fi
+    BUILD_ID="$WEB_BUILD_ID"
+    node scripts/web-service-worker-build.mjs \
+      web/service-worker.js build/web/app/service-worker.js "$BUILD_ID"
     node scripts/web-push-config.mjs build/web/app/push-config.js "$APP_VERSION_FULL"
     cp -r web/css/. build/web/css/
     cp -r web/js/. build/web/js/
