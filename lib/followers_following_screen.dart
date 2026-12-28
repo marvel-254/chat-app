@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/states.dart';
+import '../ui/motion.dart';
 import '../widgets/responsive_app_shell.dart';
 import 'screens/chat/widgets/avatar.dart';
 import 'models/profile.dart';
@@ -750,6 +751,7 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
               color: app_colors.volt,
               child: CustomScrollView(
                 controller: controller,
+                physics: elasticScrollPhysics(context),
                 slivers: [
                   if (showSkeleton)
                     const SliverFillRemaining(

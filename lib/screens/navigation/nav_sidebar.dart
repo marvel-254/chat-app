@@ -53,15 +53,23 @@ class _NavSidebarState extends State<NavSidebar> {
 
     return SizedBox(
       width: compact ? app_colors.BroAmbientTokens.railWidth : app_colors.BroAmbientTokens.sidebarWidth,
-      child: BroGlassSurface(
-        borderRadius: 0,
+      child: Padding(
+        padding: EdgeInsets.all(compact ? 8 : 12),
+        child: BroGlassSurface(
+        borderRadius: 24,
         borderWidth: 0,
         enableBlur: true,
-        fallbackOpacity: 0.94,
-        enableShadow: false,
+        opacity: compact ? 0.58 : 0.62,
+        blurSigma: app_colors.BroAmbientTokens.desktopGlassBlur,
+        fallbackOpacity: 0.96,
+        enableShadow: true,
+        shadowIntensity: 0.30,
         color: dark ? const Color(0xFF141821) : scheme.surface,
         child: DecoratedBox(
-          decoration: BoxDecoration(border: Border(right: BorderSide(color: scheme.outline.withValues(alpha: 0.28)))),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: scheme.outline.withValues(alpha: 0.20)),
+          ),
           child: SafeArea(
             child: Column(
               children: [
@@ -168,6 +176,7 @@ class _NavSidebarState extends State<NavSidebar> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

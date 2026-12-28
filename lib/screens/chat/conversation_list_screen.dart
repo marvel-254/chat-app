@@ -27,6 +27,7 @@ import '../../widgets/recent_people_searches.dart';
 import '../../services/push_notifications.dart';
 import '../../ui/motion.dart';
 import '../../widgets/search_highlight.dart';
+import '../../widgets/unrolling_search_field.dart';
 import '../../services/notification_channels.dart';
 
 class _ErrorState extends StatelessWidget {
@@ -274,6 +275,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
   int _searchRequestId = 0;
   bool _searchLoading = false;
   bool _searchCompleted = false;
+  bool _searchResultsMounted = false;
   String? _searchError;
   void _onConnectivityChanged() {
     if (!mounted || !ConnectionMonitor.isOnline.value) return;
@@ -306,8 +308,11 @@ class ConversationListPaneState extends State<ConversationListPane> {
     final requestId = ++_searchRequestId;
     final query = value.trim();
     setState(() {
-      _searchResults = [];
-      _messageSearchResults = [];
+      if (query.isNotEmpty) {
+        _searchResultsMounted = true;
+        _searchResults = [];
+        _messageSearchResults = [];
+      }
       _searchError = null;
       _searchLoading = false;
       _searchCompleted = false;
@@ -381,6 +386,11 @@ class ConversationListPaneState extends State<ConversationListPane> {
     _search.clear();
     _onSearchChanged('');
     _searchFocusNode.requestFocus();
+  }
+
+  void _onSearchUnrollCollapsed() {
+    if (!mounted || _search.text.trim().isNotEmpty) return;
+    setState(() => _searchResultsMounted = false);
   }
 
   void _onSearchResultTap(Profile user) {
@@ -832,68 +842,14 @@ class ConversationListPaneState extends State<ConversationListPane> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.58),
-                  borderRadius: BorderRadius.circular(app_colors.componentRadius(context)),
-                  border: Border.all(
-                    color: _searchFocusNode.hasFocus
-                        ? Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.6)
-                        : Theme.of(context)
-                            .colorScheme
-                            .outline
-                            .withValues(alpha: 0.35),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: TextField(
-                  controller: _search,
-                  focusNode: _searchFocusNode,
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 14),
-                  decoration: InputDecoration(
-                    hintText: 'Search people, chats, or messages...',
-                    hintStyle: TextStyle(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant
-                            .withValues(alpha: 0.7),
-                        fontSize: 14),
-                    prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass,
-                        color: Theme.of(context).colorScheme.primary, size: 22),
-                    filled: false,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 13),
-                    suffixIcon: _search.text.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(PhosphorIconsRegular.x,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                size: 20),
-                            onPressed: _clearSearch,
-                            tooltip: 'Clear search',
-                          )
-                        : null,
-                  ),
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _rememberSearch,
-                  onChanged: _onSearchChanged,
-                  onTapOutside: (_) => _searchFocusNode.unfocus(),
-                ),
+              child: UnrollingSearchField(
+                controller: _search,
+                focusNode: _searchFocusNode,
+                hintText: 'Search people, chats, or messages...',
+                onSubmitted: _rememberSearch,
+                onChanged: _onSearchChanged,
+                onClear: _clearSearch,
+                onTapOutside: () => _searchFocusNode.unfocus(),
               ),
             ),
             RecentPeopleSearches(
@@ -902,9 +858,19 @@ class ConversationListPaneState extends State<ConversationListPane> {
               accountId: _searchAccountId,
               onSelected: _selectRecentSearch,
             ),
-            if (_search.text.trim().isNotEmpty)
-              Flexible(flex: 2, child: _buildPeopleSearchResults()),
-            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+            if (_search.text.trim().isNotEmpty || _searchResultsMounted)
+              Flexible(
+                flex: 2,
+                child: SearchUnroll(
+                  key: const ValueKey('conversation-search'),
+                  expanded: _search.text.trim().isNotEmpty,
+                  onCollapsed: _onSearchUnrollCollapsed,
+                  child: _buildPeopleSearchResults(),
+                ),
+              ),
+            if (_search.text.trim().isEmpty &&
+                !_searchResultsMounted &&
+                !_searchFocusNode.hasFocus)
               FutureBuilder<List<FriendSuggestion>>(
                 future: _suggestions,
                 builder: (context, snapshot) {
@@ -991,7 +957,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
                   );
                 },
               ),
-            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
+            if (_search.text.trim().isEmpty &&
+                !_searchResultsMounted &&
+                !_searchFocusNode.hasFocus)
               _messageRequestsSection(context),
             const SizedBox(height: 4),
             Expanded(
@@ -1006,10 +974,12 @@ class ConversationListPaneState extends State<ConversationListPane> {
                 child: StreamBuilder<List<Conversation>>(
                   stream: _conversations,
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting &&
-                        !snapshot.hasData) {
-                      return const ListSkeleton(label: 'Loading chats');
-                    }
+                    return SkeletonHandoff(
+                      loading: snapshot.connectionState == ConnectionState.waiting &&
+                          !snapshot.hasData,
+                      skeleton: const ListSkeleton(label: 'Loading chats'),
+                      child: Builder(
+                        builder: (context) {
                     if (snapshot.hasError) {
                       return _ErrorState(
                           message: "Your chats didn't load",
@@ -1153,6 +1123,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                         constraints: const BoxConstraints(maxWidth: 760),
                         child: ListView.builder(
                           controller: _listScrollController,
+                          physics: elasticScrollPhysics(context),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemCount: conversations.length,
                           itemBuilder: (_, i) {
@@ -1493,6 +1464,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
                             );
                           },
                         ),
+                      ),
+                    );
+                        },
                       ),
                     );
                   },

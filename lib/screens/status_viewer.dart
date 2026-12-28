@@ -15,6 +15,7 @@ import '../ui/errors.dart';
 import '../ui/states.dart';
 import '../ui/motion.dart';
 import '../widgets/cached_image.dart';
+import '../widgets/hold_to_delete_button.dart';
 import 'chat/widgets/avatar.dart';
 
 const _statusViewDuration = Duration(minutes: 2, seconds: 30);
@@ -369,9 +370,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Keep')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
+          HoldToDeleteButton(
+              label: 'Delete',
+              semanticsLabel: 'Hold to delete status',
+              onConfirm: () => Navigator.pop(ctx, true)),
         ],
       ),
     );

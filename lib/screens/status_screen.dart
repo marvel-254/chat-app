@@ -82,10 +82,12 @@ class _StatusScreenState extends State<StatusScreen> {
       key: ValueKey(_token),
       stream: widget.watchStatuses(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
-          return const ListSkeleton(label: 'Loading statuses');
-        }
+        return SkeletonHandoff(
+          loading: snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData,
+          skeleton: const ListSkeleton(label: 'Loading statuses'),
+          child: Builder(
+            builder: (context) {
         if (snapshot.hasError) {
           return AppErrorState(
             title: "Statuses didn't load",
@@ -134,6 +136,7 @@ class _StatusScreenState extends State<StatusScreen> {
             ];
             if (constraints.maxWidth >= app_colors.desktopBreakpoint) {
               return GridView.builder(
+                physics: elasticScrollPhysics(context),
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
                 itemCount: tiles.length,
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -146,6 +149,7 @@ class _StatusScreenState extends State<StatusScreen> {
               );
             }
             return ListView(
+              physics: elasticScrollPhysics(context),
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
               children: [
                 const Padding(
@@ -189,6 +193,9 @@ class _StatusScreenState extends State<StatusScreen> {
             );
           }),
         );
+        },
+      ),
+    );
       },
     );
 

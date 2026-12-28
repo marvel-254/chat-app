@@ -9,6 +9,7 @@ import '../../services/notification_policy.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
+import '../../ui/motion.dart';
 import '../../widgets/responsive_app_shell.dart';
 
 /// Layer 3 — the persistent in-app notification center.
@@ -273,7 +274,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
     return ListView(
       padding: const EdgeInsets.all(12),
-      physics: const BouncingScrollPhysics(),
+      physics: elasticScrollPhysics(context),
       children: [
         for (final event in _events)
           _EventTile(

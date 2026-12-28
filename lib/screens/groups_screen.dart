@@ -12,6 +12,8 @@ import '../ui/errors.dart';
 import '../ui/bro_components.dart';
 import '../ui/motion.dart';
 import '../ui/states.dart';
+import '../widgets/hold_to_delete_button.dart';
+import '../widgets/button_anchor_menu.dart';
 import '../widgets/desktop_workspace_shell.dart';
 import '../widgets/group_invite_tile.dart';
 import '../ui/feature_nudge.dart';
@@ -177,10 +179,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+          HoldToDeleteButton(
+            label: 'Delete',
+            semanticsLabel: 'Hold to delete group',
+            onConfirm: () => Navigator.pop(context, true),
           ),
         ],
       ),
@@ -434,6 +436,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Widget _buildListBody({required bool wide}) {
     return CustomScrollView(
       controller: _scrollController,
+      physics: elasticScrollPhysics(context),
       slivers: [
         if (_invites.isNotEmpty)
           SliverToBoxAdapter(
@@ -763,22 +766,27 @@ class _GroupCard extends StatelessWidget {
               ),
             ),
             if (onEdit != null || onDelete != null)
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert),
+              ButtonAnchorMenu<String>(
+                tooltip: 'Group options',
+                items: [
+                  if (onEdit != null)
+                    AnchoredMenuItem<String>(
+                      value: 'edit',
+                      label: 'Edit',
+                      icon: Icons.edit_outlined,
+                    ),
+                  if (onDelete != null)
+                    AnchoredMenuItem<String>(
+                      value: 'delete',
+                      label: 'Delete',
+                      icon: Icons.delete_outline,
+                      destructive: true,
+                    ),
+                ],
                 onSelected: (value) {
                   if (value == 'edit') onEdit?.call();
                   if (value == 'delete') onDelete?.call();
                 },
-                itemBuilder: (context) => [
-                  if (onEdit != null)
-                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  if (onDelete != null)
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child:
-                          Text('Delete', style: TextStyle(color: Colors.red)),
-                    ),
-                ],
               ),
           ],
         ),

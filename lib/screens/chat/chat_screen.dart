@@ -56,6 +56,9 @@ import '../../services/app_lock.dart';
 import '../../widgets/cached_image.dart';
 import '../../widgets/bro_glass_surface.dart';
 import '../../widgets/bro_window_light.dart';
+import '../../widgets/hold_to_delete_button.dart';
+import '../../widgets/button_anchor_menu.dart';
+import '../../widgets/unrolling_search_field.dart';
 import '../../theme/bro_visual.dart';
 
 const _adaptiveBreakpoint = 600.0;
@@ -2223,11 +2226,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     TextButton(
                         onPressed: () => Navigator.pop(dialogContext, false),
                         child: const Text('Cancel')),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(dialogContext, true),
-                        style: FilledButton.styleFrom(
-                            backgroundColor: Colors.redAccent),
-                        child: const Text('Delete for everyone'))
+                    HoldToDeleteButton(
+                        label: 'Delete for everyone',
+                        semanticsLabel: 'Hold to delete for everyone',
+                        onConfirm: () => Navigator.pop(dialogContext, true))
                   ],
                 ));
         if (confirm == true) {
@@ -2245,11 +2247,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     TextButton(
                         onPressed: () => Navigator.pop(dialogContext, false),
                         child: const Text('Cancel')),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(dialogContext, true),
-                        style: FilledButton.styleFrom(
-                            backgroundColor: Colors.redAccent),
-                        child: const Text('Delete'))
+                    HoldToDeleteButton(
+                        label: 'Delete',
+                        semanticsLabel: 'Hold to delete',
+                        onConfirm: () => Navigator.pop(dialogContext, true))
                   ],
                 ));
         if (confirm == true) {
@@ -2827,6 +2828,136 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _buildDesktopChatMenu() {
+    final mutedUntil = _muteEnds[widget.conversationId];
+    final hasOutboxItems = _pendingMessages.values.any(
+      (item) => item.status == 'failed' || item.status == 'queued',
+    );
+    return ButtonAnchorMenu<String>(
+      tooltip: 'More options',
+      items: [
+        AnchoredMenuItem<String>(
+          value: 'search',
+          label: 'Search in conversation',
+          icon: PhosphorIconsRegular.magnifyingGlass,
+        ),
+        if (hasOutboxItems)
+          AnchoredMenuItem<String>(
+            value: 'outbox',
+            label: 'Message outbox',
+            icon: PhosphorIconsRegular.trayArrowUp,
+          ),
+        AnchoredMenuItem<String>(
+          value: 'mute',
+          label: mutedUntil == null
+              ? 'Mute notifications'
+              : 'Notifications muted${_muteLabel(mutedUntil)}',
+          icon: PhosphorIconsRegular.bellSlash,
+        ),
+        AnchoredMenuItem<String>(
+          value: 'notifications',
+          label: 'Notification controls',
+          icon: PhosphorIconsRegular.slidersHorizontal,
+        ),
+        AnchoredMenuItem<String>(
+          value: 'scheduled',
+          label: 'Scheduled messages',
+          icon: PhosphorIconsRegular.paperPlaneTilt,
+        ),
+        AnchoredMenuItem<String>(
+          value: 'expiry',
+          label:
+              'Disappearing messages${_messageExpiry == null ? '' : ' · ${_expiryLabel(_messageExpiry!)}'}',
+          icon: PhosphorIconsRegular.timer,
+        ),
+        AnchoredMenuItem<String>(
+          value: 'profile',
+          label: _group != null ? 'Group info' : 'View profile',
+          icon: _group != null ? PhosphorIconsRegular.info : PhosphorIconsRegular.user,
+        ),
+        if (_group == null)
+          AnchoredMenuItem<String>(
+            value: 'timeline',
+            label: 'Friendship timeline',
+            icon: PhosphorIconsRegular.sparkle,
+          ),
+        AnchoredMenuItem<String>(
+          value: _conversationLocked ? 'unlock' : 'lock',
+          label: _conversationLocked ? 'Unlock conversation' : 'Lock conversation',
+          icon: _conversationLocked
+              ? PhosphorIconsRegular.lockOpen
+              : PhosphorIconsRegular.lock,
+        ),
+        if (_group == null) ...[
+          AnchoredMenuItem<String>(
+            value: 'report',
+            label: 'Report user',
+            icon: PhosphorIconsRegular.flag,
+          ),
+          AnchoredMenuItem<String>(
+            value: 'block',
+            label: 'Block user',
+            icon: PhosphorIconsRegular.prohibit,
+            destructive: true,
+          ),
+        ],
+      ],
+      onSelected: (action) {
+        switch (action) {
+          case 'search':
+            _showSearchSheet(context);
+            break;
+          case 'outbox':
+            _showOutbox();
+            break;
+          case 'mute':
+            _showMuteOptions(context);
+            break;
+          case 'notifications':
+            _showNotificationControls(context);
+            break;
+          case 'scheduled':
+            _showScheduledMessages();
+            break;
+          case 'expiry':
+            _chooseMessageExpiry();
+            break;
+          case 'profile':
+            final group = _group;
+            final peer = _peer;
+            if (group != null) {
+              context.push('/groups/${group.id}');
+            } else if (peer != null) {
+              context.push('/profile/${peer.id}');
+            } else {
+              _unsupported('That profile is still loading. Try again in a moment.');
+            }
+            break;
+          case 'timeline':
+            final peer = _peer;
+            if (peer == null) {
+              _unsupported('That profile is still loading. Try again in a moment.');
+            } else {
+              context.push('/friendship-timeline/${peer.id}', extra: peer);
+            }
+            break;
+          case 'lock':
+            _lockConversation();
+            break;
+          case 'unlock':
+            _unlockConversation();
+            break;
+          case 'report':
+            _reportUser();
+            break;
+          case 'block':
+            _blockUser();
+            break;
+        }
+      },
+    );
+  }
+
   PreferredSizeWidget _buildChatAppBar({bool showBackButton = true}) {
     return AppBar(
       titleSpacing: 0,
@@ -2934,8 +3065,12 @@ class _ChatScreenState extends State<ChatScreen> {
               tooltip: 'Voice call', onTap: () => _startCall(video: false)),
         ],
         const NotificationAction(),
-        _ActionBtn(PhosphorIconsRegular.dotsThreeVertical,
-            tooltip: 'More options', onTap: () => _showChatMenu(context)),
+        if (MediaQuery.sizeOf(context).width >=
+            app_colors.desktopWideBreakpoint)
+          _buildDesktopChatMenu()
+        else
+          _ActionBtn(PhosphorIconsRegular.dotsThreeVertical,
+              tooltip: 'More options', onTap: () => _showChatMenu(context)),
         const SizedBox(width: 6),
       ],
     );
@@ -3134,11 +3269,11 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Container(
                 decoration: _chatCanvas(_chatBackground,
                     imageUrl: _chatBackgroundImageUrl),
-                child: Builder(builder: (context) {
-                  if (snapshot.connectionState == ConnectionState.waiting &&
-                      display.isEmpty) {
-                    return const BubbleSkeleton();
-                  }
+                child: SkeletonHandoff(
+                  loading: snapshot.connectionState == ConnectionState.waiting &&
+                      display.isEmpty,
+                  skeleton: const BubbleSkeleton(),
+                  child: Builder(builder: (context) {
                   if (snapshot.hasError && display.isEmpty) {
                     return _ErrorState(
                         message: "Couldn't load this chat",
@@ -3175,6 +3310,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             onRefresh: _refreshChat,
                             child: ListView.builder(
                               controller: _scroll,
+                              physics: elasticScrollPhysics(context),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: BroSpacing.sm, vertical: BroSpacing.sm),
                               itemCount: display.length +
@@ -3252,6 +3388,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   );
                 }),
               ),
+            ),
             ),
             if (_peerTyping != null) const _TypingIndicator(),
             if (_replyTo != null)
@@ -3343,11 +3480,11 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Container(
                 decoration: _chatCanvas(_chatBackground,
                     imageUrl: _chatBackgroundImageUrl),
-                child: Builder(builder: (context) {
-                  if (snapshot.connectionState == ConnectionState.waiting &&
-                      display.isEmpty) {
-                    return const BubbleSkeleton();
-                  }
+                child: SkeletonHandoff(
+                  loading: snapshot.connectionState == ConnectionState.waiting &&
+                      display.isEmpty,
+                  skeleton: const BubbleSkeleton(),
+                  child: Builder(builder: (context) {
                   if (snapshot.hasError && display.isEmpty) {
                     return _ErrorState(
                         message: "Couldn't load this chat",
@@ -3385,6 +3522,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             onRefresh: _refreshChat,
                             child: ListView.builder(
                               controller: _scroll,
+                              physics: elasticScrollPhysics(context),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: BroSpacing.sm, vertical: BroSpacing.sm),
                               itemCount: display.length +
@@ -3462,6 +3600,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   );
                 }),
               ),
+            ),
             ),
             if (_peerTyping != null) const _TypingIndicator(),
             if (_replyTo != null)
@@ -6730,40 +6869,12 @@ class _SearchSheetState extends State<_SearchSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            UnrollingSearchField(
               controller: _searchCtrl,
               onChanged: _onChanged,
+              hintText: 'Search in this chat',
               autofocus: true,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search in this chat',
-                prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant),
-                suffixIcon: _searching
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: BroSpinner(size: 18),
-                      )
-                    : _searchCtrl.text.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(PhosphorIconsRegular.x,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              _onChanged('');
-                            },
-                          )
-                        : null,
-                filled: true,
-                fillColor:
-                    Theme.of(context).colorScheme.surfaceContainerHighest,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              loading: _searching,
             ),
             const SizedBox(height: 12),
             if (_error != null)
