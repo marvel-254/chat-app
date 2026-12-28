@@ -157,9 +157,9 @@ class _ButtonAnchorMenuState<T> extends State<ButtonAnchorMenu<T>>
                 left: left,
                 top: top,
                 width: width,
-                child: Transform(
-                  alignment: alignment,
+                child: Transform.scale(
                   scale: scale,
+                  alignment: alignment,
                   child: Opacity(
                     opacity: reduced
                         ? 1.0
