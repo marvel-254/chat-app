@@ -1,26 +1,36 @@
+"""Temporary CI helper: turn Flutter's JSON test events into annotations."""
+
+import json
 import sys
 
 path = sys.argv[1]
-with open(path, encoding="utf-8", errors="replace") as stream:
-    lines = stream.read().splitlines()
+names = {}
+errors = {}
+failures = []
 
-names = (
-    "interaction_motion_test.dart",
-    "suggest_friends_screen_test.dart",
-    "status_screen_grid_test.dart",
-)
-indices = [
-    i
-    for i, line in enumerate(lines)
-    if "[E]" in line and any(name in line for name in names)
-]
-for index in indices:
-    start = max(0, index - 24)
-    end = min(len(lines), index + 25)
-    details = " || ".join(
-        line.strip() for line in lines[start:end] if line.strip()
-    )
-    if len(details) > 1800:
-        details = details[-1800:]
+with open(path, encoding="utf-8", errors="replace") as stream:
+    for line in stream:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        test_id = event.get("testID")
+        if event.get("type") == "start":
+            names[test_id] = event.get("name", str(test_id))
+        elif event.get("type") == "error":
+            errors.setdefault(test_id, []).append(
+                str(event.get("error") or "Test error")
+            )
+            if event.get("stackTrace"):
+                errors[test_id].append(str(event["stackTrace"]))
+        elif event.get("type") == "done" and event.get("result") == "failure":
+            failures.append(test_id)
+
+for test_id in failures:
+    name = names.get(test_id, str(test_id))
+    details = "\n".join(errors.get(test_id, [])) or "No error event was emitted"
+    details = " | ".join(details.splitlines())
     details = details.replace("%", "%25").replace("\r", "")
-    print("::error::" + details)
+    if len(details) > 12000:
+        details = details[-12000:]
+    print("::error::" + name + ": " + details)

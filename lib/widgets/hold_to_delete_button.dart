@@ -68,10 +68,20 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
     _confirm();
   }
 
+  void _haptic(Future<void> Function() feedback) {
+    if (reduceMotionOf(context)) return;
+    try {
+      // Haptics are optional feedback and must never prevent the hold action.
+      unawaited(feedback().catchError((_) {}));
+    } catch (_) {
+      // Some platforms and widget tests do not implement the haptic channel.
+    }
+  }
+
   void _start() {
     if (!widget.enabled || _busy || _holding) return;
     setState(() => _holding = true);
-    if (!reduceMotionOf(context)) HapticFeedback.selectionClick();
+    _haptic(HapticFeedback.selectionClick);
     _progress.forward(from: 0);
   }
 
@@ -89,7 +99,7 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
       _holding = false;
     });
     _progress.stop();
-    if (!reduceMotionOf(context)) HapticFeedback.mediumImpact();
+    _haptic(HapticFeedback.mediumImpact);
     try {
       await widget.onConfirm();
     } catch (error) {

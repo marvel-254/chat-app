@@ -45,7 +45,7 @@ jobs:
         run: |
           case "$CHECK" in
             analyze) task=(flutter analyze --no-fatal-infos) ;;
-            test) task=(flutter test --reporter expanded) ;;
+            test) task=(flutter test --reporter json) ;;
             web) task=(./scripts/build.sh web) ;;
             android) task=(flutter build apk --debug) ;;
           esac

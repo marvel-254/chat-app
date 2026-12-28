@@ -195,50 +195,55 @@ class _ButtonAnchorMenuState<T> extends State<ButtonAnchorMenu<T>>
           }
           return KeyEventResult.ignored;
         },
-        child: BroGlassSurface(
-          color: scheme.surface,
-          opacity: 0.94,
-          fallbackOpacity: 0.98,
-          blurSigma: 24,
-          borderRadius: 16,
-          shadowIntensity: 0.36,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final item in widget.items)
-                    ListTile(
-                      dense: true,
-                      enabled: item.enabled,
-                      leading: item.icon == null
-                          ? null
-                          : Icon(
-                              item.icon!,
-                              size: 20,
-                              color: item.destructive
-                                  ? scheme.error
-                                  : scheme.onSurfaceVariant,
-                            ),
-                      title: Text(
-                        item.label,
-                        style: TextStyle(
-                          color: item.destructive
-                              ? scheme.error
-                              : scheme.onSurface,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+        child: Material(
+          color: Colors.transparent,
+          child: BroGlassSurface(
+            color: scheme.surface,
+            opacity: 0.94,
+            fallbackOpacity: 0.98,
+            blurSigma: 24,
+            borderRadius: 16,
+            shadowIntensity: 0.36,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final item in widget.items)
+                      ListTile(
+                        dense: true,
+                        enabled: item.enabled,
+                        leading: item.icon == null
+                            ? null
+                            : Icon(
+                                item.icon!,
+                                size: 20,
+                                color: item.destructive
+                                    ? scheme.error
+                                    : scheme.onSurfaceVariant,
+                              ),
+                        title: Text(
+                          item.label,
+                          style: TextStyle(
+                            color: item.destructive
+                                ? scheme.error
+                                : scheme.onSurface,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                        onTap: item.enabled ? () => _select(item) : null,
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                      onTap: item.enabled ? () => _select(item) : null,
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
