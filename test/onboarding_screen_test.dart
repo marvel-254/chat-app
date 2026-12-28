@@ -6,16 +6,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import 'package:bro_chat/screens/auth/onboarding_screen.dart';
 
-void _dumpCaughtException(WidgetTester tester) {
-  final error = tester.takeException();
-  if (error != null) {
-    debugPrint('BRO OVERFLOW RENDER TREE');
-    debugDumpRenderTree();
-  }
-  expect(error, isNull);
-}
-
-
 Widget _buildApp({
   bool disableAnimations = true,
   ThemeData? theme,
@@ -64,13 +54,10 @@ class _ThrowingSharedPreferencesStore extends InMemorySharedPreferencesStore {
 Future<void> _walkThroughPages(WidgetTester tester) async {
   await tester.tap(find.text('Next'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
-  _dumpCaughtException(tester);
   await tester.tap(find.text('Next'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
-  _dumpCaughtException(tester);
   await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle(const Duration(seconds: 1));
-  _dumpCaughtException(tester);
 }
 
 void main() {
@@ -185,11 +172,11 @@ void main() {
 
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
-    _dumpCaughtException(tester);
+    expect(tester.takeException(), isNull);
 
     await _walkThroughPages(tester);
     expect(find.text('Start with your people.'), findsOneWidget);
-    _dumpCaughtException(tester);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('renders all pages without overflow on a wide web viewport',
@@ -200,11 +187,11 @@ void main() {
 
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
-    _dumpCaughtException(tester);
+    expect(tester.takeException(), isNull);
 
     await _walkThroughPages(tester);
     expect(find.text('Start with your people.'), findsOneWidget);
-    _dumpCaughtException(tester);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('renders the flow in the dark theme', (tester) async {
@@ -219,12 +206,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    _dumpCaughtException(tester);
 
     expect(find.text('For the people who feel like home.'), findsOneWidget);
     await _walkThroughPages(tester);
     expect(find.text('Start with your people.'), findsOneWidget);
-    _dumpCaughtException(tester);
+    expect(tester.takeException(), isNull);
   });
 
   group('onboarding persistence failure', () {

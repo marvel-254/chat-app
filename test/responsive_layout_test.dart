@@ -10,16 +10,6 @@ import 'package:bro_chat/theme/app_colors.dart' as app_colors;
 import 'package:bro_chat/widgets/home_nav_bar.dart';
 import 'package:bro_chat/widgets/responsive_app_shell.dart';
 
-void _dumpCaughtException(WidgetTester tester) {
-  final error = tester.takeException();
-  if (error != null) {
-    debugPrint('BRO OVERFLOW RENDER TREE');
-    debugDumpRenderTree();
-  }
-  expect(error, isNull);
-}
-
-
 Widget _shellApp({
   required Size size,
   Widget? leading,
@@ -166,7 +156,7 @@ void main() {
 
       expect(find.text('Good to see you, Bro.'), findsOneWidget);
       expect(find.byKey(const Key('auth-cta')), findsOneWidget);
-      _dumpCaughtException(tester);
+      expect(tester.takeException(), isNull);
     });
   }
 

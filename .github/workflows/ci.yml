@@ -54,21 +54,6 @@ jobs:
           result=${PIPESTATUS[0]}
           if [[ "$result" != 0 ]]; then
             if [[ "$CHECK" == test ]]; then
-              # Temporary diagnostics: one annotation with overflow context.
-              python3 -c '
-          import sys
-          lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
-          hits = [i for i, line in enumerate(lines)
-                  if "OVERFLOWING" in line or "OVERFLOWED" in line]
-          for dump, hit in enumerate(hits[:8], 1):
-              context = [item.lstrip(" │├└╎─")
-                         for item in lines[max(0, hit - 2):hit + 34]]
-              message = " | ".join(context)[:3500]
-              message = message.replace("%", "%25").replace("\\r", "")
-              print("::error::Overflow render tree " + str(dump) + ": " + message)
-          ' "$RUNNER_TEMP/flutter-$CHECK.txt"
-            fi
-            if [[ "$CHECK" == test ]]; then
               awk '
                 /\[E\]|Test failed:|Expected:|Actual:|Which:|FlutterError|setState\(\)|overflowed/ {
                   if (details != "") details = details " || ";
