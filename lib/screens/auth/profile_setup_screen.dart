@@ -167,7 +167,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       });
 
       final required = profileNeedsSetup(profile, config);
-      profileSetupRequired.value = required;
+      setProfileSetupStatus(required);
       if (!mounted || _uid != uid) return;
       if (!required && widget.onCompleted == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -175,8 +175,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         });
       }
     } catch (e) {
-      if (!mounted) return;
-      profileSetupRequired.value = true;
+      if (!mounted || _uid != uid) return;
+      setProfileSetupStatus(true);
       setState(() {
         _loading = false;
         _error = friendlyErrorMessage(

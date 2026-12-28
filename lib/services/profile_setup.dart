@@ -158,6 +158,18 @@ Future<String> postAuthDestination(String fallback) async {
   return required ? '/profile-setup' : fallback;
 }
 
+/// Update the status after a screen-level profile read.
+///
+/// This also invalidates older requests and records the account that produced
+/// the value, keeping the cache metadata aligned with the notifier.
+void setProfileSetupStatus(bool? required) {
+  _profileSetupRevision += 1;
+  _profileSetupRefresh = null;
+  _profileSetupRefreshUserId = null;
+  _profileSetupStatusUserId = currentAuthenticatedUserId();
+  profileSetupRequired.value = required;
+}
+
 /// Reset the in-memory gate, primarily for account changes.
 void resetProfileSetupStatus() {
   _profileSetupRevision += 1;
