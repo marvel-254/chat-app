@@ -60,6 +60,8 @@ void main() {
     await tester.pump();
     expect(tester.widget<FilledButton>(finish).onPressed, isNotNull);
 
+    await tester.ensureVisible(finish);
+    await tester.pump();
     await tester.tap(finish);
     await tester.pumpAndSettle();
 
