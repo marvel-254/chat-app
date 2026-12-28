@@ -184,6 +184,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('signed media URL failures expose a retryable error',
+      (tester) async {
+    final now = DateTime.now();
+    var attempts = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: StatusViewerScreen(
+          userId: 'peer',
+          currentUserId: () => 'me',
+          loadStatuses: () async => [
+            StatusPost(
+              id: 'img',
+              userId: 'peer',
+              mediaPath: 'peer/photo.jpg',
+              mediaType: 'image',
+              createdAt: now.subtract(const Duration(minutes: 1)),
+              expiresAt: now.add(const Duration(hours: 47)),
+            ),
+          ],
+          recordView: (id) async {},
+          statusMediaUrl: (path) async {
+            attempts++;
+            throw StateError('signed URL failed');
+          },
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('This media could not be loaded.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(attempts, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('viewer replays photo framing so preview matches (#243)',
       (tester) async {
     final now = DateTime.now();

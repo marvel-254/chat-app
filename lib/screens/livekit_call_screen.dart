@@ -24,6 +24,7 @@ class LiveKitCallScreen extends StatefulWidget {
     required this.video,
     required this.outgoing,
     this.autoAccept = false,
+    this.initialRecord,
   });
 
   final String conversationId;
@@ -32,6 +33,8 @@ class LiveKitCallScreen extends StatefulWidget {
   final bool video;
   final bool outgoing;
   final bool autoAccept;
+  /// Existing server state used when restoring a call route.
+  final CallRecord? initialRecord;
 
   @override
   State<LiveKitCallScreen> createState() => _LiveKitCallScreenState();
@@ -70,8 +73,16 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
   void initState() {
     super.initState();
     _myId = Supa.currentUser?.id ?? '';
+    final restored = widget.initialRecord;
+    final restoredActive = restored != null &&
+        (restored.status == CallStatus.accepted ||
+            restored.status == CallStatus.connected);
     _machine = CallStateMachine(
-      initial: widget.outgoing ? CallPhase.outgoing : CallPhase.incoming,
+      initial: restoredActive
+          ? CallPhase.accepted
+          : widget.outgoing
+              ? CallPhase.outgoing
+              : CallPhase.incoming,
     );
     _status = widget.outgoing ? 'Calling…' : 'Incoming call';
     _auth = Supa.authStateChanges.listen((_) {
@@ -81,7 +92,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     if (widget.outgoing) {
       _armDeadline(const Duration(seconds: 30), 'Could not prepare the call.');
       unawaited(_startOutgoing());
-    } else if (widget.autoAccept) {
+    } else if (widget.autoAccept || restoredActive) {
       _armDeadline(const Duration(seconds: 52), 'No answer.');
       unawaited(_accept());
     } else {
@@ -126,12 +137,13 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
 
   Future<void> _startOutgoing() async {
     try {
-      final record = await Calls.start(
-        widget.callId,
-        widget.conversationId,
-        _peerId,
-        widget.video,
-      );
+      final record = widget.initialRecord ??
+          await Calls.start(
+            widget.callId,
+            widget.conversationId,
+            _peerId,
+            widget.video,
+          );
       if (!mounted || _finishing || _finished) {
         unawaited(_advanceQuietly('end'));
         return;
@@ -591,7 +603,10 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     if (_accepting || _joining || _finishing || _finished) return;
     _accepting = true;
     try {
-      final record = await Calls.advance(widget.callId, 'accept');
+      final restored = widget.initialRecord;
+      final record = restored != null && restored.status != CallStatus.ringing
+          ? restored
+          : await Calls.advance(widget.callId, 'accept');
       if (!mounted || _finishing || _finished) {
         if (record.status == CallStatus.accepted) {
           unawaited(_advanceQuietly('end'));

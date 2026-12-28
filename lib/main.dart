@@ -9,8 +9,7 @@ import 'services/logfire_telemetry.dart';
 import 'services/app_lock_controller.dart';
 import 'services/app_update.dart';
 import 'services/update_check_coordinator.dart';
-import 'screens/call_screen.dart';
-import 'screens/livekit_call_screen.dart';
+import 'screens/call_route_screen.dart';
 import 'screens/recent_calls_screen.dart';
 import 'services/push_message_target.dart';
 import 'screens/groups_screen.dart';
@@ -395,28 +394,15 @@ final _router = GoRouter(
     ...buildNotificationRoutes(),
     GoRoute(
       path: '/call/:conversationId',
-      redirect: (context, state) =>
-          state.extra is Profile ? null : '/recent-calls',
-      builder: (_, state) {
-        final useLiveKit = const bool.fromEnvironment('USE_LIVEKIT');
-        if (useLiveKit) {
-          return LiveKitCallScreen(
-            conversationId: state.pathParameters['conversationId']!,
-            peer: state.extra as Profile,
-            callId: state.uri.queryParameters['id']!,
-            video: state.uri.queryParameters['video'] == 'true',
-            outgoing: state.uri.queryParameters['outgoing'] == 'true',
-            autoAccept: state.uri.queryParameters['autoAccept'] == 'true',
-          );
-        }
-        return CallScreen(
-          conversationId: state.pathParameters['conversationId']!,
-          peer: state.extra as Profile,
-          callId: state.uri.queryParameters['id']!,
-          video: state.uri.queryParameters['video'] == 'true',
-          outgoing: state.uri.queryParameters['outgoing'] == 'true',
-        );
-      },
+      builder: (_, state) => CallRouteScreen(
+        key: ValueKey(state.uri.toString()),
+        conversationId: state.pathParameters['conversationId']!,
+        callId: state.uri.queryParameters['id'] ?? '',
+        autoAccept: state.uri.queryParameters['autoAccept'] == 'true',
+        initialPeer: state.extra is Profile ? state.extra as Profile : null,
+        outgoing: state.uri.queryParameters['outgoing'] == 'true',
+        video: state.uri.queryParameters['video'] == 'true',
+      ),
     ),
     GoRoute(
       path: '/profile/:userId',
@@ -500,8 +486,7 @@ final _router = GoRouter(
         mfaChallenge ||
         confirmation ||
         (location.startsWith('/call/') &&
-            (state.extra is! Profile ||
-                !PushMessageTarget.isId(state.uri.queryParameters['id'])))) {
+            !PushMessageTarget.isId(state.uri.queryParameters['id']))) {
       return '/conversations';
     }
     return null;

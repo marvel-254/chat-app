@@ -146,7 +146,7 @@ class MessageSafety {
     final res = await _client
         .from('messages')
         .select(
-            'id,content,content_format,sender_id,conversation_id,created_at')
+            'id,content,content_format,sender_id,conversation_id,created_at,forward_from_id')
         .eq('id', messageId)
         .maybeSingle();
     if (res == null) return null;

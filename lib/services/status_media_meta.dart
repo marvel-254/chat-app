@@ -1,5 +1,21 @@
 /// Pure metadata for status media uploads, kept free of platform imports so
 /// it can be unit-tested and reused across native and web builds.
+
+/// Builds a storage-safe filename from the recorder's actual audio MIME type.
+/// Native recorders produce M4A while browser recorders produce WebM/Opus;
+/// using the MIME prevents native bytes from being labelled as WebM.
+String statusVoiceNoteFilename(int seconds, String mime) {
+  final normalized = mime.split(';').first.trim().toLowerCase();
+  final extension = switch (normalized) {
+    'audio/m4a' || 'audio/mp4' || 'audio/x-m4a' => 'm4a',
+    'audio/ogg' => 'ogg',
+    'audio/opus' => 'opus',
+    'audio/wav' || 'audio/x-wav' => 'wav',
+    'audio/aac' => 'aac',
+    _ => 'webm',
+  };
+  return 'status-$seconds.$extension';
+}
 ///
 /// Status media lives in the private `status-media` bucket, whose storage
 /// policies must accept every MIME type this helper emits (#169, #245).
@@ -176,31 +192,31 @@ class StatusMediaPlan {
   /// Plan for a known MIME type, used by the viewer and composer when the
   /// container is known independently of the file name.
   static StatusMediaPlan forMime(String mime) {
-    switch (mime) {
-      case 'video/webm':
-        return const StatusMediaPlan._(
-          extension: '.webm',
-          contentType: 'video/webm',
-          maxBytes: videoMaxBytes,
-          kind: 'video',
-        );
-      case 'video/mp4':
-        return const StatusMediaPlan._(
-          extension: '.mp4',
-          contentType: 'video/mp4',
-          maxBytes: videoMaxBytes,
-          kind: 'video',
-        );
-      case 'audio/webm':
-        return const StatusMediaPlan._(
-          extension: '.webm',
-          contentType: 'audio/webm',
-          maxBytes: audioMaxBytes,
-          kind: 'audio',
-        );
-      default:
-        return forFilename('file.jpg');
-    }
+    final normalized = mime.split(';').first.trim().toLowerCase();
+    final extension = switch (normalized) {
+      'image/jpeg' => '.jpg',
+      'image/png' => '.png',
+      'image/webp' => '.webp',
+      'image/gif' => '.gif',
+      'image/heic' => '.heic',
+      'image/heif' => '.heif',
+      'video/mp4' => '.mp4',
+      'video/webm' => '.webm',
+      'video/quicktime' => '.mov',
+      'video/x-matroska' => '.mkv',
+      'audio/webm' => '.webm',
+      'audio/mp4' || 'audio/m4a' || 'audio/x-m4a' => '.m4a',
+      'audio/aac' => '.aac',
+      'audio/wav' || 'audio/x-wav' => '.wav',
+      'audio/ogg' => '.ogg',
+      'audio/opus' => '.opus',
+      _ => null,
+    };
+    if (extension == null) return forFilename('file.jpg');
+    return forFilename(
+      'file$extension',
+      kind: normalized.startsWith('audio/') ? 'audio' : null,
+    );
   }
 
   static String _extensionOf(String filename) {

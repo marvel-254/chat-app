@@ -34,6 +34,9 @@ void main() {
     lifecycle.reset('call-1');
     lifecycle.reset('call-2');
     lifecycle.reset('call-3');
+    lifecycle.reset('call-4');
+    lifecycle.reset('call-5');
+    lifecycle.reset('call-6');
   });
 
   test('beginPrompt suppresses a duplicate prompt per call id', () {
@@ -94,13 +97,46 @@ void main() {
     expect(lifecycle.hasPending('call-4'), isFalse);
   });
 
+  test('overlapping reconciliation does not duplicate a terminal write', () async {
+    final started = Completer<void>();
+    final release = Completer<void>();
+    var attempts = 0;
+    CallSessionReconcile.fakeAdvance = (id, action) async {
+      attempts++;
+      if (!started.isCompleted) started.complete();
+      await release.future;
+      return record(id, CallStatus.completed);
+    };
+    CallSessionReconcile.fakeGet =
+        (id) async => record(id, CallStatus.completed);
+    try {
+      lifecycle.queueTerminal('call-6', 'caller', 'end');
+      await started.future;
+      lifecycle.queueTerminal('call-6', 'caller', 'end');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(attempts, 1);
+    } finally {
+      release.complete();
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(lifecycle.hasPending('call-6'), isFalse);
+  });
+
   test('a deferred action stays pending for retry on foreground', () async {
     CallSessionReconcile.fakeAdvance = (id, action) async {
       throw TimeoutException('timeout');
     };
     lifecycle.queueTerminal('call-5', 'caller', 'end');
-    // Immediate attempt deferred but retained for the reconciler timer.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Let all three attempts finish; a deferred result must not discard the
+    // queued terminal write after the immediate retry loop has completed.
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
     expect(lifecycle.hasPending('call-5'), isTrue);
+
+    CallSessionReconcile.fakeAdvance = (id, action) async =>
+        record(id, CallStatus.completed);
+    CallSessionReconcile.fakeGet =
+        (id) async => record(id, CallStatus.completed);
+    await lifecycle.onForeground();
+    expect(lifecycle.hasPending('call-5'), isFalse);
   });
 }

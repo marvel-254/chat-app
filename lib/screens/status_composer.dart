@@ -12,6 +12,7 @@ import '../services/status_video_preview.dart';
 
 import '../services/status_feed.dart';
 import '../services/status_framing.dart';
+import '../services/status_media_meta.dart';
 import '../services/supabase.dart';
 import '../services/voice_note.dart';
 import '../services/voice_note_codec.dart';
@@ -259,7 +260,7 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
         _recordingVoice = false;
         if (result != null) {
           _voiceBytes = result.bytes;
-          _voiceName = 'status-$_voiceSeconds.webm';
+          _voiceName = statusVoiceNoteFilename(_voiceSeconds, result.mime);
         }
       });
       return;

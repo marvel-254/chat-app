@@ -2,6 +2,14 @@ import 'package:bro_chat/services/status_media_meta.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('voice status filenames preserve native M4A and web WebM metadata', () {
+    expect(statusVoiceNoteFilename(12, 'audio/m4a'), 'status-12.m4a');
+    expect(statusVoiceNoteFilename(12, 'audio/mp4; codecs=mp4a.40.2'),
+        'status-12.m4a');
+    expect(statusVoiceNoteFilename(12, 'audio/webm;codecs=opus'),
+        'status-12.webm');
+  });
+
   group('StatusMediaPlan.forFilename', () {
     test('photos map to image MIME types with a 5 MB cap', () {
       for (final name in ['a.png', 'a.webp', 'a.gif', 'a.jpg', 'a.jpeg']) {
@@ -81,6 +89,15 @@ void main() {
 
       expect(StatusMediaPlan.forMime('video/mp4').kind, 'video');
       expect(StatusMediaPlan.forMime('video/mp4').contentType, 'video/mp4');
+
+      final nativeAudio = StatusMediaPlan.forMime('audio/mp4; codecs=mp4a');
+      expect(nativeAudio.kind, 'audio');
+      expect(nativeAudio.contentType, 'audio/mp4');
+      expect(nativeAudio.extension, '.m4a');
+      expect(nativeAudio.maxBytes, StatusMediaPlan.audioMaxBytes);
+      expect(StatusMediaPlan.forMime('audio/m4a').contentType, 'audio/mp4');
+      expect(StatusMediaPlan.forMime('video/quicktime').extension, '.mov');
+      expect(StatusMediaPlan.forMime('image/heic').kind, 'image');
     });
 
     test('every emitted content type matches its bucket whitelist', () {

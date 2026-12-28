@@ -38,12 +38,16 @@ class CallScreen extends StatefulWidget {
     required this.callId,
     required this.video,
     required this.outgoing,
+    this.initialRecord,
   });
   final String conversationId;
   final Profile peer;
   final String callId;
   final bool video;
   final bool outgoing;
+  /// An existing server row when a route is restored after a refresh/deep link.
+  /// Null means this is a new outgoing call or a normal incoming prompt.
+  final CallRecord? initialRecord;
 
   @override
   State<CallScreen> createState() => _CallScreenState();
@@ -200,7 +204,39 @@ class _CallScreenState extends State<CallScreen>
       await _subscribeSignaling();
       if (_finished) return;
 
-      if (widget.outgoing) {
+      final restored = widget.initialRecord;
+      if (restored != null) {
+        final expectedCaller = widget.outgoing ? _myId : _peerId;
+        final expectedCallee = widget.outgoing ? _peerId : _myId;
+        if (restored.id != widget.callId ||
+            // A restored WebRTC session must not have exchanged SDP yet.
+            restored.status != CallStatus.ringing ||
+            restored.callerId != expectedCaller ||
+            restored.calleeId != expectedCallee ||
+            restored.conversationId != widget.conversationId ||
+            restored.video != widget.video) {
+          await _finish(error: 'This call is no longer available.');
+          return;
+        }
+        _sessionCreated = true;
+        _signalingReady = true;
+        if (!widget.outgoing && restored.status == CallStatus.ringing) {
+          final claimed = await Calls.advance(widget.callId, 'accept');
+          if (_finished) return;
+          if (claimed.status.terminal) {
+            _applyRecord(claimed);
+            return;
+          }
+          _transition(CallPhase.accepted);
+          _applyRecord(claimed);
+        } else {
+          if (!widget.outgoing && restored.status != CallStatus.ringing) {
+            _transition(CallPhase.accepted);
+          }
+          _applyRecord(restored);
+        }
+        if (_finished) return;
+      } else if (widget.outgoing) {
         // Caller: create call record and send offer when callee is ready.
         final record = await Calls.start(
           widget.callId,

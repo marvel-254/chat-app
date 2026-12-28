@@ -7,7 +7,7 @@ class VoiceNoteOutcome {
   const VoiceNoteOutcome._({this.objectPath, this.mime, this.failure});
 
   factory VoiceNoteOutcome.success(String objectPath,
-          {String mime = 'audio/m4a'}) =>
+          {String mime = defaultVoiceNoteMime}) =>
       VoiceNoteOutcome._(objectPath: objectPath, mime: mime);
 
   factory VoiceNoteOutcome.failed(VoiceNoteFailure failure) =>
@@ -21,7 +21,7 @@ class VoiceNoteOutcome {
 
   String? get content => objectPath == null
       ? null
-      : encodeVoiceNoteContent(objectPath!, mime: mime ?? 'audio/m4a');
+      : encodeVoiceNoteContent(objectPath!, mime: mime ?? defaultVoiceNoteMime);
 
   String? get message =>
       failure == null ? null : voiceNoteFailureMessage(failure!);
