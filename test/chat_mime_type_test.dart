@@ -2,6 +2,11 @@ import 'package:bro_chat/services/chat_mime_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('chat attachment limit matches the private storage bucket', () {
+    expect(chatAttachmentTooLarge(maxChatAttachmentBytes), isFalse);
+    expect(chatAttachmentTooLarge(maxChatAttachmentBytes + 1), isTrue);
+  });
+
   group('chatMimeType', () {
     test('maps photos to standard image types', () {
       expect(chatMimeType('a.jpg'), 'image/jpeg');

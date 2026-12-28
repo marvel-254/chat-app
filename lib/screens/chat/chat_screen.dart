@@ -34,6 +34,8 @@ import '../../services/scheduled_messages.dart' as scheduled;
 import '../../services/notification_preferences.dart';
 import '../../services/legacy_message_codec.dart';
 import '../../services/message_safety.dart';
+import '../../services/message_preview.dart';
+import '../../services/poll_message.dart';
 import '../../services/secure_screen.dart';
 import '../../models/profile.dart';
 import '../../models/group.dart';
@@ -2194,10 +2196,13 @@ class _ChatScreenState extends State<ChatScreen> {
               HapticFeedback.selectionClick();
               Navigator.pop(sheetContext, 'reply');
             }),
-        ListTile(
-            leading: const Icon(PhosphorIconsRegular.arrowRight),
-            title: const Text('Forward'),
-            onTap: () => Navigator.pop(sheetContext, 'forward')),
+        // A poll snapshot belongs to its original message and poll row. Do
+        // not offer forwarding that would copy it into another conversation.
+        if (message.contentFormat != LegacyMessageCodec.poll)
+          ListTile(
+              leading: const Icon(PhosphorIconsRegular.arrowRight),
+              title: const Text('Forward'),
+              onTap: () => Navigator.pop(sheetContext, 'forward')),
         ListTile(
             leading: const Icon(PhosphorIconsRegular.copy),
             title: const Text('Copy'),
@@ -2550,6 +2555,10 @@ class _ChatScreenState extends State<ChatScreen> {
       Uint8List bytes, String name, String mimeType) async {
     final senderId = Supa.currentUser?.id;
     if (senderId == null) return;
+    if (chatAttachmentTooLarge(bytes.length)) {
+      _unsupported('Files must be 20 MB or smaller.');
+      return;
+    }
     final kind = mimeType.startsWith('image/')
         ? 'image'
         : mimeType.startsWith('video/')
@@ -2639,7 +2648,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (files.isEmpty) return;
       final file = files.first;
       final bytes = await file.readAsBytes();
-      if (bytes.length > 20 * 1024 * 1024) {
+      if (chatAttachmentTooLarge(bytes.length)) {
         _unsupported('Files must be 20 MB or smaller.');
         return;
       }
@@ -4464,31 +4473,70 @@ class _VoiceMessageState extends State<_VoiceMessage> {
   StreamSubscription? _posSub;
   StreamSubscription? _durSub;
   StreamSubscription? _completeSub;
+  int _parseGeneration = 0;
+  int _playbackRequest = 0;
+  Future<void> _playbackInFlight = Future.value();
 
   @override
   void initState() {
     super.initState();
-    _parse();
+    unawaited(_parse());
     _waveformHeights = _generateWaveform();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VoiceMessage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.content == widget.content) return;
+    _parseGeneration++;
+    _playbackRequest++;
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _completeSub?.cancel();
+    if (_playing) {
+      unawaited(_player.pause().catchError((_) {}));
+    }
+    _playing = false;
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    if (_VoiceMessageState._currentlyPlaying == this) {
+      _VoiceMessageState._currentlyPlaying = null;
+    }
+    _url = null;
+    _ready = false;
+    _error = null;
+    unawaited(_parse());
   }
 
   /// The message carries a private bucket object path, not a playable URL.
   Future<void> _parse() async {
+    final generation = ++_parseGeneration;
     final path = decodeVoiceNotePath(widget.content);
+    if (!mounted) return;
     if (path == null) {
-      setState(() => _error = 'This voice note is unavailable.');
+      setState(() {
+        _url = null;
+        _ready = false;
+        _error = 'This voice note is unavailable.';
+      });
       return;
     }
     try {
       final url = await Supa.attachmentUrl(path);
-      if (!mounted) return;
+      if (!mounted || generation != _parseGeneration) return;
       setState(() {
         _path = path;
         _url = url;
         _ready = true;
+        _error = null;
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not load voice note.');
+      if (!mounted || generation != _parseGeneration) return;
+      setState(() {
+        _url = null;
+        _ready = false;
+        _error = 'Could not load voice note.';
+      });
     }
   }
 
@@ -4525,10 +4573,24 @@ class _VoiceMessageState extends State<_VoiceMessage> {
     });
   }
 
-  Future<void> _toggle() async {
+  Future<void> _toggle() {
+    final previous = _playbackInFlight;
+    final request = ++_playbackRequest;
+    final operation = _toggleAfter(previous, request);
+    _playbackInFlight = operation;
+    return operation;
+  }
+
+  Future<void> _toggleAfter(Future<void> previous, int request) async {
+    try {
+      await previous;
+    } catch (_) {
+      // A prior playback failure must not block a newer request.
+    }
+    if (!mounted || request != _playbackRequest) return;
     if (_url == null) {
       await _parse();
-      if (_url == null) return;
+      if (!mounted || request != _playbackRequest || _url == null) return;
     }
     // Validate URL before playing: reject non-http/https schemes and URLs
     // with obvious format problems to avoid WebAudioError crashes on bad audio.
@@ -4543,7 +4605,8 @@ class _VoiceMessageState extends State<_VoiceMessage> {
     try {
       if (_playing) {
         await _player.pause();
-        if (mounted) setState(() => _playing = false);
+        if (!mounted || request != _playbackRequest) return;
+        setState(() => _playing = false);
         if (_VoiceMessageState._currentlyPlaying == this) {
           _VoiceMessageState._currentlyPlaying = null;
         }
@@ -4551,23 +4614,37 @@ class _VoiceMessageState extends State<_VoiceMessage> {
         // Only one voice note plays at a time: pause any other bubble first.
         if (_VoiceMessageState._currentlyPlaying != null &&
             _VoiceMessageState._currentlyPlaying != this) {
-          await _VoiceMessageState._currentlyPlaying!._player.pause();
-          _VoiceMessageState._currentlyPlaying!.setState(() {
-            _VoiceMessageState._currentlyPlaying!._playing = false;
-          });
+          final other = _VoiceMessageState._currentlyPlaying!;
+          await other._player.pause();
+          if (!mounted || request != _playbackRequest) return;
+          if (other.mounted) {
+            other.setState(() => other._playing = false);
+          }
         }
         _VoiceMessageState._currentlyPlaying = this;
 
         _attachStreams();
         await _player.setPlaybackRate(_playbackRate);
+        if (!mounted || request != _playbackRequest) return;
         await _player.play(UrlSource(url));
-        if (mounted) setState(() => _playing = true);
+        if (!mounted || request != _playbackRequest) {
+          try {
+            await _player.pause();
+          } catch (_) {
+            // The message may already have been disposed.
+          }
+          return;
+        }
+        setState(() {
+          _playing = true;
+          _error = null;
+        });
       }
     } on PlatformException catch (e) {
       // Catch WebAudio errors (e.g. MEDIA_ELEMENT_ERROR: Format error) and
       // show a friendly toast instead of letting it crash to Sentry.
       debugPrint('Audio playback failed: $e');
-      if (mounted) {
+      if (mounted && request == _playbackRequest) {
         setState(() {
           _playing = false;
           _error = 'Audio format not supported on this device.';
@@ -4577,7 +4654,7 @@ class _VoiceMessageState extends State<_VoiceMessage> {
         _VoiceMessageState._currentlyPlaying = null;
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && request == _playbackRequest) {
         setState(() {
           _playing = false;
           _error = 'Could not play voice note.';
@@ -4615,6 +4692,8 @@ class _VoiceMessageState extends State<_VoiceMessage> {
 
   @override
   void dispose() {
+    _parseGeneration++;
+    _playbackRequest++;
     _posSub?.cancel();
     _durSub?.cancel();
     _completeSub?.cancel();
@@ -4877,10 +4956,14 @@ class _VoiceMessageState extends State<_VoiceMessage> {
 /// Poll message content widget.
 class _PollContent extends StatefulWidget {
   const _PollContent({
+    required this.messageId,
+    required this.conversationId,
     required this.poll,
     required this.mine,
   });
-  final Poll poll;
+  final String messageId;
+  final String conversationId;
+  final Poll? poll;
   final bool mine;
 
   @override
@@ -4889,22 +4972,110 @@ class _PollContent extends StatefulWidget {
 
 class _PollContentState extends State<_PollContent> {
   late Poll _poll;
+  bool _pollReady = false;
+  bool _loading = true;
+  String? _error;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    _poll = widget.poll;
+    _poll = widget.poll ??
+        _placeholderPoll(widget.messageId, widget.conversationId);
+    _pollReady = widget.poll != null;
+    _loading = widget.poll == null;
+    unawaited(_refreshResults());
+  }
+
+  @override
+  void didUpdateWidget(covariant _PollContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.messageId == widget.messageId &&
+        oldWidget.conversationId == widget.conversationId &&
+        oldWidget.poll?.id == widget.poll?.id &&
+        (oldWidget.poll == null) == (widget.poll == null)) {
+      if (widget.poll != null && !identical(oldWidget.poll, widget.poll)) {
+        setState(() => _poll = widget.poll!);
+      }
+      return;
+    }
+    _generation++;
+    _poll = widget.poll ??
+        _placeholderPoll(widget.messageId, widget.conversationId);
+    _pollReady = widget.poll != null;
+    _loading = widget.poll == null;
+    _error = null;
+    unawaited(_refreshResults());
+  }
+
+  Poll _placeholderPoll(String messageId, String conversationId) => Poll(
+        id: '',
+        messageId: messageId,
+        conversationId: conversationId,
+        creatorId: '',
+        question: '',
+        allowsMultiple: false,
+        createdAt: DateTime.now(),
+      );
+
+  bool _isCurrentPoll(Poll poll) =>
+      poll.messageId == widget.messageId &&
+      poll.conversationId == widget.conversationId;
+
+  Future<void> _refreshResults() async {
+    final generation = ++_generation;
+    final snapshot = widget.poll;
+    final messageId = widget.messageId;
+    if (snapshot != null) {
+      // A complete message snapshot is useful immediately; refresh its vote
+      // counts without blocking or discarding it if the request fails.
+      try {
+        final updated = await Supa.getPollResults(snapshot.id);
+        if (!_isCurrentPoll(updated)) {
+          throw StateError('Poll identity changed.');
+        }
+        if (!mounted || generation != _generation) return;
+        setState(() => _poll = updated);
+      } catch (_) {}
+      return;
+    }
+    try {
+      final updated = await Supa.getPollResultsForMessage(messageId);
+      if (!_isCurrentPoll(updated)) {
+        throw StateError('Poll identity changed.');
+      }
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _poll = updated;
+        _pollReady = true;
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _loading = false;
+        _error = 'This poll is unavailable.';
+      });
+    }
   }
 
   void _handleVote(String optionId, {bool add = true}) async {
+    final generation = _generation;
+    final pollId = _poll.id;
+    if (pollId.isEmpty || !_isCurrentPoll(_poll)) return;
     try {
-      await Supa.votePoll(pollId: _poll.id, optionId: optionId, add: add);
-      if (mounted) {
-        final updated = await Supa.getPollResults(_poll.id);
-        setState(() => _poll = updated);
+      await Supa.votePoll(pollId: pollId, optionId: optionId, add: add);
+      final updated = await Supa.getPollResults(pollId);
+      if (!mounted ||
+          generation != _generation ||
+          _poll.id != pollId ||
+          !_isCurrentPoll(updated)) {
+        return;
       }
+      setState(() => _poll = updated);
     } catch (e) {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Vote failed: $e')),
         );
@@ -4914,6 +5085,42 @@ class _PollContentState extends State<_PollContent> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_pollReady) {
+      return Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.82),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: _loading
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  BroSpinner(size: 18),
+                  const SizedBox(width: 10),
+                  const Text('Loading poll…'),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_error ?? 'This poll is unavailable.'),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _loading = true;
+                        _error = null;
+                      });
+                      unawaited(_refreshResults());
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+      );
+    }
     final barColor = widget.mine
         ? Theme.of(context).colorScheme.onPrimary
         : Theme.of(context).colorScheme.onSurface;
@@ -5644,8 +5851,15 @@ class _Bubble extends StatelessWidget {
                   _ReplyPreviewInline(msg: replyTarget!, mine: mine),
                 if (msg.contentFormat == LegacyMessageCodec.poll)
                   _PollContent(
-                    poll: Poll.fromJson(
-                        jsonDecode(msg.content) as Map<String, dynamic>),
+                    messageId: msg.id,
+                    conversationId: msg.conversationId,
+                    poll: msg.forwardFromId == null
+                        ? parsePollMessageSnapshot(
+                            msg.content,
+                            messageId: msg.id,
+                            conversationId: msg.conversationId,
+                          )
+                        : null,
                     mine: mine,
                   )
                 else if (msg.content.startsWith('voice:'))
@@ -6917,7 +7131,12 @@ class _SearchSheetState extends State<_SearchSheet> {
                           color:
                               Theme.of(context).colorScheme.onSurfaceVariant),
                       title: Text(
-                        _cleanSnippet(snippet, content, contentFormat),
+                        _cleanSnippet(
+                          snippet,
+                          content,
+                          contentFormat,
+                          forwarded: row['forward_from_id'] != null,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -6947,21 +7166,36 @@ class _SearchSheetState extends State<_SearchSheet> {
 
   /// Use the DB snippet when available (has <mark> highlights); otherwise
   /// fall back to the raw content. Strip any markup if present.
-  String _cleanSnippet(String snippet, String content, String? contentFormat) {
-    final finalSnippet = snippet.isNotEmpty ? snippet : content;
-    if (contentFormat == LegacyMessageCodec.poll) {
-      return _pollSnippetText(content.isNotEmpty
-          ? (jsonDecode(content) as Map)['question']?.toString() ?? ''
-          : 'Poll');
+  String _cleanSnippet(
+    String snippet,
+    String content,
+    String? contentFormat, {
+    bool forwarded = false,
+  }) {
+    final format = contentFormat ?? '';
+    final structured = format == LegacyMessageCodec.poll ||
+        format == LegacyMessageCodec.signal ||
+        format == LegacyMessageCodec.gameChallenge ||
+        format == LegacyMessageCodec.watchParty ||
+        content.startsWith('voice:') ||
+        content.startsWith('attachment:') ||
+        content.startsWith('offline_attachment:');
+    if (structured ||
+        (format.isNotEmpty &&
+            format != LegacyMessageCodec.plaintext &&
+            format != LegacyMessageCodec.unversioned)) {
+      return messagePreviewText(
+        content,
+        format: format,
+        forwarded: forwarded,
+      );
     }
+    final finalSnippet = snippet.isNotEmpty ? snippet : content;
     return finalSnippet
         .replaceAll('<mark>', '')
         .replaceAll('</mark>', '')
         .trim();
   }
-
-  String _pollSnippetText(String question) =>
-      question.isEmpty ? '📊 Poll' : '📊 Poll: $question';
 
   String _formatSearchTime(DateTime dt) {
     final now = DateTime.now();
@@ -7252,11 +7486,11 @@ class _ReplyPreviewBar extends StatelessWidget {
   final Message message;
   final VoidCallback onCancel;
 
-  String get _previewText {
-    final text = message.content;
-    if (text.startsWith('attachment:')) return '[Attachment]';
-    return text.isEmpty ? '[Empty message]' : text;
-  }
+  String get _previewText => messagePreviewText(
+        message.content,
+        format: message.contentFormat,
+        forwarded: message.forwardFromId != null,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -7323,11 +7557,11 @@ class _ReplyPreviewInline extends StatelessWidget {
   final Message msg;
   final bool mine;
 
-  String get _previewText {
-    final text = msg.content;
-    if (text.startsWith('attachment:')) return '[Attachment]';
-    return text.isEmpty ? '[Empty message]' : text;
-  }
+  String get _previewText => messagePreviewText(
+        msg.content,
+        format: msg.contentFormat,
+        forwarded: msg.forwardFromId != null,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -8844,7 +9078,11 @@ class _PinnedMessagesBanner extends StatelessWidget {
     final count = pinnedMessages.length;
     // Show the message at currentIndex (clamped for safety).
     final msg = pinnedMessages[currentIndex.clamp(0, count - 1)];
-    final preview = msg.content.replaceAll('\n', ' ');
+    final preview = messagePreviewText(
+      msg.content,
+      format: msg.contentFormat,
+      forwarded: msg.forwardFromId != null,
+    );
 
     return Material(
       color: Colors.transparent,
@@ -9089,7 +9327,11 @@ class _PinnedMessagesSheetState extends State<_PinnedMessagesSheet> {
                     ),
                   ),
                   title: Text(
-                    msg.content.replaceAll('\n', ' '),
+                    messagePreviewText(
+                      msg.content,
+                      format: msg.contentFormat,
+                      forwarded: msg.forwardFromId != null,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

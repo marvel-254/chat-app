@@ -16,6 +16,16 @@ void main() {
         contains('voice:{"path":"conv-1/voice/user-1/message-1.m4a"'));
   });
 
+  test('default and explicit MIME types survive encoding', () {
+    expect(success().content, contains('\"mime\":\"audio/mp4\"'));
+    expect(
+      VoiceNoteOutcome.success('conv-1/voice/user-1/message-1.webm',
+              mime: 'audio/webm;codecs=opus')
+          .content,
+      contains('\"mime\":\"audio/webm;codecs=opus\"'),
+    );
+  });
+
   test('failed outcome has no content to enqueue', () {
     final outcome =
         VoiceNoteOutcome.failed(VoiceNoteFailure.uploadFailed);

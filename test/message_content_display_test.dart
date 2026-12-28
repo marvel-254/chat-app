@@ -38,6 +38,30 @@ void main() {
     });
   });
 
+  test('thread content preserves poll snapshots without changing previews', () {
+    const payload = '{"id":"poll-1","question":"Tea?"}';
+    expect(
+      Supa.messageContentForThread(payload, LegacyMessageCodec.poll),
+      payload,
+    );
+    expect(
+      Supa.messageContentForThread(
+        payload,
+        LegacyMessageCodec.poll,
+        forwarded: true,
+      ),
+      '📊 Poll',
+    );
+    final previews = Supa.formatConversationPreviews([
+      {
+        'conversation_id': 'plain',
+        'last_message': payload,
+        'last_message_format': LegacyMessageCodec.poll,
+      },
+    ]);
+    expect(previews[0]['last_message'], '📊 Poll');
+  });
+
   test('conversation previews use the stored last-message format', () {
     final previews = Supa.formatConversationPreviews([
       {

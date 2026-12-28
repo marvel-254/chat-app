@@ -10,6 +10,7 @@ import 'supabase.dart';
 import 'voice_note_codec.dart';
 import 'voice_note_send.dart';
 import 'web_voice_note.dart';
+import 'chat_mime_type.dart';
 
 /// Recording and upload only. Playing a note is the player's job: the private
 /// `chat-files` bucket needs a short-lived signed URL, which is resolved at
@@ -92,11 +93,12 @@ class VoiceNoteService {
         return VoiceNoteOutcome.failed(VoiceNoteFailure.sessionChanged);
       }
       final messageId = _uuid.v4();
+      final filename = '$messageId.m4a';
       final attachment = await Supa.uploadAttachment(
         conversationId,
         bytes,
-        '$messageId.m4a',
-        'audio/m4a',
+        filename,
+        chatMimeType(filename),
       );
       if (Supa.currentUser?.id != owner) {
         return VoiceNoteOutcome.failed(VoiceNoteFailure.sessionChanged);
@@ -105,7 +107,13 @@ class VoiceNoteService {
       if (objectPath == null || objectPath.isEmpty) {
         return VoiceNoteOutcome.failed(VoiceNoteFailure.uploadFailed);
       }
-      return VoiceNoteOutcome.success(objectPath);
+      final uploadedMime = attachment['mime'];
+      return VoiceNoteOutcome.success(
+        objectPath,
+        mime: uploadedMime is String && uploadedMime.isNotEmpty
+            ? uploadedMime
+            : chatMimeType('$messageId.m4a'),
+      );
     } catch (_) {
       return VoiceNoteOutcome.failed(VoiceNoteFailure.uploadFailed);
     } finally {
@@ -136,7 +144,7 @@ class VoiceNoteService {
       if (!file.existsSync()) return null;
       final bytes = await file.readAsBytes();
       if (isVoiceNoteTooLarge(bytes.length)) return null;
-      return (bytes: bytes, mime: 'audio/m4a');
+      return (bytes: bytes, mime: chatMimeType(path));
     } catch (_) {
       return null;
     } finally {

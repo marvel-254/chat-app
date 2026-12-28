@@ -447,24 +447,9 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          AnimatedSwitcher(
-                            duration: reduceMotion || _instantStoryTransition
-                                ? Duration.zero
-                                : const Duration(milliseconds: 220),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            ),
-                            child: _Backdrop(
-                              key: ValueKey(post!.id),
-                              post: post,
-                              statusMediaUrl: widget.statusMediaUrl,
-                              imageDescription: post.imageDescription,
-                            ),
-                          ),
+                          // Navigation sits below media controls. Ordinary
+                          // images do not consume taps, while Retry/replay
+                          // buttons remain reachable above this layer.
                           Row(
                             children: [
                               Expanded(
@@ -495,6 +480,24 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                 ),
                               ),
                             ],
+                          ),
+                          AnimatedSwitcher(
+                            duration: reduceMotion || _instantStoryTransition
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            ),
+                            child: _Backdrop(
+                              key: ValueKey(post!.id),
+                              post: post,
+                              statusMediaUrl: widget.statusMediaUrl,
+                              imageDescription: post.imageDescription,
+                            ),
                           ),
                           SafeArea(
                             child: Column(
@@ -795,35 +798,68 @@ class _Backdrop extends StatefulWidget {
 
 class _BackdropState extends State<_Backdrop> {
   String? _mediaUrl;
+  String? _mediaError;
+  bool _resolving = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    _resolve();
+    unawaited(_resolve());
   }
 
   @override
   void didUpdateWidget(covariant _Backdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.post.id != widget.post.id) {
+    if (oldWidget.post.id != widget.post.id ||
+        oldWidget.post.mediaPath != widget.post.mediaPath) {
       _mediaUrl = null;
-      _resolve();
+      _mediaError = null;
+      unawaited(_resolve());
     }
   }
 
   Future<void> _resolve() async {
-    try {
-      final url = await widget.statusMediaUrl(widget.post.mediaPath);
-      if (!mounted) return;
-      setState(() {
-        _mediaUrl = url;
-      });
-    } catch (_) {
-      if (!mounted) return;
+    final generation = ++_generation;
+    final path = widget.post.mediaPath;
+    if (!mounted) return;
+    if (path == null || path.trim().isEmpty) {
       setState(() {
         _mediaUrl = null;
+        _mediaError = null;
+        _resolving = false;
+      });
+      return;
+    }
+    setState(() {
+      _mediaUrl = null;
+      _resolving = true;
+      _mediaError = null;
+    });
+    try {
+      final url = await widget.statusMediaUrl(path);
+      if (!mounted || generation != _generation) return;
+      if (url == null || url.isEmpty) {
+        throw StateError('No media URL');
+      }
+      setState(() {
+        _mediaUrl = url;
+        _resolving = false;
+      });
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _mediaUrl = null;
+        _mediaError = 'This media could not be loaded.';
+        _resolving = false;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
   }
 
   @override
@@ -846,36 +882,44 @@ class _BackdropState extends State<_Backdrop> {
         fit: StackFit.expand,
         children: [
           _buildMedia(post, media, colors),
-          Container(color: Colors.black.withValues(alpha: 0.22)),
+          IgnorePointer(
+            child: Container(color: Colors.black.withValues(alpha: 0.22)),
+          ),
           if (post.mood != null)
             Positioned(
               top: 120,
               left: 0,
               right: 0,
-              child: Semantics(
-                label: 'Mood: ${post.mood}',
-                child: Text(post.mood!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 64)),
+              child: IgnorePointer(
+                child: Semantics(
+                  label: 'Mood: ${post.mood}',
+                  child: Text(post.mood!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 64)),
+                ),
               ),
             ),
           if (post.hasText)
             Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Text(
-                  post.content!.trim(),
-                  textAlign: post.textAlign == 'left'
-                      ? TextAlign.left
-                      : post.textAlign == 'right'
-                          ? TextAlign.right
-                          : TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    height: 1.3,
-                    shadows: [Shadow(color: Colors.black54, blurRadius: 12)],
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Text(
+                    post.content!.trim(),
+                    textAlign: post.textAlign == 'left'
+                        ? TextAlign.left
+                        : post.textAlign == 'right'
+                            ? TextAlign.right
+                            : TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                      shadows: [
+                        Shadow(color: Colors.black54, blurRadius: 12)
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -887,12 +931,24 @@ class _BackdropState extends State<_Backdrop> {
 
   Widget _buildMedia(StatusPost post, String? media, List<Color> colors) {
     final type = post.mediaType ?? 'image';
-    if (media == null) return _wash(post, colors);
+    if (media == null) {
+      if (_resolving) return _wash(post, colors);
+      if (_mediaError != null) {
+        return _MediaUnavailable(message: _mediaError, onRetry: _resolve);
+      }
+      return _wash(post, colors);
+    }
     switch (type) {
       case 'video':
-        return _VideoPlayerWidget(url: media, fallback: _wash(post, colors));
+        return _VideoPlayerWidget(
+          url: media,
+          fallback: _wash(post, colors),
+        );
       case 'audio':
-        return _AudioPlayerWidget(url: media, fallback: _wash(post, colors));
+        return _AudioPlayerWidget(
+          url: media,
+          fallback: _wash(post, colors),
+        );
       default:
         // Apply the persisted framing so the viewer matches the composer
         // preview (#243). Defaults (scale 1.0, centered) reproduce the old
@@ -916,9 +972,21 @@ class _BackdropState extends State<_Backdrop> {
                         width: constraints.maxWidth,
                         height: constraints.maxHeight,
                         child: CachedImage(
+                          key: ValueKey('status-image-${post.id}-$_generation'),
                           url: media,
                           fit: BoxFit.cover,
-                          errorWidget: _wash(post, colors),
+                          placeholder: (_, __) => IgnorePointer(
+                            child: ColoredBox(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest
+                                  .withValues(alpha: 0.5),
+                            ),
+                          ),
+                          errorWidget: _MediaUnavailable(
+                            message: 'This image could not be loaded.',
+                            onRetry: _resolve,
+                          ),
                         ),
                       ),
                     ),
@@ -936,12 +1004,14 @@ class _BackdropState extends State<_Backdrop> {
     final bgColor = post.backgroundColor;
 
     if (bgStyle == 'none' || (bgStyle == 'solid' && bgColor == null)) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
+      return IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: colors,
+            ),
           ),
         ),
       );
@@ -951,12 +1021,14 @@ class _BackdropState extends State<_Backdrop> {
       final base = bgColor != null
           ? Color(int.parse('FF${bgColor.substring(1)}', radix: 16))
           : colors.first;
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [base, base.withValues(alpha: 0.6)],
+      return IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [base, base.withValues(alpha: 0.6)],
+            ),
           ),
         ),
       );
@@ -965,18 +1037,65 @@ class _BackdropState extends State<_Backdrop> {
     // solid color background
     if (bgStyle == 'solid' && bgColor != null) {
       final color = Color(int.parse('FF${bgColor.substring(1)}', radix: 16));
-      return DecoratedBox(
-        decoration: BoxDecoration(color: color),
+      return IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: color),
+        ),
       );
     }
 
     // fallback
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MediaUnavailable extends StatelessWidget {
+  const _MediaUnavailable({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const IgnorePointer(
+              child: Icon(
+                Icons.broken_image_outlined,
+                color: Colors.white70,
+                size: 36,
+              ),
+            ),
+            const SizedBox(height: 12),
+            IgnorePointer(
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 15),
+              ),
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Retry', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -996,47 +1115,94 @@ class _VideoPlayerWidget extends StatefulWidget {
 class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   VideoPlayerController? _controller;
   bool _ready = false;
+  bool _failed = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-    _controller!
-      ..setLooping(true)
-      ..setVolume(0)
-      ..initialize()
-        .then((_) {
-          if (!mounted) return;
-          setState(() => _ready = true);
-          // Autoplay muted and looping; the replay affordance below covers
-          // browsers that block programmatic playback.
-          unawaited(_controller!.play().catchError((_) {}));
-        })
-        .catchError((_) {
-          if (mounted) setState(() => _ready = false);
-        });
+    _initialize();
+  }
+
+  void _initialize() {
+    final generation = ++_generation;
+    try {
+      final previous = _controller;
+      _controller = null;
+      previous?.dispose();
+      final uri = Uri.tryParse(widget.url);
+      if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+        _fail(generation);
+        return;
+      }
+      final controller = VideoPlayerController.networkUrl(uri);
+      _controller = controller;
+      if (mounted) setState(() {
+        _ready = false;
+        _failed = false;
+      });
+      controller
+        ..setLooping(true)
+        ..setVolume(0)
+        ..initialize()
+          .then((_) {
+            if (!mounted || generation != _generation ||
+                !identical(_controller, controller)) return;
+            setState(() => _ready = true);
+            // Autoplay muted and looping; the replay affordance below covers
+            // browsers that block programmatic playback.
+            unawaited(controller.play().catchError((_) {}));
+          })
+          .catchError((_) => _fail(generation, controller));
+    } catch (_) {
+      _fail(generation);
+    }
+  }
+
+  void _fail(int generation, [Object? controller]) {
+    if (!mounted || generation != _generation) return;
+    if (controller != null && !identical(_controller, controller)) return;
+    setState(() {
+      _ready = false;
+      _failed = true;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _VideoPlayerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _initialize();
   }
 
   @override
   void dispose() {
+    _generation++;
     _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_failed) {
+      return _MediaUnavailable(
+        message: 'This video could not be loaded.',
+        onRetry: _initialize,
+      );
+    }
     if (!_ready || _controller == null) return widget.fallback;
     return Stack(
       fit: StackFit.expand,
       children: [
-        VideoPlayer(_controller!),
+        IgnorePointer(child: VideoPlayer(_controller!)),
         Positioned.fill(
-          child: IconButton(
-            icon: const Icon(Icons.replay, color: Colors.white, size: 48),
-            onPressed: () {
-              _controller?.seekTo(Duration.zero);
-              _controller?.play();
-            },
+          child: Center(
+            child: IconButton(
+              icon: const Icon(Icons.replay, color: Colors.white, size: 48),
+              onPressed: () {
+                _controller?.seekTo(Duration.zero);
+                _controller?.play();
+              },
+            ),
           ),
         ),
       ],
@@ -1057,57 +1223,114 @@ class _AudioPlayerWidget extends StatefulWidget {
 class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
   AudioPlayer? _player;
   bool _ready = false;
+  bool _failed = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    _player = AudioPlayer();
-    _player!
-      ..setReleaseMode(ReleaseMode.loop)
-      ..setSourceUrl(widget.url)
-        .then((_) {
-          if (!mounted) return;
-          setState(() => _ready = true);
-          unawaited(_player!.resume().catchError((_) {}));
-        })
-        .catchError((_) {
-          if (mounted) setState(() => _ready = false);
-        });
+    _initialize();
+  }
+
+  void _initialize() {
+    final generation = ++_generation;
+    try {
+      final previous = _player;
+      _player = null;
+      previous?.dispose();
+      final uri = Uri.tryParse(widget.url);
+      if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+        _fail(generation);
+        return;
+      }
+      final player = AudioPlayer();
+      _player = player;
+      if (mounted) setState(() {
+        _ready = false;
+        _failed = false;
+      });
+      player
+        ..setReleaseMode(ReleaseMode.loop)
+        ..setSourceUrl(widget.url)
+          .then((_) {
+            if (!mounted || generation != _generation ||
+                !identical(_player, player)) return;
+            setState(() => _ready = true);
+            unawaited(player.resume().catchError((_) {}));
+          })
+          .catchError((_) => _fail(generation, player));
+    } catch (_) {
+      _fail(generation);
+    }
+  }
+
+  void _fail(int generation, [Object? player]) {
+    if (!mounted || generation != _generation) return;
+    if (player != null && !identical(_player, player)) return;
+    setState(() {
+      _ready = false;
+      _failed = true;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _AudioPlayerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _initialize();
   }
 
   @override
   void dispose() {
+    _generation++;
     _player?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_failed) {
+      return _MediaUnavailable(
+        message: 'This voice status could not be loaded.',
+        onRetry: _initialize,
+      );
+    }
     if (!_ready) return widget.fallback;
     return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(32),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.replay, color: Colors.white, size: 32),
-              onPressed: () {
-                _player?.seek(Duration.zero);
-                _player?.play(UrlSource(widget.url));
-              },
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(32),
+                ),
+              ),
             ),
-            const SizedBox(width: 16),
-            const Text(
-              'Voice status · tap to replay',
-              style: TextStyle(color: Colors.white, fontSize: 16),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.replay, color: Colors.white, size: 32),
+                  onPressed: () {
+                    _player?.seek(Duration.zero);
+                    _player?.play(UrlSource(widget.url));
+                  },
+                ),
+                const SizedBox(width: 16),
+                const IgnorePointer(
+                  child: Text(
+                    'Voice status · tap to replay',
+                    style: TextStyle(color: Colors.white, fontSize: 16),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'dart:convert';
 /// Supabase session.
 const maxVoiceNoteBytes = 20 * 1024 * 1024;
 const maxVoiceNoteDuration = Duration(seconds: 60);
+const defaultVoiceNoteMime = 'audio/mp4';
 
 enum VoiceNoteFailure {
   permissionDenied,
@@ -17,7 +18,8 @@ enum VoiceNoteFailure {
   unsupportedPlatform,
 }
 
-String encodeVoiceNoteContent(String objectPath, {String mime = 'audio/m4a'}) =>
+String encodeVoiceNoteContent(
+        String objectPath, {String mime = defaultVoiceNoteMime}) =>
     'voice:${jsonEncode({'path': objectPath, 'mime': mime})}';
 
 String? decodeVoiceNotePath(String content) {

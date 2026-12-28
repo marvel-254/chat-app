@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bro_chat/services/supabase.dart';
+import 'package:bro_chat/services/poll_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -46,5 +47,49 @@ void main() {
     expect(poll.id, 'poll-1');
     expect(poll.creatorId, 'user-1');
     expect(poll.options.last.text, 'Coffee');
+  });
+
+  test('message snapshots reject legacy partial and malformed payloads safely', () {
+    expect(parsePollMessageSnapshot(jsonEncode(payload))?.id, 'poll-1');
+    expect(
+      parsePollMessageSnapshot(
+        jsonEncode(payload),
+        messageId: 'message-1',
+        conversationId: 'conversation-1',
+      )?.id,
+      'poll-1',
+    );
+    expect(
+      parsePollMessageSnapshot(
+        jsonEncode(payload),
+        messageId: 'forwarded-message',
+        conversationId: 'conversation-1',
+      ),
+      isNull,
+    );
+    expect(
+      parsePollMessageSnapshot(
+        jsonEncode(payload),
+        messageId: 'message-1',
+        conversationId: 'another-conversation',
+      ),
+      isNull,
+    );
+    expect(
+      parsePollMessageSnapshot(
+        jsonEncode({'type': 'poll', 'question': 'Tea or coffee?'}),
+      ),
+      isNull,
+    );
+    expect(parsePollMessageSnapshot('{not json'), isNull);
+    expect(parsePollMessageSnapshot('[]'), isNull);
+    expect(
+      parsePollMessageSnapshot(jsonEncode({...payload, 'options': null})),
+      isNull,
+    );
+    expect(
+      parsePollMessageSnapshot(jsonEncode({...payload, 'options': []})),
+      isNull,
+    );
   });
 }

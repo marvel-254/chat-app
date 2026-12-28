@@ -325,35 +325,61 @@ class Message {
     this.reactions = const [],
   });
 
-  factory Message.fromJson(Map<String, dynamic> json) => Message(
-        id: json['id'] as String,
-        conversationId: json['conversation_id'] as String,
-        senderId: json['sender_id'] as String,
-        content: json['content'] as String,
-        contentFormat:
-            json['content_format'] as String? ?? 'legacy_unversioned',
-        createdAt: DateTime.parse(json['created_at'] as String),
-        readAt: json['read_at'] != null
-            ? DateTime.parse(json['read_at'] as String)
-            : null,
-        expiresAt: json['expires_at'] == null
-            ? null
-            : DateTime.parse(json['expires_at'] as String),
-        pinnedAt: json['pinned_at'] == null
-            ? null
-            : DateTime.parse(json['pinned_at'] as String),
-        editedAt: json['edited_at'] == null
-            ? null
-            : DateTime.parse(json['edited_at'] as String),
-        originalContent: json['original_content'] as String?,
-        readByPeer: (json['message_reads'] as List?)?.isNotEmpty ?? false,
-        replyToId: json['reply_to_id'] as String?,
-        forwardFromId: json['forward_from_id'] as String?,
-        reactions: (json['message_reactions'] as List?)
-                ?.map((e) => e as Map<String, dynamic>)
-                .toList() ??
-            [],
-      );
+  static List<Map<String, dynamic>> _decodeReactions(dynamic value) {
+    if (value is! List) return const [];
+    final decoded = <Map<String, dynamic>>[];
+    for (final entry in value) {
+      if (entry is! Map) continue;
+      try {
+        decoded.add(Map<String, dynamic>.from(entry));
+      } catch (_) {
+        // A malformed reaction must not discard the rest of the message.
+      }
+    }
+    return decoded;
+  }
+
+  factory Message.fromJson(Map<String, dynamic> json) {
+    final reads = json['message_reads'];
+    final cachedRead = json['read_by_peer'];
+    final format = json['content_format'];
+    final messageReactions = json['message_reactions'];
+    final rawReactions = messageReactions is List
+        ? messageReactions
+        : json['reactions'];
+    return Message(
+      id: json['id'] as String,
+      conversationId: json['conversation_id'] as String,
+      senderId: json['sender_id'] as String,
+      content: json['content'] as String,
+      contentFormat: format is String ? format : 'legacy_unversioned',
+      createdAt: DateTime.parse(json['created_at'] as String),
+      readAt: json['read_at'] != null
+          ? DateTime.parse(json['read_at'] as String)
+          : null,
+      expiresAt: json['expires_at'] == null
+          ? null
+          : DateTime.parse(json['expires_at'] as String),
+      pinnedAt: json['pinned_at'] == null
+          ? null
+          : DateTime.parse(json['pinned_at'] as String),
+      editedAt: json['edited_at'] == null
+          ? null
+          : DateTime.parse(json['edited_at'] as String),
+      originalContent: json['original_content'] as String?,
+      // Database rows use message_reads; LocalCache persists the boolean
+      // read_by_peer field emitted by toJson. Accept both representations.
+      readByPeer: reads is List
+          ? reads.isNotEmpty
+          : cachedRead is bool
+              ? cachedRead
+              : false,
+      replyToId: json['reply_to_id'] as String?,
+      forwardFromId: json['forward_from_id'] as String?,
+      // Likewise, retain reactions when loading the device-local cache.
+      reactions: _decodeReactions(rawReactions),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,

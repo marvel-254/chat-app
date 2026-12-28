@@ -1,3 +1,8 @@
+/// Maximum object size accepted by the private `chat-files` bucket.
+const maxChatAttachmentBytes = 20 * 1024 * 1024;
+
+bool chatAttachmentTooLarge(int bytes) => bytes > maxChatAttachmentBytes;
+
 /// Pure MIME-type mapping for chat attachments, kept free of platform imports
 /// so it can be unit-tested on web and native alike.
 ///

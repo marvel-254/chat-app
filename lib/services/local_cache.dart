@@ -50,10 +50,18 @@ class LocalCache {
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw);
       if (decoded is! List) return null;
-      return decoded
-          .whereType<Map>()
-          .map((item) => Conversation.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
+      final conversations = <Conversation>[];
+      for (final item in decoded.whereType<Map>()) {
+        try {
+          conversations.add(
+            Conversation.fromJson(Map<String, dynamic>.from(item)),
+          );
+        } catch (e) {
+          debugPrint('LocalCache skipped a malformed conversation: $e');
+        }
+      }
+      if (decoded.isNotEmpty && conversations.isEmpty) return null;
+      return conversations;
     } catch (e) {
       debugPrint('LocalCache.loadConversations failed: $e');
       return null;
@@ -93,10 +101,16 @@ class LocalCache {
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw);
       if (decoded is! List) return null;
-      return decoded
-          .whereType<Map>()
-          .map((item) => Message.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
+      final messages = <Message>[];
+      for (final item in decoded.whereType<Map>()) {
+        try {
+          messages.add(Message.fromJson(Map<String, dynamic>.from(item)));
+        } catch (e) {
+          debugPrint('LocalCache skipped a malformed message: $e');
+        }
+      }
+      if (decoded.isNotEmpty && messages.isEmpty) return null;
+      return messages;
     } catch (e) {
       debugPrint('LocalCache.loadMessages failed: $e');
       return null;

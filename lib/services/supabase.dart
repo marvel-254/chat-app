@@ -13,6 +13,7 @@ import '../models/profile_details_update.dart';
 import '../models/profile_theme.dart';
 import 'avatar_upload.dart';
 import 'status_media_meta.dart';
+import 'chat_mime_type.dart';
 import '../models/avatar_config.dart';
 import 'search_safety.dart';
 import 'conversation_realtime.dart';
@@ -1251,6 +1252,9 @@ class Supa {
 
   static Future<Map<String, dynamic>> uploadAttachment(String conversationId,
       Uint8List bytes, String filename, String mimeType) async {
+    if (chatAttachmentTooLarge(bytes.length)) {
+      throw ArgumentError('Files must be 20 MB or smaller.');
+    }
     final me = currentUser;
     if (me == null) throw StateError('Not authenticated');
     final uid = me.id;
@@ -1430,6 +1434,18 @@ class Supa {
         LegacyMessageCodec.watchParty => 'Watch party',
         _ => 'Unsupported message format',
       };
+
+  /// Content for the interactive message thread. Poll bubbles need the original
+  /// snapshot to render and vote; conversation-list previews still use
+  /// [displayContent], which intentionally turns polls into a short label.
+  static String messageContentForThread(
+    String content,
+    String? contentFormat, {
+    bool forwarded = false,
+  }) =>
+      contentFormat == LegacyMessageCodec.poll && !forwarded
+          ? content
+          : displayContent(content, contentFormat);
 
   static List<dynamic> formatConversationPreviews(List<dynamic> rows) => [
         for (final raw in rows)
@@ -2010,11 +2026,12 @@ class Supa {
           for (final row in visible)
             _messageFromRow(
               row,
-              displayContent(
+              messageContentForThread(
                 row['content'] as String,
                 row['content_format'] is String
                     ? row['content_format'] as String
                     : null,
+                forwarded: row['forward_from_id'] != null,
               ),
               readByPeerSet,
               reactionsMap,
@@ -2151,6 +2168,7 @@ class Supa {
       originalContent: msg.originalContent,
       readByPeer: readByPeerSet.contains(id) || msg.readAt != null,
       replyToId: msg.replyToId,
+      forwardFromId: msg.forwardFromId,
       reactions: reactionsMap[id] ?? [],
     );
   }
@@ -2630,6 +2648,21 @@ class Supa {
     return parsePollResults(raw);
   }
 
+  /// Resolve legacy poll messages, whose content snapshot may not contain the
+  /// poll id, through the participant-readable polls table.
+  static Future<Poll> getPollResultsForMessage(String messageId) async {
+    final row = await client
+        .from('polls')
+        .select('id')
+        .eq('message_id', messageId)
+        .maybeSingle();
+    final pollId = row?['id'];
+    if (pollId is! String || pollId.isEmpty) {
+      throw StateError('Poll not found.');
+    }
+    return getPollResults(pollId);
+  }
+
   @visibleForTesting
   static Poll parsePollResults(Object? raw) {
     final decoded = switch (raw) {
@@ -2732,9 +2765,14 @@ class Supa {
       id: message.id,
       conversationId: message.conversationId,
       senderId: message.senderId,
-      content: displayContent(message.content, message.contentFormat),
+      content: messageContentForThread(
+        message.content,
+        message.contentFormat,
+        forwarded: message.forwardFromId != null,
+      ),
       contentFormat: message.contentFormat,
       createdAt: message.createdAt,
+      forwardFromId: message.forwardFromId,
     );
   }
 
