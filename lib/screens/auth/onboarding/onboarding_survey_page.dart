@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_text.dart';
+import '../../../theme/bro_visual.dart';
 import 'onboarding_chrome.dart';
 
 /// Final setup step, shown after the three tour pages and before auth.
@@ -45,24 +46,24 @@ final class OnboardingSurveyPage extends StatelessWidget {
               'ONE LAST STEP',
               style: AppText.eyebrow(theme).copyWith(
                 color: theme.colorScheme.primary,
-                fontSize: 10,
-                letterSpacing: 1.4,
+                fontSize: 12,
+                letterSpacing: 1.2,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: BroSpacing.md),
         Text(
           'Start with your people.',
-          style: AppText.displayLG(theme).copyWith(height: 1.05),
+          style: BroType.display(theme, compact: true),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: BroSpacing.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Text(
             'Pick the rooms you want waiting when you sign in. Choose any — or skip and set them up later.',
             style: AppText.body(theme).copyWith(
-              fontSize: 15,
+              fontSize: 16,
               height: 1.5,
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -133,7 +134,7 @@ final class OnboardingSurveyPage extends StatelessWidget {
     final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 10.0;
+        const gap = 16.0;
         final maxWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : 460.0;
@@ -161,7 +162,7 @@ final class OnboardingSurveyPage extends StatelessWidget {
               ],
             ),
             if (onSkip != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: BroSpacing.xs),
               Center(
                 child: TextButton(
                   onPressed: busy ? null : onSkip,

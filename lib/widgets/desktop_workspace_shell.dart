@@ -5,12 +5,15 @@ import '../screens/navigation/nav_sidebar.dart';
 import '../ui/motion.dart';
 import 'bro_ambient_background.dart';
 import 'bro_glass_surface.dart';
+import 'bro_window_light.dart';
 import 'responsive_app_shell.dart';
 
 /// Wide workspace: one navigation rail, an adaptive list, and detail pane.
 class DesktopWorkspaceShell extends StatelessWidget {
   const DesktopWorkspaceShell({super.key, required this.navIndex,
     required this.listPane, required this.detailPane, this.listTitle,
+    this.ambientEnabled = true,
+    this.ambientTexture = true,
     this.listActions = const <Widget>[], this.detailTitle, this.detailSubtitle,
     this.detailActions = const <Widget>[], this.detailPaneKey, this.showDetailHeader = true});
 
@@ -24,6 +27,8 @@ class DesktopWorkspaceShell extends StatelessWidget {
   final List<Widget> detailActions;
   final Key? detailPaneKey;
   final bool showDetailHeader;
+  final bool ambientEnabled;
+  final bool ambientTexture;
 
   static const double minListPaneWidth = 260;
   static const double maxListPaneWidth = 360;
@@ -93,9 +98,13 @@ class DesktopWorkspaceShell extends StatelessWidget {
           ],
         ),
       );
-      return standalone
-          ? BroAmbientBackground(screenType: BroAmbientBackground.forDestination(navIndex), child: scaffold)
-          : scaffold;
+      if (!standalone) return scaffold;
+      if (!ambientEnabled) return BroWindowLight(child: scaffold);
+      return BroAmbientBackground(
+        screenType: BroAmbientBackground.forDestination(navIndex),
+        textureEnabled: ambientTexture,
+        child: scaffold,
+      );
     });
   }
 }

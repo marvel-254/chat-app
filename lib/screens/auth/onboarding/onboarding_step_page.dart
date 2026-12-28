@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_text.dart';
+import '../../../theme/bro_visual.dart';
 import 'onboarding_art.dart';
 
-/// One onboarding step: a flat illustration, an eyebrow with a short volt rule,
+/// One onboarding step: photographic art, an eyebrow with a short accent rule,
 /// a display headline and a single supporting sentence.
 ///
 /// Phones keep a compact editorial stack (art above, left-aligned copy below);
@@ -99,7 +100,7 @@ class OnboardingStepPage extends StatelessWidget {
                       width: double.infinity,
                       child: OnboardingArt(kind: art),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: BroSpacing.md),
                     _StepCopy(eyebrow: eyebrow, title: title, subtitle: subtitle),
                   ],
                 ),
@@ -128,8 +129,7 @@ class _StepCopy extends StatelessWidget {
     final theme = Theme.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final headline =
-        (wide ? AppText.displayXL(theme) : AppText.displayLG(theme))
-            .copyWith(height: 1.04);
+        BroType.display(theme, compact: !wide);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,33 +139,33 @@ class _StepCopy extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 22,
+              width: BroSpacing.md,
               height: 2,
               decoration: BoxDecoration(
                 color: theme.colorScheme.primary,
                 borderRadius: BorderRadius.circular(1),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: BroSpacing.sm),
             Text(
               eyebrow.toUpperCase(),
               style: AppText.eyebrow(theme).copyWith(
                 color: theme.colorScheme.primary,
-                fontSize: 10,
-                letterSpacing: 1.4,
+                fontSize: 12,
+                letterSpacing: 1.2,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: BroSpacing.sm),
         Text(title, style: headline),
-        const SizedBox(height: 12),
+        const SizedBox(height: BroSpacing.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Text(
             subtitle,
             style: AppText.body(theme).copyWith(
-              fontSize: 15,
+              fontSize: 16,
               height: 1.5,
               color: theme.colorScheme.onSurfaceVariant,
             ),

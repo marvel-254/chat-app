@@ -48,9 +48,9 @@ void main() {
     expect(find.text('All your conversations, right here.'), findsOneWidget);
     expect(find.text('BRO  ·  YOUR PEOPLE, CLOSER'), findsOneWidget);
 
-    // Exactly one prop, and only the mascot.
+    // Exactly one photographic hero and the welcome copy.
     expect(find.byType(AuthProp), findsOneWidget);
-    expect(_image(AuthArt.mascot), findsOneWidget);
+    expect(_image(AuthArt.heroPortrait), findsOneWidget);
   });
 
   testWidgets('sign-up variant swaps the hero copy', (tester) async {
@@ -65,7 +65,7 @@ void main() {
       find.text('Make room for the conversations that matter.'),
       findsOneWidget,
     );
-    expect(_image(AuthArt.mascot), findsOneWidget);
+    expect(_image(AuthArt.heroPortrait), findsOneWidget);
   });
 
   testWidgets('reduce motion settles on a still prop', (tester) async {
@@ -77,11 +77,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Good to see you, Bro.'), findsOneWidget);
-    expect(_image(AuthArt.mascot), findsOneWidget);
+    expect(_image(AuthArt.heroPortrait), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the idle float runs without errors', (tester) async {
+  testWidgets('the photographic hero runs without errors', (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -90,7 +90,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
 
     expect(find.text('Good to see you, Bro.'), findsOneWidget);
-    expect(_image(AuthArt.mascot), findsOneWidget);
+    expect(_image(AuthArt.heroPortrait), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

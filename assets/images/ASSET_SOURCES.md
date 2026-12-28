@@ -49,3 +49,21 @@ field, then:
 
 Keep the file paths in `pubspec.yaml`; `AuthArt` in
 `lib/screens/auth/widgets/auth_prop.dart` is the only Dart reference to them.
+
+
+## BRO photographic heroes
+
+The redesigned login, onboarding, and dashboard surfaces use these copies of
+the existing BRO lifestyle photography. They are bundled under `assets/images`
+so the same images work on Android and the web:
+
+| Bundled asset | Original web asset | Used for |
+| --- | --- | --- |
+| `bro_hero_landscape.webp` | `hero_lifestyle_1.webp` | Dashboard and first onboarding step |
+| `bro_hero_portrait.webp` | `hero_lifestyle_2.webp` | Login and sign-up backdrop |
+| `bro_hero_together.webp` | `circles_group.webp` | Second onboarding step and auth hand-off |
+| `bro_hero_circle.webp` | `urban_friends_1.webp` | Third onboarding step |
+
+The original prop files remain available for legacy/loading UI. The redesigned
+auth and onboarding flows use the photographs above instead of the generated
+prop treatment.

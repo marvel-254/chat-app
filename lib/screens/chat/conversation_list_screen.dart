@@ -15,17 +15,18 @@ import '../../services/presence.dart';
 import '../../models/profile.dart';
 import '../../ui/states.dart';
 import '../../theme/app_colors.dart' as app_colors;
+import '../../theme/bro_visual.dart';
 import '../../navigation/navigation_controller.dart';
 import 'widgets/avatar.dart';
 import '../../widgets/status_ring_avatar.dart';
 import '../../widgets/responsive_app_shell.dart';
 import '../../widgets/desktop_workspace_shell.dart';
 import '../../widgets/bro_glass_surface.dart';
+import '../../widgets/bro_dashboard_hero.dart';
 import '../../widgets/recent_people_searches.dart';
 import '../../services/push_notifications.dart';
 import '../../ui/motion.dart';
 import '../../widgets/search_highlight.dart';
-import '../../widgets/feature_nudge.dart';
 import '../../services/notification_channels.dart';
 
 class _ErrorState extends StatelessWidget {
@@ -116,6 +117,8 @@ class ConversationListScreen extends StatelessWidget {
       if (MediaQuery.sizeOf(context).width >= app_colors.desktopWideBreakpoint) {
         return DesktopWorkspaceShell(
           navIndex: 0,
+          ambientEnabled: false,
+          ambientTexture: false,
           listTitle: 'Chats',
           listActions: actions,
           detailTitle: 'No conversation selected',
@@ -133,6 +136,9 @@ class ConversationListScreen extends StatelessWidget {
         title: 'Chats',
         subtitle: 'Your conversations and new contacts',
         navIndex: 0,
+        contentPadding: EdgeInsets.zero,
+        contentMaxWidth: double.infinity,
+        ambientEnabled: false,
         body: ConversationListPane(key: paneKey),
         actions: actions,
         floatingActionButton: FloatingActionButton(
@@ -554,13 +560,17 @@ class ConversationListPaneState extends State<ConversationListPane> {
       onKeyEvent: _onListKeyEvent,
       child: _buildSmallScreenLayout(context),
     );
-    if (widget.embedded) return content;
+    final styledContent = DefaultTextStyle(
+      style: BroType.bodySmall(Theme.of(context)),
+      child: content,
+    );
+    if (widget.embedded) return styledContent;
     return BroGlassSurface(
-      borderRadius: 20,
+      borderRadius: BroSpacing.md,
       opacity: 0.52,
       fallbackOpacity: 0.94,
       enableShadow: false,
-      child: content,
+      child: styledContent,
     );
   }
 
@@ -586,7 +596,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
             (_keyboardIndex + step).clamp(0, _visibleConversations.length - 1);
       });
       _listScrollController.animateTo(
-        (_keyboardIndex * 76)
+        (_keyboardIndex * 88)
             .clamp(0.0, _listScrollController.position.maxScrollExtent)
             .toDouble(),
         duration: const Duration(milliseconds: 150),
@@ -737,7 +747,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
     final title = conversation?.peerLabel ?? 'Conversation';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: BroSpacing.xs, vertical: BroSpacing.xs),
       child: PressScale(
         scaleFactor: 0.98,
         child: BroGlassStyles.conversationCard(
@@ -804,13 +814,24 @@ class ConversationListPaneState extends State<ConversationListPane> {
   }
 
   Widget _buildSmallScreenLayout(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
+    return Column(
+      children: [
+        // Keep the existing conversation controls usable on short phones;
+        // the login flow uses the same compact-height threshold.
+        if (!widget.embedded && MediaQuery.sizeOf(context).height >= 700)
+          BroDashboardHero(
+            compact: MediaQuery.sizeOf(context).width < 600,
+            onNewMessage: () => context.push('/suggest-friends'),
+          ),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: SizedBox.expand(
+                child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 decoration: BoxDecoration(
@@ -972,19 +993,6 @@ class ConversationListPaneState extends State<ConversationListPane> {
               ),
             if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
               _messageRequestsSection(context),
-            if (_search.text.trim().isEmpty && !_searchFocusNode.hasFocus)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
-                child: FeatureNudge(
-                  flagKey: 'discover',
-                  title: 'Explore what BRO can do',
-                  body:
-                      'Groups, status, voice & video calls, and social discovery — all in one app.',
-                  actionLabel: 'Find people',
-                  actionRoute: '/suggest-friends',
-                  icon: PhosphorIconsRegular.compass,
-                ),
-              ),
             const SizedBox(height: 4),
             Expanded(
               child: RefreshIndicator(
@@ -1142,7 +1150,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                     }
                     return Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
+                        constraints: const BoxConstraints(maxWidth: 760),
                         child: ListView.builder(
                           controller: _listScrollController,
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1160,7 +1168,8 @@ class ConversationListPaneState extends State<ConversationListPane> {
                               index: i.clamp(0, 8),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 3),
+                                    horizontal: BroSpacing.xs,
+                                    vertical: BroSpacing.xs),
                                 child: PressScale(
                                   scaleFactor: 0.98,
                                   child: BroGlassStyles.conversationCard(
@@ -1179,14 +1188,14 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                               fontWeight: unread
                                                   ? FontWeight.w700
                                                   : FontWeight.w600,
-                                              fontSize: 15,
+                                              fontSize: 16,
                                             ),
                                             highlightStyle: TextStyle(
                                               color: Theme.of(context)
                                                   .colorScheme
                                                   .primary,
                                               fontWeight: FontWeight.w700,
-                                              fontSize: 15,
+                                              fontSize: 16,
                                             ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
@@ -1207,7 +1216,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                               fontWeight: unread
                                                   ? FontWeight.w600
                                                   : FontWeight.normal,
-                                              fontSize: 11,
+                                              fontSize: 12,
                                             ),
                                           ),
                                       ],
@@ -1318,7 +1327,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                                   fontWeight: unread
                                                       ? FontWeight.w500
                                                       : FontWeight.normal,
-                                                  fontSize: 13,
+                                                  fontSize: 14,
                                                 ),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
@@ -1449,7 +1458,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                       ],
                                     ),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
+                                      borderRadius: BorderRadius.circular(24),
                                     ),
                                     tileColor: unread
                                         ? Theme.of(context)
@@ -1458,7 +1467,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                             .withValues(alpha: 0.10)
                                         : Colors.transparent,
                                     contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 4),
+                                        horizontal: 16, vertical: 8),
                                     onTap: () => _openConversation(conv),
                                     hoverColor: Theme.of(context)
                                         .colorScheme
@@ -1490,9 +1499,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
                 ),
               ),
             ),
-          ],
+              ],
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1913,67 +1926,61 @@ class _DetailEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                  border:
-                      Border.all(color: Theme.of(context).colorScheme.outline),
-                ),
-                child: Center(
-                  child: Icon(PhosphorIconsRegular.chats,
-                      color: Theme.of(context).colorScheme.primary, size: 44),
-                ),
-              ),
-              SizedBox(height: 22),
-              Text(
-                'Your conversations start here',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  height: 1.3,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Pick a chat from the list, or find someone new to talk to.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-              ),
-              SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton.icon(
-                  onPressed: () => context.go('/conversations'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(
+          horizontal: BroSpacing.lg,
+          vertical: BroSpacing.md,
+        ),
+        child: Column(
+          children: [
+            BroDashboardHero(
+              compact: false,
+              onNewMessage: () => context.push('/suggest-friends'),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(BroSpacing.lg),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Your conversations start here',
+                        textAlign: TextAlign.center,
+                        style: BroType.sectionTitle(theme),
+                      ),
+                      const SizedBox(height: BroSpacing.sm),
+                      Text(
+                        'Pick a chat from the list, or find someone new to talk to.',
+                        textAlign: TextAlign.center,
+                        style: BroType.bodySmall(theme),
+                      ),
+                      const SizedBox(height: BroSpacing.lg),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: FilledButton.icon(
+                          onPressed: () => context.go('/conversations'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: theme.colorScheme.primary,
+                            foregroundColor: theme.colorScheme.onPrimary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(BroSpacing.md),
+                            ),
+                          ),
+                          icon: const Icon(PhosphorIconsRegular.userPlus, size: 20),
+                          label: Text('Find people', style: BroType.button(theme)),
+                        ),
+                      ),
+                    ],
                   ),
-                  icon: Icon(PhosphorIconsRegular.userPlus, size: 20),
-                  label: Text('Find people',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
