@@ -55,7 +55,7 @@ jobs:
           if [[ "$result" != 0 ]]; then
             if [[ "$CHECK" == test ]]; then
               awk '
-                /\[E\]|Test failed:|Expected:|Actual:|Which:|FlutterError|setState\(\)|Exception|Error:|overflowed/ {
+                /\[E\]|Test failed:|Expected:|Actual:|Which:|FlutterError|setState\(\)|overflowed/ {
                   if (details != "") details = details " || ";
                   details = details $0;
                 }
