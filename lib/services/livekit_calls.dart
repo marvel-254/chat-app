@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/call_exception.dart';
 import 'call_media_failure.dart';
@@ -77,11 +78,15 @@ class LiveKitCalls {
     final media = await enableInitialMedia(
       video: video,
       enableMicrophone: () async {
+        await _requestNativePermission(Permission.microphone, 'Microphone');
         final local = room.localParticipant;
         if (local == null) throw StateError('No local participant');
         await local.setMicrophoneEnabled(true);
       },
       enableCamera: () async {
+        // Camera denial is handled by enableInitialMedia so a video call can
+        // continue with the microphone already connected.
+        await _requestNativePermission(Permission.camera, 'Camera');
         final local = room.localParticipant;
         if (local == null) throw StateError('No local participant');
         await local.setCameraEnabled(true);
@@ -132,7 +137,35 @@ class LiveKitCalls {
     return LiveKitMediaOutcome(cameraFailure: cameraFailure);
   }
 
-  /// Disconnect the room and optionally advance the call record.
+  /// Requests native runtime access before LiveKit captures a device. Web
+  /// browsers own their permission prompt through getUserMedia.
+  static Future<void> _requestNativePermission(
+    Permission permission,
+    String label,
+  ) async {
+    if (kIsWeb) return;
+    await ensurePermissionGranted(
+      label: label,
+      request: () async => (await permission.request()).isGranted,
+    );
+  }
+
+  /// Kept separate from platform APIs so permission denial and the audio-only
+  /// fallback can be regression-tested without a device.
+  @visibleForTesting
+  static Future<void> ensurePermissionGranted({
+    required String label,
+    required Future<bool> Function() request,
+  }) async {
+    if (await request()) return;
+    throw CallException(
+      '$label permission was not granted. Allow $label access in system '
+      'settings and try again.',
+      code: 'LK_PERMISSION',
+    );
+  }
+
+  /// Disconnect and dispose the room, then optionally advance the call record.
   static Future<void> leave({
     required Room room,
     required String callId,
@@ -152,6 +185,13 @@ class LiveKitCalls {
       await room.disconnect();
     } catch (e) {
       debugPrint('LiveKit disconnect failed: $e');
+    }
+    try {
+      // disconnect() tears down the transport, while dispose() also releases
+      // the room engine, listeners, and any remaining capture resources.
+      await room.dispose();
+    } catch (e) {
+      debugPrint('LiveKit room disposal failed: $e');
     }
   }
 

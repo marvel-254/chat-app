@@ -59,6 +59,34 @@ void main() {
       expect(outcome.cameraAvailable, isTrue);
       expect(outcome.warning, isNull);
     });
+
+    test('camera permission denial keeps the audio-only fallback', () async {
+      final outcome = await LiveKitCalls.enableInitialMedia(
+        video: true,
+        enableMicrophone: () async {},
+        enableCamera: () => LiveKitCalls.ensurePermissionGranted(
+          label: 'Camera',
+          request: () async => false,
+        ),
+      );
+
+      expect(outcome.usable, isTrue);
+      expect(outcome.cameraAvailable, isFalse);
+      expect(outcome.cameraFailure?.kind.name, 'permissionDenied');
+      expect(outcome.warning, contains('audio only'));
+    });
+
+    test('granted permission completes after one request', () async {
+      var requests = 0;
+      await LiveKitCalls.ensurePermissionGranted(
+        label: 'Microphone',
+        request: () async {
+          requests++;
+          return true;
+        },
+      );
+      expect(requests, 1);
+    });
   });
 
   test('incoming dialog answer route requests a one-tap accept', () {
