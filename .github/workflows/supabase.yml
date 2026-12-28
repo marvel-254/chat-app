@@ -45,6 +45,7 @@ jobs:
     env:
       SUPABASE_PROJECT_REF: dbfgyehzgrmsajpwydps
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PRODUCTION_DEPLOY_ENABLED: ${{ vars.SUPABASE_PRODUCTION_DEPLOY_ENABLED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -55,12 +56,41 @@ jobs:
           node-version: '22'
       - name: Check pending migrations vs deploy gate
         run: |
+          set -euo pipefail
+          : "${SUPABASE_ACCESS_TOKEN:?Set SUPABASE_ACCESS_TOKEN repo secret}"
+          : "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD repo secret}"
           # Install Supabase CLI
-          npm install --prefix "/tmp/supabase-cli" --no-save --ignore-scripts supabase@3.2.0 2>/dev/null
+          npm install --prefix "/tmp/supabase-cli" --no-save --ignore-scripts supabase@3.2.0
           export PATH="/tmp/supabase-cli/node_modules/.bin:$PATH"
+          LINK_LOG="$RUNNER_TEMP/supabase-link.log"
+          if ! supabase link --project-ref="$SUPABASE_PROJECT_REF" --agent=no >"$LINK_LOG" 2>&1; then
+            echo "::error::supabase link failed; see the CLI error below"
+            sed 's/^/::error::/' "$LINK_LOG"
+            exit 1
+          fi
+          echo "Supabase project linked for the IPv4 pooler fallback"
           # Get migration diff (CLI 3.2.0: --output-format json, --remote=<ref>)
-          MIGRATION_DIFF=$(supabase migration list --remote="$SUPABASE_PROJECT_REF" --output-format json 2>/dev/null | \
-            jq -r '.migrations[]? | select(.remote == "" or .remote == null) | .local' | head -20)
+          MIGRATION_LIST="$RUNNER_TEMP/migration-list.json"
+          MIGRATION_LIST_ERROR="$RUNNER_TEMP/migration-list-error.txt"
+          if ! supabase migration list --remote --output-format json >"$MIGRATION_LIST" 2>"$MIGRATION_LIST_ERROR"; then
+            echo "::error::Supabase migration list stdout:"
+            sed 's/^/::error::/' "$MIGRATION_LIST"
+            echo "::error::Supabase migration list stderr:"
+            sed 's/^/::error::/' "$MIGRATION_LIST_ERROR"
+            exit 1
+          fi
+          PENDING_LIST="$RUNNER_TEMP/migration-pending.txt"
+          jq -r '.migrations[]? | select(.remote == "" or .remote == null) | .local' "$MIGRATION_LIST" >"$PENDING_LIST"
+          MIGRATION_DIFF=$(head -20 "$PENDING_LIST")
+          # Temporary PR-only preflight: never apply migrations from this branch.
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            DRY_RUN_LOG="$RUNNER_TEMP/supabase-db-push-dry-run.log"
+            if ! supabase db push --remote --include-all --skip-vault --dry-run --agent=no >"$DRY_RUN_LOG" 2>&1; then
+              sed 's/^/::error::/' "$DRY_RUN_LOG"
+              exit 1
+            fi
+            cat "$DRY_RUN_LOG"
+          fi
           if [[ -n "$MIGRATION_DIFF" ]]; then
             PENDING_COUNT=$(echo "$MIGRATION_DIFF" | wc -l)
             echo "::notice::Found $PENDING_COUNT pending migration(s) not deployed to production:"

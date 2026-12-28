@@ -90,7 +90,13 @@ class BroGlassSurface extends StatelessWidget {
             ? Border.all(color: edge.withValues(alpha: edgeOpacity), width: borderWidth)
             : null,
       ),
-      child: Padding(padding: padding, child: child),
+      child: Padding(
+        padding: padding,
+        child: Material(
+          type: MaterialType.transparency,
+          child: child,
+        ),
+      ),
     );
 
     Widget clipped = ClipRRect(

@@ -68,10 +68,20 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
     _confirm();
   }
 
+  void _haptic(Future<void> Function() feedback) {
+    if (reduceMotionOf(context)) return;
+    try {
+      // Haptics are optional feedback and must never prevent the hold action.
+      unawaited(feedback().catchError((_) {}));
+    } catch (_) {
+      // Some platforms and widget tests do not implement the haptic channel.
+    }
+  }
+
   void _start() {
     if (!widget.enabled || _busy || _holding) return;
     setState(() => _holding = true);
-    if (!reduceMotionOf(context)) HapticFeedback.selectionClick();
+    _haptic(HapticFeedback.selectionClick);
     _progress.forward(from: 0);
   }
 
@@ -82,6 +92,15 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
     _progress.value = 0;
   }
 
+  void _release() {
+    if (_busy || !_holding) return;
+    if (_progress.value >= 1) {
+      _confirm();
+    } else {
+      _cancel();
+    }
+  }
+
   Future<void> _confirm() async {
     if (!widget.enabled || _busy) return;
     setState(() {
@@ -89,7 +108,7 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
       _holding = false;
     });
     _progress.stop();
-    if (!reduceMotionOf(context)) HapticFeedback.mediumImpact();
+    _haptic(HapticFeedback.mediumImpact);
     try {
       await widget.onConfirm();
     } catch (error) {
@@ -134,7 +153,7 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: widget.enabled ? (_) => _start() : null,
-          onTapUp: widget.enabled ? (_) => _cancel() : null,
+          onTapUp: widget.enabled ? (_) => _release() : null,
           onTapCancel: widget.enabled ? _cancel : null,
           onHorizontalDragStart: widget.enabled ? (_) => _cancel() : null,
           onVerticalDragStart: widget.enabled ? (_) => _cancel() : null,
@@ -242,7 +261,12 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
         ),
       ),
     );
-    return content;
+    return Listener(
+      onPointerDown: (_) {
+        _start();
+      },
+      child: content,
+    );
   }
 }
 

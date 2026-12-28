@@ -136,7 +136,10 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
           autofocus: widget.autofocus,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
-          onTap: () => setState(() {}),
+          onTap: () {
+            _focusNode.requestFocus();
+            setState(() {});
+          },
           onTapOutside: (_) {
             if (widget.onTapOutside != null) {
               widget.onTapOutside!.call();
@@ -226,6 +229,7 @@ class _SearchUnrollState extends State<SearchUnroll>
   late final AnimationController _controller;
   late final CurvedAnimation _curved;
   bool _collapseCallbackScheduled = false;
+  bool? _reduceMotion;
 
   @override
   void initState() {
@@ -241,10 +245,21 @@ class _SearchUnrollState extends State<SearchUnroll>
       reverseCurve: Curves.easeInCubic,
     );
     _controller.addStatusListener(_onAnimationStatusChanged);
-    if (reduceMotionOf(context)) {
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Inherited widgets must not be read from initState. Starting the
+    // animation here also lets reduced-motion users get an immediate swap.
+    final reduced = reduceMotionOf(context);
+    if (_reduceMotion == reduced) return;
+    _reduceMotion = reduced;
+    if (reduced) {
+      _controller.stop();
       _controller.value = widget.expanded ? 1 : 0;
-    } else if (widget.expanded) {
-      _controller.forward();
+    } else if (widget.expanded && _controller.value == 0) {
+      _controller.forward(from: 0);
     }
   }
 
@@ -263,7 +278,8 @@ class _SearchUnrollState extends State<SearchUnroll>
   void didUpdateWidget(covariant SearchUnroll oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expanded == widget.expanded) return;
-    if (reduceMotionOf(context)) {
+    if (_reduceMotion == true) {
+      _controller.stop();
       _controller.value = widget.expanded ? 1 : 0;
       if (!widget.expanded) _onAnimationStatusChanged(AnimationStatus.dismissed);
     } else if (widget.expanded) {

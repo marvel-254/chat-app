@@ -45,7 +45,7 @@ jobs:
         run: |
           case "$CHECK" in
             analyze) task=(flutter analyze --no-fatal-infos) ;;
-            test) task=(flutter test --reporter expanded) ;;
+            test) task=(flutter test --reporter json) ;;
             web) task=(./scripts/build.sh web) ;;
             android) task=(flutter build apk --debug) ;;
           esac
@@ -54,18 +54,7 @@ jobs:
           result=${PIPESTATUS[0]}
           if [[ "$result" != 0 ]]; then
             if [[ "$CHECK" == test ]]; then
-              awk '
-                /\[E\]|Test failed:|Expected:|Actual:|Which:|FlutterError|setState\(\)|overflowed/ {
-                  if (details != "") details = details " || ";
-                  details = details $0;
-                }
-                END {
-                  if (details != "") {
-                    gsub(/%/, "%25", details);
-                    print "::error::" details;
-                  }
-                }
-              ' "$RUNNER_TEMP/flutter-$CHECK.txt"
+              python3 scripts/flutter_test_diagnostics.py "$RUNNER_TEMP/flutter-$CHECK.txt"
             else
               awk '/^[[:space:]]*error[[:space:]]|Error:|warning •/ && count++ < 50 { print "::error::" $0 }' "$RUNNER_TEMP/flutter-$CHECK.txt"
             fi

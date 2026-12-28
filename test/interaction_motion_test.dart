@@ -30,6 +30,8 @@ void main() {
     final shortPress = await tester.startGesture(
       tester.getCenter(find.byType(HoldToDeleteButton)),
     );
+    // Establish the animation's first frame before advancing its duration.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     await shortPress.up();
     await tester.pump();
@@ -38,6 +40,8 @@ void main() {
     final longPress = await tester.startGesture(
       tester.getCenter(find.byType(HoldToDeleteButton)),
     );
+    // Establish the animation's first frame before advancing its duration.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 340));
     await longPress.up();
     await tester.pump();
@@ -104,6 +108,8 @@ void main() {
     );
     expect(tester.getSize(fieldContainer).height, 48);
     await tester.tap(find.byType(TextField));
+    // Build the expanded state before advancing its animation.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(tester.getSize(fieldContainer).height, greaterThan(48));
