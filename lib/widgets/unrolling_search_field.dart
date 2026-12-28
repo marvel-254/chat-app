@@ -75,7 +75,6 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
   }
 
   void _onFocusChanged() {
-    debugPrint('SEARCH focus changed focus=${_focusNode.hasFocus}');
     if (mounted) setState(() {});
   }
 
@@ -98,7 +97,6 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
     final scheme = Theme.of(context).colorScheme;
     final reduced = reduceMotionOf(context);
     final expanded = _focusNode.hasFocus || widget.controller.text.isNotEmpty;
-    debugPrint('SEARCH build expanded=$expanded focus=${_focusNode.hasFocus} reduced=$reduced');
     final radius = expanded ? 18.0 : 14.0;
 
     return AnimatedContainer(
@@ -139,12 +137,10 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
           onTap: () {
-            debugPrint('SEARCH tap focus=${_focusNode.hasFocus}');
             _focusNode.requestFocus();
             setState(() {});
           },
           onTapOutside: (_) {
-            debugPrint('SEARCH outside focus=${_focusNode.hasFocus}');
             if (widget.onTapOutside != null) {
               widget.onTapOutside!.call();
             } else {

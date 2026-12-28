@@ -63,7 +63,6 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
   }
 
   void _onProgressChanged() {
-    debugPrint('HOLD progress value=${_progress.value} holding=$_holding busy=$_busy');
     if (!mounted || _busy || _progress.value < 1) return;
     _progress.stop();
     _confirm();
@@ -80,7 +79,6 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
   }
 
   void _start() {
-    debugPrint('HOLD start holding=$_holding busy=$_busy value=${_progress.value}');
     if (!widget.enabled || _busy || _holding) return;
     setState(() => _holding = true);
     _haptic(HapticFeedback.selectionClick);
@@ -88,7 +86,6 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
   }
 
   void _cancel() {
-    debugPrint('HOLD cancel holding=$_holding busy=$_busy value=${_progress.value}');
     if (_busy || !_holding) return;
     setState(() => _holding = false);
     _progress.stop();
@@ -96,7 +93,6 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
   }
 
   void _release() {
-    debugPrint('HOLD release holding=$_holding busy=$_busy value=${_progress.value}');
     if (_busy || !_holding) return;
     if (_progress.value >= 1) {
       _confirm();
@@ -106,7 +102,6 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
   }
 
   Future<void> _confirm() async {
-    debugPrint('HOLD confirm holding=$_holding busy=$_busy value=${_progress.value}');
     if (!widget.enabled || _busy) return;
     setState(() {
       _busy = true;
@@ -268,7 +263,6 @@ class _HoldToDeleteButtonState extends State<HoldToDeleteButton>
     );
     return Listener(
       onPointerDown: (_) {
-        debugPrint('HOLD pointer down');
         _start();
       },
       child: content,
