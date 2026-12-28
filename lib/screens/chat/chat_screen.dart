@@ -55,6 +55,8 @@ import '../lock_gate.dart';
 import '../../services/app_lock.dart';
 import '../../widgets/cached_image.dart';
 import '../../widgets/bro_glass_surface.dart';
+import '../../widgets/bro_window_light.dart';
+import '../../theme/bro_visual.dart';
 
 const _adaptiveBreakpoint = 600.0;
 
@@ -2714,6 +2716,8 @@ class _ChatScreenState extends State<ChatScreen> {
               return Scaffold(
                 body: DesktopWorkspaceShell(
                   navIndex: 0,
+                  ambientEnabled: false,
+                  ambientTexture: false,
                   showDetailHeader: false,
                   detailPaneKey: ValueKey(widget.conversationId),
                   listPane: ConversationListPane(
@@ -2967,19 +2971,29 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildChatBody({required bool embedded}) {
-    return Column(children: [
-      Expanded(
+    final body = Column(
+      children: [
+        Expanded(
           child: LayoutBuilder(
-              builder: (context, constraints) =>
-                  constraints.maxWidth > _adaptiveBreakpoint
-                      ? _buildLargeScreenChat(
-                          context,
-                          compactRail: constraints.maxWidth <
-                              app_colors.desktopBreakpoint,
-                          embedded: embedded,
-                        )
-                      : _buildSmallScreenChat(context))),
-    ]);
+            builder: (context, constraints) =>
+                constraints.maxWidth > _adaptiveBreakpoint
+                    ? _buildLargeScreenChat(
+                        context,
+                        compactRail: constraints.maxWidth <
+                            app_colors.desktopBreakpoint,
+                        embedded: embedded,
+                      )
+                    : _buildSmallScreenChat(context),
+          ),
+        ),
+      ],
+    );
+    return DefaultTextStyle(
+      style: BroType.bodySmall(Theme.of(context)),
+      // The desktop shell already supplies its ambient layer. Avoid painting
+      // the same light twice when the chat is embedded in that workspace.
+      child: embedded ? body : BroWindowLight(child: body),
+    );
   }
 
   Widget _buildComposer() {
@@ -3162,7 +3176,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             child: ListView.builder(
                               controller: _scroll,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 12),
+                                  horizontal: BroSpacing.sm, vertical: BroSpacing.sm),
                               itemCount: display.length +
                                   (_unreadDividerId == null ? 0 : 1),
                               itemBuilder: (_, index) {
@@ -3372,7 +3386,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             child: ListView.builder(
                               controller: _scroll,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 12),
+                                  horizontal: BroSpacing.sm, vertical: BroSpacing.sm),
                               itemCount: display.length +
                                   (_unreadDividerId == null ? 0 : 1),
                               itemBuilder: (_, index) {
@@ -5415,20 +5429,20 @@ class _Bubble extends StatelessWidget {
     final offlineAttachment =
         _decodeAttachmentMap(msg.content, 'offline_attachment:');
     final adjusted = BorderRadius.only(
-      topLeft: Radius.circular(!mine && groupedTop ? 7 : 18),
-      topRight: Radius.circular(mine && groupedTop ? 7 : 18),
-      bottomLeft: Radius.circular(!mine && groupedBottom ? 7 : 18),
-      bottomRight: Radius.circular(mine && groupedBottom ? 7 : 18),
+      topLeft: Radius.circular(!mine && groupedTop ? 8 : 16),
+      topRight: Radius.circular(mine && groupedTop ? 8 : 16),
+      bottomLeft: Radius.circular(!mine && groupedBottom ? 8 : 16),
+      bottomRight: Radius.circular(mine && groupedBottom ? 8 : 16),
     );
     final isHighlighted = highlightId != null && highlightId == msg.id;
     return _SearchHighlight(
       isHighlighted: isHighlighted,
       child: Padding(
         padding: EdgeInsets.only(
-          top: groupedTop ? 2 : 6,
-          bottom: groupedBottom ? 2 : 6,
-          left: mine ? 64 : 4,
-          right: mine ? 4 : 64,
+          top: groupedTop ? 0 : BroSpacing.sm,
+          bottom: groupedBottom ? 0 : BroSpacing.sm,
+          left: mine ? 64 : BroSpacing.sm,
+          right: mine ? BroSpacing.sm : 64,
         ),
         child: _LongPressVisual(
           onLongPress: () {
@@ -5440,42 +5454,17 @@ class _Bubble extends StatelessWidget {
               maxWidth:
                   (MediaQuery.sizeOf(context).width * 0.68).clamp(180.0, 520.0),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: mine
-                  ? null
-                  : Theme.of(context).colorScheme.surface.withValues(alpha: 0.62),
-              gradient: mine
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Theme.of(context).colorScheme.primary,
-                        Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.85),
-                      ],
-                    )
-                  : null,
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.surface.withValues(alpha: 0.82),
               borderRadius: adjusted,
               border: Border.all(
                 color: mine
-                    ? Colors.white.withValues(alpha: 0.2)
-                    : Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : Theme.of(context).colorScheme.outline.withValues(alpha: 0.24),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: mine
-                      ? Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.13)
-                      : Colors.black.withValues(alpha: 0.16),
-                  blurRadius: mine ? 18 : 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -5542,6 +5531,7 @@ class _Bubble extends StatelessWidget {
                 else
                   PostLinkMessage(
                     text: msg.content,
+                    fontSize: 16,
                     color: mine
                         ? Theme.of(context).colorScheme.onPrimary
                         : Theme.of(context).colorScheme.onSurface,
@@ -6140,17 +6130,17 @@ class _ComposerState extends State<_Composer> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           BroGlassSurface(
-            borderRadius: 18,
-            opacity: 0.68,
+            borderRadius: 24,
+            opacity: 0.82,
             fallbackOpacity: 0.94,
             enableShadow: false,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: BroSpacing.xs, vertical: BroSpacing.xs),
             child: Row(
               children: [
                 IconButton(
@@ -6169,20 +6159,18 @@ class _ComposerState extends State<_Composer> {
                     textInputAction:
                         kIsWeb ? TextInputAction.send : TextInputAction.newline,
                     onChanged: widget.onTypingChanged,
-                    style: TextStyle(
+                    style: BroType.body(Theme.of(context)).copyWith(
                       color: scheme.onSurface,
-                      fontSize: 14,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Write a message…',
-                      hintStyle: TextStyle(
+                      hintStyle: BroType.bodySmall(Theme.of(context)).copyWith(
                         color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
-                        fontSize: 14,
                       ),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
+                        horizontal: BroSpacing.xs,
+                        vertical: BroSpacing.xs,
                       ),
                     ),
                   ),
@@ -6253,7 +6241,7 @@ class _ComposerState extends State<_Composer> {
                     'Enter to send · Shift+Enter for a new line',
                     style: TextStyle(
                       color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
-                      fontSize: 11,
+                      fontSize: 12,
                     ),
                   ),
                 ],

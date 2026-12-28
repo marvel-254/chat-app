@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../theme/app_colors.dart' as app_colors;
 import '../../../theme/app_text.dart';
+import '../../../theme/bro_visual.dart';
 import '../../../ui/motion.dart';
 import '../widgets/bro_wordmark.dart';
 
@@ -14,9 +15,8 @@ abstract final class OnboardingMotion {
   static const curve = Curves.easeOutCubic;
 }
 
-/// Calm, flat backdrop shared by every onboarding surface: a theme-aware base,
-/// one soft volt wash from the top, a muted corner bloom, film grain and a
-/// gentle vignette. No 3D, no parallax, no looping animation.
+/// Calm backdrop shared by every onboarding surface: a theme-aware base and
+/// one restrained warm wash. No 3D, parallax, grain, or looping animation.
 class OnboardingCanvas extends StatelessWidget {
   const OnboardingCanvas({super.key, required this.child});
 
@@ -24,87 +24,24 @@ class OnboardingCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final primary = theme.colorScheme.primary;
-
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(color: dark ? app_colors.P.bg : app_colors.P.lightBg),
-        Positioned(
-          top: -220,
-          left: 0,
-          right: 0,
-          height: 460,
-          child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.4),
-                  radius: 0.85,
-                  colors: [
-                    primary.withValues(alpha: dark ? 0.14 : 0.22),
-                    primary.withValues(alpha: dark ? 0.04 : 0.07),
-                    Colors.transparent,
-                  ],
-                  stops: const [0, 0.5, 1],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: -220,
-          right: -160,
-          width: 420,
-          height: 420,
-          child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: dark
-                      ? [
-                          const Color(0xFF3A4024).withValues(alpha: 0.5),
-                          const Color(0xFF23241B).withValues(alpha: 0.3),
-                          Colors.transparent,
-                        ]
-                      : [
-                          const Color(0xFFDCE6C2).withValues(alpha: 0.5),
-                          const Color(0xFFE9E6F2).withValues(alpha: 0.3),
-                          Colors.transparent,
-                        ],
-                  stops: const [0, 0.6, 1],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: ExcludeSemantics(
-            child: Image.asset(
-              'assets/images/noise_tile.png',
-              repeat: ImageRepeat.repeat,
-              filterQuality: FilterQuality.none,
-              gaplessPlayback: true,
-              opacity: AlwaysStoppedAnimation(dark ? 0.45 : 0.14),
-            ),
-          ),
+        ColoredBox(
+          color: dark ? app_colors.P.bg : app_colors.P.lightBg,
         ),
         Positioned.fill(
           child: ExcludeSemantics(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.2),
-                  radius: 1.2,
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
                   colors: [
+                    const Color(0xFFFFE8BD).withValues(alpha: dark ? 0.08 : 0.16),
                     Colors.transparent,
-                    Colors.black.withValues(alpha: dark ? 0.12 : 0.02),
-                    Colors.black.withValues(alpha: dark ? 0.38 : 0.06),
                   ],
-                  stops: const [0.55, 0.82, 1],
                 ),
               ),
             ),
@@ -139,12 +76,12 @@ class OnboardingTopBar extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1120),
           child: SizedBox(
-            height: 44,
+            height: 48,
             child: Row(
               children: [
                 if (canGoBack)
@@ -158,7 +95,7 @@ class OnboardingTopBar extends StatelessWidget {
                     ),
                   )
                 else
-                  const SizedBox(width: 44),
+                  const SizedBox(width: 48),
                 const SizedBox(width: 2),
                 const BroWordmark(fontSize: 15),
                 const Spacer(),
@@ -166,7 +103,7 @@ class OnboardingTopBar extends StatelessWidget {
                   TextButton(
                     onPressed: busy ? null : onSkip,
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(44, 44),
+                      minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       foregroundColor: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -180,7 +117,7 @@ class OnboardingTopBar extends StatelessWidget {
                     ),
                   )
                 else
-                  const SizedBox(width: 44),
+                  const SizedBox(width: 48),
               ],
             ),
           ),
@@ -232,7 +169,7 @@ class OnboardingProgress extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                       mouseCursor: SystemMouseCursors.click,
                       child: SizedBox(
-                        height: 40,
+                        height: 48,
                         child: Center(
                           child: AnimatedContainer(
                             duration: duration,
@@ -329,7 +266,9 @@ class OnboardingPrimaryButton extends StatelessWidget {
               disabledBackgroundColor: scheme.primary.withValues(alpha: 0.55),
               disabledForegroundColor: scheme.onPrimary,
               elevation: 0,
-              shape: const StadiumBorder(),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(BroSpacing.md),
+              ),
               textStyle: textStyle,
               padding: const EdgeInsets.symmetric(horizontal: 24),
             ),
@@ -346,7 +285,9 @@ class OnboardingPrimaryButton extends StatelessWidget {
               side: BorderSide(
                 color: scheme.outline.withValues(alpha: 0.5),
               ),
-              shape: const StadiumBorder(),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(BroSpacing.md),
+              ),
               textStyle: textStyle,
               padding: const EdgeInsets.symmetric(horizontal: 24),
             ),
@@ -358,15 +299,8 @@ class OnboardingPrimaryButton extends StatelessWidget {
       height: 56,
       decoration: primary
           ? BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.primary
-                      .withValues(alpha: loading || onPressed == null ? 0.0 : 0.24),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(BroSpacing.md),
+              boxShadow: const [],
             )
           : null,
       child: button,
@@ -415,14 +349,14 @@ class _SurveyOptionTileState extends State<SurveyOptionTile> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(BroSpacing.md),
           onTap: widget.onTap,
           onFocusChange: (value) => setState(() => _focused = value),
           mouseCursor: SystemMouseCursors.click,
           child: AnimatedContainer(
             duration: duration,
             curve: Curves.easeOut,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(BroSpacing.sm),
             decoration: BoxDecoration(
               color: selected
                   ? scheme.primary.withValues(alpha: dark ? 0.16 : 0.16)
@@ -430,7 +364,7 @@ class _SurveyOptionTileState extends State<SurveyOptionTile> {
                           ? scheme.surfaceContainerHigh
                           : scheme.surfaceContainerLowest)
                       .withValues(alpha: dark ? 0.55 : 0.82),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(BroSpacing.md),
               border: Border.all(
                 color: _focused
                     ? scheme.primary
@@ -445,13 +379,13 @@ class _SurveyOptionTileState extends State<SurveyOptionTile> {
               children: [
                 AnimatedContainer(
                   duration: duration,
-                  width: 36,
-                  height: 36,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: selected
                         ? scheme.primary
                         : scheme.surface.withValues(alpha: dark ? 0.7 : 1),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(BroSpacing.sm),
                     border: selected
                         ? null
                         : Border.all(
@@ -464,7 +398,7 @@ class _SurveyOptionTileState extends State<SurveyOptionTile> {
                     color: selected ? scheme.onPrimary : scheme.onSurface,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: BroSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,13 +406,13 @@ class _SurveyOptionTileState extends State<SurveyOptionTile> {
                       Text(
                         widget.label,
                         style: AppText.body(theme).copyWith(
-                          fontSize: 14.5,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: scheme.onSurface,
                           height: 1.2,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: BroSpacing.xs),
                       Text(
                         widget.subtitle,
                         maxLines: 2,

@@ -106,6 +106,10 @@ flutter:
     - assets/icons/github.png
     - assets/images/bro_logo.png
     - assets/images/prop_mascot.webp
+    - assets/images/bro_hero_landscape.webp
+    - assets/images/bro_hero_portrait.webp
+    - assets/images/bro_hero_together.webp
+    - assets/images/bro_hero_circle.webp
     - assets/images/noise_tile.png
     - assets/branding/bro/logo.svg
 

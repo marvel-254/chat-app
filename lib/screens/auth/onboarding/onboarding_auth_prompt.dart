@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_text.dart';
+import '../../../theme/bro_visual.dart';
 import '../../../ui/motion.dart';
 import '../widgets/bro_wordmark.dart';
 import 'onboarding_chrome.dart';
+import 'onboarding_art.dart';
 
 /// Hand-off moment after setup: a calm, single-focus prompt to create an
 /// account or sign in. Dark/light aware and scroll-safe.
@@ -84,53 +86,41 @@ class _OnboardingAuthPromptState extends State<OnboardingAuthPrompt>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   reveal(slot: 0, child: const BroWordmark(fontSize: 16)),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: BroSpacing.lg),
                   reveal(
                     slot: 1,
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: theme.colorScheme.primary
-                              .withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.done_all_rounded,
-                        size: 28,
-                        color: theme.colorScheme.primary,
-                      ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 192,
+                      child: const OnboardingArt(kind: OnboardingArtKind.talk),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: BroSpacing.md),
                   reveal(
                     slot: 2,
                     child: Text(
                       'Ready when you are.',
                       textAlign: TextAlign.center,
-                      style: AppText.displayLG(theme).copyWith(
+                      style: BroType.display(theme, compact: true).copyWith(
                         fontSize: 32,
                         height: 1.08,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: BroSpacing.sm),
                   reveal(
                     slot: 3,
                     child: Text(
                       'Create an account or sign in. Everything you picked will be waiting for you.',
                       textAlign: TextAlign.center,
                       style: AppText.body(theme).copyWith(
-                        fontSize: 15,
+                        fontSize: 16,
                         height: 1.5,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 34),
+                  const SizedBox(height: BroSpacing.lg),
                   reveal(
                     slot: 4,
                     child: Column(
@@ -140,7 +130,7 @@ class _OnboardingAuthPromptState extends State<OnboardingAuthPrompt>
                           icon: Icons.arrow_forward_rounded,
                           onPressed: widget.onSignUp,
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: BroSpacing.sm),
                         OnboardingPrimaryButton(
                           label: 'Sign in',
                           primary: false,
@@ -149,7 +139,7 @@ class _OnboardingAuthPromptState extends State<OnboardingAuthPrompt>
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: BroSpacing.md),
                   reveal(
                     slot: 5,
                     child: Text(

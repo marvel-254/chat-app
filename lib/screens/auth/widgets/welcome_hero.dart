@@ -2,17 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_text.dart';
+import '../../../theme/bro_visual.dart';
 import '../../../ui/hero_motion.dart';
 import '../../../ui/motion.dart';
 import 'auth_prop.dart';
 
-/// The sign-in hero: the welcome copy, and (optionally) one 3D prop under it.
+/// The sign-in hero: welcome copy and, optionally, a photographic scene.
 ///
-/// It is deliberately quiet — a single figure, a soft halo and a grounded
-/// shadow, instead of a collage of objects orbiting the character. The copy
-/// settles in on a short stagger and the prop idles with the faintest float
-/// (see [AuthProp]); reduce motion renders the still pose.
+/// The copy settles in on a short stagger. Photography uses a restrained
+/// pointer response rather than a looping render or decorative halo; reduce
+/// motion renders the still pose.
 class WelcomeHero extends StatefulWidget {
   const WelcomeHero({
     super.key,
@@ -95,7 +94,8 @@ class _WelcomeHeroState extends State<WelcomeHero>
     final intro = _motionOn ? _intro : _rest;
     final body = LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 350;
+          final compact = constraints.maxWidth < 480;
+          final alignment = compact ? TextAlign.center : TextAlign.start;
           // The copy sizes itself; the prop takes whatever room is left, so a
           // two-line sign-up headline can never collide with her.
           final maxPropHeight = compact ? 236.0 : 268.0;
@@ -104,40 +104,31 @@ class _WelcomeHeroState extends State<WelcomeHero>
                 widget.showProp ? MainAxisSize.max : MainAxisSize.min,
             children: [
               Column(
+                crossAxisAlignment: compact
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 children: [
                   if (widget.showEyebrow)
                     HeroEntrance(
                       animation: intro,
                       index: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 11, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHigh
-                              .withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .outlineVariant
-                                .withValues(alpha: 0.8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: BroSpacing.xs,
+                            height: 2,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.circle,
-                                size: 7,
-                                color: Theme.of(context).colorScheme.primary),
-                            SizedBox(width: 7),
-                            Text(
-                              'BRO  ·  YOUR PEOPLE, CLOSER',
-                              style: AppText.eyebrow(Theme.of(context)),
+                          const SizedBox(width: BroSpacing.sm),
+                          Text(
+                            'BRO  ·  YOUR PEOPLE, CLOSER',
+                            style: BroType.label(Theme.of(context)).copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              letterSpacing: 1.1,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   const SizedBox(height: 10),
@@ -147,10 +138,12 @@ class _WelcomeHeroState extends State<WelcomeHero>
                     slide: 0.16,
                     child: Text(
                       _heading,
-                      textAlign: TextAlign.center,
+                      textAlign: alignment,
                       maxLines: 2,
-                      style:
-                          AppText.heroTitle(Theme.of(context)).copyWith(fontSize: compact ? 25 : 28),
+                      style: BroType.display(
+                        Theme.of(context),
+                        compact: compact,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -160,8 +153,8 @@ class _WelcomeHeroState extends State<WelcomeHero>
                     slide: 0.2,
                     child: Text(
                       _subheading,
-                      textAlign: TextAlign.center,
-                      style: AppText.subtitle(Theme.of(context)),
+                      textAlign: alignment,
+                      style: BroType.bodySmall(Theme.of(context)),
                     ),
                   ),
                 ],
@@ -179,9 +172,9 @@ class _WelcomeHeroState extends State<WelcomeHero>
                         slide: 0.14,
                         scaleFrom: 0.92,
                         child: AuthProp(
-                          asset: AuthArt.mascot,
+                          asset: AuthArt.heroPortrait,
                           height: height,
-                          aspectRatio: AuthArt.mascotAspect,
+                          aspectRatio: AuthArt.heroPortraitAspect,
                           animate: widget.animate,
                           floatAmplitude: 4,
                           yawAmplitude: 0.05,

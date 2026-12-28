@@ -7,6 +7,7 @@ import '../screens/navigation/nav_sidebar.dart';
 import '../theme/app_colors.dart' as app_colors;
 import 'bro_ambient_background.dart';
 import 'bro_glass_surface.dart';
+import 'bro_window_light.dart';
 import 'home_nav_bar.dart';
 import 'notification_action.dart';
 
@@ -28,6 +29,8 @@ class ResponsiveAppShell extends StatelessWidget {
     this.ambientScreenType,
     this.contentPadding,
     this.contentMaxWidth,
+    this.ambientEnabled = true,
+    this.ambientTexture = true,
   });
 
   final String title;
@@ -43,6 +46,8 @@ class ResponsiveAppShell extends StatelessWidget {
   final BroAmbientScreenType? ambientScreenType;
   final EdgeInsetsGeometry? contentPadding;
   final double? contentMaxWidth;
+  final bool ambientEnabled;
+  final bool ambientTexture;
 
   @override
   Widget build(BuildContext context) {
@@ -128,8 +133,10 @@ class ResponsiveAppShell extends StatelessWidget {
           );
 
     if (!standalone) return scaffold;
+    if (!ambientEnabled) return BroWindowLight(child: scaffold);
     return BroAmbientBackground(
       screenType: ambientScreenType ?? BroAmbientBackground.forDestination(navIndex),
+      textureEnabled: ambientTexture,
       child: scaffold,
     );
   }

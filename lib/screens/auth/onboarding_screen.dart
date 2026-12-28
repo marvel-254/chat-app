@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/app_text.dart';
+import '../../theme/bro_visual.dart';
 import '../../ui/motion.dart';
 import '../../services/onboarding_flags.dart';
 import 'onboarding/onboarding_art.dart';
@@ -299,7 +300,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildBottomBar(ThemeData theme) {
     final isLast = _currentPage == _pageCount - 1;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
@@ -311,7 +312,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 pageCount: _pageCount,
                 onPageTap: _jumpOrAnimateTo,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: BroSpacing.sm),
               OnboardingPrimaryButton(
                 key: const Key('onboarding-cta'),
                 label: isLast
@@ -321,7 +322,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 loading: _continuing,
                 icon: Icons.arrow_forward_rounded,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: BroSpacing.xs),
               Text(
                 'Free to use · no ads · no tracking',
                 textAlign: TextAlign.center,

@@ -129,9 +129,9 @@ abstract final class BroGlassStyles {
       BroGlassSurface(opacity: opacity, child: child);
 
   /// Conversation cards use the same glass treatment as other surfaces.
-  static BroGlassSurface conversationCard({double opacity = 0.58,
+  static BroGlassSurface conversationCard({double opacity = 0.72,
     Color? backgroundColor, Widget? child}) => BroGlassSurface(
-      color: backgroundColor, opacity: opacity, borderRadius: 16,
+      color: backgroundColor, opacity: opacity, borderRadius: 24,
       enableShadow: false, child: child);
 
   static BroGlassSurface profile({double opacity = 0.78, BorderSide? border, Widget? child}) =>

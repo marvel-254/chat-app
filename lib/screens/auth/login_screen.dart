@@ -9,8 +9,10 @@ import '../../services/connection_monitor.dart';
 import '../../services/hibp_password_check.dart';
 import '../../ui/errors.dart';
 import '../../ui/motion.dart';
-import '../../ui/auth_backdrop.dart';
+import '../../ui/bro_login_backdrop.dart';
 import '../../theme/app_text.dart';
+import '../../theme/bro_visual.dart';
+import '../../widgets/bro_glass_surface.dart';
 import '../../app_constants.dart';
 import 'auth_validation.dart';
 import 'widgets/auth_controls.dart';
@@ -361,6 +363,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           // Segmented Sign In / Create toggle
           AuthModeToggle(
+            broVisual: true,
             isSignUp: _isSignUp,
             onChanged: _switchMode,
             enabled: !_loading,
@@ -393,6 +396,7 @@ class _LoginScreenState extends State<LoginScreen> {
           // Fields
           if (_isSignUp) ...[
             AuthTextField(
+            broVisual: true,
               controller: _username,
               label: 'What They Call You',
               prefix: Icons.badge_outlined,
@@ -412,6 +416,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 16),
           ],
           AuthTextField(
+            broVisual: true,
             controller: _email,
             label: 'Email',
             prefix: Icons.alternate_email_outlined,
@@ -431,6 +436,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 16),
           AuthTextField(
+            broVisual: true,
             controller: _password,
             label: 'Password',
             prefix: Icons.lock_outline,
@@ -490,6 +496,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
           // CTA
           AuthPrimaryButton(
+            broVisual: true,
+            height: 56,
             key: const Key('auth-cta'),
             label: _isSignUp
                 ? 'Create Account'
@@ -568,9 +576,16 @@ class _LoginScreenState extends State<LoginScreen> {
     final reduce = reduceMotionOf(context);
     final showHero = !keyboardOpen && !compactHeight;
 
-    final form = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: _buildForm(context),
+    final form = BroGlassSurface(
+      borderRadius: BroSpacing.lg,
+      opacity: 0.88,
+      fallbackOpacity: 0.98,
+      enableShadow: false,
+      padding: EdgeInsets.all(size.width < 600 ? BroSpacing.sm : BroSpacing.md),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: _buildForm(context),
+      ),
     );
 
     Widget content;
@@ -590,7 +605,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   animate: !reduce,
                   showProp: false,
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: BroSpacing.lg),
                 form,
               ],
             ),
@@ -608,7 +623,7 @@ class _LoginScreenState extends State<LoginScreen> {
               animate: !reduce,
               showProp: false,
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: BroSpacing.lg),
           ] else if (!keyboardOpen) ...[
             _buildCompactHeader(),
           ],
@@ -618,7 +633,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     return Scaffold(
-      body: AuthBackdrop(
+      body: BroLoginBackdrop(
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -629,7 +644,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding:
-                      EdgeInsets.fromLTRB(24, keyboardOpen ? 12 : 20, 24, 24),
+                      EdgeInsets.fromLTRB(
+                      size.width < 600 ? 16 : 24,
+                      keyboardOpen ? 16 : 24,
+                      size.width < 600 ? 16 : 24,
+                      24,
+                    ),
                   child: ConstrainedBox(
                     constraints:
                         BoxConstraints(maxWidth: wide && showHero ? 940 : 460),
@@ -722,12 +742,12 @@ class _OAuthButton extends StatelessWidget {
       enabled: !loading,
       child: Material(
         color: bgColor,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(BroSpacing.lg),
         child: InkWell(
           onTap: loading ? null : onPressed,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(BroSpacing.lg),
           child: Container(
-            height: 52,
+            height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               border: Border.all(
@@ -735,7 +755,7 @@ class _OAuthButton extends StatelessWidget {
                     ? theme.colorScheme.outline.withValues(alpha: 0.5)
                     : borderColor,
               ),
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(BroSpacing.lg),
             ),
             child: Row(
               children: [
@@ -750,13 +770,13 @@ class _OAuthButton extends StatelessWidget {
                   )
                 else
                   leading,
-                const SizedBox(width: 12),
+                const SizedBox(width: BroSpacing.sm),
                 Expanded(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.oauthButton(Theme.of(context)).copyWith(
+                    style: BroType.bodySmall(Theme.of(context)).copyWith(
                       color: loading
                           ? theme.colorScheme.onSurfaceVariant
                           : fgColor,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_text.dart';
+import '../../../theme/bro_visual.dart';
 import '../../../ui/states.dart' show BroSpinner;
 
 /// Shared controls for the auth surfaces (login / get started / confirmation).
@@ -17,22 +18,25 @@ class AuthPrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.loading = false,
     this.height = 54,
+    this.broVisual = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool loading;
   final double height;
+  final bool broVisual;
 
   @override
   Widget build(BuildContext context) {
+    final radius = broVisual ? BroSpacing.md : height / 2;
     final enabled = onPressed != null && !loading;
     return Container(
       width: double.infinity,
       height: height,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(height / 2),
-        boxShadow: enabled
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: enabled && !broVisual
             ? [
                 BoxShadow(
                   color: Theme.of(context)
@@ -52,7 +56,11 @@ class AuthPrimaryButton extends StatelessWidget {
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
           disabledBackgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65),
           disabledForegroundColor: Theme.of(context).colorScheme.onPrimary,
-          shape: const StadiumBorder(),
+          shape: broVisual
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radius),
+              )
+            : const StadiumBorder(),
           elevation: 0,
           padding: EdgeInsets.zero,
         ),
@@ -78,20 +86,22 @@ class AuthModeToggle extends StatelessWidget {
     required this.isSignUp,
     required this.onChanged,
     this.enabled = true,
+    this.broVisual = false,
   });
 
   final bool isSignUp;
   final ValueChanged<bool> onChanged;
   final bool enabled;
+  final bool broVisual;
 
   @override
   Widget build(BuildContext context) {
     const options = [('Sign In', false), ('Create Account', true)];
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: EdgeInsets.all(broVisual ? BroSpacing.xs : 4),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(40),
+        borderRadius: BorderRadius.circular(broVisual ? BroSpacing.xl : 40),
         border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
       child: Row(
@@ -104,19 +114,19 @@ class AuthModeToggle extends StatelessWidget {
                 label: label,
                 child: InkWell(
                   onTap: enabled ? () => onChanged(value) : null,
-                  borderRadius: BorderRadius.circular(36),
+                  borderRadius: BorderRadius.circular(broVisual ? BroSpacing.lg : 36),
                   focusColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                   hoverColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: EdgeInsets.symmetric(vertical: broVisual ? 16 : 12),
                     decoration: BoxDecoration(
                       color: isSignUp == value
                           ? Theme.of(context).colorScheme.primary
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(36),
-                      boxShadow: isSignUp == value
+                      borderRadius: BorderRadius.circular(broVisual ? BroSpacing.lg : 36),
+                      boxShadow: isSignUp == value && !broVisual
                           ? [
                               BoxShadow(
                                 color:
@@ -218,6 +228,7 @@ class AuthTextField extends StatefulWidget {
     this.helperText,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = false,
+    this.broVisual = false,
   });
 
   final TextEditingController controller;
@@ -237,6 +248,7 @@ class AuthTextField extends StatefulWidget {
   final String? helperText;
   final TextCapitalization textCapitalization;
   final bool autocorrect;
+  final bool broVisual;
 
   @override
   State<AuthTextField> createState() => _AuthTextFieldState();
@@ -282,10 +294,10 @@ class _AuthTextFieldState extends State<AuthTextField> {
             ),
           ),
           Container(
-            height: 54,
+            height: broVisual ? 56 : 54,
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(broVisual ? BroSpacing.lg : 28),
               border: Border.all(
                 color: highlight ? accent : Theme.of(context).colorScheme.outline,
                 width: highlight ? 1.5 : 1,
@@ -311,11 +323,22 @@ class _AuthTextFieldState extends State<AuthTextField> {
               textCapitalization: widget.textCapitalization,
               autocorrect: widget.autocorrect,
               enableSuggestions: false,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15),
+              style: broVisual
+                  ? BroType.body(Theme.of(context)).copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    )
+                  : TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 15,
+                    ),
               decoration: InputDecoration(
                 isDense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                contentPadding: broVisual
+                    ? const EdgeInsets.symmetric(
+                        horizontal: BroSpacing.lg,
+                        vertical: BroSpacing.sm,
+                      )
+                    : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 prefixIcon:
                     Icon(widget.prefix, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
                 prefixIconConstraints:
@@ -326,7 +349,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(broVisual ? BroSpacing.lg : 28),
                   borderSide: BorderSide(color: accent, width: 1.5),
                 ),
                 // We render inline error/helper text below manually for design
