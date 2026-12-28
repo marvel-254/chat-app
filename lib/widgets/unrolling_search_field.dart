@@ -75,6 +75,7 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
   }
 
   void _onFocusChanged() {
+    debugPrint('SEARCH focus changed focus=${_focusNode.hasFocus}');
     if (mounted) setState(() {});
   }
 
@@ -97,9 +98,10 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
     final scheme = Theme.of(context).colorScheme;
     final reduced = reduceMotionOf(context);
     final expanded = _focusNode.hasFocus || widget.controller.text.isNotEmpty;
+    debugPrint('SEARCH build expanded=$expanded focus=${_focusNode.hasFocus} reduced=$reduced');
     final radius = expanded ? 18.0 : 14.0;
 
-    final field = AnimatedContainer(
+    return AnimatedContainer(
       duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
       curve: reduced ? Curves.linear : Curves.easeOutCubic,
       height: expanded ? 54 : 48,
@@ -136,8 +138,13 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
           autofocus: widget.autofocus,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
-          onTap: () => setState(() {}),
+          onTap: () {
+            debugPrint('SEARCH tap focus=${_focusNode.hasFocus}');
+            _focusNode.requestFocus();
+            setState(() {});
+          },
           onTapOutside: (_) {
+            debugPrint('SEARCH outside focus=${_focusNode.hasFocus}');
             if (widget.onTapOutside != null) {
               widget.onTapOutside!.call();
             } else {
@@ -198,14 +205,6 @@ class _UnrollingSearchFieldState extends State<UnrollingSearchField> {
           ),
         ),
       ),
-    );
-    return Listener(
-      onPointerDown: (_) {
-        if (widget.enabled && !_focusNode.hasFocus) {
-          _focusNode.requestFocus();
-        }
-      },
-      child: field,
     );
   }
 }
