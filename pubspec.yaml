@@ -68,7 +68,12 @@ dependencies:
   pro_image_editor: ^13.5.0
   dartastic_opentelemetry: ^0.12.0
   cached_network_image: ^3.4.1
-  phosphor_flutter: ^2.1.0
+  # Flutter 3.47 makes IconData final; upstream 2.1.0 still extends it.
+  # Pin the upstream compatibility commit until a fixed release is published.
+  phosphor_flutter:
+    git:
+      url: https://github.com/phosphor-icons/flutter.git
+      ref: 71f65b6b46ac6493629437d24cf892c0fb9dfe2a
 
 dev_dependencies:
   flutter_test:

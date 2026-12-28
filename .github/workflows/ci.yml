@@ -57,3 +57,11 @@ jobs:
             tail -n 8 "$RUNNER_TEMP/flutter-$CHECK.txt" | sed 's/^/::notice::/'
           fi
           exit "$result"
+      - name: Upload full Flutter log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-logs-${{ matrix.check }}
+          path: ${{ runner.temp }}/flutter-${{ matrix.check }}.txt
+          if-no-files-found: warn
+          retention-days: 7
