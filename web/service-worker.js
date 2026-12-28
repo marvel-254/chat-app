@@ -21,8 +21,10 @@ try {
 const BUILD_ID = '__BRO_BUILD_ID__';
 const VERSION = `bro-pwa-${BUILD_ID}`;
 // A navigation must not wait for the browser's much longer network timeout
-// when the cached shell can keep the app usable offline.
+// when the cached shell can keep the app usable offline. Without a cached
+// shell, allow a slow response more time, but retain a final hard bound.
 const NAVIGATION_TIMEOUT_MS = 8000;
+const NAVIGATION_FINAL_TIMEOUT_MS = 30000;
 // These files must succeed together. If any one is missing, do not leave a
 // cached HTML page that depends on a controller it cannot load.
 const ENTRY_SHELL = [
@@ -78,26 +80,37 @@ self.addEventListener('activate', (event) => {
 
 function fetchNavigation(request, shell) {
   const controller = new AbortController();
-  let timer;
+  let fallbackTimer;
+  let finalTimer;
   const network = Promise.resolve()
     .then(() => fetch(request, { signal: controller.signal }));
-  const timeout = new Promise((resolve) => {
-    timer = setTimeout(() => resolve('timeout'), NAVIGATION_TIMEOUT_MS);
+  const networkResult = network.then(
+    (response) => ({ response }),
+    (error) => ({ error })
+  );
+  const fallback = new Promise((resolve) => {
+    fallbackTimer = setTimeout(
+      () => resolve('fallback'),
+      NAVIGATION_TIMEOUT_MS
+    );
+  });
+  const final = new Promise((resolve) => {
+    finalTimer = setTimeout(
+      () => resolve('final'),
+      NAVIGATION_FINAL_TIMEOUT_MS
+    );
   });
 
   return (async () => {
     try {
-      const result = await Promise.race([
-        network.then(
-          (response) => ({ response }),
-          (error) => ({ error })
-        ),
-        timeout.then(() => ({ timeout: true })),
+      const first = await Promise.race([
+        networkResult,
+        fallback.then(() => ({ fallback: true })),
       ]);
-      if (result.response) return result.response;
+      if (first.response) return first.response;
 
       const cached = await caches.match(shell);
-      if (result.error) return cached || Response.error();
+      if (first.error) return cached || Response.error();
 
       if (cached) {
         // A cached shell wins the race. Cancel the losing request instead of
@@ -107,13 +120,27 @@ function fetchNavigation(request, shell) {
       }
 
       // Without a shell there is no offline response to fall back to. Keep the
-      // original request alive: a slow but healthy navigation may still succeed.
-      return await network;
+      // original request alive for a slow but healthy navigation, but do not
+      // leave it pending beyond the final hard bound.
+      const last = await Promise.race([
+        networkResult,
+        final.then(() => ({ final: true })),
+      ]);
+      if (last.response) return last.response;
+      if (last.error) {
+        const lateCached = await caches.match(shell);
+        return lateCached || Response.error();
+      }
+
+      controller.abort();
+      const finalCached = await caches.match(shell);
+      return finalCached || Response.error();
     } catch (_) {
       const cached = await caches.match(shell);
       return cached || Response.error();
     } finally {
-      clearTimeout(timer);
+      clearTimeout(fallbackTimer);
+      clearTimeout(finalTimer);
     }
   })();
 }

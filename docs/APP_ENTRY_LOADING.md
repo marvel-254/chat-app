@@ -108,8 +108,9 @@ delays are introduced; the fade is a 320ms visual transition.
 - Service-worker navigations use the network first. After 8s, a cached shell
   wins and the losing fetch is aborted; if no shell is cached, the original
   request remains alive so a slow but valid navigation can still complete.
-  The precache includes the splash controller, CSS, registration script, and
-  logo referenced by the cached entry HTML.
+  A 30s final bound aborts an uncached request that never settles. The precache
+  includes the splash controller, CSS, registration script, and logo referenced
+  by the cached entry HTML.
 
 ---
 

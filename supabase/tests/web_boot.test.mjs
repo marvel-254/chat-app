@@ -113,6 +113,8 @@ test('an explicit ready signal removes the splash without a second frame', () =>
 
 function workerHarness({ fetchImpl, cached }) {
   const listeners = new Map();
+  const timers = new Map();
+  let nextTimer = 1;
   let fetchSignal;
   class AbortController {
     constructor() { this.signal = { aborted: false }; }
@@ -138,15 +140,25 @@ function workerHarness({ fetchImpl, cached }) {
       return fetchImpl(request, options);
     },
     Response: { error: () => ({ error: true }) },
-    // Make the timeout deterministic without waiting eight seconds in CI.
-    setTimeout(callback) { callback(); return 1; },
-    clearTimeout() {},
+    setTimeout(callback, delay) {
+      const id = nextTimer++;
+      timers.set(id, { callback, delay });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
     importScripts() {},
     console,
   });
   return {
     listeners,
     get fetchSignal() { return fetchSignal; },
+    runTimer(delay) {
+      const entry = [...timers.entries()].find(([, timer]) => timer.delay === delay);
+      assert.ok(entry, `expected a ${delay}ms timer`);
+      const [id, timer] = entry;
+      timers.delete(id);
+      timer.callback();
+    },
   };
 }
 
@@ -165,6 +177,7 @@ test('a stalled navigation falls back to the cached app shell', async () => {
     },
     respondWith(value) { responsePromise = value; },
   });
+  harness.runTimer(8000);
   assert.equal(await responsePromise, cached);
   assert.equal(harness.fetchSignal.aborted, true);
 });
@@ -186,11 +199,34 @@ test('a slow navigation without a cached shell is allowed to finish', async () =
     },
     respondWith(value) { responsePromise = value; },
   });
-  // Let the immediate test timeout win, then complete the original request.
+  // Let the cache-fallback deadline win, then complete the original request
+  // before the final hard bound.
+  harness.runTimer(8000);
   await new Promise((resolve) => setImmediate(resolve));
   resolveFetch(networkResponse);
   assert.equal(await responsePromise, networkResponse);
   assert.equal(harness.fetchSignal.aborted, false);
+});
+
+test('an uncached navigation is aborted at the final hard bound', async () => {
+  const harness = workerHarness({
+    cached: null,
+    fetchImpl: () => new Promise(() => {}),
+  });
+  let responsePromise;
+  harness.listeners.get('fetch')({
+    request: {
+      url: 'https://bro.example/app/conversations',
+      method: 'GET',
+      mode: 'navigate',
+    },
+    respondWith(value) { responsePromise = value; },
+  });
+  harness.runTimer(8000);
+  await new Promise((resolve) => setImmediate(resolve));
+  harness.runTimer(30000);
+  assert.deepEqual(await responsePromise, { error: true });
+  assert.equal(harness.fetchSignal.aborted, true);
 });
 
 test('a failed navigation without a cached shell returns an error response', async () => {
