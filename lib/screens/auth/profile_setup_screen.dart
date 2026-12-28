@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -85,14 +86,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     super.dispose();
   }
 
-  Future<Profile?> _getProfile(String uid) => widget.loadProfile == null
-      ? Supa.getProfile(uid)
-      : widget.loadProfile!(uid);
+  Future<Profile?> _getProfile(String uid) => (widget.loadProfile == null
+          ? Supa.getProfile(uid)
+          : widget.loadProfile!(uid))
+      .timeout(profileSetupRequestTimeout);
 
   Future<AvatarConfig> _getDigitalAvatar(String uid) =>
-      widget.loadDigitalAvatar == null
-          ? Supa.getDigitalAvatarConfig(uid)
-          : widget.loadDigitalAvatar!(uid);
+      (widget.loadDigitalAvatar == null
+              ? Supa.getDigitalAvatarConfig(uid)
+              : widget.loadDigitalAvatar!(uid))
+          .timeout(profileSetupRequestTimeout);
 
   Future<String> _uploadPhoto(Uint8List bytes) => widget.uploadPhoto == null
       ? Supa.uploadAvatar(bytes)

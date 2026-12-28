@@ -20,6 +20,9 @@ try {
 // override it. The revision changes even when the display version does not.
 const BUILD_ID = '__BRO_BUILD_ID__';
 const VERSION = `bro-pwa-${BUILD_ID}`;
+// A navigation must not wait for the browser's much longer network timeout
+// when the cached shell can keep the app usable offline.
+const NAVIGATION_TIMEOUT_MS = 8000;
 const APP_SHELL = [
   'index.html',
   'main.dart.js',
@@ -55,17 +58,36 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function fetchWithTimeout(request, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('Network request timed out'));
+    }, timeoutMs);
+    Promise.resolve()
+      .then(() => fetch(request))
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
   // Network-only for API / auth traffic (Supabase, R2, GitHub releases)
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('/push-config.js')) return;
 
-  if (event.request.mode === 'navigate') {
-    const shell = new URL('index.html', self.registration.scope).href;
-    event.respondWith(fetch(event.request).catch(() => caches.match(shell).then(cached => cached || Response.error())));
-    return;
+ if (event.request.mode === 'navigate') {
+ const shell = new URL('index.html', self.registration.scope).href;
+ event.respondWith((async () => {
+  try {
+   return await fetchWithTimeout(event.request, NAVIGATION_TIMEOUT_MS);
+  } catch (_) {
+   const cached = await caches.match(shell);
+   return cached || Response.error();
   }
+ })());
+ return;
+ }
 
   // App shell and assets: cache-first, except the Dart bundle and bootstrap.
   // Those use stale-while-revalidate: a returning user gets the cached copy

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -18,6 +20,10 @@ String friendlyErrorMessage(
     final trimmed = error.trim();
     if (trimmed.isEmpty) return fallback;
     return _softenKnown(trimmed, fallback);
+  }
+
+  if (error is TimeoutException) {
+    return "BRO is taking too long to respond. Check your connection and try again.";
   }
 
   if (error is AuthRetryableFetchException) {

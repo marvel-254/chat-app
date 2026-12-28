@@ -39,6 +39,7 @@ import 'app_constants.dart';
 import 'theme/app_colors.dart' as app_colors;
 export 'theme/app_colors.dart';
 import 'screens/auth/auth_gate.dart' as auth_gate;
+import 'screens/auth/startup_gate.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/mfa_challenge_screen.dart';
 import 'screens/auth/onboarding_screen.dart' as onboarding;
@@ -93,17 +94,37 @@ void main() async {
 
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
   reportBootStage('init');
-  await onboarding.loadOnboardingStatus();
-  await refreshProfileSetupStatus();
-  await ThemeModeService.init();
-  await AppearanceSettingsService.init();
   _setupAuthGateCallback();
   final launchUri = Uri.base;
-  runApp(const BroApp());
 
-  // Neither service is required for the first frame; start them after paint.
-  unawaited(_initializeSentry());
-  unawaited(_initializePush(launchUri));
+  // Paint a branded Flutter surface before doing any profile network work.
+  // The router is built only after this gate succeeds, so it never observes
+  // an uninitialized session or a half-loaded onboarding state.
+  runApp(StartupGate(
+    initialize: _initializeAppState,
+    onReady: () {
+      runApp(const BroApp());
+      WidgetsBinding.instance.addPostFrameCallback((_) => appBootReady());
+      // Neither service is required for the first frame; start them after paint.
+      unawaited(_initializeSentry());
+      unawaited(_initializePush(launchUri));
+    },
+  ));
+}
+
+/// Initialize state that is safe to load after the first Flutter frame.
+///
+/// The profile request starts alongside the local preference reads. It is
+/// awaited before the router is built so profile-setup redirects retain their
+/// existing fail-closed behavior, but a slow request cannot block `runApp`.
+Future<void> _initializeAppState() async {
+  final profileStatus = refreshProfileSetupStatus(force: true);
+  await Future.wait<void>([
+    onboarding.loadOnboardingStatus(),
+    ThemeModeService.init(),
+    AppearanceSettingsService.init(),
+  ]);
+  await profileStatus;
 }
 
 Future<void> _initializeSentry() async {
@@ -546,7 +567,11 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
         unawaited(
           AppLockController.instance.onAccountChanged(signedIn: true),
         );
-        unawaited(_syncProfileSetup());
+        unawaited(
+          _syncProfileSetup(
+            force: state.event != AuthChangeEvent.initialSession,
+          ),
+        );
       } else {
         resetProfileSetupStatus();
         Supa.passwordRecoveryPending.value = false;
@@ -564,9 +589,9 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
     _startBackgroundUpdateChecks();
   }
 
-  Future<void> _syncProfileSetup() async {
+  Future<void> _syncProfileSetup({bool force = false}) async {
     if (Supa.passwordRecoveryPending.value || Supa.needsMfaChallenge()) return;
-    final required = await refreshProfileSetupStatus();
+    final required = await refreshProfileSetupStatus(force: force);
     if (!mounted || !required) return;
     final path = _router.routeInformationProvider.value.uri.path;
     if (path != '/profile-setup') _router.go('/profile-setup');

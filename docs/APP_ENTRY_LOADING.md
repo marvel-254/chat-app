@@ -19,9 +19,10 @@ Flutter boot handoff. This is *not* an app-wide redesign.
 | Boot bridge (web) | `lib/services/app_boot_bridge_web.dart` | Reports boot stages and readiness to `window.BroSplash`. |
 | Boot bridge (stub) | `lib/services/app_boot_bridge_stub.dart` | No-op on non-web platforms. |
 | Boot bridge facade | `lib/services/app_boot_bridge.dart` | Conditional import: web impl on `dart.library.js_interop`, stub elsewhere. |
-| Flutter boot surface | `lib/screens/auth/widgets/bro_boot_surface.dart` | Branded in-app fallback surface (wordmark + hairline pulse) shown only if the auth gate must wait past first frame. |
+| Flutter boot surface | `lib/screens/auth/widgets/bro_boot_surface.dart` | Branded in-app fallback surface (wordmark + hairline pulse) shown while startup or auth resolution is pending. |
+| Post-Supabase startup gate | `lib/screens/auth/startup_gate.dart` | Paints a real Flutter surface while preferences and profile status load; provides a bounded, retryable error state. |
 | Auth gate handoff | `lib/screens/auth/auth_gate.dart` | Reports `restore`/`auth` stages; fires the splash handoff exactly once when auth settles. |
-| Entry init stages | `lib/main.dart` | Reports `network` and `init` stages through the bridge. |
+| Entry init stages | `lib/main.dart` | Reports `network` and `init` stages through the bridge and starts the post-Supabase gate. |
 
 ---
 
@@ -66,7 +67,10 @@ ignored — no technical details ever leak to ordinary users.
 
 **Recoverable failure:** if Flutter does not signal readiness within a generous
 cap (30s), the splash stops animating and shows *"BRO couldn't start"* with a
-**Try again** button (reloads the page). There is **no infinite loading state**.
+**Try again** button (reloads the page). A bootstrap rejection shows the same
+retry state immediately. After Supabase is ready, the startup gate bounds its
+remaining work to 12s and profile requests to 8s; the profile-setup screen has
+its own retryable error state. There is **no infinite loading state**.
 
 ---
 
@@ -78,17 +82,21 @@ Flutter code runs:
 1. Browser parses HTML → branded splash is on screen immediately (CSS/SVG only).
 2. `<link rel="preload" main.dart.js>` starts the Dart bundle download in
    parallel with bootstrap parsing.
-3. `flutter_bootstrap.js` boots the engine; `js/app-splash.js` shows status
-   nudges and waits for readiness.
-4. `main.dart` reports `network` → Supabase init → `init` → `runApp`.
-5. The AuthGate reports `restore`/`auth` while Supabase restores the session,
-   then fires `appBootReady()` **only when auth has settled** (real screen:
-   login, conversations, or a redirect).
+3. `js/app-splash.js` is installed before the async `flutter_bootstrap.js`, so
+   early readiness and first-frame events cannot be missed on a warm cache.
+4. `main.dart` reports `network` → Supabase init → `init`. Supabase remains
+   before router construction because routing reads the restored session.
+5. `StartupGate` paints a branded Flutter surface, then loads onboarding,
+   theme, appearance, and profile status concurrently. The router opens only
+   after that state is ready; a slow profile request cannot prevent the first
+   Flutter frame.
+6. The startup gate and AuthGate hand off after the real router/destination is
+   ready. AuthGate still reports `restore`/`auth` while auth settles.
 
 This gives **one branded loading experience, one handoff** — the HTML splash is
 persistent through session restore so Flutter's internal boot surface is a
-rarely-seen fallback, avoiding two consecutive splash screens. No fixed delays
-are introduced; the fade is a 320ms visual transition.
+rarely-seen fallback, avoiding two consecutive splash screens. No intentional
+delays are introduced; the fade is a 320ms visual transition.
 
 ### Failure resilience
 - If Flutter paints a frame but the Dart bridge never arrives, the splash
@@ -96,6 +104,8 @@ are introduced; the fade is a 320ms visual transition.
 - If nothing paints at all, the 30s cap shows the retry state.
 - If the logo SVG fails to load, the tagline/progress still show on the
   near-black background (graceful degradation).
+- Service-worker navigations use the network first but fall back to the cached
+  shell after 8s instead of waiting indefinitely for a stalled response.
 
 ---
 
@@ -139,8 +149,9 @@ Tested/verifiable manually:
 - Reduced motion → animations disabled, handoff instant.
 - Desktop / Android / mobile / tablet widths → fluid scaling + safe areas.
 
-Automated checks: `flutter analyze` clean on all changed Dart files; JS linted
-with `node --check`.
+Automated checks: `flutter analyze` clean on all changed Dart files; Flutter
+startup/profile timeout tests; web boot and service-worker Node tests; JS
+syntax checked with `node --check`.
 
 ---
 
