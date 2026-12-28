@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/supabase.dart';
+import '../../theme/app_colors.dart';
 import '../../models/profile.dart';
 import '../../ui/errors.dart';
 import '../../widgets/responsive_app_shell.dart';
@@ -10,9 +13,14 @@ import '../../ui/states.dart';
 import '../../widgets/cached_image.dart';
 
 class ChatsSettingsScreen extends StatefulWidget {
-  const ChatsSettingsScreen({super.key, this.loadProfile});
+  const ChatsSettingsScreen({
+    super.key,
+    this.loadProfile,
+    this.loadChatBackgroundUrl,
+  });
 
   final Future<Profile?> Function()? loadProfile;
+  final Future<String> Function(String objectPath)? loadChatBackgroundUrl;
 
   @override
   State<ChatsSettingsScreen> createState() => _ChatsSettingsScreenState();
@@ -25,20 +33,50 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
   String _chatBackground = 'default';
   String? _chatBackgroundImagePath;
   String? _chatBackgroundImageUrl;
-  final List<(String, String, List<Color>)> _chatBackgroundOptions = [
-    ('default', 'Default', [Color(0xFF1A1A2E), Color(0xFF1A1A2E)]),
-    ('solid_dark', 'Solid Dark', [Color(0xFF121212), Color(0xFF121212)]),
-    ('solid_light', 'Solid Light', [Color(0xFFF8F9FA), Color(0xFFF8F9FA)]),
-    ('gradient_volt', 'Volt Gradient', [Color(0xFFD4FF00), Color(0xFF9BFF00)]),
-    ('gradient_blue', 'Blue Gradient', [Color(0xFF3B82F6), Color(0xFF06B6D4)]),
-    (
-      'gradient_purple',
-      'Purple Gradient',
-      [Color(0xFF8B5CF6), Color(0xFFEC4899)]
-    ),
-  ];
   Duration? _defaultMessageExpiry;
   bool _saving = false;
+  bool _backgroundDirty = false;
+  bool _backgroundBusy = false;
+  static const Duration _profileLoadTimeout = Duration(seconds: 8);
+  int _loadRevision = 0;
+  int _backgroundRevision = 0;
+
+  /// Keep the saved value visible even when it is not one of the preset
+  /// durations. DropdownButtonFormField requires the initial value to be one
+  /// of its items; otherwise an old saved interval can prevent this page from
+  /// building at all.
+  List<DropdownMenuItem<Duration?>> get _messageExpiryItems {
+    final options = <(Duration?, String)>[
+      (null, 'Off'),
+      (Duration(hours: 24), '24 hours'),
+      (Duration(days: 7), '7 days'),
+      (Duration(days: 30), '30 days'),
+    ];
+    final current = _defaultMessageExpiry;
+    if (current != null && !options.any((option) => option.$1 == current)) {
+      options.add((current, _formatMessageExpiry(current)));
+    }
+    return [
+      for (final option in options)
+        DropdownMenuItem(value: option.$1, child: Text(option.$2)),
+    ];
+  }
+
+  static String _formatMessageExpiry(Duration value) {
+    if (value.inDays > 0 && value.inSeconds == value.inDays * 86400) {
+      final days = value.inDays;
+      return '$days ${days == 1 ? 'day' : 'days'}';
+    }
+    if (value.inHours > 0 && value.inSeconds == value.inHours * 3600) {
+      final hours = value.inHours;
+      return '$hours ${hours == 1 ? 'hour' : 'hours'}';
+    }
+    if (value.inMinutes > 0 && value.inSeconds == value.inMinutes * 60) {
+      final minutes = value.inMinutes;
+      return '$minutes ${minutes == 1 ? 'minute' : 'minutes'}';
+    }
+    return '${value.inSeconds} seconds';
+  }
 
   @override
   void initState() {
@@ -47,39 +85,121 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
   }
 
   Future<void> _loadProfile() async {
+    final revision = ++_loadRevision;
+    final injectedLoader = widget.loadProfile != null;
     if (!_loading && mounted) {
       setState(() {
         _loading = true;
         _error = null;
       });
     }
+    String? owner;
     try {
-      final profile = widget.loadProfile == null
-          ? await Supa.getProfile(Supa.currentUser!.id)
-          : await widget.loadProfile!.call();
-      if (!mounted) return;
-      _chatBackground = profile?.chatBackground ?? 'default';
-      _chatBackgroundImagePath = profile?.chatBackgroundImagePath;
-      _defaultMessageExpiry = profile?.defaultMessageExpiry;
-      if (_chatBackgroundImagePath != null) {
-        _chatBackgroundImageUrl =
-            await Supa.chatBackgroundUrl(_chatBackgroundImagePath!);
+      owner = injectedLoader ? null : Supa.currentUser?.id;
+      if (!injectedLoader && owner == null) {
+        throw StateError('Sign in again to load chat settings.');
       }
-      if (!mounted) return;
-      _profileLoaded = true;
-      setState(() => _loading = false);
+      final profileFuture = injectedLoader
+          ? widget.loadProfile!()
+          : Supa.getProfile(owner!);
+      final profile = await profileFuture.timeout(_profileLoadTimeout);
+      if (!mounted || revision != _loadRevision) return;
+      // Never let a response for a previous account populate this screen. If
+      // the account changed while mounted, leave a terminal retryable state
+      // rather than spinning forever.
+      if (!injectedLoader && Supa.currentUser?.id != owner) {
+        throw StateError('Account changed while loading chat settings.');
+      }
+
+      final imagePath = profile?.chatBackgroundImagePath;
+      final backgroundRevision = ++_backgroundRevision;
+      setState(() {
+        _chatBackground = profile?.chatBackground ?? 'default';
+        _chatBackgroundImagePath = imagePath;
+        _chatBackgroundImageUrl = null;
+        _defaultMessageExpiry = profile?.defaultMessageExpiry;
+        _backgroundDirty = false;
+        _backgroundBusy = false;
+        _profileLoaded = true;
+        _error = null;
+        _loading = false;
+      });
+
+      // A signed image URL is only a preview. It must not hold the settings
+      // form hostage when storage is slow, unavailable, or returns an error.
+      if (imagePath != null && imagePath.isNotEmpty) {
+        unawaited(
+          _loadChatBackgroundImage(imagePath, backgroundRevision, owner),
+        );
+      }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _profileLoaded = false;
-          _error = "We couldn't load your chat settings right now.";
-          _loading = false;
-        });
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _profileLoaded = false;
+        _error = "We couldn't load your chat settings right now.";
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _loadChatBackgroundImage(
+    String objectPath,
+    int revision,
+    String? owner,
+  ) async {
+    try {
+      final url = await (widget.loadChatBackgroundUrl == null
+          ? Supa.chatBackgroundUrl(objectPath)
+          : widget.loadChatBackgroundUrl!(objectPath));
+      if (!mounted ||
+          revision != _backgroundRevision ||
+          _chatBackgroundImagePath != objectPath ||
+          (owner != null && Supa.currentUser?.id != owner)) {
+        return;
       }
+      setState(() => _chatBackgroundImageUrl = url);
+    } catch (_) {
+      // The settings themselves are already usable without the preview.
+    }
+  }
+
+  Future<void> _selectChatBackground(String background) async {
+    if (_backgroundBusy || _saving) return;
+    final revision = ++_backgroundRevision;
+    setState(() {
+      _chatBackground = background;
+      _backgroundDirty = true;
+      _backgroundBusy = true;
+      _error = null;
+    });
+    try {
+      await Supa.updateChatBackground(background);
+      if (!mounted || revision != _backgroundRevision) return;
+      setState(() {
+        _backgroundDirty = false;
+        _backgroundBusy = false;
+        if (background != 'custom') {
+          _chatBackgroundImagePath = null;
+          _chatBackgroundImageUrl = null;
+        }
+      });
+      Supa.notifyChatBackgroundChanged();
+    } catch (e) {
+      if (!mounted || revision != _backgroundRevision) return;
+      setState(() {
+        _backgroundBusy = false;
+        _error = friendlyErrorMessage(
+          e,
+          fallback: "We couldn't update that chat background.",
+        );
+      });
     }
   }
 
   Future<void> _pickChatBackground() async {
+    if (_backgroundBusy || _saving) return;
+    var revision = _backgroundRevision;
+    setState(() => _backgroundBusy = true);
     try {
       final file = await ImagePicker().pickImage(
         source: ImageSource.gallery,
@@ -88,29 +208,38 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
         maxHeight: 1920,
       );
       if (file == null) return;
+      // Invalidate the initial preview even when this upload uses the same
+      // object path, so an older signing request cannot overwrite the new URL.
+      revision = ++_backgroundRevision;
       final path =
           await Supa.uploadChatBackground(await file.readAsBytes(), file.name);
-      final url = await Supa.chatBackgroundUrl(path);
+      final url = await (widget.loadChatBackgroundUrl == null
+          ? Supa.chatBackgroundUrl(path)
+          : widget.loadChatBackgroundUrl!(path));
       await Supa.updateChatBackground('custom', imagePath: path);
+      if (!mounted || revision != _backgroundRevision) return;
+      setState(() {
+        _error = null;
+        _chatBackground = 'custom';
+        _chatBackgroundImagePath = path;
+        _chatBackgroundImageUrl = url;
+        _backgroundDirty = false;
+      });
       Supa.notifyChatBackgroundChanged();
-      if (mounted) {
-        setState(() {
-          _error = null;
-          _chatBackground = 'custom';
-          _chatBackgroundImagePath = path;
-          _chatBackgroundImageUrl = url;
-        });
-      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && revision == _backgroundRevision) {
         setState(() => _error =
             'We need a JPEG, PNG, WebP, or GIF under 10 MB for that background.');
+      }
+    } finally {
+      if (mounted && revision == _backgroundRevision) {
+        setState(() => _backgroundBusy = false);
       }
     }
   }
 
   Future<void> _save() async {
-    if (_loading || !_profileLoaded || _saving) return;
+    if (_loading || !_profileLoaded || _saving || _backgroundBusy) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -120,11 +249,18 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
         defaultMessageExpiry: _defaultMessageExpiry,
         clearDefaultMessageExpiry: _defaultMessageExpiry == null,
       );
-      await Supa.updateChatBackground(
-        _chatBackground,
-        imagePath:
-            _chatBackground == 'custom' ? _chatBackgroundImagePath : null,
-      );
+      // Background choices are persisted when selected. Only write the
+      // background again when that explicit selection needs a retry; saving
+      // an unrelated timer must not overwrite a newer value from another device.
+      if (_backgroundDirty) {
+        await Supa.updateChatBackground(
+          _chatBackground,
+          imagePath:
+              _chatBackground == 'custom' ? _chatBackgroundImagePath : null,
+        );
+        if (mounted) setState(() => _backgroundDirty = false);
+        Supa.notifyChatBackgroundChanged();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Chat settings saved.')));
@@ -193,23 +329,11 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                             decoration: const InputDecoration(
                               labelText: 'Default message timer',
                             ),
-                            items: const [
-                              DropdownMenuItem(value: null, child: Text('Off')),
-                              DropdownMenuItem(
-                                value: Duration(hours: 24),
-                                child: Text('24 hours'),
-                              ),
-                              DropdownMenuItem(
-                                value: Duration(days: 7),
-                                child: Text('7 days'),
-                              ),
-                              DropdownMenuItem(
-                                value: Duration(days: 30),
-                                child: Text('30 days'),
-                              ),
-                            ],
-                            onChanged: (value) =>
-                                setState(() => _defaultMessageExpiry = value),
+                            items: _messageExpiryItems,
+                            onChanged: _saving
+                                ? null
+                                : (value) => setState(
+                                    () => _defaultMessageExpiry = value),
                           ),
                           const SizedBox(height: 24),
                           Text('Chat background',
@@ -220,16 +344,12 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 10),
                           Wrap(spacing: 10, runSpacing: 10, children: [
-                            for (final option in _chatBackgroundOptions)
+                            for (final option in chatBackgroundOptions)
                               InkWell(
                                 borderRadius: BorderRadius.circular(14),
-                                onTap: () async {
-                                  setState(() => _chatBackground = option.$1);
-                                  try {
-                                    await Supa.updateChatBackground(option.$1);
-                                    Supa.notifyChatBackgroundChanged();
-                                  } catch (_) {}
-                                },
+                                onTap: _backgroundBusy || _saving
+                                    ? null
+                                    : () => _selectChatBackground(option.$1),
                                 child: Container(
                                   width: 112,
                                   padding: const EdgeInsets.all(8),
@@ -295,7 +415,9 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                               ),
                             InkWell(
                               borderRadius: BorderRadius.circular(14),
-                              onTap: _pickChatBackground,
+                              onTap: _backgroundBusy || _saving
+                                  ? null
+                                  : _pickChatBackground,
                               child: Container(
                                 width: 112,
                                 padding: const EdgeInsets.all(8),
@@ -382,7 +504,8 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                                 child: SoftErrorBanner(message: _error!)),
                           const SizedBox(height: 22),
                           FilledButton(
-                              onPressed: _saving ? null : _save,
+                              onPressed:
+                                  _saving || _backgroundBusy ? null : _save,
                               style: FilledButton.styleFrom(
                                 backgroundColor:
                                     Theme.of(context).colorScheme.primary,
