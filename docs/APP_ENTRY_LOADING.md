@@ -70,7 +70,8 @@ cap (30s), the splash stops animating and shows *"BRO couldn't start"* with a
 **Try again** button (reloads the page). A bootstrap rejection shows the same
 retry state immediately. After Supabase is ready, the startup gate bounds its
 remaining work to 12s and profile requests to 8s; the profile-setup screen has
-its own retryable error state. There is **no infinite loading state**.
+its own retryable error state. Once the entry HTML is available, the splash has
+a bounded retry state rather than an intentional infinite spinner.
 
 ---
 
@@ -104,8 +105,11 @@ delays are introduced; the fade is a 320ms visual transition.
 - If nothing paints at all, the 30s cap shows the retry state.
 - If the logo SVG fails to load, the tagline/progress still show on the
   near-black background (graceful degradation).
-- Service-worker navigations use the network first but fall back to the cached
-  shell after 8s instead of waiting indefinitely for a stalled response.
+- Service-worker navigations use the network first. After 8s, a cached shell
+  wins and the losing fetch is aborted; if no shell is cached, the original
+  request remains alive so a slow but valid navigation can still complete.
+  The precache includes the splash controller, CSS, registration script, and
+  logo referenced by the cached entry HTML.
 
 ---
 
@@ -150,8 +154,9 @@ Tested/verifiable manually:
 - Desktop / Android / mobile / tablet widths → fluid scaling + safe areas.
 
 Automated checks: `flutter analyze` clean on all changed Dart files; Flutter
-startup/profile timeout tests; web boot and service-worker Node tests; JS
-syntax checked with `node --check`.
+startup/profile timeout and superseded-refresh tests; web boot and
+service-worker Node tests, including slow navigation without a cached shell;
+JS syntax checked with `node --check`.
 
 ---
 

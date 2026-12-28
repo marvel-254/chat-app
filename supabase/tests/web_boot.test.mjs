@@ -113,6 +113,11 @@ test('an explicit ready signal removes the splash without a second frame', () =>
 
 function workerHarness({ fetchImpl, cached }) {
   const listeners = new Map();
+  let fetchSignal;
+  class AbortController {
+    constructor() { this.signal = { aborted: false }; }
+    abort() { this.signal.aborted = true; }
+  }
   const self = {
     location: { origin: 'https://bro.example' },
     registration: { scope: 'https://bro.example/app/' },
@@ -127,7 +132,11 @@ function workerHarness({ fetchImpl, cached }) {
     URL,
     URLSearchParams,
     Promise,
-    fetch: fetchImpl,
+    AbortController,
+    fetch: (request, options) => {
+      fetchSignal = options?.signal;
+      return fetchImpl(request, options);
+    },
     Response: { error: () => ({ error: true }) },
     // Make the timeout deterministic without waiting eight seconds in CI.
     setTimeout(callback) { callback(); return 1; },
@@ -135,7 +144,10 @@ function workerHarness({ fetchImpl, cached }) {
     importScripts() {},
     console,
   });
-  return { listeners };
+  return {
+    listeners,
+    get fetchSignal() { return fetchSignal; },
+  };
 }
 
 test('a stalled navigation falls back to the cached app shell', async () => {
@@ -154,12 +166,37 @@ test('a stalled navigation falls back to the cached app shell', async () => {
     respondWith(value) { responsePromise = value; },
   });
   assert.equal(await responsePromise, cached);
+  assert.equal(harness.fetchSignal.aborted, true);
 });
 
-test('a stalled navigation without a cached shell returns an error response', async () => {
+test('a slow navigation without a cached shell is allowed to finish', async () => {
+  const networkResponse = { body: 'network-shell' };
+  let resolveFetch;
+  const network = new Promise((resolve) => { resolveFetch = resolve; });
   const harness = workerHarness({
     cached: null,
-    fetchImpl: () => new Promise(() => {}),
+    fetchImpl: () => network,
+  });
+  let responsePromise;
+  harness.listeners.get('fetch')({
+    request: {
+      url: 'https://bro.example/app/conversations',
+      method: 'GET',
+      mode: 'navigate',
+    },
+    respondWith(value) { responsePromise = value; },
+  });
+  // Let the immediate test timeout win, then complete the original request.
+  await new Promise((resolve) => setImmediate(resolve));
+  resolveFetch(networkResponse);
+  assert.equal(await responsePromise, networkResponse);
+  assert.equal(harness.fetchSignal.aborted, false);
+});
+
+test('a failed navigation without a cached shell returns an error response', async () => {
+  const harness = workerHarness({
+    cached: null,
+    fetchImpl: () => Promise.reject(new Error('offline')),
   });
   let responsePromise;
   harness.listeners.get('fetch')({
@@ -171,4 +208,18 @@ test('a stalled navigation without a cached shell returns an error response', as
     respondWith(value) { responsePromise = value; },
   });
   assert.deepEqual(await responsePromise, { error: true });
+});
+
+test('the precached entry includes its splash controller and assets', () => {
+  const shell = workerScript.match(/const ENTRY_SHELL = \[([\s\S]*?)\];/);
+  assert.ok(shell, 'expected an entry shell manifest');
+  for (const asset of [
+    'index.html',
+    'css/app-splash.css',
+    'js/app-splash.js',
+    'js/service-worker-registration.js',
+    'assets/branding/bro/logo.svg',
+  ]) {
+    assert.ok(shell[1].includes(`'${asset}'`), `missing ${asset}`);
+  }
 });

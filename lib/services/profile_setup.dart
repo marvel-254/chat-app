@@ -48,7 +48,8 @@ bool profileNeedsSetup(Profile? profile, AvatarConfig? digitalConfig) {
 /// share one request. Pass [force] after a profile write or when retrying a
 /// failed request. Loading failures fail closed: the user is sent to setup,
 /// where the screen can show a retryable error, rather than being allowed into
-/// the app.
+/// the app. A superseded caller follows the newest refresh instead of returning
+/// a stale failure.
 Future<bool> refreshProfileSetupStatus({bool force = false}) {
   final uid = currentAuthenticatedUserId();
   final pending = _profileSetupRefresh;
@@ -97,21 +98,28 @@ Future<bool> _refreshProfileSetupStatus(String? uid, int revision) async {
     final required = await _fetchProfileSetupStatus(uid).timeout(
       profileSetupRequestTimeout,
     );
-    if (!_isCurrentProfileRequest(uid, revision)) return true;
+    if (!_isCurrentProfileRequest(uid, revision)) {
+      // A forced refresh, retry, or account change has superseded this read.
+      // Follow the newest result instead of reporting a stale failure to the
+      // caller awaiting this future.
+      return refreshProfileSetupStatus();
+    }
     _profileSetupStatusUserId = uid;
     profileSetupRequired.value = required;
     return required;
   } on TimeoutException {
-    if (_isCurrentProfileRequest(uid, revision)) {
-      _profileSetupStatusUserId = uid;
-      profileSetupRequired.value = true;
+    if (!_isCurrentProfileRequest(uid, revision)) {
+      return refreshProfileSetupStatus();
     }
+    _profileSetupStatusUserId = uid;
+    profileSetupRequired.value = true;
     return true;
   } catch (_) {
-    if (_isCurrentProfileRequest(uid, revision)) {
-      _profileSetupStatusUserId = uid;
-      profileSetupRequired.value = true;
+    if (!_isCurrentProfileRequest(uid, revision)) {
+      return refreshProfileSetupStatus();
     }
+    _profileSetupStatusUserId = uid;
+    profileSetupRequired.value = true;
     return true;
   }
 }
@@ -133,11 +141,15 @@ Future<bool> _fetchProfileSetupStatus(String uid) async {
 
 /// Verify that the server now contains a complete profile after setup saves.
 Future<void> ensureProfileSetupComplete() async {
-  if (currentAuthenticatedUserId() == null) {
+  final uid = currentAuthenticatedUserId();
+  if (uid == null) {
     throw StateError('Sign in again to finish setting up your profile.');
   }
   // A cached status or an older in-flight read may predate the save.
   final required = await refreshProfileSetupStatus(force: true);
+  if (currentAuthenticatedUserId() != uid) {
+    throw StateError('Sign in again to finish setting up your profile.');
+  }
   if (required) {
     throw StateError(
       'Your profile was saved, but setup could not be confirmed. Please try again.',
@@ -150,25 +162,29 @@ Future<void> ensureProfileSetupComplete() async {
 /// Callers without a Supa session retain their existing destination. This also
 /// keeps isolated widget tests independent of a live Supabase session.
 Future<String> postAuthDestination(String fallback) async {
-  if (currentAuthenticatedUserId() == null) return fallback;
+  final uid = currentAuthenticatedUserId();
+  if (uid == null) return fallback;
   // Authentication challenges always take precedence over profile onboarding.
   if (Supa.passwordRecoveryPending.value) return '/reset-password';
   if (Supa.needsMfaChallenge()) return '/mfa-challenge';
   final required = await refreshProfileSetupStatus();
+  // Do not let a read for an old auth event choose a destination after the
+  // session has changed. The new auth event will resolve its own destination.
+  if (currentAuthenticatedUserId() != uid) return fallback;
   return required ? '/profile-setup' : fallback;
 }
 
 /// Update the status after a screen-level profile read for [uid].
 ///
-/// This invalidates older requests. The value is cached for the live account
-/// only when [uid] is still authenticated; an injected screen user ID must not
-/// seed the cache for a different session.
+/// A screen read can invalidate older requests and update the shared gate only
+/// while [uid] is still authenticated. This prevents an injected or stale
+/// screen user from writing another account's router state.
 void setProfileSetupStatus(String uid, bool? required) {
+  if (currentAuthenticatedUserId() != uid) return;
   _profileSetupRevision += 1;
   _profileSetupRefresh = null;
   _profileSetupRefreshUserId = null;
-  _profileSetupStatusUserId =
-      currentAuthenticatedUserId() == uid ? uid : null;
+  _profileSetupStatusUserId = uid;
   profileSetupRequired.value = required;
 }
 

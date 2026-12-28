@@ -590,9 +590,14 @@ class _BroAppState extends State<BroApp> with WidgetsBindingObserver {
   }
 
   Future<void> _syncProfileSetup({bool force = false}) async {
-    if (Supa.passwordRecoveryPending.value || Supa.needsMfaChallenge()) return;
+    final uid = currentAuthenticatedUserId();
+    if (uid == null ||
+        Supa.passwordRecoveryPending.value ||
+        Supa.needsMfaChallenge()) {
+      return;
+    }
     final required = await refreshProfileSetupStatus(force: force);
-    if (!mounted || !required) return;
+    if (!mounted || currentAuthenticatedUserId() != uid || !required) return;
     final path = _router.routeInformationProvider.value.uri.path;
     if (path != '/profile-setup') _router.go('/profile-setup');
   }

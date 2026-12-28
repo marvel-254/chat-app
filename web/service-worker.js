@@ -23,8 +23,17 @@ const VERSION = `bro-pwa-${BUILD_ID}`;
 // A navigation must not wait for the browser's much longer network timeout
 // when the cached shell can keep the app usable offline.
 const NAVIGATION_TIMEOUT_MS = 8000;
-const APP_SHELL = [
+// These files must succeed together. If any one is missing, do not leave a
+// cached HTML page that depends on a controller it cannot load.
+const ENTRY_SHELL = [
   'index.html',
+  'css/app-splash.css',
+  'js/app-splash.js',
+  'js/service-worker-registration.js',
+  'assets/branding/bro/logo.svg',
+];
+const APP_SHELL = [
+  ...ENTRY_SHELL,
   'main.dart.js',
   'flutter.js',
   'flutter_bootstrap.js',
@@ -39,8 +48,17 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(APP_SHELL))
-      .catch(() => {})
+    caches.open(VERSION).then((cache) =>
+      cache.addAll(ENTRY_SHELL).then(() =>
+        // Optional engine assets can fail independently without discarding the
+        // complete entry shell and its offline controller.
+        Promise.all(
+          APP_SHELL
+            .filter((asset) => !ENTRY_SHELL.includes(asset))
+            .map((asset) => cache.add(asset).catch(() => {}))
+        )
+      )
+    ).catch(() => {})
   );
 });
 
@@ -58,16 +76,46 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function fetchWithTimeout(request, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error('Network request timed out'));
-    }, timeoutMs);
-    Promise.resolve()
-      .then(() => fetch(request))
-      .then(resolve, reject)
-      .finally(() => clearTimeout(timer));
+function fetchNavigation(request, shell) {
+  const controller = new AbortController();
+  let timer;
+  const network = Promise.resolve()
+    .then(() => fetch(request, { signal: controller.signal }));
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), NAVIGATION_TIMEOUT_MS);
   });
+
+  return (async () => {
+    try {
+      const result = await Promise.race([
+        network.then(
+          (response) => ({ response }),
+          (error) => ({ error })
+        ),
+        timeout.then(() => ({ timeout: true })),
+      ]);
+      if (result.response) return result.response;
+
+      const cached = await caches.match(shell);
+      if (result.error) return cached || Response.error();
+
+      if (cached) {
+        // A cached shell wins the race. Cancel the losing request instead of
+        // leaving it running in the worker after the navigation has changed.
+        controller.abort();
+        return cached;
+      }
+
+      // Without a shell there is no offline response to fall back to. Keep the
+      // original request alive: a slow but healthy navigation may still succeed.
+      return await network;
+    } catch (_) {
+      const cached = await caches.match(shell);
+      return cached || Response.error();
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
 }
 
 self.addEventListener('fetch', (event) => {
@@ -76,18 +124,11 @@ self.addEventListener('fetch', (event) => {
   // Network-only for API / auth traffic (Supabase, R2, GitHub releases)
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('/push-config.js')) return;
 
- if (event.request.mode === 'navigate') {
- const shell = new URL('index.html', self.registration.scope).href;
- event.respondWith((async () => {
-  try {
-   return await fetchWithTimeout(event.request, NAVIGATION_TIMEOUT_MS);
-  } catch (_) {
-   const cached = await caches.match(shell);
-   return cached || Response.error();
+  if (event.request.mode === 'navigate') {
+    const shell = new URL('index.html', self.registration.scope).href;
+    event.respondWith(fetchNavigation(event.request, shell));
+    return;
   }
- })());
- return;
- }
 
   // App shell and assets: cache-first, except the Dart bundle and bootstrap.
   // Those use stale-while-revalidate: a returning user gets the cached copy
