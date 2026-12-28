@@ -50,8 +50,33 @@ bool profileNeedsSetup(Profile? profile, AvatarConfig? digitalConfig) {
 /// where the screen can show a retryable error, rather than being allowed into
 /// the app. A superseded caller follows the newest refresh instead of returning
 /// a stale failure.
-Future<bool> refreshProfileSetupStatus({bool force = false}) {
-  final uid = currentAuthenticatedUserId();
+Future<bool> refreshProfileSetupStatus({bool force = false}) =>
+    _refreshProfileSetupStatusWith(
+      force: force,
+      currentUserId: currentAuthenticatedUserId,
+      fetchStatus: _fetchProfileSetupStatus,
+    );
+
+/// Test seam for the refresh coordinator. Production callers must use
+/// [refreshProfileSetupStatus] so authentication always comes from Supa.
+@visibleForTesting
+Future<bool> refreshProfileSetupStatusForTests({
+  required String? Function() currentUserId,
+  required Future<bool> Function(String uid) fetchStatus,
+  bool force = false,
+}) =>
+    _refreshProfileSetupStatusWith(
+      force: force,
+      currentUserId: currentUserId,
+      fetchStatus: fetchStatus,
+    );
+
+Future<bool> _refreshProfileSetupStatusWith({
+  required bool force,
+  required String? Function() currentUserId,
+  required Future<bool> Function(String uid) fetchStatus,
+}) {
+  final uid = currentUserId();
   final pending = _profileSetupRefresh;
 
   if (!force && pending == null && uid != null &&
@@ -66,7 +91,12 @@ Future<bool> refreshProfileSetupStatus({bool force = false}) {
   // Invalidating the revision prevents an older request from writing over a
   // forced refresh, a retry, or a different account's state.
   final revision = ++_profileSetupRevision;
-  final request = _refreshProfileSetupStatus(uid, revision);
+  final request = _refreshProfileSetupStatus(
+    uid,
+    revision,
+    currentUserId: currentUserId,
+    fetchStatus: fetchStatus,
+  );
   _profileSetupRefresh = request;
   _profileSetupRefreshUserId = uid;
   unawaited(request.then<void>(
@@ -83,7 +113,12 @@ void _clearProfileSetupRefresh(Future<bool> request) {
   }
 }
 
-Future<bool> _refreshProfileSetupStatus(String? uid, int revision) async {
+Future<bool> _refreshProfileSetupStatus(
+  String? uid,
+  int revision, {
+  required String? Function() currentUserId,
+  required Future<bool> Function(String uid) fetchStatus,
+}) async {
   if (uid == null) {
     if (revision == _profileSetupRevision) {
       _profileSetupStatusUserId = null;
@@ -95,28 +130,40 @@ Future<bool> _refreshProfileSetupStatus(String? uid, int revision) async {
   try {
     // Keep the fetch separate from notifier writes. If the timeout wins, a
     // late response cannot overwrite the fail-closed state or a newer retry.
-    final required = await _fetchProfileSetupStatus(uid).timeout(
+    final required = await fetchStatus(uid).timeout(
       profileSetupRequestTimeout,
     );
-    if (!_isCurrentProfileRequest(uid, revision)) {
+    if (!_isCurrentProfileRequest(uid, revision, currentUserId)) {
       // A forced refresh, retry, or account change has superseded this read.
       // Follow the newest result instead of reporting a stale failure to the
       // caller awaiting this future.
-      return refreshProfileSetupStatus();
+      return await _refreshProfileSetupStatusWith(
+        force: false,
+        currentUserId: currentUserId,
+        fetchStatus: fetchStatus,
+      );
     }
     _profileSetupStatusUserId = uid;
     profileSetupRequired.value = required;
     return required;
   } on TimeoutException {
-    if (!_isCurrentProfileRequest(uid, revision)) {
-      return refreshProfileSetupStatus();
+    if (!_isCurrentProfileRequest(uid, revision, currentUserId)) {
+      return await _refreshProfileSetupStatusWith(
+        force: false,
+        currentUserId: currentUserId,
+        fetchStatus: fetchStatus,
+      );
     }
     _profileSetupStatusUserId = uid;
     profileSetupRequired.value = true;
     return true;
   } catch (_) {
-    if (!_isCurrentProfileRequest(uid, revision)) {
-      return refreshProfileSetupStatus();
+    if (!_isCurrentProfileRequest(uid, revision, currentUserId)) {
+      return await _refreshProfileSetupStatusWith(
+        force: false,
+        currentUserId: currentUserId,
+        fetchStatus: fetchStatus,
+      );
     }
     _profileSetupStatusUserId = uid;
     profileSetupRequired.value = true;
@@ -124,8 +171,12 @@ Future<bool> _refreshProfileSetupStatus(String? uid, int revision) async {
   }
 }
 
-bool _isCurrentProfileRequest(String uid, int revision) =>
-    revision == _profileSetupRevision && currentAuthenticatedUserId() == uid;
+bool _isCurrentProfileRequest(
+  String uid,
+  int revision,
+  String? Function() currentUserId,
+) =>
+    revision == _profileSetupRevision && currentUserId() == uid;
 
 Future<bool> _fetchProfileSetupStatus(String uid) async {
   final profile = await Supa.getProfile(uid);
