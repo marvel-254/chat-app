@@ -6,6 +6,16 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import 'package:bro_chat/screens/auth/onboarding_screen.dart';
 
+void _dumpCaughtException(WidgetTester tester) {
+  final error = tester.takeException();
+  if (error != null) {
+    debugPrint('BRO OVERFLOW RENDER TREE');
+    debugDumpRenderTree();
+  }
+  expect(error, isNull);
+}
+
+
 Widget _buildApp({
   bool disableAnimations = true,
   ThemeData? theme,
@@ -172,11 +182,11 @@ void main() {
 
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    _dumpCaughtException(tester);
 
     await _walkThroughPages(tester);
     expect(find.text('Start with your people.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    _dumpCaughtException(tester);
   });
 
   testWidgets('renders all pages without overflow on a wide web viewport',
@@ -187,11 +197,11 @@ void main() {
 
     await tester.pumpWidget(_buildApp(disableAnimations: true));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    _dumpCaughtException(tester);
 
     await _walkThroughPages(tester);
     expect(find.text('Start with your people.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    _dumpCaughtException(tester);
   });
 
   testWidgets('renders the flow in the dark theme', (tester) async {
@@ -210,7 +220,7 @@ void main() {
     expect(find.text('For the people who feel like home.'), findsOneWidget);
     await _walkThroughPages(tester);
     expect(find.text('Start with your people.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    _dumpCaughtException(tester);
   });
 
   group('onboarding persistence failure', () {
