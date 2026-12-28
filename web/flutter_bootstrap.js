@@ -7,4 +7,9 @@
 // Flutter's deprecated worker loader; the normal engine startup remains intact.
 _flutter.loader.load({
   serviceWorkerSettings: null,
+}).catch(function (error) {
+  console.warn('BRO Flutter bootstrap failed:', error);
+  if (window.BroSplash && window.BroSplash.fail) {
+    window.BroSplash.fail();
+  }
 });

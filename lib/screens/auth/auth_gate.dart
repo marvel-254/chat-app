@@ -104,9 +104,7 @@ class _ProfileSetupRedirectState extends State<_ProfileSetupRedirect> {
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: SizedBox.expand(),
-      );
+  Widget build(BuildContext context) => const BroBootSurface();
 }
 
 /// Placeholder that navigates to [route] when auth state settles.

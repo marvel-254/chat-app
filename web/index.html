@@ -108,7 +108,10 @@
       });
     }
   </script>
+  <!-- The controller must exist before the async Flutter loader starts. On a
+       warm cache the loader can otherwise win the race and lose early
+       ready()/first-frame events. -->
+  <script src="js/app-splash.js"></script>
   <script src="flutter_bootstrap.js" async></script>
-  <script src="js/app-splash.js" defer></script>
 </body>
 </html>

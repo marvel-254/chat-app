@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -85,14 +86,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     super.dispose();
   }
 
-  Future<Profile?> _getProfile(String uid) => widget.loadProfile == null
-      ? Supa.getProfile(uid)
-      : widget.loadProfile!(uid);
+  Future<Profile?> _getProfile(String uid) => (widget.loadProfile == null
+          ? Supa.getProfile(uid)
+          : widget.loadProfile!(uid))
+      .timeout(profileSetupRequestTimeout);
 
   Future<AvatarConfig> _getDigitalAvatar(String uid) =>
-      widget.loadDigitalAvatar == null
-          ? Supa.getDigitalAvatarConfig(uid)
-          : widget.loadDigitalAvatar!(uid);
+      (widget.loadDigitalAvatar == null
+              ? Supa.getDigitalAvatarConfig(uid)
+              : widget.loadDigitalAvatar!(uid))
+          .timeout(profileSetupRequestTimeout);
 
   Future<String> _uploadPhoto(Uint8List bytes) => widget.uploadPhoto == null
       ? Supa.uploadAvatar(bytes)
@@ -164,7 +167,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       });
 
       final required = profileNeedsSetup(profile, config);
-      profileSetupRequired.value = required;
+      setProfileSetupStatus(uid, required);
       if (!mounted || _uid != uid) return;
       if (!required && widget.onCompleted == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -172,8 +175,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         });
       }
     } catch (e) {
-      if (!mounted) return;
-      profileSetupRequired.value = true;
+      if (!mounted || _uid != uid) return;
+      setProfileSetupStatus(uid, true);
       setState(() {
         _loading = false;
         _error = friendlyErrorMessage(

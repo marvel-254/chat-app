@@ -131,6 +131,14 @@
     if (retryEl) retryEl.classList.add('is-visible');
   }
 
+  function fail() {
+    if (readyTimer) {
+      clearTimeout(readyTimer);
+      readyTimer = null;
+    }
+    showFailure();
+  }
+
   function bindRetry() {
     if (!retryEl) return;
     retryEl.addEventListener('click', function () {
@@ -148,6 +156,7 @@
   // ---------------------------------------------------------------------------
   function hideSplash() {
     if (handingOff) return;
+    ready = true;
     handingOff = true;
     if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; }
     if (bridgeTimer) { clearTimeout(bridgeTimer); bridgeTimer = null; }
@@ -172,6 +181,7 @@
   window.BroSplash = {
     setStatus: setStatus,
     ready: hideSplash,
+    fail: fail,
     _flagReady: function () {
       ready = true;
     },
@@ -184,6 +194,7 @@
   // boot surface and create a double splash). But it is a signal the engine is
   // alive: if the Dart bridge never calls ready(), free the app after a grace.
   function onFlutterFrame() {
+    if (handingOff) return;
     window.BroSplash._flagReady();
     if (!bridgeTimer) {
       bridgeTimer = setTimeout(function () {

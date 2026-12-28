@@ -20,8 +20,22 @@ try {
 // override it. The revision changes even when the display version does not.
 const BUILD_ID = '__BRO_BUILD_ID__';
 const VERSION = `bro-pwa-${BUILD_ID}`;
-const APP_SHELL = [
+// A navigation must not wait for the browser's much longer network timeout
+// when the cached shell can keep the app usable offline. Without a cached
+// shell, allow a slow response more time, but retain a final hard bound.
+const NAVIGATION_TIMEOUT_MS = 8000;
+const NAVIGATION_FINAL_TIMEOUT_MS = 30000;
+// These files must succeed together. If any one is missing, do not leave a
+// cached HTML page that depends on a controller it cannot load.
+const ENTRY_SHELL = [
   'index.html',
+  'css/app-splash.css',
+  'js/app-splash.js',
+  'js/service-worker-registration.js',
+  'assets/branding/bro/logo.svg',
+];
+const APP_SHELL = [
+  ...ENTRY_SHELL,
   'main.dart.js',
   'flutter.js',
   'flutter_bootstrap.js',
@@ -36,8 +50,17 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(APP_SHELL))
-      .catch(() => {})
+    caches.open(VERSION).then((cache) =>
+      cache.addAll(ENTRY_SHELL).then(() =>
+        // Optional engine assets can fail independently without discarding the
+        // complete entry shell and its offline controller.
+        Promise.all(
+          APP_SHELL
+            .filter((asset) => !ENTRY_SHELL.includes(asset))
+            .map((asset) => cache.add(asset).catch(() => {}))
+        )
+      )
+    ).catch(() => {})
   );
 });
 
@@ -55,6 +78,73 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function fetchNavigation(request, shell) {
+  const controller = new AbortController();
+  let fallbackTimer;
+  let finalTimer;
+  const network = Promise.resolve()
+    .then(() => fetch(request, { signal: controller.signal }));
+  const networkResult = network.then(
+    (response) => ({ response }),
+    (error) => ({ error })
+  );
+  const fallback = new Promise((resolve) => {
+    fallbackTimer = setTimeout(
+      () => resolve('fallback'),
+      NAVIGATION_TIMEOUT_MS
+    );
+  });
+  const final = new Promise((resolve) => {
+    finalTimer = setTimeout(
+      () => resolve('final'),
+      NAVIGATION_FINAL_TIMEOUT_MS
+    );
+  });
+
+  return (async () => {
+    try {
+      const first = await Promise.race([
+        networkResult,
+        fallback.then(() => ({ fallback: true })),
+      ]);
+      if (first.response) return first.response;
+
+      const cached = await caches.match(shell);
+      if (first.error) return cached || Response.error();
+
+      if (cached) {
+        // A cached shell wins the race. Cancel the losing request instead of
+        // leaving it running in the worker after the navigation has changed.
+        controller.abort();
+        return cached;
+      }
+
+      // Without a shell there is no offline response to fall back to. Keep the
+      // original request alive for a slow but healthy navigation, but do not
+      // leave it pending beyond the final hard bound.
+      const last = await Promise.race([
+        networkResult,
+        final.then(() => ({ final: true })),
+      ]);
+      if (last.response) return last.response;
+      if (last.error) {
+        const lateCached = await caches.match(shell);
+        return lateCached || Response.error();
+      }
+
+      controller.abort();
+      const finalCached = await caches.match(shell);
+      return finalCached || Response.error();
+    } catch (_) {
+      const cached = await caches.match(shell);
+      return cached || Response.error();
+    } finally {
+      clearTimeout(fallbackTimer);
+      clearTimeout(finalTimer);
+    }
+  })();
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
@@ -63,7 +153,7 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.mode === 'navigate') {
     const shell = new URL('index.html', self.registration.scope).href;
-    event.respondWith(fetch(event.request).catch(() => caches.match(shell).then(cached => cached || Response.error())));
+    event.respondWith(fetchNavigation(event.request, shell));
     return;
   }
 
