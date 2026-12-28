@@ -121,11 +121,13 @@ class _WelcomeHeroState extends State<WelcomeHero>
                             color: Theme.of(context).colorScheme.primary,
                           ),
                           const SizedBox(width: BroSpacing.sm),
-                          Text(
-                            'BRO  ·  YOUR PEOPLE, CLOSER',
-                            style: BroType.label(Theme.of(context)).copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              letterSpacing: 1.1,
+                          Flexible(
+                            child: Text(
+                              'BRO  ·  YOUR PEOPLE, CLOSER',
+                              style: BroType.label(Theme.of(context)).copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                letterSpacing: 1.1,
+                              ),
                             ),
                           ),
                         ],

@@ -147,12 +147,14 @@ class _StepCopy extends StatelessWidget {
               ),
             ),
             const SizedBox(width: BroSpacing.sm),
-            Text(
-              eyebrow.toUpperCase(),
-              style: AppText.eyebrow(theme).copyWith(
-                color: theme.colorScheme.primary,
-                fontSize: 12,
-                letterSpacing: 1.2,
+            Flexible(
+              child: Text(
+                eyebrow.toUpperCase(),
+                style: AppText.eyebrow(theme).copyWith(
+                  color: theme.colorScheme.primary,
+                  fontSize: 12,
+                  letterSpacing: 1.2,
+                ),
               ),
             ),
           ],
