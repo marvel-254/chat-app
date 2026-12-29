@@ -103,4 +103,58 @@ void main() {
     expect(find.byType(FadeTransition), findsNothing);
     expect(find.byType(SlideTransition), findsNothing);
   });
+
+  testWidgets('reduced motion does not run entrance controllers or timers',
+      (tester) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              FadeSlideIn(index: 4, child: Text('fade')),
+              AnimatedSlideItem(index: 4, child: Text('slide')),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('disabling motion cancels a pending stagger', (tester) async {
+    var reduced = false;
+    late StateSetter update;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          update = setState;
+          return MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: AnimatedSlideItem(
+                index: 3,
+                staggerDelay: const Duration(milliseconds: 100),
+                child: const Text('item'),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pump();
+
+    update(() => reduced = true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.text('item'), findsOneWidget);
+  });
 }

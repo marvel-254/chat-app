@@ -252,6 +252,7 @@ class _FadeSlideInState extends State<FadeSlideIn>
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
   Timer? _staggerTimer;
+  bool? _reduceMotion;
 
   @override
   void initState() {
@@ -264,13 +265,28 @@ class _FadeSlideInState extends State<FadeSlideIn>
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(curved);
     _slideAnimation =
         Tween<Offset>(begin: widget.offset, end: Offset.zero).animate(curved);
+  }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = reduceMotionOf(context);
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    _staggerTimer?.cancel();
+    _staggerTimer = null;
+    if (reduceMotion) {
+      _controller.stop();
+      _controller.value = 1.0;
+      return;
+    }
+    _controller.value = 0.0;
     final delay = widget.staggerDelay * widget.index;
     if (delay == Duration.zero) {
       _controller.forward();
     } else {
       _staggerTimer = Timer(delay, () {
-        if (mounted) _controller.forward();
+        if (mounted && _reduceMotion != true) _controller.forward();
       });
     }
   }
@@ -456,6 +472,7 @@ class _AnimatedSlideItemState extends State<AnimatedSlideItem>
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  Timer? _staggerTimer;
   bool? _reduceMotion;
 
   @override
@@ -478,20 +495,28 @@ class _AnimatedSlideItemState extends State<AnimatedSlideItem>
     final reduceMotion = reduceMotionOf(context);
     if (_reduceMotion == reduceMotion) return;
     _reduceMotion = reduceMotion;
+    _staggerTimer?.cancel();
+    _staggerTimer = null;
     if (reduceMotion) {
       _controller.stop();
       _controller.value = 1.0;
+      return;
+    }
+    _controller.value = 0.0;
+    final delay = widget.staggerDelay * widget.index;
+    if (delay == Duration.zero) {
+      _controller.forward();
     } else {
-      _controller.value = 0.0;
-      final delay = widget.staggerDelay * widget.index;
-      Future.delayed(delay, () {
-        if (mounted) _controller.forward();
+      _staggerTimer = Timer(delay, () {
+        if (mounted && _reduceMotion != true) _controller.forward();
       });
     }
   }
 
   @override
   void dispose() {
+    _staggerTimer?.cancel();
+    _staggerTimer = null;
     _controller.dispose();
     super.dispose();
   }

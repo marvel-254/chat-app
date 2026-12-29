@@ -15,7 +15,7 @@ abstract final class AppText {
   /// from the active ThemeData so light mode, high contrast and the user's
   /// accent all apply.
   static TextStyle _base(ThemeData theme, TextStyle style) => style.copyWith(
-        color: theme.colorScheme.onSurface,
+        color: style.color ?? theme.colorScheme.onSurface,
         fontFamily: fontFamily,
       );
 

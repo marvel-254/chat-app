@@ -246,6 +246,32 @@ test('a failed navigation without a cached shell returns an error response', asy
   assert.deepEqual(await responsePromise, { error: true });
 });
 
+test('same-origin API requests bypass the static asset cache', () => {
+  const harness = workerHarness({
+    cached: null,
+    fetchImpl: () => {
+      throw new Error('API requests must use the browser network path');
+    },
+  });
+  let responded = false;
+  for (const path of [
+    '/app/rest/v1/profiles?select=id',
+    '/app/auth/v1/token?grant_type=refresh_token',
+    '/app/storage/v1/object/public/avatars/a.png',
+    '/app/api/health',
+  ]) {
+    harness.listeners.get('fetch')({
+      request: {
+        url: `https://bro.example${path}`,
+        method: 'GET',
+        mode: 'cors',
+      },
+      respondWith() { responded = true; },
+    });
+  }
+  assert.equal(responded, false);
+});
+
 test('the precached entry includes its splash controller and assets', () => {
   const shell = workerScript.match(/const ENTRY_SHELL = \[([\s\S]*?)\];/);
   assert.ok(shell, 'expected an entry shell manifest');

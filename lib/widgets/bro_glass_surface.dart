@@ -6,7 +6,8 @@ import '../theme/app_colors.dart' as app_colors;
 import 'bro_ambient_background.dart';
 
 /// Bounded glass for chrome, cards, overlays, and composer surfaces.
-/// The fallback remains readable and opaque enough when blur is unavailable.
+/// The fallback remains readable when blur is unavailable; explicitly disabling
+/// blur can instead retain the requested translucent tint for cheap list rows.
 class BroGlassSurface extends StatelessWidget {
   const BroGlassSurface({
     super.key,
@@ -56,9 +57,16 @@ class BroGlassSurface extends StatelessWidget {
     final base = color ?? (useThemeTint ? theme.colorScheme.surface : Colors.transparent);
     // Keep the fallback readable without abandoning the glass treatment.
     final readableFallback = fallbackOpacity.clamp(0.90, 1.0).toDouble();
-    final effectiveOpacity = !blur || highContrast
-        ? (highContrast ? 0.98 : readableFallback)
-        : opacity.clamp(0.0, 1.0).toDouble();
+    // Explicitly disabling blur must not accidentally make a surface opaque:
+    // list rows use a translucent fill without a per-row BackdropFilter. The
+    // readable fallback is still required for low-performance/high-contrast
+    // modes or when no blur radius was requested at all.
+    final fallbackRequired = low || highContrast || blurSigma <= 0;
+    final effectiveOpacity = highContrast
+        ? 0.98
+        : fallbackRequired
+            ? readableFallback
+            : opacity.clamp(0.0, 1.0).toDouble();
     final edge = borderColor ?? (dark ? Colors.white : Colors.black);
     final edgeOpacity = borderColor == null
         ? (highContrast ? 0.70 : (dark ? 0.13 : 0.16))
@@ -154,11 +162,12 @@ abstract final class BroGlassStyles {
   static BroGlassSurface overlay({Widget? child, double opacity = 0.82}) =>
       BroGlassSurface(opacity: opacity, child: child);
 
-  /// Conversation cards use the same glass treatment as other surfaces.
+  /// Conversation cards keep the tinted glass fill without creating a
+  /// BackdropFilter for every row. Chrome and overlays own the bounded blur.
   static BroGlassSurface conversationCard({double opacity = 0.72,
     Color? backgroundColor, Widget? child}) => BroGlassSurface(
       color: backgroundColor, opacity: opacity, borderRadius: 24,
-      enableShadow: false, child: child);
+      enableBlur: false, enableShadow: false, child: child);
 
   /// A floating desktop workspace panel with a softer, deeper glass edge.
   static BroGlassSurface workspace({Widget? child, double opacity = 0.56}) =>

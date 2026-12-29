@@ -7,7 +7,7 @@ const scriptTemplate = readFileSync(new URL('../../web/service-worker.js', impor
 const id = '5bb13d21-611a-4693-8618-a308434174a3';
 const scope = 'https://bro.example/chat-app/app/';
 
-function worker(existing, appVersion = 'dev', buildId = appVersion) {
+function worker(existing, appVersion = 'dev', buildId = appVersion, { precacheError } = {}) {
   const listeners = {}, shown = [], navigation = [];
   const openedCaches = [], deletedCaches = [];
   const currentCache = `bro-pwa-${buildId}`;
@@ -32,7 +32,12 @@ function worker(existing, appVersion = 'dev', buildId = appVersion) {
   const caches = {
     open: async name => {
       openedCaches.push(name);
-      return { addAll: async () => {} };
+      return {
+        addAll: async () => {
+          if (precacheError) throw precacheError;
+        },
+        add: async () => {},
+      };
     },
     keys: async () => ['bro-pwa-previous', currentCache, 'unrelated-cache'],
     delete: async name => {
@@ -73,6 +78,15 @@ test('bad, unknown and expired push payloads do not display', async () => {
   await handler({ data: { ...data, kind: 'invitation' } });
   await handler({ data: { ...data, expires_at: '2020-01-01' } });
   assert.equal(shown.length, 0);
+});
+
+test('a required entry-shell precache failure rejects installation', async () => {
+  const { listeners } = worker(false, 'dev', 'dev', {
+    precacheError: new Error('missing entry shell'),
+  });
+  let task;
+  listeners.install({ waitUntil(promise) { task = promise; } });
+  await assert.rejects(task, /missing entry shell/);
 });
 
 test('deployment ID changes the cache even when the display version is unchanged', async () => {

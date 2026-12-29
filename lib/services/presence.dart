@@ -26,8 +26,9 @@ class Presence {
   /// changes. [epoch] is kept (and still updated) for any legacy/global caller.
   static final Map<String, ValueNotifier<bool>> _online = {};
   static final Map<String, ValueNotifier<bool>> _gamePlaying = {};
-  /// Per-peer "presence changed" counters (online state, last-seen, hidden).
-  /// Used by widgets that render a text label derived from last-seen.
+  static final Map<String, ValueNotifier<int>> _gameVersion = {};
+  /// Per-peer "presence changed" counters (online state, last-seen, hidden,
+  /// and game details). Used by widgets that render derived status text.
   static final Map<String, ValueNotifier<int>> _peerVersion = {};
 
   /// A tiny immutable false listenable so "no user" never allocates.
@@ -55,17 +56,52 @@ class Presence {
     );
   }
 
+  /// Returns a per-peer version that changes only when game data changes.
+  /// Unlike [watchPeerVersion], last-seen traffic does not rebuild game labels.
+  static ValueListenable<int> watchGameVersion(String? userId) {
+    if (userId == null || userId.isEmpty) return _constZeroVersion;
+    return _gameVersion.putIfAbsent(
+      userId,
+      () => ValueNotifier<int>(0),
+    );
+  }
+
   /// Pushes the computed online state for [id] into its per-user listenable.
-  /// No-op (and no rebuild) when the value is unchanged.
-  static void _setOnline(String id, bool value) {
+  /// Returns whether the value changed so derived status labels can invalidate
+  /// only this peer as well.
+  static bool _setOnline(String id, bool value) {
     if (_hidden.contains(id)) value = false;
     final notifier = _online.putIfAbsent(id, () => ValueNotifier<bool>(false));
-    if (notifier.value != value) notifier.value = value;
+    if (notifier.value == value) return false;
+    notifier.value = value;
+    return true;
+  }
+
+  /// Pushes the computed game state for [id] into its per-user listenable.
+  static bool _setGamePlaying(String id, bool value) {
+    final notifier = _gamePlaying.putIfAbsent(
+      id,
+      () => ValueNotifier<bool>(value),
+    );
+    if (notifier.value == value) return false;
+    notifier.value = value;
+    return true;
+  }
+
+  static void _markGameChanged(String id) {
+    _gameVersion.putIfAbsent(id, () => ValueNotifier<int>(0)).value++;
+  }
+
+  static bool _sameGame(GamePresence? a, GamePresence? b) {
+    if (a == null || b == null) return a == b;
+    return a.platform == b.platform &&
+        a.username == b.username &&
+        a.status == b.status;
   }
 
   /// Returns a listenable that fires whenever [userId]'s own presence data
-  /// (online state or last-seen) changes. Widgets that render derived text
-  /// should use this instead of the global [epoch].
+  /// (online state, last-seen, privacy, or game details) changes. Widgets that
+  /// render derived text should use this instead of the global [epoch].
   static ValueListenable<int> watchPeerVersion(String? userId) {
     if (userId == null || userId.isEmpty) {
       return _constZeroVersion;
@@ -187,15 +223,17 @@ class Presence {
   ///
   /// Deliberately separate from [refresh]: a deployment that has not applied
   /// the gaming migration yet (undefined columns) must not take last-seen
-  /// presence down with it.
-  static Future<void> _refreshGames(List<String> ids) async {
-    if (ids.isEmpty) return;
+  /// presence down with it. Returns only peers whose visible game data actually
+  /// changed so polling and realtime paths can update per-peer listenables.
+  static Future<Set<String>> _refreshGames(List<String> ids) async {
+    if (ids.isEmpty) return <String>{};
     try {
       final rows = await Supabase.instance.client
           .from('visible_profiles')
           .select('id,game_platform,game_username,game_status')
           .filter('id', 'in', ids);
       final fetchedIds = <String>{};
+      final changed = <String>{};
       for (final row in rows as List) {
         final id = row['id'] as String;
         fetchedIds.add(id);
@@ -204,17 +242,23 @@ class Presence {
           username: row['game_username'] as String?,
           status: row['game_status'] as String?,
         );
-        if (presence.isVisible) {
-          _games[id] = presence;
-        } else {
+        final next = presence.isVisible ? presence : null;
+        if (!_sameGame(_games[id], next)) changed.add(id);
+        if (next == null) {
           _games.remove(id);
+        } else {
+          _games[id] = next;
         }
       }
       for (final id in ids) {
-        if (!fetchedIds.contains(id)) _games.remove(id);
+        if (!fetchedIds.contains(id) && _games.remove(id) != null) {
+          changed.add(id);
+        }
       }
+      return changed;
     } catch (e) {
       debugPrint('Presence._refreshGames failed: $e');
+      return <String>{};
     }
   }
 
@@ -254,13 +298,22 @@ class Presence {
           changed.add(id);
         }
       }
-      await _refreshGames(ids);
+      final gameChanged = await _refreshGames(ids);
       epoch.value++;
       // Mirror state into per-user listenables. Only peers whose data actually
-      // changed emit, so unrelated rows stay untouched.
+      // changed emit, so unrelated rows stay untouched. Game changes and the
+      // time-based online transition are presence changes too.
       for (final id in ids) {
-        _setOnline(id, isOnline(id));
-        if (changed.contains(id)) {
+        final onlineChanged = _setOnline(id, isOnline(id));
+        final gameStateChanged =
+            _setGamePlaying(id, game(id)?.isVisible ?? false);
+        if (gameChanged.contains(id) || gameStateChanged) {
+          _markGameChanged(id);
+        }
+        if (changed.contains(id) ||
+            gameChanged.contains(id) ||
+            gameStateChanged ||
+            onlineChanged) {
           _peerVersion.putIfAbsent(id, () => ValueNotifier<int>(0)).value++;
         }
       }
@@ -317,22 +370,20 @@ class Presence {
   static Future<void> _reloadWatchedGames() async {
     final ids = _watched.toList();
     if (ids.isEmpty) return;
-    await _refreshGames(ids);
+    final gameChanged = await _refreshGames(ids);
     epoch.value++;
-    final changed = <String>{};
     for (final id in ids) {
-      _setOnline(id, isOnline(id));
-      final playing = game(id)?.isVisible ?? false;
-      final notifier = _gamePlaying.putIfAbsent(
-        id,
-        () => ValueNotifier<bool>(playing),
-      );
-      if (notifier.value != playing) notifier.value = playing;
-      // A realtime game update is also a presence change for the status line.
-      changed.add(id);
-    }
-    for (final id in changed) {
-      _peerVersion.putIfAbsent(id, () => ValueNotifier<int>(0)).value++;
+      final onlineChanged = _setOnline(id, isOnline(id));
+      final gameStateChanged =
+          _setGamePlaying(id, game(id)?.isVisible ?? false);
+      if (gameChanged.contains(id) || gameStateChanged) {
+        _markGameChanged(id);
+      }
+      if (gameChanged.contains(id) ||
+          gameStateChanged ||
+          onlineChanged) {
+        _peerVersion.putIfAbsent(id, () => ValueNotifier<int>(0)).value++;
+      }
     }
   }
 }

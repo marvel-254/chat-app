@@ -8,8 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// subscription with per-peer listenables. The observable contract:
 ///  - a null/empty peer yields a shared immutable listenable that is `false`
 ///    and never notifies (no allocation, no spurious rebuilds);
-///  - `watchOnline` and `watchPeerVersion` cache one notifier per peer so
-///    repeated builds in a list reuse the same object;
+///  - `watchOnline`, `watchGamePlaying`, `watchGameVersion`, and
+///    `watchPeerVersion` cache one notifier per peer so repeated builds in a
+///    list reuse the same object;
 ///  - a real `ValueNotifier` for a known peer fires when its value changes and
 ///    does not fire when set to the same value.
 void main() {
@@ -39,6 +40,46 @@ void main() {
     final a = Presence.watchPeerVersion('peer-b');
     final b = Presence.watchPeerVersion('peer-b');
     expect(identical(a, b), isTrue);
+  });
+
+  test('watchGamePlaying uses an immutable value for missing peers', () {
+    final a = Presence.watchGamePlaying(null);
+    final b = Presence.watchGamePlaying('');
+    expect(a.value, isFalse);
+    expect(identical(a, b), isTrue);
+  });
+
+  test('watchGameVersion is per-peer and immutable for missing peers', () {
+    expect(Presence.watchGameVersion(null).value, 0);
+    expect(identical(Presence.watchGameVersion(null),
+        Presence.watchGameVersion('')), isTrue);
+    expect(identical(Presence.watchGameVersion('peer-c'),
+        Presence.watchGameVersion('peer-c')), isTrue);
+    expect(identical(Presence.watchGameVersion('peer-c'),
+        Presence.watchGameVersion('peer-d')), isFalse);
+  });
+
+  test('different peers have independent presence listenables', () {
+    final a = Presence.watchOnline('peer-a') as ValueNotifier<bool>;
+    final b = Presence.watchOnline('peer-b') as ValueNotifier<bool>;
+    var aNotifications = 0;
+    var bNotifications = 0;
+    void onA() => aNotifications++;
+    void onB() => bNotifications++;
+    a.addListener(onA);
+    b.addListener(onB);
+    addTearDown(() {
+      a.removeListener(onA);
+      b.removeListener(onB);
+      a.value = false;
+      b.value = false;
+    });
+
+    a.value = true;
+
+    expect(aNotifications, 1);
+    expect(bNotifications, 0);
+    expect(b.value, isFalse);
   });
 
   test('a per-peer notifier fires only when its value changes', () {
