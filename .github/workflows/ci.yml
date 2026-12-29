@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [analyze, test, web, android]
+        check: [analyze, test, web, web-test, android]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -47,6 +47,7 @@ jobs:
             analyze) task=(flutter analyze --no-fatal-infos) ;;
             test) task=(flutter test --reporter json) ;;
             web) task=(./scripts/build.sh web) ;;
+            web-test) task=(flutter test --platform chrome test/cached_image_test.dart) ;;
             android) task=(flutter build apk --debug) ;;
           esac
           set +e
