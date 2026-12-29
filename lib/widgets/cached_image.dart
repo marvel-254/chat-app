@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart';
 import 'package:flutter/material.dart';
 
 /// Returns a disk- and memory-cached image provider for remote images.
@@ -16,6 +17,9 @@ ImageProvider cachedImageProvider(
     maxWidth: maxWidth,
     maxHeight: maxHeight,
     cacheKey: cacheKey,
+    // HtmlImage bypasses the package cache manager on web. HttpGet downloads
+    // and decodes bytes so failed entries can be evicted and retried.
+    imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
   );
 }
 
@@ -110,6 +114,9 @@ class CachedImage extends StatelessWidget {
       color: color,
       colorBlendMode: colorBlendMode,
       cacheKey: cacheKey,
+      // Use the byte/cache loader on web instead of HtmlImage, which bypasses
+      // this package's cache manager and can leave a blank image after errors.
+      imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
     );
     if (excludeFromSemantics) {
       return ExcludeSemantics(child: image);
