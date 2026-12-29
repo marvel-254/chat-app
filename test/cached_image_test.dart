@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:bro_chat/widgets/cached_image.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart';
-import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -109,7 +108,8 @@ void main() {
     expect(image.image.width, 1);
     expect(image.image.height, 1);
     image.image.dispose();
-    expect(cache.downloads, 1);
+    // One attempt for the expired URL and one for the fresh URL.
+    expect(cache.downloads, 2);
   });
 
   test('the same object reuses its cached bytes', () async {
