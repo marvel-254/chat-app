@@ -4,8 +4,9 @@ Replaces the old circular spinner + static "Loading Bro…" with a branded,
 dark-first entry experience that communicates BRO's identity while the app
 initialises.
 
-**Scope:** the web app entry at `https://bro.omixsystems.store/app` and the
-Flutter boot handoff. This is *not* an app-wide redesign.
+**Scope:** the web app entry at `https://bro.omixsystems.store/app`, the shared
+Flutter loading surfaces, and the native Android/iOS launch backgrounds. This is
+focused on the loading experience rather than an app-wide redesign.
 
 ---
 
@@ -13,39 +14,44 @@ Flutter boot handoff. This is *not* an app-wide redesign.
 
 | Area | File(s) | Description |
 | --- | --- | --- |
-| Web splash markup | `web/index.html` | Branded splash (logo reveal, tagline, hairline progress, status line, retry). Replaces the spinning SVG + "Loading BRO…". |
-| Splash styles | `web/css/app-splash.css` | Dark-first, minimal, atomic CSS and keyframe animations. |
+| Web splash markup | `web/index.html` | Premium glass brand card with BRO artwork, hierarchy, hairline progress, live status, and retry. Replaces the spinning SVG + "Loading BRO…". |
+| Splash styles | `web/css/app-splash.css` | Dark-first aurora, responsive glass, atomic CSS, and reduced-motion states. |
 | Splash controller | `web/js/app-splash.js` | Drives atmosphere, user-safe status copy, failure/retry, and the handoff fade. Exposes `window.BroSplash`. |
 | Boot bridge (web) | `lib/services/app_boot_bridge_web.dart` | Reports boot stages and readiness to `window.BroSplash`. |
 | Boot bridge (stub) | `lib/services/app_boot_bridge_stub.dart` | No-op on non-web platforms. |
 | Boot bridge facade | `lib/services/app_boot_bridge.dart` | Conditional import: web impl on `dart.library.js_interop`, stub elsewhere. |
-| Flutter boot surface | `lib/screens/auth/widgets/bro_boot_surface.dart` | Branded in-app fallback surface (wordmark + hairline pulse) shown while startup or auth resolution is pending. |
+| Flutter boot surface | `lib/screens/auth/widgets/bro_boot_surface.dart`, `lib/widgets/premium_loader.dart` | Shared branded in-app fallback with the BRO artwork, glass treatment, status copy, and reduced-motion behavior. |
 | Post-Supabase startup gate | `lib/screens/auth/startup_gate.dart` | Paints a real Flutter surface while preferences and profile status load; provides a bounded, retryable error state. |
 | Auth gate handoff | `lib/screens/auth/auth_gate.dart` | Reports `restore`/`auth` stages; fires the splash handoff exactly once when auth settles. |
+| Android launch | `android/app/src/main/res/drawable*/launch_background.xml`, `values/colors.xml` | Dark launch palette with the existing BRO launcher artwork, including light-mode launches. |
+| iOS launch | `ios/Runner/Base.lproj/LaunchScreen.storyboard`, `LaunchImage.imageset` | Static BRO icon on the matching dark background at 1x/2x/3x sizes. |
 | Entry init stages | `lib/main.dart` | Reports `network` and `init` stages through the bridge and starts the post-Supabase gate. |
 
 ---
 
 ## 2. Visual direction
 
-- Dark-first, matching the app's `#121318` background and `#D4FF00` volt accent.
-- Uses the **existing** logo (`web/assets/branding/bro/logo.svg`) — no new identity.
+- Dark-first, matching the app's charcoal background and `#D4FF00` volt accent.
+- Uses the **existing** logo (`web/assets/branding/bro/logo.svg`) and Flutter's
+  bundled `assets/images/bro_logo.png` — no new identity is invented here.
+- A restrained glass card sits above layered aurora, grid, and halo atmosphere.
 - Animation sequence:
-  1. Atmospheric background + breathing volt halo + a few drifting motes.
-  2. Logo fades/scales into view.
+  1. The card and atmospheric background fade in.
+  2. Logo, wordmark, and "Your people, closer" hierarchy reveal in sequence.
   3. A restrained diagonal sweep glances across the logo once.
-  4. Tagline fades up: *"A calmer place for your conversations"*.
-  5. A single hairline progress bar pulses (indeterminate).
-- No spinner, no excessive gradients, no futuristic glitz.
+  4. A single hairline progress bar pulses (indeterminate) above live status copy.
+- Inline button spinners remain compact; screen-level loaders use the shared
+  premium composition rather than introducing a second visual language.
 
 ### Reduced motion
-`prefers-reduced-motion: reduce` disables all loops and flourish; the logo and
-tagline still fade in (near-instant) so the experience stays branded but calm.
-The handoff fade becomes instant.
+`prefers-reduced-motion: reduce` disables all loops and flourish; the card,
+logo, copy, and status remain visible in a static composition. The handoff fade
+becomes instant.
 
 ### Responsive
-`clamp()` scales the logo (76–128px) and type fluidly; safe-area insets are
-added for notched devices; short screens (≤380px height) tighten spacing.
+`clamp()` scales the logo and type fluidly within the glass card; safe-area
+insets are added for notched devices; short screens tighten spacing and the
+Flutter startup surface switches to its compact composition.
 
 ---
 
@@ -154,10 +160,12 @@ Tested/verifiable manually:
 - Reduced motion → animations disabled, handoff instant.
 - Desktop / Android / mobile / tablet widths → fluid scaling + safe areas.
 
-Automated checks: `flutter analyze` clean on all changed Dart files; Flutter
-startup/profile timeout and superseded-refresh tests; web boot and
-service-worker Node tests, including slow navigation without a cached shell;
-JS syntax checked with `node --check`.
+Automated coverage: run `flutter analyze` on changed Dart files and the Flutter
+startup/profile timeout, superseded-refresh, and shared premium loader tests
+(`test/premium_loader_test.dart`); run the web boot and service-worker Node
+tests, including slow navigation without a cached shell, and check JS syntax
+with `node --check`. Native launch XML and 1x/2x/3x PNG assets are validated
+with the platform resource tooling when a mobile build runs.
 
 ---
 

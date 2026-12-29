@@ -60,30 +60,47 @@
        The CanvasKit WASM variant is chosen at runtime, so it is not preloaded. -->
   <link rel="preload" href="main.dart.js" as="script">
 
-  <!-- Branded application entry experience (dark-first, logo reveal, minimal
-       atmospheric motion). Loaded before Flutter so there is never a blank
-       or spinner-only first paint. -->
+  <!-- Premium branded application entry experience (dark-first glass card,
+       logo reveal, and restrained atmospheric motion). Loaded before Flutter
+       so there is never a blank or spinner-only first paint. -->
   <link rel="stylesheet" href="css/app-splash.css">
 </head>
 <body>
   <div id="app-root">
     <div class="splash-backdrop" aria-hidden="true">
+      <div class="splash-aurora splash-aurora-volt"></div>
+      <div class="splash-aurora splash-aurora-violet"></div>
+      <div class="splash-grid"></div>
       <div class="splash-halo"></div>
       <div class="splash-motes"></div>
     </div>
 
     <div class="splash" role="status" aria-live="polite" aria-label="Loading BRO">
-      <div class="splash-logo-sweep is-sweep">
-        <img class="splash-logo" src="assets/branding/bro/logo.svg" alt="BRO" width="128" height="128">
-      </div>
-      <p class="splash-tagline">A calmer place for your <strong>conversations</strong></p>
-      <div class="splash-progress" aria-hidden="true"></div>
+      <div class="splash-card">
+        <div class="splash-brand">
+          <div class="splash-logo-sweep is-sweep">
+            <span class="splash-logo-ring" aria-hidden="true"></span>
+            <img class="splash-logo" src="assets/branding/bro/logo.svg" alt="BRO" width="128" height="128">
+          </div>
+          <span class="splash-wordmark" aria-hidden="true">BRO</span>
+        </div>
 
-      <div class="splash-status">
-        <span class="splash-dot" aria-hidden="true"></span>
-        <span class="splash-status-text"></span>
+        <p class="splash-eyebrow">YOUR PEOPLE, CLOSER</p>
+        <h1 class="splash-title">A calmer place for your <strong>conversations</strong></h1>
+        <p class="splash-tagline">Messages, calls, and the moments that matter.</p>
+        <div class="splash-progress" aria-hidden="true"></div>
+
+        <div class="splash-status">
+          <span class="splash-dot" aria-hidden="true"></span>
+          <span class="splash-status-text"></span>
+        </div>
+        <button type="button" class="splash-retry">Try again</button>
+
+        <div class="splash-footer" aria-hidden="true">
+          <span class="splash-footer-dot"></span>
+          PRIVATE BY DESIGN
+        </div>
       </div>
-      <button type="button" class="splash-retry">Try again</button>
     </div>
   </div>
 

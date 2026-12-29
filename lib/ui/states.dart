@@ -5,6 +5,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../services/connection_monitor.dart';
 import '../widgets/bro_glass_surface.dart';
+import '../widgets/premium_loader.dart';
 import 'motion.dart';
 
 /// Shared empty/loading/error skeleton widgets.
@@ -257,23 +258,13 @@ class AppLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const BroSpinner(size: 28),
-          if (label != null) ...[
-            const SizedBox(height: 14),
-            Text(
-              label!,
-              style: TextStyle(
-                color: scheme.onSurface.withValues(alpha: 0.55),
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: PremiumLoader(
+          compact: true,
+          label: label ?? 'Loading',
+        ),
       ),
     );
   }
