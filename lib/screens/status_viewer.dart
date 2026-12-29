@@ -933,20 +933,22 @@ class _BackdropState extends State<_Backdrop> {
     final type = post.mediaType ?? 'image';
     if (media == null) {
       if (_resolving) return _wash(post, colors);
-      if (_mediaError != null) {
-        return _MediaUnavailable(message: _mediaError, onRetry: _resolve);
+      final mediaError = _mediaError;
+      if (mediaError != null) {
+        return _MediaUnavailable(message: mediaError, onRetry: _resolve);
       }
       return _wash(post, colors);
     }
+    final resolvedMedia = media;
     switch (type) {
       case 'video':
         return _VideoPlayerWidget(
-          url: media,
+          url: resolvedMedia,
           fallback: _wash(post, colors),
         );
       case 'audio':
         return _AudioPlayerWidget(
-          url: media,
+          url: resolvedMedia,
           fallback: _wash(post, colors),
         );
       default:
@@ -973,9 +975,9 @@ class _BackdropState extends State<_Backdrop> {
                         height: constraints.maxHeight,
                         child: CachedImage(
                           key: ValueKey('status-image-${post.id}-$_generation'),
-                          url: media,
+                          url: resolvedMedia,
                           fit: BoxFit.cover,
-                          placeholder: (_, __) => IgnorePointer(
+                          placeholder: IgnorePointer(
                             child: ColoredBox(
                               color: Theme.of(context)
                                   .colorScheme

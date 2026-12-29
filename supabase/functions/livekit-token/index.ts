@@ -143,6 +143,15 @@ Deno.serve(async (request) => {
       return reply(403, { error: "Call unavailable" });
     }
 
+    const apiKey = Deno.env.get("LIVEKIT_API_KEY");
+    const apiSecret = Deno.env.get("LIVEKIT_API_SECRET");
+    const livekitUrl = Deno.env.get("LIVEKIT_URL");
+    // Validate configuration before reserving quota. A missing LiveKit setting
+    // must not consume minutes for a token that can never be issued.
+    if (!apiKey || !apiSecret || !livekitUrl) {
+      return reply(503, { error: "LiveKit not configured" });
+    }
+
     const { data: reservation, error: reservationError } = await admin.rpc(
       "reserve_livekit_call",
       { p_call_id: call.id, p_minutes: RESERVATION_ESTIMATE_MINUTES },
@@ -158,13 +167,6 @@ Deno.serve(async (request) => {
     }
     if (reservation !== "reserved" && reservation !== "existing") {
       return reply(500, { error: "Could not reserve LiveKit quota" });
-    }
-
-    const apiKey = Deno.env.get("LIVEKIT_API_KEY");
-    const apiSecret = Deno.env.get("LIVEKIT_API_SECRET");
-    const livekitUrl = Deno.env.get("LIVEKIT_URL");
-    if (!apiKey || !apiSecret || !livekitUrl) {
-      return reply(503, { error: "LiveKit not configured" });
     }
 
     const grant = deriveCallGrant(call);

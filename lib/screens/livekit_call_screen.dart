@@ -50,6 +50,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
   bool _cameraOff = false;
   bool _cameraUnavailable = false;
   bool _speaker = false;
+  bool _audioPlaybackBlocked = false;
   bool _joining = false;
   bool _accepting = false;
   bool _finishing = false;
@@ -188,6 +189,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
       _cameraUnavailable = !result.cameraAvailable;
       if (_cameraUnavailable) _cameraOff = true;
       _setupRoomListeners();
+      _resumeRemoteAudioIfPresent();
       if (widget.outgoing && _machine.state.phase == CallPhase.outgoing) {
         _safeTransition(CallPhase.ringing);
         _armDeadline(const Duration(seconds: 52), 'No answer.');
@@ -245,8 +247,18 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
       ..on<TrackUnmutedEvent>((_) => _mediaChanged())
       ..on<TrackPublishedEvent>((_) => _refresh())
       ..on<TrackUnpublishedEvent>((_) => _refresh())
-      ..on<TrackSubscribedEvent>((_) => _refresh())
+      ..on<TrackSubscribedEvent>((event) {
+        if (event.participant.identity == _peerId &&
+            event.publication.kind == TrackType.AUDIO) {
+          unawaited(_resumeAudio());
+        }
+        _refresh();
+      })
       ..on<TrackUnsubscribedEvent>((_) => _refresh())
+      ..on<AudioPlaybackStatusChanged>((event) {
+        if (!mounted || _finishing || _finished) return;
+        setState(() => _audioPlaybackBlocked = !event.isPlaying);
+      })
       ..on<RoomReconnectingEvent>((_) {
         if (!mounted || _finishing || _finished) return;
         _safeTransition(CallPhase.reconnecting);
@@ -290,6 +302,29 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     if (mounted && !_finishing) setState(() {});
   }
 
+  void _resumeRemoteAudioIfPresent() {
+    final room = _room;
+    if (room == null) return;
+    for (final participant in room.remoteParticipants.values) {
+      if (participant.identity != _peerId) continue;
+      final hasAudio = participant.audioTrackPublications.any(
+        (publication) => publication.subscribed && publication.track != null,
+      );
+      if (hasAudio) {
+        unawaited(_resumeAudio());
+        return;
+      }
+    }
+  }
+
+  Future<void> _resumeAudio() async {
+    final room = _room;
+    if (room == null) return;
+    await room.startAudio();
+    if (!mounted || _finishing || _finished) return;
+    setState(() => _audioPlaybackBlocked = !room.canPlaybackAudio);
+  }
+
   void _mediaChanged() {
     if (!mounted || _finishing) return;
     _syncMediaState();
@@ -316,16 +351,11 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     });
   }
 
-  void _markConnected({bool report = true}) {
+  void _markConnected() {
     if (_finishing || _finished) return;
     _safeTransition(CallPhase.connected);
     if (!_clock.isRunning) _clock.start();
-    if (report) {
-      unawaited(_reportConnected());
-    } else {
-      _serverConnectedReported = true;
-      _lastHeartbeat = DateTime.now();
-    }
+    unawaited(_reportConnected());
     _startClock();
     _updateStatus();
   }
@@ -430,9 +460,8 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
         }
         break;
       case CallStatus.connected:
-        if (!_everConnected) {
-          _markConnected(report: false);
-        }
+        // The database records another participant's connected report. Only
+        // LiveKit participant/track events prove that this device has media.
         break;
       default:
         break;
@@ -798,6 +827,20 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
                   ),
                 ),
               ),
+
+              if (_audioPlaybackBlocked)
+                Positioned(
+                  bottom: 150,
+                  left: 16,
+                  right: 16,
+                  child: Center(
+                    child: FilledButton.icon(
+                      onPressed: () => unawaited(_resumeAudio()),
+                      icon: const Icon(Icons.volume_up),
+                      label: const Text('Tap to enable call audio'),
+                    ),
+                  ),
+                ),
 
               // Bottom controls
               Positioned(

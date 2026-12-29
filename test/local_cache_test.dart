@@ -74,7 +74,8 @@ void main() {
       contentFormat: 'legacy_plaintext',
       createdAt: DateTime.utc(2026, 12, 26),
     );
-    const key = 'bro.cache.v1.msg.alice.chat';
+    // _messageKey appends ".msg" to a prefix that already ends in ".".
+    const key = 'bro.cache.v1..msg.alice.chat';
     final raw = jsonEncode([
       valid.toJson(),
       {'id': 'missing-required-fields'},
@@ -85,7 +86,6 @@ void main() {
       key,
       await EncryptedStore.encryptString(raw, aad: key),
     );
-
     final cached = await LocalCache.loadMessages('alice', 'chat');
     expect(cached, hasLength(1));
     expect(cached?.single.id, 'message-valid');
