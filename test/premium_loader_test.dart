@@ -25,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: MediaQuery(
-          disableAnimations: true,
+          data: const MediaQueryData(disableAnimations: true),
           child: BroBootSurface(),
         ),
       ),
