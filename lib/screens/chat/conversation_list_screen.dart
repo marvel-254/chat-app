@@ -422,13 +422,13 @@ class ConversationListPaneState extends State<ConversationListPane> {
     }
     final hasStatus =
         conv.peerId != null && _statusUserIds.contains(conv.peerId);
-    final avatar = ValueListenableBuilder<int>(
-      valueListenable: Presence.epoch,
-      builder: (_, __, ___) => Avatar(
+    final avatar = ValueListenableBuilder<bool>(
+      valueListenable: Presence.watchOnline(conv.peerId),
+      builder: (_, online, ___) => Avatar(
         name: conv.peerInitial,
         url: conv.peerAvatarUrl,
         size: 46,
-        showOnlineDot: Presence.isOnline(conv.peerId),
+        showOnlineDot: online,
       ),
     );
     if (hasStatus) {
@@ -1219,7 +1219,9 @@ class ConversationListPaneState extends State<ConversationListPane> {
                                             ),
                                           ),
                                         ValueListenableBuilder<int>(
-                                          valueListenable: Presence.epoch,
+                                          valueListenable:
+                                              Presence.watchGameVersion(
+                                                  conv.peerId),
                                           builder: (_, __, ___) {
                                             final game =
                                                 Presence.game(conv.peerId);

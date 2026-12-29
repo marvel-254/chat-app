@@ -25,6 +25,14 @@ const VERSION = `bro-pwa-${BUILD_ID}`;
 // shell, allow a slow response more time, but retain a final hard bound.
 const NAVIGATION_TIMEOUT_MS = 8000;
 const NAVIGATION_FINAL_TIMEOUT_MS = 30000;
+
+// A same-origin reverse proxy can expose Supabase or the app's API below the
+// PWA scope. Those responses are user/account data, not immutable app assets.
+function isApiRequest(url) {
+  return /(^|\/)api(\/|$)/.test(url.pathname) ||
+    /(^|\/)(rest|auth|storage|functions|realtime)\/v1(\/|$)/.test(url.pathname);
+}
+
 // These files must succeed together. If any one is missing, do not leave a
 // cached HTML page that depends on a controller it cannot load.
 const ENTRY_SHELL = [
@@ -53,14 +61,16 @@ self.addEventListener('install', (event) => {
     caches.open(VERSION).then((cache) =>
       cache.addAll(ENTRY_SHELL).then(() =>
         // Optional engine assets can fail independently without discarding the
-        // complete entry shell and its offline controller.
+        // complete entry shell and its offline controller. A required entry
+        // asset must reject installation instead: otherwise the new worker can
+        // activate with an incomplete shell and delete the previous cache.
         Promise.all(
           APP_SHELL
             .filter((asset) => !ENTRY_SHELL.includes(asset))
             .map((asset) => cache.add(asset).catch(() => {}))
         )
       )
-    ).catch(() => {})
+    )
   );
 });
 
@@ -148,8 +158,11 @@ function fetchNavigation(request, shell) {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Network-only for API / auth traffic (Supabase, R2, GitHub releases)
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('/push-config.js')) return;
+  // Network-only for API / auth traffic (Supabase, R2, GitHub releases).
+  // Keep this before the same-origin asset fallback so a reverse-proxied API
+  // below /app/ can never be cached as a static response.
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
+      url.pathname.endsWith('/push-config.js') || isApiRequest(url)) return;
 
   if (event.request.mode === 'navigate') {
     const shell = new URL('index.html', self.registration.scope).href;
