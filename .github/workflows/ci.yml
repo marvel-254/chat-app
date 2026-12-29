@@ -38,7 +38,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: Run Flutter ${{ matrix.check }}
         env:
           CHECK: ${{ matrix.check }}
