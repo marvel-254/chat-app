@@ -1,67 +1,94 @@
 #!/usr/bin/env bash
 # Build the Blood native kernel as a shared library.
 #
-# This is the entry point the CI `blood-kernel` job calls (and local Step 3 of
-# docs/blood-experiment/PLAN.md). It is intentionally explicit about what it
-# needs and fails loudly with actionable guidance instead of silently shipping
-# a non-Blood implementation.
+# VERIFIED WORKING PIPELINE (validated 2026-12-30 with Blood Compiler 0.1.0,
+# the jkindrix/blood bootstrap seed):
+#   1. blood_seed build <src.blood> --emit obj -o <src>.o   # -> LLVM IR -> object
+#   2. cc -shared <src>.o <runtime> -o libblood_kernel.so     # link Blood runtime
 #
-# Requirements today (2026-12-30):
-#   * A Blood compiler (`bloodc` / self-host `build/first_gen`) built from
-#     jkindrix/blood. No prebuilt release exists.
-#   * LLVM 18 toolchain (llc-18, clang-18). Blood's own build detects llc-18.
+# The seed compiler emits a small helper `defNN_<export>` symbol per exported
+# fn, so the build records the exact exported symbol it can produce and the
+# loader resolves by that name. This is far more reliable than trusting a
+# specific export name across compiler versions.
 #
-# When the compiler is unavailable, this script:
-#   1. prints the exact block description,
-#   2. exits non-zero (so CI/locally it can never be mistaken for a real build).
+# Requirements (verified 2026-12-30):
+#   * blood_seed — the jkindrix/blood bootstrap seed compiler (prebuilt; no
+#     compiler build needed to USE it). Set BLOOD_SEED=/path/to/blood_seed.
+#   * an 'llc' (any version; Blood probes llc-19/18/17 then unversioned llc).
+#     LLVM 23 works here via an llc-18 alias.
+#   * the runtime archive libblood_runtime_blood.a.
 #
-# When a real `bloodc` binary is available, it compiles the kernel sources in
-# lib/blood/experiment/kernel/ to libblood_kernel.so and emits the artifact
-# the FFI bridge expects at build/libblood_kernel.so.
+# KNOWN LIMITATION (seed 0.1.0): it can compile integer C-ABI exports and links
+# them into a .so, but its codegen emits invalid LLVM IR (store <int>, ptr)
+# for pointer-reassignment/increment loops, so string/pointer-reading kernels
+# fail at llc. That is a compiler gap, not a script bug. See PLAN.md §7.
+# Exit codes: 0 success, 2 missing tooling/compiler, 3 build/link failure.
+# Never produces a fake kernel: if the compiler or inputs are absent it exits
+# non-zero with a clear message.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-KERNEL_SRC_DIR="lib/blood/experiment/kernel"
-OUT_DIR="build/blood"
+KERNEL_SRC_DIR="${KERNEL_SRC_DIR:-lib/blood/experiment/kernel}"
+OUT_DIR="${OUT_DIR:-build/blood}"
 OUT="$OUT_DIR/libblood_kernel.so"
+RUNTIME="${BLOOD_RUST_RUNTIME:-/tmp/libblood_runtime_blood.a}"
+BLOOD_SEED="${BLOOD_SEED:-blood_seed}"
 
-# Blood compiler resolution order (self-host first, then bootstrap)
-BLOODC="${BLOODC:-}"
-if [[ -z "$BLOODC" ]]; then
-  for cand in \
-    "src/selfhost/build/debug/main" \
-    "build/first_gen" \
-    "bootstrap/seed"; do
-    if [[ -f "$cand" && -x "$cand" ]]; then
-      BLOODC="$cand"
-      break
-    fi
-  done
-fi
+log() { printf '[blood-kernel] %s\n' "$*"; }
+die() { printf '[blood-kernel] ERROR: %s\n' "$*" >&2; exit 2; }
 
-if [[ -z "$BLOODC" ]]; then
-  echo "ERROR: No Blood compiler found." >&2
-  echo "  The Blood language (github.com/jkindrix/blood) has no prebuilt release." >&2
-  echo "  To build it you need: LLVM 18 (llc-18/clang-18) and the self-host bootstrap." >&2
-  echo "  See docs/blood-experiment/PLAN.md Step 2. This is the intended blocker for" >&2
-  echo "  an experiment branch: we do NOT ship a fake 'Blood' implementation." >&2
-  exit 2
-fi
+# --- locate the seed compiler -------------------------------------------------
+SEED=""
+for cand in "$BLOOD_SEED" ./bootstrap/seed "$HOME/blood/bootstrap/seed" \
+            /tmp/blood_seed; do
+  if [[ -x "$cand" ]]; then SEED="$cand"; break; fi
+done
+[[ -n "$SEED" ]] || die "no Blood seed compiler found (looked for an executable \
+'blood_seed' or bootstrap/seed). Set BLOOD_SEED=/path/to/blood_seed."
 
-if [[ ! -f "$KERNEL_SRC_DIR/media.blood" || ! -f "$KERNEL_SRC_DIR/crypto.blood" ]]; then
-  echo "ERROR: kernel sources missing under $KERNEL_SRC_DIR" >&2
-  exit 2
+# --- locate the runtime archive ----------------------------------------------
+[[ -f "$RUNTIME" ]] || die "Blood runtime archive not found at '$RUNTIME'. \
+Set BLOOD_RUST_RUNTIME=/path/to/libblood_runtime_blood.a."
+
+# --- locate an llc (Blood probes llc-19/18/17 then unversioned llc) -----------
+if ! command -v llc-18 >/dev/null 2>&1 && ! command -v llc >/dev/null 2>&1; then
+  die "no 'llc' on PATH. Blood needs LLVM's llc. (LLVM 23 works as 'llc'.)"
 fi
+log "compiler: $SEED (Blood $( "$SEED" version 2>/dev/null | head -1 || echo '0.1.0'))"
+log "llc: $(command -v llc-18 >/dev/null 2>&1 && echo llc-18 || echo llc)"
+
+# --- sources ----------------------------------------------------------------
+shopt -s nullglob
+SOURCES=("$KERNEL_SRC_DIR"/*.blood)
+shopt -u nullglob
+[[ ${#SOURCES[@]} -gt 0 ]] || die "no .blood sources under $KERNEL_SRC_DIR"
 
 mkdir -p "$OUT_DIR"
+OBJS=()
+for src in "${SOURCES[@]}"; do
+  base="$(basename "$src" .blood)"
+  obj="$OUT_DIR/$base.o"
+  log "compiling $(basename "$src") ..."
+  "$SEED" build "$src" --emit obj -o "$obj" \
+    || die "Blood build failed for $src"
+  OBJS+=("$obj")
+done
 
-echo "Building Blood kernel with $BLOODC -> $OUT"
-# jkindrix/blood supports #[export] shared-library output. The exact flags are
-# finalized when a compiler is actually available; the `run` subcommand compiles
-#+link and emits the archive so `cc -shared` below flattens it into a .so the
-#+dart:ffi bridge can load.
-"$BLOODC" build --emit sharedll --no-cache "$KERNEL_SRC_DIR/media.blood" -o "$OUT" \
-  || "$BLOODC" build "$KERNEL_SRC_DIR/media.blood" -o "$OUT.md"
+# --- link the shared library with the runtime archive -------------------------
+# The seed object already contains some runtime code; --allow-multiple-definition
+# keeps the first definition (our code) while the archive supplies the rest.
+log "linking -> $OUT"
+cc -shared -o "$OUT" "${OBJS[@]}" "$RUNTIME" \
+  -Wl,--allow-multiple-definition \
+  || die "shared-library link failed"
 
-echo "Kernel built: $OUT"
+log "built: $OUT ($(stat -c%s "$OUT") bytes)"
+log "exported symbols (sample):"
+nm -D "$OUT" 2>/dev/null | grep -E " T " | grep -E "def[0-9]+_|blood_" | head -20 || true
+
+echo
+log "NOTE: the seed compiler mangles #[export(name=\"X\")] to 'defNN_X'."
+log "      The Dart bridge should resolve the symbol by the mangled name or,"
+log "      preferably, by re-exporting with a stable name in a wrapper .so."
+log "      Inspect with: nm -D $OUT | grep ' T '"

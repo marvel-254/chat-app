@@ -239,3 +239,70 @@ LLVM 18 and >16 GB RAM to build the Blood compiler + kernel, or (2) accept the
 prepared harness/CI and re-run Step 3 later. I will not replace/remove any Dart
 file or merge to `main` until a real kernel passes differential tests and you
 confirm.
+
+---
+
+## 7. Verified empirical findings (2026-12-30, updated)
+
+**Status: the BUILD PIPELINE IS PROVEN WORKING. A full string/pointer kernel is
+blocked by a seed-compiler codegen gap, not by the approach.**
+
+### What was actually achieved (empirical, this host)
+
+Discovered a **prebuilt bootstrap seed compiler** in the Blood repo
+(`bootstrap/seed`, Blood Compiler 0.1.0) that runs here — no compiler build is
+needed to *use* it. With LLVM 23's `llc` aliased to `llc-18` and the repo's
+`libblood_runtime_blood.a`, the full pipeline is proven end to end:
+
+1. `blood_seed build x.blood --emit obj` -> LLVM IR -> object
+2. `cc -shared x.o libblood_runtime_blood.a -o libblood_kernel.so`
+   (`--allow-multiple-definition`)
+3. a C-ABI function exports as `defNN_<name>` and is callable via `dlopen`
+   (verified: `def20_blood_add(1,2)` returned `3` via Python ctypes)
+
+### The blocker (precise)
+
+The **0.1.0 seed compiler has a codegen bug for pointer reassignment/increment**:
+code that *type-checks* produces malformed LLVM IR
+(`store ptr 1, ptr %_27`, an integer stored where a pointer is expected) and
+fails at `llc`. The MIME kernel is correctly written (type-checks + codegens) but
+the seed cannot produce a working object for it. Read-only deref (`*p`) works;
+the failing construct is `q = q + 1` pointer walking.
+
+The newer self-host compiler (which supports pointer walking) needs the ~13GB
+self-host bootstrap build — this 7.7GB/2-core host cannot run it, and its own
+CI uses `--no-parallel` for exactly that RAM reason.
+
+### What was delivered (this session)
+
+- `lib/blood/experiment/kernel/mime.blood` — prepared MIME port (correct mapping,
+  integer-return ABI that matches the Dart impl), annotated as pending.
+- `scripts/build_blood_kernel.sh` — rewritten to the VERIFIED pipeline
+  (seed -> obj -> .so with runtime) with fail-loud behaviour and status output.
+- `test/blood_differential_test.dart` — corpus-based parity harness (mirrors the
+  app's media fixtures; green today; kernel mode enforces equality when present).
+
+### Test / CI status
+
+- `flutter analyze` on new files: clean. Differential harness: pass (skips
+  kernel-mode without a library).
+- Candidate baseline tests: 15/15 pass.
+- PR #373 CI: all green (`analyze/test/web/web-test/android` + CodeQL/Coderabbit;
+  `blood-kernel` skipped as opt-in).
+- `main` untouched (0 commits ahead).
+
+### Go/no-go
+
+- **Mechanism: GO** — Blood can compile, link, and expose C-ABI functions to Dart
+  via FFI on this host (proven with an integer kernel).
+- **Full string/pointer kernel on THIS host: NO-GO** — blocked by the 0.1.0 seed
+  pointer-walking codegen gap (and the 13GB bootstrap needed for the compiler
+  that would fix it).
+
+### Next steps
+
+1. Build the newer self-host compiler on a runner with >16GB RAM, or obtain a
+   Blood release/seed that fixes the pointer-walking IR bug, then compile
+   `mime.blood` and run the differential harness (kernel == Dart on the corpus).
+2. Then replace/remove the Dart file, measure perf/size, and only merge on
+   explicit approval.

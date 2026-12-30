@@ -1,0 +1,113 @@
+// Blood kernel: MIME-type code mapping for chat attachment filenames.
+//
+// STATUS (2026-12-30): PREPARED, NOT COMPILABLE with the available bootstrap
+// seed compiler. Reason: the intended implementation walks a raw pointer to
+// read the filename (p = p + 1 / pointer reassignment). The seed compiler
+// (Blood 0.1.0) type-checks that but FAILS AT LLVM (`llc`) — a codegen gap in
+// the seed for pointer reassignment/increment. The newer self-host compiler
+// that supports this needs the ~13GB self-host bootstrap build, which this
+// 7.7GB host cannot run.
+//
+// Consequently this kernel is the SPEC/port for Step 3 to compile on a capable
+// runner. It is NOT built, and no Dart file has been removed. See PLAN.md.
+//
+// DESIGN CONTRACT (matches lib/services/chat_mime_type.dart::chatMimeType):
+//   input:  NUL-terminated UTF-8 filename (C string)
+//   output: integer MIME code in [0, N); 0 == application/octet-stream.
+//   The Dart side owns the code->MIME string table (identical to the Dart
+//   impl), so there is no pointer-to-string crossing; the kernel returns an
+//   integer.
+//
+// MIME codes (match the Dart impl):
+//   1 image/jpeg (jpg,jpeg)  2 image/png      3 image/gif    4 image/webp
+//   5 image/heic             6 image/heif      7 video/mp4 (mp4,m4v)
+//   8 video/quicktime (mov)   9 video/webm    10 video/x-matroska (mkv)
+//  11 audio/mp4 (m4a,m4b)   12 audio/aac     13 audio/wav   14 audio/ogg
+//  15 audio/opus            16 audio/mpeg (mp3)  17 application/pdf
+//  18 application/msword (doc)  19 wordprocessingml.document (docx)
+//  20 application/vnd.ms-excel (xls)  21 spreadsheetml.sheet (xlsx)
+//  22 application/powerpoint (ppt)  23 presentationml.presentation (pptx)
+//  24 text/plain (txt)     25 text/csv      26 application/json  27 application/zip
+
+#[export(name = "blood_mime_code")]
+fn blood_mime_code(name: *const u8) -> i32 {
+    // Pointer walking to read the filename's last '.' and extension.
+    @unsafe {
+        let mut dot: usize = 0;
+        let mut len: usize = 0;
+        let mut p: *const u8 = name;
+        let mut guard: i32 = 0;
+        while *p != 0 && guard < 4096 {
+            if *p == 0x2e {
+                dot = len;
+            }
+            len = len + 1;
+            p = p + 1;
+            guard = guard + 1;
+        }
+        if dot == 0 || dot >= len {
+            return 0;
+        }
+        let ext_start: usize = dot;
+        let ext_len: usize = len - dot;
+        if ext_len == 3 {
+            if ci_eq(name, ext_start, 3, b"jpg") || ci_eq(name, ext_start, 3, b"jpeg") {
+                return 1;
+            }
+            if ci_eq(name, ext_start, 3, b"png") { return 2; }
+            if ci_eq(name, ext_start, 3, b"gif") { return 3; }
+            if ci_eq(name, ext_start, 3, b"wav") { return 13; }
+            if ci_eq(name, ext_start, 3, b"mp3") { return 16; }
+            if ci_eq(name, ext_start, 3, b"aac") { return 12; }
+            if ci_eq(name, ext_start, 3, b"ogg") { return 14; }
+        }
+        if ext_len == 4 {
+            if ci_eq(name, ext_start, 4, b"webp") { return 4; }
+            if ci_eq(name, ext_start, 4, b"webm") { return 9; }
+            if ci_eq(name, ext_start, 4, b"mov") { return 8; }
+            if ci_eq(name, ext_start, 4, b"pdf") { return 17; }
+            if ci_eq(name, ext_start, 4, b"doc") { return 18; }
+            if ci_eq(name, ext_start, 4, b"xls") { return 20; }
+            if ci_eq(name, ext_start, 4, b"ppt") { return 22; }
+            if ci_eq(name, ext_start, 4, b"json") { return 26; }
+            if ci_eq(name, ext_start, 4, b"zip") { return 27; }
+            if ci_eq(name, ext_start, 4, b"m4a") || ci_eq(name, ext_start, 4, b"m4b") {
+                return 11;
+            }
+            if ci_eq(name, ext_start, 4, b"mp4") { return 7; }
+        }
+        if ext_len == 5 {
+            if ci_eq(name, ext_start, 5, b"heic") { return 5; }
+            if ci_eq(name, ext_start, 5, b"heif") { return 6; }
+        }
+        0
+    }
+}
+
+// Case-insensitive compare of name[at .. at+len) against a string literal.
+fn ci_eq(name: *const u8, at: usize, len: usize, lit: &[u8]) -> bool {
+    if lit.len() != len {
+        return false;
+    }
+    @unsafe {
+        let mut q: *const u8 = name;
+        let mut k: usize = 0;
+        while k < at {
+            q = q + 1;
+            k = k + 1;
+        }
+        let mut j: usize = 0;
+        while j < len {
+            let b = *q;
+            let lo = if b >= 65 && b <= 90 { b + 32 } else { b };
+            if lo != lit[j] {
+                return false;
+            }
+            q = q + 1;
+            j = j + 1;
+        }
+        true
+    }
+}
+
+fn main() -> i32 { 0 }
