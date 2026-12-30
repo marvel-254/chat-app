@@ -8,7 +8,9 @@ import 'package:video_player/video_player.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../models/profile.dart';
+import '../services/private_media_cache.dart';
 import '../services/status_feed.dart';
+import '../services/status_media_meta.dart';
 import '../services/supabase.dart';
 import '../services/status_reactions.dart';
 import '../ui/errors.dart';
@@ -39,7 +41,13 @@ class StatusViewerScreen extends StatefulWidget {
   final String? Function() currentUserId;
   final Future<String?> Function(String? mediaPath) statusMediaUrl;
 
-  static String? _currentUserId() => Supa.currentUser?.id;
+  static String? _currentUserId() {
+    try {
+      return Supa.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   State<StatusViewerScreen> createState() => _StatusViewerScreenState();
@@ -497,6 +505,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                               post: post,
                               statusMediaUrl: widget.statusMediaUrl,
                               imageDescription: post.imageDescription,
+                              cacheAccountId: widget.currentUserId(),
                             ),
                           ),
                           SafeArea(
@@ -787,10 +796,12 @@ class _Backdrop extends StatefulWidget {
     required this.post,
     required this.statusMediaUrl,
     this.imageDescription,
+    this.cacheAccountId,
   });
   final StatusPost post;
   final Future<String?> Function(String? mediaPath) statusMediaUrl;
   final String? imageDescription;
+  final String? cacheAccountId;
 
   @override
   State<_Backdrop> createState() => _BackdropState();
@@ -812,7 +823,8 @@ class _BackdropState extends State<_Backdrop> {
   void didUpdateWidget(covariant _Backdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.post.id != widget.post.id ||
-        oldWidget.post.mediaPath != widget.post.mediaPath) {
+        oldWidget.post.mediaPath != widget.post.mediaPath ||
+        oldWidget.cacheAccountId != widget.cacheAccountId) {
       _mediaUrl = null;
       _mediaError = null;
       unawaited(_resolve());
@@ -930,7 +942,7 @@ class _BackdropState extends State<_Backdrop> {
   }
 
   Widget _buildMedia(StatusPost post, String? media, List<Color> colors) {
-    final type = post.mediaType ?? 'image';
+    final type = statusMediaKind(post.mediaType);
     if (media == null) {
       if (_resolving) return _wash(post, colors);
       final mediaError = _mediaError;
@@ -977,6 +989,12 @@ class _BackdropState extends State<_Backdrop> {
                           key: ValueKey('status-image-${post.id}-$_generation'),
                           url: resolvedMedia,
                           fit: BoxFit.cover,
+                          cacheKey: privateMediaCacheKey(
+                            accountId: widget.cacheAccountId,
+                            bucket: 'status-media',
+                            objectPath: post.mediaPath ?? '',
+                            variant: 'full',
+                          ),
                           placeholder: IgnorePointer(
                             child: ColoredBox(
                               color: Theme.of(context)

@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart' as path;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/post.dart';
+import 'media_format.dart';
 import 'supabase.dart';
 
 /// BRO Posts data service.
@@ -83,6 +83,7 @@ abstract final class PostsApi {
   static int _mediaUrlCacheGeneration = 0;
 
   static const int _mediaUrlTtlSeconds = 3600;
+  static const int _mediaUrlRefreshMarginSeconds = 300;
   static const int _failedMediaUrlTtlSeconds = 60;
 
   /// Feed thumbnails use Supabase Storage image transformation (resized and
@@ -123,7 +124,7 @@ abstract final class PostsApi {
     ensureCacheUser(user);
     final generation = _mediaUrlCacheGeneration;
     return Future.wait(media.map((m) async {
-      final key = '${thumbnail ? 'thumb' : 'full'}:${m.path}';
+      final key = '$user|${thumbnail ? 'thumb' : 'full'}:${m.path}';
       final cached = _mediaUrlCache[key];
       if (cached != null &&
           generation == _mediaUrlCacheGeneration &&
@@ -132,10 +133,9 @@ abstract final class PostsApi {
         return cached.url;
       }
 
-      // Include the identity in the pending key as well as checking the
-      // generation below; an old account's request can never populate the new
-      // account's cache.
-      final pendingKey = '$user|$key';
+      // The key already includes identity; generation checks below also prevent
+      // an old account's request from populating the new account's cache.
+      final pendingKey = key;
       final existing = _pendingMediaUrls[pendingKey];
       if (existing != null) {
         final url = await existing;
@@ -156,7 +156,7 @@ abstract final class PostsApi {
               DateTime.now().add(Duration(
                 seconds: url == null
                     ? _failedMediaUrlTtlSeconds
-                    : _mediaUrlTtlSeconds,
+                    : _mediaUrlTtlSeconds - _mediaUrlRefreshMarginSeconds,
               )),
             );
           }
@@ -187,6 +187,9 @@ abstract final class PostsApi {
     }));
   }
 
+  /// Current account namespace for private-media caches; null when signed out.
+  static String? get currentUserId => _currentUserId();
+
   static String? _currentUserId() {
     try {
       return Supa.currentUser?.id;
@@ -214,21 +217,22 @@ abstract final class PostsApi {
     }
     final me = _currentUserId();
     if (me == null) throw StateError('Not authenticated');
-    final extension = path.extension(filename).toLowerCase();
-    final contentType = switch (extension) {
-      '.jpg' || '.jpeg' => 'image/jpeg',
-      '.png' => 'image/png',
-      '.webp' => 'image/webp',
-      _ => throw ArgumentError('Choose a JPEG, PNG, or WebP photo.'),
-    };
-    final objectPath = '$me/${const Uuid().v4()}$extension';
+    // [filename] remains in the public signature for existing callers, but the
+    // bytes are authoritative for both the object extension and stored MIME.
+    final format = detectMediaFormat(bytes);
+    if (format.kind != 'image' ||
+        !const {'image/jpeg', 'image/png', 'image/webp'}.contains(
+            format.contentType)) {
+      throw ArgumentError('Choose a JPEG, PNG, or WebP photo.');
+    }
+    final objectPath = '$me/${const Uuid().v4()}${format.extension}';
     await _client.storage.from('post-media').uploadBinary(
           objectPath,
           bytes,
           fileOptions: FileOptions(
             upsert: false,
             cacheControl: '3600',
-            contentType: contentType,
+            contentType: format.contentType,
           ),
           retryController: retryController,
         );

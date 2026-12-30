@@ -33,6 +33,7 @@ jobs:
       - run: node supabase/tests/bro_posts_upgrade.mjs
       - run: node supabase/tests/chat_storage_authorization.mjs
       - run: node supabase/tests/statuses_contract_fixes.mjs
+      - run: node supabase/tests/storage_profile_media_rls.mjs
       - run: node --test supabase/tests/web_boot.test.mjs supabase/tests/web_push_worker.test.mjs supabase/tests/web_service_worker.test.mjs
       - run: node --test cloudflare/storage/src/index.test.mjs cloudflare/storage/src/cache.test.mjs
       - run: deno check supabase/functions/*/index.ts

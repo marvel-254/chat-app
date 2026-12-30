@@ -10,6 +10,14 @@ void main() {
         'status-12.webm');
   });
 
+  test('status media kind accepts discriminators and legacy MIME values', () {
+    expect(statusMediaKind(null), 'image');
+    expect(statusMediaKind('image'), 'image');
+    expect(statusMediaKind('video'), 'video');
+    expect(statusMediaKind('video/mp4'), 'video');
+    expect(statusMediaKind('audio/webm;codecs=opus'), 'audio');
+  });
+
   group('StatusMediaPlan.forFilename', () {
     test('photos map to image MIME types with a 5 MB cap', () {
       for (final name in ['a.png', 'a.webp', 'a.gif', 'a.jpg', 'a.jpeg']) {

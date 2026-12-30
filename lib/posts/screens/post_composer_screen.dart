@@ -11,6 +11,7 @@ import '../../services/connection_monitor.dart';
 import '../../services/posts.dart';
 import '../../services/posts_draft.dart';
 import '../../services/link_preview_service.dart';
+import '../../services/private_media_cache.dart';
 import '../../services/supabase.dart';
 import '../../ui/errors.dart';
 import '../../widgets/cached_image.dart';
@@ -515,6 +516,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                     _ExistingMediaPreview(
                       media: edit.media,
                       displayUrls: _editUrls,
+                      cacheAccountId: _meId(),
                     ),
                     const SizedBox(height: 12),
                   ] else if (_images.isNotEmpty) ...[
@@ -677,10 +679,12 @@ class _ExistingMediaPreview extends StatelessWidget {
   const _ExistingMediaPreview({
     required this.media,
     required this.displayUrls,
+    required this.cacheAccountId,
   });
 
   final List<PostMedia> media;
   final List<String?> displayUrls;
+  final String? cacheAccountId;
 
   @override
   Widget build(BuildContext context) {
@@ -706,6 +710,12 @@ class _ExistingMediaPreview extends StatelessWidget {
                       height: 120,
                       fit: BoxFit.cover,
                       maxWidthDiskCache: 360,
+                      cacheKey: privateMediaCacheKey(
+                        accountId: cacheAccountId,
+                        bucket: 'post-media',
+                        objectPath: media[i].path,
+                        variant: 'thumb',
+                      ),
                     ),
             ),
           );
