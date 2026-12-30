@@ -628,8 +628,7 @@ abstract final class PostsApi {
       final maps = (rows as List)
           .map((raw) => Map<String, dynamic>.from(raw as Map))
           .toList();
-      final enriched =
-          await _attachProfileConfigs(maps, userKey: 'user_id', configKey: 'avatar_config');
+      final enriched = await _attachCommentProfiles(maps);
       return enriched.map(PostReactionEntry.fromJson).toList();
     }
   }

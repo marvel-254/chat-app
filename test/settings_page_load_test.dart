@@ -170,6 +170,31 @@ void main() {
 
     expect(saved?['default_message_expiry'], '0 seconds');
     expect(saved?['auto_lock_timer'], '0 seconds');
+    final cleared = saved!;
+
+    final reloadedProfile = Profile.fromJson({
+      'id': 'user-1',
+      'username': 'testuser',
+      'created_at': '2026-01-01T00:00:00.000Z',
+      'updated_at': '2026-01-01T00:00:00.000Z',
+      'default_message_expiry': cleared['default_message_expiry'],
+      'auto_lock_timer': cleared['auto_lock_timer'],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChatsSettingsScreen(loadProfile: () async => reloadedProfile),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final reopenedTimers = tester
+        .widgetList<DropdownButtonFormField<Duration?>>(
+          find.byType(DropdownButtonFormField<Duration?>),
+        )
+        .toList();
+    expect(reopenedTimers, hasLength(2));
+    expect(reopenedTimers[0].initialValue, isNull);
+    expect(reopenedTimers[1].initialValue, isNull);
     expect(tester.takeException(), isNull);
   });
 

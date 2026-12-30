@@ -735,7 +735,14 @@ class Supa {
         'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
         'p_search': sanitizeSearchTerm(search ?? ''),
       });
-      return Ok((rows as List).cast<Map<String, dynamic>>());
+      final maps = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      return Ok(await attachVisibleAvatarConfigs(
+        maps,
+        userKey: 'requester_id',
+        configKey: 'avatar_config',
+      ));
     } catch (e) {
       _logUnexpected('getIncomingFollowRequests', e);
       return Err(e);
@@ -755,10 +762,55 @@ class Supa {
         'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
         'p_search': sanitizeSearchTerm(search ?? ''),
       });
-      return Ok((rows as List).cast<Map<String, dynamic>>());
+      final maps = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      return Ok(await attachVisibleAvatarConfigs(
+        maps,
+        userKey: 'target_id',
+        configKey: 'avatar_config',
+      ));
     } catch (e) {
       _logUnexpected('getOutgoingFollowRequests', e);
       return Err(e);
+    }
+  }
+
+  /// Attach only avatar configuration exposed by the privacy-aware profile
+  /// view. The lookup is optional decoration: profile reads must not make an
+  /// otherwise usable list unavailable during a rolling deploy.
+  static Future<List<Map<String, dynamic>>> attachVisibleAvatarConfigs(
+    List<Map<String, dynamic>> rows, {
+    required String userKey,
+    required String configKey,
+  }) async {
+    if (rows.isEmpty) return rows;
+    final ids = rows
+        .map((row) => row[userKey])
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return rows;
+    try {
+      final profileRows = await client
+          .from('visible_profiles')
+          .select('id,avatar_config')
+          .filter('id', 'in', ids);
+      final configs = <String, dynamic>{};
+      for (final raw in profileRows) {
+        final profile = Map<String, dynamic>.from(raw as Map);
+        configs[profile['id'] as String] = profile['avatar_config'];
+      }
+      return [
+        for (final row in rows)
+          if (row[userKey] is String && configs.containsKey(row[userKey]))
+            {...row, configKey: configs[row[userKey]]}
+          else
+            row,
+      ];
+    } catch (_) {
+      return rows;
     }
   }
 

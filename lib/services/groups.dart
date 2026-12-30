@@ -9,6 +9,7 @@ import '../models/group.dart';
 import '../models/group_pulse_models.dart';
 import 'avatar_upload.dart';
 import 'group_realtime.dart';
+import 'supabase.dart';
 
 class Groups {
   static final client = Supabase.instance.client;
@@ -134,9 +135,15 @@ class Groups {
     final result =
         await client.rpc('get_group_members', params: {'p_group_id': groupId});
     if (result is List) {
-      return result
-          .map((row) => ChatGroupMember.fromJson(row as Map<String, dynamic>))
+      final rows = result
+          .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
+      final enriched = await Supa.attachVisibleAvatarConfigs(
+        rows,
+        userKey: 'user_id',
+        configKey: 'avatar_config',
+      );
+      return enriched.map(ChatGroupMember.fromJson).toList();
     }
     return [];
   }

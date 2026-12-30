@@ -1,4 +1,5 @@
 import 'package:bro_chat/models/avatar_config.dart';
+import 'package:bro_chat/models/group.dart';
 import 'package:bro_chat/models/post.dart';
 import 'package:bro_chat/models/profile.dart';
 import 'package:bro_chat/screens/chat/widgets/avatar.dart';
@@ -76,6 +77,20 @@ void main() {
     expect(post.author.avatarConfig, _digital);
     expect(comment.avatarConfig, _digital);
     expect(reaction.avatarConfig, _digital);
+  });
+
+  test('group member retains its optional digital config', () {
+    final member = ChatGroupMember.fromJson({
+      'user_id': 'u2',
+      'display_name': 'Bob',
+      'username': 'bob',
+      'avatar_url': 'https://example.invalid/bob.png',
+      'avatar_config': _configJson(),
+      'joined_at': '2026-01-01T00:00:00.000Z',
+      'role': 'member',
+    });
+
+    expect(member.avatarConfig, _digital);
   });
 
   testWidgets('enabled digital avatar keeps precedence over a photo',

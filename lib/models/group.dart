@@ -1,3 +1,5 @@
+import 'avatar_config.dart';
+
 /// A private, invite-only group. Each group owns one conversation.
 class ChatGroup {
   const ChatGroup({
@@ -90,6 +92,7 @@ class ChatGroupMember {
     required this.displayName,
     required this.username,
     this.avatarUrl,
+    this.avatarConfig,
     required this.joinedAt,
     required this.role,
   });
@@ -98,6 +101,7 @@ class ChatGroupMember {
   final String displayName;
   final String username;
   final String? avatarUrl;
+  final AvatarConfig? avatarConfig;
   final DateTime joinedAt;
   final String role;
 
@@ -110,6 +114,9 @@ class ChatGroupMember {
         displayName: json['display_name'] as String? ?? 'Member',
         username: json['username'] as String? ?? '',
         avatarUrl: json['avatar_url'] as String?,
+        avatarConfig: json['avatar_config'] == null
+            ? null
+            : AvatarConfig.fromStorage(json['avatar_config']),
         joinedAt: _date(json['joined_at']),
         role: json['role'] as String? ?? 'member',
       );
