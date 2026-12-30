@@ -12,15 +12,24 @@ import '../../widgets/responsive_app_shell.dart';
 import '../../ui/states.dart';
 import '../../widgets/cached_image.dart';
 
+typedef ChatSettingsSave = Future<void> Function({
+  Duration? defaultMessageExpiry,
+  Duration? autoLockTimer,
+  required bool clearDefaultMessageExpiry,
+  required bool clearAutoLockTimer,
+});
+
 class ChatsSettingsScreen extends StatefulWidget {
   const ChatsSettingsScreen({
     super.key,
     this.loadProfile,
     this.loadChatBackgroundUrl,
+    this.saveProfile,
   });
 
   final Future<Profile?> Function()? loadProfile;
   final Future<String> Function(String objectPath)? loadChatBackgroundUrl;
+  final ChatSettingsSave? saveProfile;
 
   @override
   State<ChatsSettingsScreen> createState() => _ChatsSettingsScreenState();
@@ -34,6 +43,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
   String? _chatBackgroundImagePath;
   String? _chatBackgroundImageUrl;
   Duration? _defaultMessageExpiry;
+  Duration? _autoLockTimer;
   bool _saving = false;
   bool _backgroundDirty = false;
   bool _backgroundBusy = false;
@@ -45,14 +55,34 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
   /// durations. DropdownButtonFormField requires the initial value to be one
   /// of its items; otherwise an old saved interval can prevent this page from
   /// building at all.
-  List<DropdownMenuItem<Duration?>> get _messageExpiryItems {
-    final options = <(Duration?, String)>[
-      (null, 'Off'),
-      (Duration(hours: 24), '24 hours'),
-      (Duration(days: 7), '7 days'),
-      (Duration(days: 30), '30 days'),
-    ];
-    final current = _defaultMessageExpiry;
+  List<DropdownMenuItem<Duration?>> get _messageExpiryItems => _timerItems(
+        <(Duration?, String)>[
+          (null, 'Off'),
+          (Duration(hours: 24), '24 hours'),
+          (Duration(days: 7), '7 days'),
+          (Duration(days: 30), '30 days'),
+        ],
+        _defaultMessageExpiry,
+      );
+
+  List<DropdownMenuItem<Duration?>> get _autoLockItems => _timerItems(
+        <(Duration?, String)>[
+          (null, 'Off'),
+          (Duration(minutes: 1), '1 minute'),
+          (Duration(minutes: 5), '5 minutes'),
+          (Duration(minutes: 15), '15 minutes'),
+          (Duration(minutes: 30), '30 minutes'),
+          (Duration(hours: 1), '1 hour'),
+        ],
+        _autoLockTimer,
+      );
+
+  List<DropdownMenuItem<Duration?>> _timerItems(
+    List<(Duration?, String)> options,
+    Duration? current,
+  ) {
+    // Keep a saved non-preset value visible instead of making the dropdown
+    // invalid when an older account has a custom interval.
     if (current != null && !options.any((option) => option.$1 == current)) {
       options.add((current, _formatMessageExpiry(current)));
     }
@@ -118,6 +148,7 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
         _chatBackgroundImagePath = imagePath;
         _chatBackgroundImageUrl = null;
         _defaultMessageExpiry = profile?.defaultMessageExpiry;
+        _autoLockTimer = profile?.autoLockTimer;
         _backgroundDirty = false;
         _backgroundBusy = false;
         _profileLoaded = true;
@@ -245,10 +276,25 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
       _error = null;
     });
     try {
-      await Supa.updateProfileDetails(
-        defaultMessageExpiry: _defaultMessageExpiry,
-        clearDefaultMessageExpiry: _defaultMessageExpiry == null,
-      );
+      final defaultMessageExpiry = _defaultMessageExpiry;
+      final autoLockTimer = _autoLockTimer;
+      final clearDefaultMessageExpiry = defaultMessageExpiry == null;
+      final clearAutoLockTimer = autoLockTimer == null;
+      if (widget.saveProfile == null) {
+        await Supa.updateProfileDetails(
+          defaultMessageExpiry: defaultMessageExpiry,
+          autoLockTimer: autoLockTimer,
+          clearDefaultMessageExpiry: clearDefaultMessageExpiry,
+          clearAutoLockTimer: clearAutoLockTimer,
+        );
+      } else {
+        await widget.saveProfile!(
+          defaultMessageExpiry: defaultMessageExpiry,
+          autoLockTimer: autoLockTimer,
+          clearDefaultMessageExpiry: clearDefaultMessageExpiry,
+          clearAutoLockTimer: clearAutoLockTimer,
+        );
+      }
       // Background choices are persisted when selected. Only write the
       // background again when that explicit selection needs a retry; saving
       // an unrelated timer must not overwrite a newer value from another device.
@@ -330,10 +376,29 @@ class _ChatsSettingsScreenState extends State<ChatsSettingsScreen> {
                               labelText: 'Default message timer',
                             ),
                             items: _messageExpiryItems,
-                            onChanged: _saving
+                            onChanged: _saving || _backgroundBusy
                                 ? null
                                 : (value) => setState(
                                     () => _defaultMessageExpiry = value),
+                          ),
+                          const SizedBox(height: 24),
+                          Text('Conversation auto-lock',
+                              style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<Duration?>(
+                            initialValue: _autoLockTimer,
+                            decoration: const InputDecoration(
+                              labelText: 'Auto-lock conversations',
+                            ),
+                            items: _autoLockItems,
+                            onChanged: _saving || _backgroundBusy
+                                ? null
+                                : (value) => setState(
+                                    () => _autoLockTimer = value),
                           ),
                           const SizedBox(height: 24),
                           Text('Chat background',
