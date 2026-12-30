@@ -1702,7 +1702,7 @@ class Supa {
       final profileRows = await client
           .from('visible_profiles')
           .select('id,avatar_config')
-          .in_('id', peerIds);
+          .filter('id', 'in', peerIds);
       final configs = <String, dynamic>{};
       for (final raw in profileRows) {
         final profile = Map<String, dynamic>.from(raw as Map);

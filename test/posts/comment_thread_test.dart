@@ -115,6 +115,7 @@ void main() {
         body: CommentsSheet(
           postId: 'p1',
           currentUserId: 'u1',
+          initialCount: 0,
           loadPage: (_, {limit = 30, before, beforeId}) async =>
               PostCommentsPage(comments: const [], hasMore: false),
           submitCommentWithClientId: ({
@@ -154,6 +155,7 @@ void main() {
         body: CommentsSheet(
           postId: 'p1',
           currentUserId: 'u1',
+          initialCount: 0,
           loadPage: (_, {limit = 30, before, beforeId}) async =>
               PostCommentsPage(comments: const [], hasMore: false),
           submitCommentWithClientId: ({

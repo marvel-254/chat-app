@@ -558,7 +558,7 @@ abstract final class PostsApi {
       final profileRows = await _client
           .from('visible_profiles')
           .select('id,avatar_config')
-          .in_('id', ids);
+          .filter('id', 'in', ids);
       final configs = <String, dynamic>{};
       for (final raw in profileRows) {
         final profile = Map<String, dynamic>.from(raw as Map);
@@ -761,7 +761,7 @@ abstract final class PostsApi {
       final profileRows = await _client
           .from('visible_profiles')
           .select('id,username,display_name,avatar_url,avatar_config')
-          .in_('id', ids);
+          .filter('id', 'in', ids);
       final profiles = <String, Map<String, dynamic>>{};
       for (final raw in profileRows) {
         final profile = Map<String, dynamic>.from(raw as Map);
