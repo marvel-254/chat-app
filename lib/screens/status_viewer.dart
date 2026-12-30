@@ -556,6 +556,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                                   leading: Avatar(
                                     name: post.userInitial,
                                     url: post.userAvatarUrl,
+                                    digitalConfig: post.userAvatarConfig,
                                     size: 40,
                                   ),
                                   title: Text(post.userLabel,

@@ -275,6 +275,7 @@ class _SuggestionList extends StatelessWidget {
                 name: s.displayName ?? s.username,
                 size: 40,
                 url: s.avatarUrl,
+                digitalConfig: s.avatarConfig,
               ),
             ),
             onTap: () => onOpenProfile(s.userId),

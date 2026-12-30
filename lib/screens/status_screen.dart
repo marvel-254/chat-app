@@ -5,6 +5,7 @@ import '../navigation/app_destinations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/profile.dart';
+import '../models/avatar_config.dart';
 import '../services/status_feed.dart';
 import '../services/supabase.dart';
 import '../ui/errors.dart';
@@ -234,6 +235,7 @@ class _MyStatusTile extends StatelessWidget {
         child: _MiniAvatar(
           name: post?.userInitial ?? 'Me',
           url: post?.userAvatarUrl,
+          digitalConfig: post?.userAvatarConfig,
           size: 52,
         ),
       ),
@@ -291,6 +293,7 @@ class _PeerStatusTile extends StatelessWidget {
         child: _MiniAvatar(
           name: post.userInitial,
           url: post.userAvatarUrl,
+          digitalConfig: post.userAvatarConfig,
           size: 52,
         ),
       ),
@@ -309,15 +312,18 @@ class _PeerStatusTile extends StatelessWidget {
 }
 
 class _MiniAvatar extends StatelessWidget {
-  const _MiniAvatar({required this.name, this.url, required this.size});
+  const _MiniAvatar(
+      {required this.name, this.url, this.digitalConfig, required this.size});
   final String name;
   final String? url;
+  final AvatarConfig? digitalConfig;
   final double size;
 
   @override
   Widget build(BuildContext context) => Avatar(
         name: name,
         url: url,
+        digitalConfig: digitalConfig,
         size: size,
       );
 }

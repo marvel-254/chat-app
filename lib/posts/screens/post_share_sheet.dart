@@ -236,6 +236,7 @@ class _PostShareSheetState extends State<PostShareSheet> {
                           name: label,
                           size: 42,
                           url: conv.peerAvatarUrl,
+                          digitalConfig: conv.peerAvatarConfig,
                         ),
                         title: Text(
                           label,

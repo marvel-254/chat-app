@@ -781,67 +781,72 @@ class _ImageGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showAdd = !posting && images.length < PostsApi.maxImagesPerPost;
-    return ReorderableListView.builder(
-      scrollDirection: Axis.horizontal,
-      buildDefaultDragHandles: false,
-      onReorderItem: (oldI, newI) => onMove(oldI, newI > oldI ? newI - 1 : newI),
-      padding: const EdgeInsets.only(bottom: 8),
-      itemCount: images.length + (showAdd ? 1 : 0),
-      itemBuilder: (context, i) {
-        if (i == images.length) return _AddTile(onTap: onAdd);
-        final img = images[i];
-        return ReorderableDragStartListener(
-          index: i,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.memory(
-                    img.bytes,
-                    width: 96,
-                    height: 96,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                if (!posting) ...[
-                  Positioned(
-                    top: 4,
-                    left: 4,
-                    child: IconButton(
-                      tooltip: 'Crop photo',
-                      icon: const Icon(Icons.crop, size: 15),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black54,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.all(2),
-                        minimumSize: const Size(28, 28),
-                      ),
-                      onPressed: () => onCrop(i),
+    return SizedBox(
+      height: 112,
+      child: ReorderableListView.builder(
+        scrollDirection: Axis.horizontal,
+        buildDefaultDragHandles: false,
+        onReorderItem: (oldI, newI) =>
+            onMove(oldI, newI > oldI ? newI - 1 : newI),
+        padding: const EdgeInsets.only(bottom: 8),
+        itemCount: images.length + (showAdd ? 1 : 0),
+        itemBuilder: (context, i) {
+          if (i == images.length) return _AddTile(onTap: onAdd);
+          final img = images[i];
+          return ReorderableDragStartListener(
+            key: ValueKey('draft-image-$i'),
+            index: i,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.memory(
+                      img.bytes,
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.cover,
                     ),
                   ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: IconButton(
-                      tooltip: 'Remove',
-                      icon: const Icon(Icons.close, size: 16),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black54,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.all(2),
-                        minimumSize: const Size(28, 28),
+                  if (!posting) ...[
+                    Positioned(
+                      top: 4,
+                      left: 4,
+                      child: IconButton(
+                        tooltip: 'Crop photo',
+                        icon: const Icon(Icons.crop, size: 15),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.all(2),
+                          minimumSize: const Size(28, 28),
+                        ),
+                        onPressed: () => onCrop(i),
                       ),
-                      onPressed: () => onRemove(i),
                     ),
-                  ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: IconButton(
+                        tooltip: 'Remove',
+                        icon: const Icon(Icons.close, size: 16),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.all(2),
+                          minimumSize: const Size(28, 28),
+                        ),
+                        onPressed: () => onRemove(i),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

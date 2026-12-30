@@ -48,9 +48,10 @@ try {
     grant all on storage.objects, storage.buckets to authenticated;
 
     create table public.profiles(id uuid primary key references auth.users(id),
-      username text, display_name text, avatar_url text);
+      username text, display_name text, avatar_url text, avatar_config jsonb);
     create view public.visible_profiles as
-      select id, username, display_name, avatar_url from public.profiles;
+      select id, username, display_name, avatar_url, avatar_config
+      from public.profiles;
     create table public.user_follows(
       follower_id uuid references auth.users(id),
       followed_id uuid references auth.users(id),
@@ -85,10 +86,10 @@ try {
       created_at timestamptz not null default now()
     );
     insert into auth.users(id) values ('${alice}'), ('${bob}'), ('${carol}');
-    insert into public.profiles(id, username, display_name) values
-      ('${alice}', 'alice', 'Alice'),
-      ('${bob}', 'bob', 'Bob'),
-      ('${carol}', 'carol', 'Carol');
+    insert into public.profiles(id, username, display_name, avatar_config) values
+      ('${alice}', 'alice', 'Alice', null),
+      ('${bob}', 'bob', 'Bob', '{"enabled":true,"preset":"cat"}'::jsonb),
+      ('${carol}', 'carol', 'Carol', null);
     grant all on all tables in schema public to authenticated;
     grant usage, create on schema public to authenticated;
   `);
@@ -100,6 +101,8 @@ try {
   await run(`grant all on all tables in schema public to authenticated;`);
   await run(read('../migrations/20270129000001_posts_contract_hardening.sql'));
   await run(read('../migrations/20270129000001_posts_contract_hardening.sql'));
+  await run(read('../migrations/20270201000000_post_comment_profile_rpc.sql'));
+  await run(read('../migrations/20270201000000_post_comment_profile_rpc.sql'));
 
   // Seed a public post owned by Alice with one image.
   await as(alice);
@@ -259,6 +262,61 @@ try {
   assert.equal(
     (await rows(`select * from public.get_trending_posts('${bob}', 6)`)).length,
     1,
+  );
+
+  // Profile enrichment is explicit, not a PostgREST relationship embed. The
+  // single-comment and reaction RPCs return the same author data as the list.
+  const singleComment = await rows(
+    `select * from public.get_post_comment('${commentA}', '${bob}')`,
+  );
+  assert.equal(singleComment.length, 1);
+  assert.equal(singleComment[0].author_username, 'bob');
+  assert.equal(singleComment[0].author_avatar_config.enabled, true);
+  assert.equal(singleComment[0].author_avatar_config.preset, 'cat');
+  assert.equal(singleComment[0].my_reaction, '👏');
+  assert.equal(
+    (await rows(
+      `select * from public.get_post_comment('${commentA}', '${alice}')`,
+    )).length,
+    0,
+    'a viewer cannot borrow another user identity',
+  );
+  const reactionRows = await rows(
+    `select * from public.get_post_reactions('${postA}', '${bob}')`,
+  );
+  assert.equal(reactionRows.length, 1);
+  assert.equal(reactionRows[0].username, 'bob');
+  assert.equal(reactionRows[0].avatar_config.enabled, true);
+  assert.equal(reactionRows[0].emoji, '❤️');
+
+  // A lost response followed by a retry returns the original row. The operation
+  // id is scoped to the exact content/parent operation and cannot be reused for
+  // a different comment.
+  const operationId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const firstRetry = await rows(`
+    select * from public.add_post_comment(
+      '${postA}', 'Retry safe', null, '${operationId}'
+    )
+  `);
+  const secondRetry = await rows(`
+    select * from public.add_post_comment(
+      '${postA}', 'Retry safe', null, '${operationId}'
+    )
+  `);
+  assert.equal(firstRetry[0].id, secondRetry[0].id);
+  assert.equal(
+    (await rows(
+      `select id from public.post_comments where id = '${operationId}'`,
+    )).length,
+    1,
+  );
+  await assert.rejects(
+    () => run(`
+      select public.add_post_comment(
+        '${postA}', 'Different content', null, '${operationId}'
+      )
+    `),
+    /operation id was already used/,
   );
 
   // Merge-duplicates save upsert is supported by the new UPDATE policy.

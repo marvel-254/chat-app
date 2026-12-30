@@ -443,9 +443,11 @@ abstract final class PostsApi {
         'p_mode': mode,
       });
     }
-    final rows = (res as List? ?? []);
-    final posts = rows
-        .map((r) => BroPost.fromJson(Map<String, dynamic>.from(r as Map)))
+    final rows = (res as List? ?? [])
+        .map((r) => Map<String, dynamic>.from(r as Map))
+        .toList();
+    final posts = (await _attachPostAuthorConfigs(rows))
+        .map(BroPost.fromJson)
         .toList();
     return PostsPage(
       posts: posts,
@@ -461,7 +463,9 @@ abstract final class PostsApi {
       final res = await _client
           .rpc('get_post', params: {'p_post_id': postId, 'p_viewer': viewer});
       if (res is! List || res.isEmpty) return null;
-      return BroPost.fromJson(Map<String, dynamic>.from(res.first as Map));
+      final row = Map<String, dynamic>.from(res.first as Map);
+      final enriched = await _attachPostAuthorConfigs([row]);
+      return BroPost.fromJson(enriched.single);
     } on PostgrestException catch (e) {
       if (e.code == 'PGRST116' || e.code == 'PGRST204') return null;
       rethrow;
@@ -492,9 +496,11 @@ abstract final class PostsApi {
         'p_before': before?.toUtc().toIso8601String(),
       });
     }
-    final rows = (res as List? ?? []);
-    final posts = rows
-        .map((r) => BroPost.fromJson(Map<String, dynamic>.from(r as Map)))
+    final rows = (res as List? ?? [])
+        .map((r) => Map<String, dynamic>.from(r as Map))
+        .toList();
+    final posts = (await _attachPostAuthorConfigs(rows))
+        .map(BroPost.fromJson)
         .toList();
     return PostsPage(
       posts: posts,
@@ -512,12 +518,63 @@ abstract final class PostsApi {
         'p_viewer': viewer,
         'p_limit': limit,
       });
-      return (res as List? ?? [])
-          .map((r) => BroPost.fromJson(Map<String, dynamic>.from(r as Map)))
+      final rows = (res as List? ?? [])
+          .map((r) => Map<String, dynamic>.from(r as Map))
+          .toList();
+      return (await _attachPostAuthorConfigs(rows))
+          .map(BroPost.fromJson)
           .toList();
     } catch (e) {
       debugPrint('fetchTrending failed: $e');
       return const <BroPost>[];
+    }
+  }
+
+  /// Add an optional digital-avatar config to rows that already carry a
+  /// denormalized author snapshot. The query uses visible_profiles so the
+  /// existing photo/digital privacy masking remains authoritative.
+  static Future<List<Map<String, dynamic>>> _attachPostAuthorConfigs(
+    List<Map<String, dynamic>> rows,
+  ) =>
+      _attachProfileConfigs(
+        rows,
+        userKey: 'user_id',
+        configKey: 'author_avatar_config',
+      );
+
+  static Future<List<Map<String, dynamic>>> _attachProfileConfigs(
+    List<Map<String, dynamic>> rows, {
+    required String userKey,
+    required String configKey,
+  }) async {
+    if (rows.isEmpty) return rows;
+    final ids = rows
+        .map((row) => row[userKey])
+        .whereType<String>()
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return rows;
+    try {
+      final profileRows = await _client
+          .from('visible_profiles')
+          .select('id,avatar_config')
+          .in_('id', ids);
+      final configs = <String, dynamic>{};
+      for (final raw in profileRows) {
+        final profile = Map<String, dynamic>.from(raw as Map);
+        configs[profile['id'] as String] = profile['avatar_config'];
+      }
+      return [
+        for (final row in rows)
+          if (row[userKey] is String && configs.containsKey(row[userKey]))
+            {...row, configKey: configs[row[userKey]]}
+          else
+            row,
+      ];
+    } catch (_) {
+      // Author snapshots and post content remain usable without this optional
+      // decoration; a profile read must not make the feed fail.
+      return rows;
     }
   }
 
@@ -545,25 +602,36 @@ abstract final class PostsApi {
   }
 
   static Future<List<PostReactionEntry>> reactionsFor(String postId) async {
-    final me = _currentUserId();
-    if (me == null) return const <PostReactionEntry>[];
-    final rows = await _client
-        .from('post_reactions')
-        .select(
-            'post_id,user_id,emoji,created_at,profiles:visible_profiles!inner(username,display_name,avatar_url)')
-        .eq('post_id', postId)
-        .order('created_at');
-    final entries = <PostReactionEntry>[];
-    for (final raw in rows) {
-      final row = Map<String, dynamic>.from(raw as Map);
-      final profile = row['profiles'];
-      final author = profile is Map ? Map<String, dynamic>.from(profile) : null;
-      row['username'] = author?['username'];
-      row['display_name'] = author?['display_name'];
-      row['avatar_url'] = author?['avatar_url'];
-      entries.add(PostReactionEntry.fromJson(row));
+    final viewer = _currentUserId();
+    if (viewer == null) return const <PostReactionEntry>[];
+    try {
+      final result = await _client.rpc('get_post_reactions', params: {
+        'p_post_id': postId,
+        'p_viewer': viewer,
+      });
+      final rows = result is List ? result : const <dynamic>[];
+      return [
+        for (final raw in rows)
+          PostReactionEntry.fromJson(Map<String, dynamic>.from(raw as Map)),
+      ];
+    } on PostgrestException catch (e) {
+      // During a rolling deploy the older table-only read remains a safe
+      // fallback; it never uses the unsupported profile relationship embed.
+      final missingRpc = e.code == 'PGRST202' ||
+          e.message.toLowerCase().contains('could not find the function');
+      if (!missingRpc) rethrow;
+      final rows = await _client
+          .from('post_reactions')
+          .select('post_id,user_id,emoji,created_at')
+          .eq('post_id', postId)
+          .order('created_at');
+      final maps = (rows as List)
+          .map((raw) => Map<String, dynamic>.from(raw as Map))
+          .toList();
+      final enriched =
+          await _attachProfileConfigs(maps, userKey: 'user_id', configKey: 'avatar_config');
+      return enriched.map(PostReactionEntry.fromJson).toList();
     }
-    return entries;
   }
 
   /// Toggle/set a reaction on a single comment.
@@ -588,25 +656,22 @@ abstract final class PostsApi {
     required String postId,
     required String content,
     String? parentId,
+    /// Stable id for one logical submit operation. The comments sheet keeps
+    /// this value across retries so a lost response cannot create a duplicate.
+    String? clientId,
   }) async {
-    final me = _currentUserId();
-    if (me == null) throw StateError('Not authenticated');
+    if (_currentUserId() == null) throw StateError('Not authenticated');
     final trimmed = content.trim();
     if (trimmed.isEmpty || trimmed.length > 1000) {
       throw ArgumentError('Comments must be between 1 and 1000 characters.');
     }
-    final row = await _client
-        .from('post_comments')
-        .insert({
-          'post_id': postId,
-          'user_id': me,
-          'content': trimmed,
-          if (parentId != null) 'parent_id': parentId,
-        })
-        .select(
-            '*,profiles:visible_profiles!inner(username,display_name,avatar_url)')
-        .single();
-    return PostComment.fromJson(_joinCommentProfile(row));
+    final result = await _client.rpc('add_post_comment', params: {
+      'p_post_id': postId,
+      'p_content': trimmed,
+      'p_parent_id': parentId,
+      'p_client_id': clientId ?? const Uuid().v4(),
+    });
+    return PostComment.fromJson(_singleRpcRow(result));
   }
 
   /// Keyset-paginated comments for a post with reply context + reactions.
@@ -625,10 +690,12 @@ abstract final class PostsApi {
       'p_before': before?.toUtc().toIso8601String(),
       'p_before_id': beforeId,
     });
-    final rows = (res as List? ?? []);
-    final comments =
-        rows.map((r) => PostComment.fromJson(Map<String, dynamic>.from(r as Map)))
-            .toList();
+    final rows = (res as List? ?? [])
+        .map((r) => Map<String, dynamic>.from(r as Map))
+        .toList();
+    final comments = (await _attachCommentProfiles(rows))
+        .map(PostComment.fromJson)
+        .toList();
     return PostCommentsPage(
       comments: comments,
       hasMore: comments.length == limit.clamp(1, 100),
@@ -638,46 +705,90 @@ abstract final class PostsApi {
   /// Legacy single-page fetch kept for injectable test hooks.
   static Future<List<PostComment>> fetchComments(String postId,
       {int limit = 50, DateTime? before}) async {
-    var q = _client
-        .from('post_comments')
-        .select(
-            '*,profiles:visible_profiles!inner(username,display_name,avatar_url)')
-        .eq('post_id', postId);
+    var q = _client.from('post_comments').select('*').eq('post_id', postId);
     if (before != null) {
       q = q.lt('created_at', before.toUtc().toIso8601String());
     }
     final rows = await q.order('created_at').limit(limit.clamp(1, 200));
-    return (rows as List)
-        .map((r) => PostComment.fromJson(_joinCommentProfile(r)))
+    final comments = (rows as List)
+        .map((raw) => Map<String, dynamic>.from(raw as Map))
         .toList();
+    final enriched = await _attachCommentProfiles(comments);
+    return enriched.map(PostComment.fromJson).toList();
   }
 
   static Future<PostComment> editComment(String commentId, String content) async {
+    if (_currentUserId() == null) throw StateError('Not authenticated');
     final trimmed = content.trim();
     if (trimmed.isEmpty || trimmed.length > 1000) {
       throw ArgumentError('Comments must be between 1 and 1000 characters.');
     }
-    final row = await _client
-        .from('post_comments')
-        .update({'content': trimmed})
-        .eq('id', commentId)
-        .select(
-            '*,profiles:visible_profiles!inner(username,display_name,avatar_url)')
-        .single();
-    return PostComment.fromJson(_joinCommentProfile(row));
+    final result = await _client.rpc('update_post_comment', params: {
+      'p_comment_id': commentId,
+      'p_content': trimmed,
+    });
+    return PostComment.fromJson(_singleRpcRow(result));
   }
 
   static Future<void> deleteComment(String commentId) async {
     await _client.from('post_comments').delete().eq('id', commentId);
   }
 
+  static Map<String, dynamic> _singleRpcRow(dynamic result) {
+    final row = result is List
+        ? (result.isEmpty ? null : result.first)
+        : result;
+    if (row is! Map) {
+      throw StateError('The comment could not be loaded after saving.');
+    }
+    return Map<String, dynamic>.from(row);
+  }
+
+  /// Enrich legacy comment rows without asking PostgREST to embed a view whose
+  /// foreign key is not declared. A profile lookup failure must not hide the
+  /// comments themselves; the model already has safe fallback labels.
+  static Future<List<Map<String, dynamic>>> _attachCommentProfiles(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) return rows;
+    final ids = rows
+        .map((row) => row['user_id'])
+        .whereType<String>()
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return rows;
+    try {
+      final profileRows = await _client
+          .from('visible_profiles')
+          .select('id,username,display_name,avatar_url,avatar_config')
+          .in_('id', ids);
+      final profiles = <String, Map<String, dynamic>>{};
+      for (final raw in profileRows) {
+        final profile = Map<String, dynamic>.from(raw as Map);
+        profiles[profile['id'] as String] = profile;
+      }
+      return [
+        for (final row in rows)
+          _joinCommentProfile({
+            ...row,
+            'profiles': profiles[row['user_id']],
+          }),
+      ];
+    } catch (_) {
+      return rows;
+    }
+  }
+
   static Map<String, dynamic> _joinCommentProfile(dynamic raw) {
     final row = Map<String, dynamic>.from(raw as Map);
     final profile = row['profiles'];
     final author = profile is Map ? Map<String, dynamic>.from(profile) : null;
-    row['username'] = author?['username'];
-    row['display_name'] = author?['display_name'];
-    row['avatar_url'] = author?['avatar_url'];
+    if (author != null) {
+      row['username'] = author['username'];
+      row['display_name'] = author['display_name'];
+      row['avatar_url'] = author['avatar_url'];
+      row['avatar_config'] = author['avatar_config'];
+    }
     return row;
   }
 

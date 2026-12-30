@@ -149,6 +149,16 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
+      // Keep the picked original as the draft immediately. If the editor is
+      // cancelled, the creator still has a visible photo to preview or post;
+      // only a successful edit replaces these bytes.
+      setState(() {
+        _photo = bytes;
+        _photoName = file.name;
+        _video = null;
+        _voiceBytes = null;
+        _framing = StatusFraming.identity;
+      });
       await _openPhotoEditor(bytes, file.name);
     } catch (e) {
       if (!mounted) return;
@@ -418,10 +428,11 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
                 ),
             ],
           ),
-          DecoratedBox(
-            key: const ValueKey('status-preview-background'),
-            decoration: _previewDecoration(colors),
-          ),
+          if (_photo == null && _video == null)
+            DecoratedBox(
+              key: const ValueKey('status-preview-background'),
+              decoration: _previewDecoration(colors),
+            ),
         Container(color: Colors.black.withValues(alpha: 0.18)),
         SafeArea(
           child: Column(

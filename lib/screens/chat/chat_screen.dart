@@ -7426,6 +7426,8 @@ class _ForwardSheetState extends State<_ForwardSheet> {
                         url: conv.isGroup
                             ? Groups.avatarUrl(conv.groupAvatarPath)
                             : conv.peerAvatarUrl,
+                        digitalConfig:
+                            conv.isGroup ? null : conv.peerAvatarConfig,
                         size: 40,
                       ),
                       title: Text(

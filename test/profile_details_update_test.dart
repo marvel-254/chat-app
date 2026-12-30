@@ -1,3 +1,4 @@
+import 'package:bro_chat/models/profile.dart';
 import 'package:bro_chat/models/profile_details_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,7 +34,8 @@ void main() {
     });
   });
 
-  test('chat settings can explicitly clear the default message timer', () {
+  test('chat settings explicitly clear the default message timer as zero',
+      () {
     final update = profileDetailsUpdatePayload(
       updatedAt: timestamp,
       clearDefaultMessageExpiry: true,
@@ -41,8 +43,34 @@ void main() {
 
     expect(update, {
       'updated_at': updatedAt,
-      'default_message_expiry': null,
+      'default_message_expiry': '0 seconds',
     });
+  });
+
+  test('chat settings explicitly clear the auto-lock timer as zero', () {
+    final update = profileDetailsUpdatePayload(
+      updatedAt: timestamp,
+      clearAutoLockTimer: true,
+    );
+
+    expect(update, {
+      'updated_at': updatedAt,
+      'auto_lock_timer': '0 seconds',
+    });
+  });
+
+  test('zero timer intervals reload as Off', () {
+    final profile = Profile.fromJson({
+      'id': 'user-1',
+      'username': 'testuser',
+      'created_at': '2026-12-09T00:00:00.000Z',
+      'updated_at': '2026-12-09T00:00:00.000Z',
+      'default_message_expiry': '00:00:00',
+      'auto_lock_timer': '0 seconds',
+    });
+
+    expect(profile.defaultMessageExpiry, isNull);
+    expect(profile.autoLockTimer, isNull);
   });
 
   test('chat settings encode a selected message timer', () {
