@@ -267,6 +267,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       displayUrls: _urls,
       failedMediaIndexes: _failedMedia,
       currentUserId: _meId(),
+      mediaVariant: 'full',
       showFollow: true,
       onReactionSettled: _onReactionSettled,
       onOpenComments: () => _showComments(post),

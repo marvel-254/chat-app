@@ -286,12 +286,18 @@ class _StatusComposerScreenState extends State<StatusComposerScreen> {
       String? mediaPath;
       String? mediaType;
       if (_photo != null) {
-        mediaPath =
-            await Supa.uploadStatusMedia(_photo!, _photoName ?? 'status.jpg');
+        mediaPath = await Supa.uploadStatusMedia(
+          _photo!,
+          _photoName ?? 'status.jpg',
+          kind: 'image',
+        );
         mediaType = 'image';
       } else if (_video != null) {
         mediaPath = await Supa.uploadStatusMedia(
-            _video!, _videoName ?? 'status.mp4');
+          _video!,
+          _videoName ?? 'status.mp4',
+          kind: 'video',
+        );
         mediaType = 'video';
       } else if (_voiceBytes != null) {
         mediaPath = await Supa.uploadStatusMedia(

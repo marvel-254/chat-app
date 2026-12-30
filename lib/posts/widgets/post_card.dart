@@ -30,6 +30,7 @@ class PostCard extends StatefulWidget {
     this.onOpenPost,
     this.onOpenProfile,
     this.onShare,
+    this.mediaVariant = 'thumb',
   });
 
   final BroPost post;
@@ -53,6 +54,9 @@ class PostCard extends StatefulWidget {
   final VoidCallback? onOpenPost;
   final ValueChanged<String>? onOpenProfile;
   final VoidCallback? onShare;
+
+  /// Private-media cache variant: feed cards use thumbnails; detail passes full.
+  final String mediaVariant;
 
   @override
   State<PostCard> createState() => _PostCardState();
@@ -219,6 +223,8 @@ class _PostCardState extends State<PostCard> {
               onDoubleTapLove: () => _reactLove(),
               onTap: widget.onOpenPost,
               semanticBase: 'Post by ${_post.author.label}',
+              cacheAccountId: widget.currentUserId,
+              cacheVariant: widget.mediaVariant,
             ),
             if (_post.caption != null && _post.caption!.trim().isNotEmpty)
               _Caption(text: _post.caption!),

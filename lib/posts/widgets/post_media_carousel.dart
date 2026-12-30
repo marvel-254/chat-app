@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/post.dart';
 import '../../navigation/swipe_navigation_coordinator.dart';
+import '../../services/private_media_cache.dart';
 import '../../widgets/cached_image.dart';
 import '../posts_theme.dart';
 import 'reactions/reaction_burst.dart';
@@ -27,6 +28,8 @@ class PostMediaCarousel extends StatefulWidget {
     this.onDoubleTapLove,
     this.onTap,
     this.semanticBase,
+    this.cacheAccountId,
+    this.cacheVariant = 'thumb',
   });
 
   final String postId;
@@ -54,6 +57,14 @@ class PostMediaCarousel extends StatefulWidget {
   final VoidCallback? onDoubleTapLove;
   final VoidCallback? onTap;
   final String? semanticBase;
+
+  /// Account namespace for private-media caching. Null preserves the legacy
+  /// URL-keyed behavior for callers that do not have an authenticated user.
+  final String? cacheAccountId;
+
+  /// `thumb` or `full`; kept separate so transformed and original bytes never
+  /// share a cache entry.
+  final String cacheVariant;
 
   @override
   State<PostMediaCarousel> createState() => _PostMediaCarouselState();
@@ -149,6 +160,12 @@ class _PostMediaCarouselState extends State<PostMediaCarousel>
                         url: url,
                         fit: BoxFit.cover,
                         maxWidthDiskCache: 720,
+                        cacheKey: privateMediaCacheKey(
+                          accountId: widget.cacheAccountId,
+                          bucket: 'post-media',
+                          objectPath: widget.media[i].path,
+                          variant: widget.cacheVariant,
+                        ),
                         semanticLabel:
                             '${widget.semanticBase ?? 'Post'} image ${i + 1} of $n',
                       )

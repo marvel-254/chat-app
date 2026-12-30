@@ -1049,7 +1049,9 @@ class Supa {
 
   static Future<String> uploadStatusMedia(
       Uint8List bytes, String filename, {String? kind}) async {
-    final plan = StatusMediaPlan.forFilename(filename, kind: kind);
+    // Keep [filename] for caller compatibility, but never trust it for the
+    // stored format: renamed files must still get their real MIME and extension.
+    final plan = StatusMediaPlan.forBytes(bytes, kind: kind);
     if (bytes.length > plan.maxBytes) {
       throw ArgumentError(_tooLargeMessage(plan));
     }
