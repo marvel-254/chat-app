@@ -1,11 +1,12 @@
 // Blood kernel: MIME-type code mapping for chat attachment filenames.
 //
 // STATUS (2026-12-30): PREPARED, NOT COMPILABLE with the available bootstrap
-// seed compiler. Reason: the intended implementation walks a raw pointer to
-// read the filename (p = p + 1 / pointer reassignment). The seed compiler
-// (Blood 0.1.0) type-checks that but FAILS AT LLVM (`llc`) — a codegen gap in
-// the seed for pointer reassignment/increment. The newer self-host compiler
-// that supports this needs the ~13GB self-host bootstrap build, which this
+// seed compiler (Blood 0.1.0). Reason: the intended implementation must walk a
+// raw pointer (p + offset / reassignment) to read the filename. The seed
+// compiler type-checks pointer deref/arithmetic but its codegen emits invalid
+// LLVM IR (e.g. 'store ptr 1, ptr %n') for ANY pointer arithmetic and fails
+// at llc. Plain *p (no arithmetic) works; arithmetic does not. The newer
+// self-host compiler needs the ~13GB self-host bootstrap build, which this
 // 7.7GB host cannot run.
 //
 // Consequently this kernel is the SPEC/port for Step 3 to compile on a capable
