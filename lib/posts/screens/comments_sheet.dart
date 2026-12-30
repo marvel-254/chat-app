@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../models/post.dart';
 import '../../services/connection_monitor.dart';
@@ -10,6 +11,13 @@ import '../../ui/states.dart';
 import '../../screens/chat/widgets/avatar.dart';
 import '../posts_theme.dart';
 import '../widgets/reactions/reaction_selector.dart';
+
+typedef CommentSubmitWithClientId = Future<PostComment> Function({
+  required String postId,
+  required String content,
+  String? parentId,
+  String? clientId,
+});
 
 /// Comment thread for a post. Used as a bottom sheet on compact screens and
 /// as an embedded side panel on desktop / post detail.
@@ -34,7 +42,8 @@ class CommentsSheet extends StatefulWidget {
     this.fetchPost,
     this.loadComments,
     this.loadPage = PostsApi.fetchCommentsPage,
-    this.submitComment = PostsApi.addComment,
+    this.submitComment,
+    this.submitCommentWithClientId = PostsApi.addComment,
     this.editComment = PostsApi.editComment,
     this.deleteComment = PostsApi.deleteComment,
     this.reactComment = PostsApi.setCommentReaction,
@@ -61,11 +70,14 @@ class CommentsSheet extends StatefulWidget {
       loadComments;
   final Future<PostCommentsPage> Function(String postId,
       {int limit, DateTime? before, String? beforeId}) loadPage;
+  /// Legacy injectable submit hook. New hosts should use
+  /// [submitCommentWithClientId] so retries retain an idempotency key.
   final Future<PostComment> Function({
     required String postId,
     required String content,
     String? parentId,
-  }) submitComment;
+  })? submitComment;
+  final CommentSubmitWithClientId submitCommentWithClientId;
   final Future<PostComment> Function(String commentId, String content)
       editComment;
   final Future<void> Function(String commentId) deleteComment;
@@ -96,6 +108,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
   bool _disposed = false;
   int _generation = 0;
   int _submitOperation = 0;
+  String? _pendingClientId;
+  String? _pendingClientText;
+  String? _pendingClientParent;
   final Set<String> _reactionPending = <String>{};
 
   static const int _pageSize = 30;
@@ -120,6 +135,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       _replyingToLabel = null;
       _editingId = null;
       _composer.clear();
+      _resetPendingCommentOperation();
       _count = widget.initialCount;
       _loadFirst();
     } else if (oldWidget.initialCount != widget.initialCount && !_submitting) {
@@ -237,6 +253,23 @@ class _CommentsSheetState extends State<CommentsSheet> {
     widget.onCommentCountChanged?.call(_count);
   }
 
+  void _resetPendingCommentOperation() {
+    _pendingClientId = null;
+    _pendingClientText = null;
+    _pendingClientParent = null;
+  }
+
+  String _commentOperationId(String text, String? parent) {
+    if (_pendingClientId == null ||
+        _pendingClientText != text ||
+        _pendingClientParent != parent) {
+      _pendingClientId = const Uuid().v4();
+      _pendingClientText = text;
+      _pendingClientParent = parent;
+    }
+    return _pendingClientId!;
+  }
+
   Future<void> _send() async {
     if (_submitting) return;
     final text = _composer.text.trim();
@@ -267,6 +300,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
           if (i >= 0) _comments[i] = updated;
           _editingId = null;
           _composer.clear();
+          _resetPendingCommentOperation();
         });
       } catch (e) {
         if (!_disposed && mounted && operation == _submitOperation &&
@@ -282,16 +316,27 @@ class _CommentsSheetState extends State<CommentsSheet> {
       return;
     }
 
+    // Keep the operation id for this exact text/parent until the request
+    // succeeds. A retry then reuses the id instead of creating a new comment.
+    final clientId = _commentOperationId(text, parent);
     // Optimistic: clear the composer and append the created comment on success.
     _composer.clear();
     setState(() => _replyingTo = null);
     _composeError = null;
     try {
-      final created = await widget.submitComment(
-        postId: postId,
-        content: text,
-        parentId: parent,
-      );
+      final legacySubmit = widget.submitComment;
+      final created = legacySubmit == null
+          ? await widget.submitCommentWithClientId(
+              postId: postId,
+              content: text,
+              parentId: parent,
+              clientId: clientId,
+            )
+          : await legacySubmit(
+              postId: postId,
+              content: text,
+              parentId: parent,
+            );
       if (!_disposed && mounted && operation == _submitOperation &&
           widget.postId == postId) {
         var added = false;
@@ -305,6 +350,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
           _updateCount(1);
           _scrollToBottom();
         }
+        _resetPendingCommentOperation();
       }
     } catch (e) {
       if (!_disposed && mounted && operation == _submitOperation &&
@@ -324,6 +370,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   void _startReply(PostComment comment) {
+    _resetPendingCommentOperation();
     setState(() {
       _replyingTo = comment.id;
       _replyingToLabel = comment.authorLabel;
@@ -333,6 +380,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   void _startEdit(PostComment comment) {
+    _resetPendingCommentOperation();
     setState(() {
       _editingId = comment.id;
       _replyingTo = null;
@@ -343,6 +391,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   void _cancelComposeContext() {
+    _resetPendingCommentOperation();
     setState(() {
       _replyingTo = null;
       _replyingToLabel = null;
@@ -857,6 +906,7 @@ class _CommentTile extends StatelessWidget {
             child: Avatar(
               name: comment.authorLabel,
               url: avatarUrl,
+              digitalConfig: comment.avatarConfig,
               size: isReply ? 28.0 : 36.0,
             ),
           ),

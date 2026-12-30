@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bro_chat/models/profile.dart';
+import 'package:bro_chat/models/profile_details_update.dart';
 import 'package:bro_chat/screens/settings/chats_settings_screen.dart';
 import 'package:bro_chat/screens/settings/privacy_settings_screen.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 Profile _chatProfile({
   Duration? defaultMessageExpiry,
+  Duration? autoLockTimer,
   String chatBackground = 'default',
   String? chatBackgroundImagePath,
 }) =>
@@ -21,6 +23,7 @@ Profile _chatProfile({
       aboutVisibility: 'everyone',
       readReceiptsEnabled: true,
       defaultMessageExpiry: defaultMessageExpiry,
+      autoLockTimer: autoLockTimer,
       chatBackground: chatBackground,
       chatBackgroundImagePath: chatBackgroundImagePath,
     );
@@ -110,6 +113,88 @@ void main() {
     expect(find.text('2 days'), findsOneWidget);
     expect(find.text('Ocean'), findsOneWidget);
     expect(find.text('Could not load your chat settings'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chat settings explicitly clear both conversation timers',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Map<String, dynamic>? saved;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChatsSettingsScreen(
+          loadProfile: () async => _chatProfile(
+            defaultMessageExpiry: const Duration(hours: 24),
+            autoLockTimer: const Duration(minutes: 5),
+          ),
+          saveProfile: ({
+            Duration? defaultMessageExpiry,
+            Duration? autoLockTimer,
+            required bool clearDefaultMessageExpiry,
+            required bool clearAutoLockTimer,
+          }) async {
+            saved = profileDetailsUpdatePayload(
+              updatedAt: DateTime.utc(2026),
+              defaultMessageExpiry: defaultMessageExpiry,
+              autoLockTimer: autoLockTimer,
+              clearDefaultMessageExpiry: clearDefaultMessageExpiry,
+              clearAutoLockTimer: clearAutoLockTimer,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final timers = tester
+        .widgetList<DropdownButtonFormField<Duration?>>(
+          find.byType(DropdownButtonFormField<Duration?>),
+        )
+        .toList();
+    expect(timers, hasLength(2));
+    expect(timers[0].initialValue, const Duration(hours: 24));
+    expect(timers[1].initialValue, const Duration(minutes: 5));
+
+    timers[0].onChanged!(null);
+    timers[1].onChanged!(null);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.pump();
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(saved?['default_message_expiry'], '0 seconds');
+    expect(saved?['auto_lock_timer'], '0 seconds');
+    final cleared = saved!;
+
+    final reloadedProfile = Profile.fromJson({
+      'id': 'user-1',
+      'username': 'testuser',
+      'created_at': '2026-01-01T00:00:00.000Z',
+      'updated_at': '2026-01-01T00:00:00.000Z',
+      'default_message_expiry': cleared['default_message_expiry'],
+      'auto_lock_timer': cleared['auto_lock_timer'],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChatsSettingsScreen(loadProfile: () async => reloadedProfile),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final reopenedTimers = tester
+        .widgetList<DropdownButtonFormField<Duration?>>(
+          find.byType(DropdownButtonFormField<Duration?>),
+        )
+        .toList();
+    expect(reopenedTimers, hasLength(2));
+    expect(reopenedTimers[0].initialValue, isNull);
+    expect(reopenedTimers[1].initialValue, isNull);
     expect(tester.takeException(), isNull);
   });
 

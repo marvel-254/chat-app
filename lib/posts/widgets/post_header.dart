@@ -121,6 +121,7 @@ class _PostHeaderState extends State<PostHeader> {
               name: widget.author.label,
               size: 40,
               url: widget.author.avatarUrl,
+              digitalConfig: widget.author.avatarConfig,
             ),
           ),
           const SizedBox(width: 10),

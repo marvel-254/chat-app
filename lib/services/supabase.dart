@@ -735,7 +735,14 @@ class Supa {
         'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
         'p_search': sanitizeSearchTerm(search ?? ''),
       });
-      return Ok((rows as List).cast<Map<String, dynamic>>());
+      final maps = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      return Ok(await attachVisibleAvatarConfigs(
+        maps,
+        userKey: 'requester_id',
+        configKey: 'avatar_config',
+      ));
     } catch (e) {
       _logUnexpected('getIncomingFollowRequests', e);
       return Err(e);
@@ -755,10 +762,55 @@ class Supa {
         'p_offset': (offset ?? 0).clamp(0, 100000).toInt(),
         'p_search': sanitizeSearchTerm(search ?? ''),
       });
-      return Ok((rows as List).cast<Map<String, dynamic>>());
+      final maps = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      return Ok(await attachVisibleAvatarConfigs(
+        maps,
+        userKey: 'target_id',
+        configKey: 'avatar_config',
+      ));
     } catch (e) {
       _logUnexpected('getOutgoingFollowRequests', e);
       return Err(e);
+    }
+  }
+
+  /// Attach only avatar configuration exposed by the privacy-aware profile
+  /// view. The lookup is optional decoration: profile reads must not make an
+  /// otherwise usable list unavailable during a rolling deploy.
+  static Future<List<Map<String, dynamic>>> attachVisibleAvatarConfigs(
+    List<Map<String, dynamic>> rows, {
+    required String userKey,
+    required String configKey,
+  }) async {
+    if (rows.isEmpty) return rows;
+    final ids = rows
+        .map((row) => row[userKey])
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return rows;
+    try {
+      final profileRows = await client
+          .from('visible_profiles')
+          .select('id,avatar_config')
+          .filter('id', 'in', ids);
+      final configs = <String, dynamic>{};
+      for (final raw in profileRows) {
+        final profile = Map<String, dynamic>.from(raw as Map);
+        configs[profile['id'] as String] = profile['avatar_config'];
+      }
+      return [
+        for (final row in rows)
+          if (row[userKey] is String && configs.containsKey(row[userKey]))
+            {...row, configKey: configs[row[userKey]]}
+          else
+            row,
+      ];
+    } catch (_) {
+      return rows;
     }
   }
 
@@ -1641,6 +1693,9 @@ class Supa {
               peerUsername: r['peer_username'] as String?,
               peerDisplayName: r['peer_display_name'] as String?,
               peerAvatarUrl: r['peer_avatar_url'] as String?,
+              peerAvatarConfig: r['peer_avatar_config'] == null
+                  ? null
+                  : AvatarConfig.fromStorage(r['peer_avatar_config']),
               lastMessage: r['last_message'] as String?,
               lastMessageAt: r['last_message_at'] == null
                   ? null
@@ -1675,10 +1730,49 @@ class Supa {
   static Future<List<Conversation>> fetchAllConversations() async {
     final rows = await fetchConversationRows();
     final formatted = formatConversationPreviews(rows);
-    return conversationsFromRows(formatted
+    final conversationRows = formatted
         .whereType<Map<String, dynamic>>()
         .where((r) => !(r['is_circle'] as bool? ?? false))
-        .toList());
+        .toList();
+    final enrichedRows = await _attachConversationAvatarConfigs(conversationRows);
+    return conversationsFromRows(enrichedRows);
+  }
+
+  /// Conversation RPCs predate digital avatars. Enrich their peer ids in one
+  /// privacy-filtered query instead of changing the RPC return contract. A
+  /// secondary profile failure must not make the conversation list unavailable.
+  static Future<List<Map<String, dynamic>>> _attachConversationAvatarConfigs(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    final peerIds = rows
+        .map((row) => row['peer_id'])
+        .whereType<String>()
+        .toSet()
+        .toList();
+    if (peerIds.isEmpty) return rows;
+    try {
+      final profileRows = await client
+          .from('visible_profiles')
+          .select('id,avatar_config')
+          .filter('id', 'in', peerIds);
+      final configs = <String, dynamic>{};
+      for (final raw in profileRows) {
+        final profile = Map<String, dynamic>.from(raw as Map);
+        configs[profile['id'] as String] = profile['avatar_config'];
+      }
+      return [
+        for (final row in rows)
+          if (row['peer_id'] is String && configs.containsKey(row['peer_id']))
+            {
+              ...row,
+              'peer_avatar_config': configs[row['peer_id']],
+            }
+          else
+            row,
+      ];
+    } catch (_) {
+      return rows;
+    }
   }
 
   // For backward compatibility. Incoming pending requests have their own

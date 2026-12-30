@@ -129,6 +129,7 @@ class Conversation {
   final String? peerUsername;
   final String? peerDisplayName;
   final String? peerAvatarUrl;
+  final AvatarConfig? peerAvatarConfig;
   final int unreadCount;
   final bool isLocked;
   final int missedCallCount;
@@ -157,6 +158,7 @@ class Conversation {
     this.peerUsername,
     this.peerDisplayName,
     this.peerAvatarUrl,
+    this.peerAvatarConfig,
     this.unreadCount = 0,
     this.isLocked = false,
     this.missedCallCount = 0,
@@ -205,6 +207,9 @@ class Conversation {
         peerUsername: json['peer_username'] as String?,
         peerDisplayName: json['peer_display_name'] as String?,
         peerAvatarUrl: json['peer_avatar_url'] as String?,
+        peerAvatarConfig: json['peer_avatar_config'] == null
+            ? null
+            : AvatarConfig.fromStorage(json['peer_avatar_config']),
         unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
         isLocked: (json['is_locked'] as bool?) ?? false,
         missedCallCount: (json['missed_call_count'] as num?)?.toInt() ?? 0,
@@ -229,6 +234,7 @@ class Conversation {
         'peer_username': peerUsername,
         'peer_display_name': peerDisplayName,
         'peer_avatar_url': peerAvatarUrl,
+        'peer_avatar_config': peerAvatarConfig?.toJson(),
         'unread_count': unreadCount,
         'is_locked': isLocked,
         'missed_call_count': missedCallCount,
@@ -280,6 +286,7 @@ class Conversation {
       username: (peerUsername ?? '').trim().isEmpty ? 'user' : peerUsername!,
       displayName: peerDisplayName,
       avatarUrl: peerAvatarUrl,
+      avatarConfig: peerAvatarConfig,
       createdAt: createdAt,
       updatedAt: updatedAt,
       photoVisibility: 'everyone',
@@ -577,6 +584,7 @@ class StatusPost {
   final String? userUsername;
   final String? userDisplayName;
   final String? userAvatarUrl;
+  final AvatarConfig? userAvatarConfig;
   final String? imageDescription;
   final String? backgroundStyle;
   final String? backgroundColor;
@@ -598,6 +606,7 @@ class StatusPost {
     this.userUsername,
     this.userDisplayName,
     this.userAvatarUrl,
+    this.userAvatarConfig,
     this.imageDescription,
     this.backgroundStyle,
     this.backgroundColor,
@@ -622,6 +631,9 @@ class StatusPost {
       userUsername: profile?['username'] as String?,
       userDisplayName: profile?['display_name'] as String?,
       userAvatarUrl: profile?['avatar_url'] as String?,
+      userAvatarConfig: profile?['avatar_config'] == null
+          ? null
+          : AvatarConfig.fromStorage(profile!['avatar_config']),
       imageDescription: json['image_description'] as String?,
       backgroundStyle: json['background_style'] as String?,
       backgroundColor: json['background_color'] as String?,

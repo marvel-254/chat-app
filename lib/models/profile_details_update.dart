@@ -27,15 +27,17 @@ Map<String, dynamic> profileDetailsUpdatePayload({
   if (readReceiptsEnabled != null) {
     updates['read_receipts_enabled'] = readReceiptsEnabled;
   }
-  // Explicit clear writes null; otherwise only set when a duration is provided
-  // (so an omitted field never overwrites the stored default).
+  // Both profile timer columns are non-null intervals. Zero is the persisted
+  // representation of Off; null would violate the table constraint. Keep the
+  // omitted-field behavior unchanged for callers that only edit other profile
+  // details.
   if (clearDefaultMessageExpiry) {
-    updates['default_message_expiry'] = null;
+    updates['default_message_expiry'] = _intervalLiteral(Duration.zero);
   } else if (defaultMessageExpiry != null) {
     updates['default_message_expiry'] = _intervalLiteral(defaultMessageExpiry);
   }
   if (clearAutoLockTimer) {
-    updates['auto_lock_timer'] = null;
+    updates['auto_lock_timer'] = _intervalLiteral(Duration.zero);
   } else if (autoLockTimer != null) {
     updates['auto_lock_timer'] = _intervalLiteral(autoLockTimer);
   }

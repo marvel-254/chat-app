@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_colors.dart' as app_colors;
 import '../ui/states.dart';
 import '../ui/motion.dart';
+import '../models/avatar_config.dart';
 import '../widgets/responsive_app_shell.dart';
 import 'screens/chat/widgets/avatar.dart';
 import 'models/profile.dart';
@@ -820,7 +821,12 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                             username: req['username'] as String,
                             displayName: req['display_name'] as String?,
                             avatarUrl: req['avatar_url'] as String?,
-                            onApprove: () => _approveRequest(req['requester_id'] as String),
+                            avatarConfig: req['avatar_config'] == null
+                                ? null
+                                : AvatarConfig.fromStorage(
+                                    req['avatar_config']),
+                            onApprove: () =>
+                                _approveRequest(req['requester_id'] as String),
                             onDeny: () => _denyRequest(req['requester_id'] as String),
                           );
                         } else {
@@ -834,7 +840,12 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                             username: req['username'] as String,
                             displayName: req['display_name'] as String?,
                             avatarUrl: req['avatar_url'] as String?,
-                            onCancel: () => _cancelRequest(req['target_id'] as String),
+                            avatarConfig: req['avatar_config'] == null
+                                ? null
+                                : AvatarConfig.fromStorage(
+                                    req['avatar_config']),
+                            onCancel: () =>
+                                _cancelRequest(req['target_id'] as String),
                           );
                         }
                       },
@@ -1163,6 +1174,7 @@ class _IncomingRequestTile extends StatelessWidget {
     required this.username,
     required this.displayName,
     required this.avatarUrl,
+    this.avatarConfig,
     required this.onApprove,
     required this.onDeny,
   });
@@ -1171,6 +1183,7 @@ class _IncomingRequestTile extends StatelessWidget {
   final String username;
   final String? displayName;
   final String? avatarUrl;
+  final AvatarConfig? avatarConfig;
   final VoidCallback onApprove;
   final VoidCallback onDeny;
 
@@ -1199,6 +1212,7 @@ class _IncomingRequestTile extends StatelessWidget {
             Avatar(
               name: peerInitial,
               url: avatarUrl,
+              digitalConfig: avatarConfig,
               size: 44,
             ),
             const SizedBox(width: 12),
@@ -1288,6 +1302,7 @@ class _OutgoingRequestTile extends StatelessWidget {
     required this.username,
     required this.displayName,
     required this.avatarUrl,
+    this.avatarConfig,
     required this.onCancel,
   });
 
@@ -1295,6 +1310,7 @@ class _OutgoingRequestTile extends StatelessWidget {
   final String username;
   final String? displayName;
   final String? avatarUrl;
+  final AvatarConfig? avatarConfig;
   final VoidCallback onCancel;
 
   String get label {
@@ -1322,6 +1338,7 @@ class _OutgoingRequestTile extends StatelessWidget {
             Avatar(
               name: peerInitial,
               url: avatarUrl,
+              digitalConfig: avatarConfig,
               size: 44,
             ),
             const SizedBox(width: 12),

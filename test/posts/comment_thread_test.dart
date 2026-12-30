@@ -108,6 +108,82 @@ void main() {
     expect(count, 2);
   });
 
+  testWidgets('retry reuses the operation id for the same draft', (tester) async {
+    final attempts = <String?>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CommentsSheet(
+          postId: 'p1',
+          currentUserId: 'u1',
+          initialCount: 0,
+          loadPage: (_, {limit = 30, before, beforeId}) async =>
+              PostCommentsPage(comments: const [], hasMore: false),
+          submitCommentWithClientId: ({
+            required postId,
+            required content,
+            parentId,
+            clientId,
+          }) async {
+            attempts.add(clientId);
+            if (attempts.length == 1) {
+              throw StateError('response lost');
+            }
+            return _comment(id: 'c2', content: content, userId: 'u1');
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Safe retry');
+    await tester.tap(find.byTooltip('Post comment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(attempts, hasLength(2));
+    expect(attempts[0], isNotNull);
+    expect(attempts[1], attempts[0]);
+    expect(find.text('Safe retry'), findsOneWidget);
+    expect(find.text('1 comments'), findsOneWidget);
+  });
+
+  testWidgets('changing a failed draft creates a fresh operation id',
+      (tester) async {
+    final attempts = <String?>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CommentsSheet(
+          postId: 'p1',
+          currentUserId: 'u1',
+          initialCount: 0,
+          loadPage: (_, {limit = 30, before, beforeId}) async =>
+              PostCommentsPage(comments: const [], hasMore: false),
+          submitCommentWithClientId: ({
+            required postId,
+            required content,
+            parentId,
+            clientId,
+          }) async {
+            attempts.add(clientId);
+            throw StateError('failed');
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'First draft');
+    await tester.tap(find.byTooltip('Post comment'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Corrected draft');
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(attempts, hasLength(2));
+    expect(attempts[0], isNotNull);
+    expect(attempts[1], isNotNull);
+    expect(attempts[1], isNot(attempts[0]));
+  });
+
   testWidgets('delete refreshes the total when replies were not loaded',
       (tester) async {
     int? count;

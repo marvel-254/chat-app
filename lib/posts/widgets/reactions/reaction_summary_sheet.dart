@@ -160,6 +160,7 @@ class _ReactionRow extends StatelessWidget {
           Avatar(
             name: label,
             url: avatar,
+            digitalConfig: entry.avatarConfig,
             size: 40,
           ),
           const SizedBox(width: 12),

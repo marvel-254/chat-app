@@ -1574,6 +1574,7 @@ class _MemberPulseTile extends StatelessWidget {
             ? member.displayName.substring(0, 1).toUpperCase()
             : '?',
         url: member.avatarUrl,
+        digitalConfig: member.avatarConfig,
         size: 40,
       ),
       title: Text(member.displayName),

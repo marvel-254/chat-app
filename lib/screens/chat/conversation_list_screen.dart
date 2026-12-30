@@ -13,6 +13,7 @@ import '../../services/groups.dart';
 import '../../services/people_search_history.dart';
 import '../../services/presence.dart';
 import '../../models/profile.dart';
+import '../../models/avatar_config.dart';
 import '../../ui/states.dart';
 import '../../theme/app_colors.dart' as app_colors;
 import '../../theme/bro_visual.dart';
@@ -200,12 +201,16 @@ class _MessageRequestTile extends StatelessWidget {
         ? name!
         : (username?.isNotEmpty == true ? '@$username' : 'New contact');
     final avatarUrl = request['peer_avatar_url'] as String?;
+    final digitalConfig = request['peer_avatar_config'] == null
+        ? null
+        : AvatarConfig.fromStorage(request['peer_avatar_config']);
     final initial = label.replaceFirst('@', '').trim();
     return ListTile(
       onTap: busy ? null : onOpen,
       leading: Avatar(
         name: initial.isEmpty ? '?' : initial[0].toUpperCase(),
         url: avatarUrl,
+        digitalConfig: digitalConfig,
         size: 42,
       ),
       title: Text(label,
@@ -427,6 +432,7 @@ class ConversationListPaneState extends State<ConversationListPane> {
       builder: (_, online, ___) => Avatar(
         name: conv.peerInitial,
         url: conv.peerAvatarUrl,
+        digitalConfig: conv.peerAvatarConfig,
         size: 46,
         showOnlineDot: online,
       ),

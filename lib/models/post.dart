@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'avatar_config.dart';
+
 /// The six BRO post reaction emojis. This set is the single source of truth
 /// for the client and must stay in sync with the DB CHECK on
 /// `post_reactions.emoji`. Uses explicit VS16 codepoints so rendering is
@@ -30,18 +32,25 @@ class PostAuthor {
     required this.username,
     this.displayName,
     this.avatarUrl,
+    this.avatarConfig,
   });
 
   final String id;
   final String username;
   final String? displayName;
   final String? avatarUrl;
+  final AvatarConfig? avatarConfig;
 
   factory PostAuthor.fromJson(Map<String, dynamic> json) => PostAuthor(
         id: json['id'] as String,
         username: json['username'] as String? ?? '',
         displayName: json['display_name'] as String?,
         avatarUrl: json['avatar_url'] as String?,
+        avatarConfig: json['avatar_config'] == null &&
+                json['author_avatar_config'] == null
+            ? null
+            : AvatarConfig.fromStorage(
+                json['avatar_config'] ?? json['author_avatar_config']),
       );
 
   /// Display label (display name, else username, else fallback).
@@ -146,6 +155,7 @@ class BroPost {
         'username': json['author_username'],
         'display_name': json['author_display_name'],
         'avatar_url': json['author_avatar_url'],
+        'avatar_config': json['author_avatar_config'],
       }),
       media: mediaList,
       caption: json['caption'] as String?,
@@ -243,6 +253,7 @@ class PostReactionEntry {
     this.username,
     this.displayName,
     this.avatarUrl,
+    this.avatarConfig,
   });
 
   final String postId;
@@ -252,6 +263,7 @@ class PostReactionEntry {
   final String? username;
   final String? displayName;
   final String? avatarUrl;
+  final AvatarConfig? avatarConfig;
 
   factory PostReactionEntry.fromJson(Map<String, dynamic> json) =>
       PostReactionEntry(
@@ -262,6 +274,11 @@ class PostReactionEntry {
         username: json['username'] as String?,
         displayName: json['display_name'] as String?,
         avatarUrl: json['avatar_url'] as String?,
+        avatarConfig: json['avatar_config'] == null &&
+                json['author_avatar_config'] == null
+            ? null
+            : AvatarConfig.fromStorage(
+                json['avatar_config'] ?? json['author_avatar_config']),
       );
 }
 
@@ -279,6 +296,7 @@ class PostComment {
     this.username,
     this.displayName,
     this.avatarUrl,
+    this.avatarConfig,
     this.replyToUserId,
     this.replyToUsername,
     this.replyToContent,
@@ -296,6 +314,7 @@ class PostComment {
   final String? username;
   final String? displayName;
   final String? avatarUrl;
+  final AvatarConfig? avatarConfig;
   final String? replyToUserId;
   final String? replyToUsername;
   final String? replyToContent;
@@ -328,6 +347,11 @@ class PostComment {
             json['author_display_name'] as String?,
         avatarUrl: json['avatar_url'] as String? ??
             json['author_avatar_url'] as String?,
+        avatarConfig: json['avatar_config'] == null &&
+                json['author_avatar_config'] == null
+            ? null
+            : AvatarConfig.fromStorage(
+                json['avatar_config'] ?? json['author_avatar_config']),
         replyToUserId: json['reply_to_user_id'] as String?,
         replyToUsername: json['reply_to_username'] as String?,
         replyToContent: json['reply_to_content'] as String?,
@@ -358,6 +382,7 @@ class PostComment {
         username: username,
         displayName: displayName,
         avatarUrl: avatarUrl,
+        avatarConfig: avatarConfig,
         replyToUserId: clearReplyContext ? null : (replyToUserId ?? this.replyToUserId),
         replyToUsername: clearReplyContext
             ? null
