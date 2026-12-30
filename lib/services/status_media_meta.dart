@@ -1,3 +1,16 @@
+import 'dart:typed_data';
+
+import 'media_format.dart';
+
+/// Normalizes legacy discriminator and MIME-style status media types.
+String statusMediaKind(String? mediaType) {
+  final normalized =
+      (mediaType ?? 'image').split(';').first.trim().toLowerCase();
+  if (normalized.isEmpty) return 'image';
+  final slash = normalized.indexOf('/');
+  return slash > 0 ? normalized.substring(0, slash) : normalized;
+}
+
 /// Pure metadata for status media uploads, kept free of platform imports so
 /// it can be unit-tested and reused across native and web builds.
 
@@ -187,6 +200,20 @@ class StatusMediaPlan {
           kind: 'image',
         );
     }
+  }
+
+  /// Builds an upload plan from the actual file bytes.
+  ///
+  /// Picker filenames are deliberately not consulted: a renamed or mislabeled
+  /// file must not be stored with the wrong extension or MIME type. [kind] can
+  /// disambiguate MP4/WebM audio from video when the composer knows the source.
+  static StatusMediaPlan forBytes(Uint8List bytes, {String? kind}) {
+    final format = detectMediaFormat(bytes, kind: kind);
+    final plan = forMime(format.contentType);
+    if (plan.kind != format.kind) {
+      throw ArgumentError('The detected media kind is inconsistent.');
+    }
+    return plan;
   }
 
   /// Plan for a known MIME type, used by the viewer and composer when the

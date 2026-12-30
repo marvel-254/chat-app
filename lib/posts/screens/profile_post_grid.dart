@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../models/post.dart';
 import '../../services/posts.dart';
+import '../../services/private_media_cache.dart';
 import '../../ui/errors.dart';
 import '../../ui/states.dart';
 import '../../widgets/cached_image.dart';
@@ -268,6 +269,7 @@ class _ProfilePostsGridState extends State<ProfilePostsGrid> {
                 return _GridTile(
                   post: post,
                   url: url,
+                  cacheAccountId: PostsApi.currentUserId,
                   onTap: () => _open(post),
                 );
               },
@@ -283,11 +285,13 @@ class _GridTile extends StatelessWidget {
   const _GridTile({
     required this.post,
     required this.url,
+    required this.cacheAccountId,
     required this.onTap,
   });
 
   final BroPost post;
   final String? url;
+  final String? cacheAccountId;
   final VoidCallback onTap;
 
   @override
@@ -313,6 +317,14 @@ class _GridTile extends StatelessWidget {
                     fit: BoxFit.cover,
                     maxWidthDiskCache: 360,
                     memCacheWidth: 360,
+                    cacheKey: post.media.isEmpty
+                        ? null
+                        : privateMediaCacheKey(
+                            accountId: cacheAccountId,
+                            bucket: 'post-media',
+                            objectPath: post.media.first.path,
+                            variant: 'thumb',
+                          ),
                   ),
             if (post.media.length > 1)
               Positioned(
