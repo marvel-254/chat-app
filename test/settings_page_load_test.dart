@@ -168,9 +168,8 @@ void main() {
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
-    expect(saved, isNotNull);
-    expect(saved!['default_message_expiry'], '0 seconds');
-    expect(saved['auto_lock_timer'], '0 seconds');
+    expect(saved?['default_message_expiry'], '0 seconds');
+    expect(saved?['auto_lock_timer'], '0 seconds');
     expect(tester.takeException(), isNull);
   });
 
