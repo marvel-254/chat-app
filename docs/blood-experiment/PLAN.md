@@ -205,3 +205,37 @@ suite green.
 - CI green on the branch (analyze/test/web/web-test/android + blood-kernel job).
 - Measured numbers for perf and size, not adjectives.
 - Clear go/no-go and remaining risks documented.
+
+---
+
+## 6. Results as of 2026-12-30 (commit 9e064bc, PR #373)
+
+**Status: scaffold ready; real Blood kernel NOT buildable on this host.**
+
+- Branch `experiment/blood-language`, PR #373 opened (experiment, not for merge).
+- `main` untouched: 0 commits ahead; working tree clean apart from the branch.
+- Delivered: `PLAN.md` (research/audit/plan), `lib/blood/experiment/blood_kernel.dart`
+  (FFI bridge + pure-Dart fallback), `test/blood_differential_test.dart`
+  (differential harness; green, skips parity without a kernel),
+  `scripts/build_blood_kernel.sh` (fails loudly, exit 2, no fake build), and an
+  opt-in `blood-kernel` job in `ci.yml`.
+- CI on PR #373: all passing — flutter analyze/test/web/web-test/android, CodeQL,
+  CodeRabbit, site-nav, calls-push, migration gate; `blood-kernel` skipped by
+  design (opt-in, needs LLVM18/build kernel).
+- `flutter analyze` on new files: clean. Candidate baseline tests: 15/15 pass.
+- Blocker: Blood compiler not obtainable — no prebuilt releases; needs LLVM 18
+  (host has LLVM 23; AUR llvm18 install still building from source on 2 cores);
+  and the self-host bootstrap needs ~13 GB peak RSS vs 7.7 GB host RAM.
+- No Dart files replaced or removed yet (blocked). No perf/size measurements
+  possible without a real kernel.
+
+**Go/no-go so far: NO-GO for a full Blood swap in this environment.** The harness
+and CI job are in place so that, on a capable runner (LLVM 18 + ≥16 GB RAM,
+or a self-hosted runner), Step 3 can proceed port-by-port. Revisit the LLVM 18
+install status if you want to attempt the compiler build here anyway.
+
+**Next concrete actions when you decide:** (1) either give me a machine/runner with
+LLVM 18 and >16 GB RAM to build the Blood compiler + kernel, or (2) accept the
+prepared harness/CI and re-run Step 3 later. I will not replace/remove any Dart
+file or merge to `main` until a real kernel passes differential tests and you
+confirm.
