@@ -5,6 +5,11 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      build_blood_kernel:
+        description: 'Build the Blood native kernel and run differential tests'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +24,32 @@ jobs:
           node-version: '20'
       - name: Check shared site navigation
         run: node scripts/check-nav.mjs
+
+  blood-kernel:
+    # Only runs when explicitly triggered or when the branch carries a built
+    # kernel artifact. Building the Blood compiler needs LLVM 18 and ~13 GB peak
+    # RSS (its self-host gate runs --no-parallel), so it is opt-in here rather
+    # than on every PR. See docs/blood-experiment/PLAN.md Step 2/6.
+    if: inputs.build_blood_kernel == true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM 18
+        run: |
+          wget -qO- https://apt.llvm.org/llvm.sh | sudo bash -s -- 18
+          sudo ln -sf /usr/lib/llvm-18/bin/llc-18 /usr/local/bin/llc-18
+          sudo ln -sf /usr/lib/llvm-18/bin/clang-18 /usr/local/bin/clang-18
+      - name: Verify LLVM
+        run: llc-18 --version | head -1
+      - name: Build Blood kernel (media + sha1)
+        run: ./scripts/build_blood_kernel.sh
+      - name: Run differential tests against a linked kernel
+        env:
+          BLOOD_TEST_KERNEL: '1'
+          BLOOD_KERNEL_PATH: ${{ github.workspace }}/build/libblood_kernel.so
+        run: flutter test test/blood_differential_test.dart
+      - name: Kernel unit/corpus checks
+        run: flutter test test/blood_kernel_test.dart
 
   flutter:
     runs-on: ubuntu-latest
