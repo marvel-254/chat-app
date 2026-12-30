@@ -1,0 +1,1 @@
+SELECT polname, polcmd, polroles::regrole[] FROM pg_policy WHERE polrelid = 'statuses'::regclass;

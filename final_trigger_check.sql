@@ -1,0 +1,1 @@
+SELECT tgname, tgenabled FROM pg_trigger WHERE tgname = 'set_status_expires_at_trigger' AND tgrelid = 'statuses'::regclass;
